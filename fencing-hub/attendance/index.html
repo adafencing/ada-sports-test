@@ -16,6 +16,12 @@
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
 .at-crumb a:hover,.at-crumb a:focus-visible{text-decoration:underline;outline:none}
 .at-crumb .cur{font-weight:600;color:#fff}
+.at-subnav{background:#fff;border-bottom:1px solid var(--ts-border)}
+.at-subnav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
+.at-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;font:600 .9rem var(--ts-body);color:var(--ts-muted);background:#fff}
+a.at-tab:hover{color:var(--ts-green)}
+.at-tab.active{background:var(--ts-green);color:#fff}
+@media(max-width:560px){.at-subnav-inner{padding:0 14px}}
 .at-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
 .at-btn{min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ts-green);color:#fff;font:600 .9rem var(--ts-body);cursor:pointer}
 .at-btn:disabled{opacity:.45;cursor:not-allowed}
@@ -89,6 +95,13 @@
     </div>
   </div>
 </header>
+
+<nav class="at-subnav" aria-label="Attendance sections">
+  <div class="at-subnav-inner">
+    <a class="at-tab active" href="/fencing-hub/attendance/" aria-current="page">Take attendance</a>
+    <a class="at-tab" href="/fencing-hub/attendance/reports/">Reports</a>
+  </div>
+</nav>
 
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
