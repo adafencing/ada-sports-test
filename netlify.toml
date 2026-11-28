@@ -3,6 +3,18 @@
   to = "/login.html"
   status = 200
 
+# Polar AccessLink OAuth callback — proxied (200, not a 301/302 redirect) so
+# the redirect URI registered at admin.polaraccesslink.com stays pinned to
+# our own domain regardless of Firebase project/region. The Cloud Function's
+# own 302 response (back to /squash/athlete.html?polar=...) is what the
+# athlete's browser actually follows next; this proxy hop itself should
+# never be visible in the address bar.
+[[redirects]]
+  from = "/polar/callback"
+  to = "https://asia-southeast1-ada-sports-main.cloudfunctions.net/polarOAuthCallback"
+  status = 200
+  force = true
+
 # Admin and superadmin (role-based, not sport-specific)
 [[redirects]]
   from = "/admin"
@@ -130,6 +142,49 @@
   from = "/superadmin/login.html"
   to = "/login.html"
   status = 301
+
+# Block internal files from being served (Netlify publishes this folder)
+[[redirects]]
+  from = "/CLAUDE.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/scripts/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/functions/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/docs/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/firebase.json"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.firebaserc"
+  to = "/index.html"
+  status = 404
+  force = true
 
 # Catch-all: unknown paths return landing page
 [[redirects]]

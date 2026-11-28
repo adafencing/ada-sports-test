@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ADA Sports — Coach Desktop</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -79,6 +82,30 @@ h2{font-size:1.3rem;font-weight:800;letter-spacing:-0.02em;}
 .text-muted{color:var(--muted);font-size:0.8rem;}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 
+/* ── SESSION EXERCISES / EXERCISE LIBRARY ── */
+.sess-ex-group-label{font-family:var(--mono);font-size:0.68rem;font-weight:700;color:var(--kgreen);text-transform:uppercase;letter-spacing:0.08em;margin:10px 0 4px;display:flex;align-items:center;gap:8px;}
+.sess-ex-ungroup{font-weight:400;text-transform:none;color:var(--muted);cursor:pointer;text-decoration:underline;letter-spacing:0;}
+.sess-ex-row{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:8px;}
+.sess-ex-row.grouped{border-left:3px solid var(--kgreen);}
+.sess-ex-row-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.sess-ex-slot{font-family:var(--mono);font-size:0.72rem;font-weight:700;color:var(--kgreen);background:rgba(5,150,105,0.1);border-radius:5px;padding:1px 6px;flex-shrink:0;}
+.sess-ex-name{font-weight:700;font-size:0.9rem;flex:1;}
+.sess-ex-remove{cursor:pointer;color:var(--muted);font-size:0.85rem;padding:2px 4px;flex-shrink:0;}
+.sess-ex-remove:hover{color:var(--red);}
+.sess-ex-fields{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px;}
+.sess-ex-field label{display:block;font-family:var(--mono);font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;}
+.sess-ex-field input{width:100%;box-sizing:border-box;font-size:0.82rem;padding:5px 7px;}
+.sess-ex-notes{width:100%;box-sizing:border-box;font-size:0.8rem;padding:6px 8px;}
+.sess-ex-tabs{display:flex;margin-bottom:12px;}
+.sess-ex-tab-btn{padding:6px 12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:0.78rem;font-weight:600;cursor:pointer;border-radius:7px;margin-right:6px;}
+.sess-ex-tab-btn.on{background:var(--kgreen);border-color:var(--kgreen);color:#fff;}
+.sess-ex-picker-item{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:background 0.12s;}
+.sess-ex-picker-item:hover{background:var(--surface3);}
+.sess-ex-picker-name{font-weight:700;font-size:0.86rem;}
+.sess-ex-picker-meta{font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-top:2px;text-transform:capitalize;}
+.sess-ex-picker-empty{font-family:var(--mono);font-size:0.72rem;color:var(--muted);padding:10px 2px;}
+.sess-ex-save-lib{display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted);margin:4px 0 2px;cursor:pointer;}
+
 /* ── NAV BUTTONS ── */
 .nav-btn{padding:6px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-family:'Epilogue',sans-serif;font-size:0.78rem;font-weight:600;cursor:pointer;transition:all 0.15s;}
 .nav-btn:hover{border-color:var(--kgreen);color:var(--kgreen);}
@@ -145,6 +172,16 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
   background:#22c55e; color:#fff;
   box-shadow:0 2px 8px rgba(34,197,94,0.7);
 }
+/* Combined competition+camp week: competition keeps its usual top-right
+   corner (.s-event-comp, unchanged); this mirrors it to top-left so both
+   render at once instead of overlapping. */
+.s-event-icon.s-event-both-camp{
+  top:4px; left:4px; right:auto;
+  width:26px; height:26px; border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+  background:#22c55e; color:#fff;
+  box-shadow:0 2px 8px rgba(34,197,94,0.7);
+}
 /* #7 — neutral gray for unset phase — defined via phaseConfig key 'none' */
 .s-week-block.phase-none{background:#cbd5e1 !important;}
 .phase-legend{display:flex;flex-wrap:wrap;gap:10px;}
@@ -153,8 +190,12 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .s-imp-cell{height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.75rem;font-weight:800;letter-spacing:0.04em;border:1.5px solid currentColor;opacity:1;}
 .s-result-cell{height:34px;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:filter 0.12s;font-family:var(--mono);font-size:0.72rem;font-weight:700;letter-spacing:0.02em;text-align:center;padding:0 2px;overflow:hidden;white-space:nowrap;}
 .s-result-cell:hover{filter:brightness(1.1);}
-.s-result-cell.has-result{background:rgba(34,197,94,0.15);color:#15803d;border:1px solid rgba(34,197,94,0.3);}
+.s-result-cell.achieved{background:rgba(34,197,94,0.15);color:#15803d;border:1px solid rgba(34,197,94,0.3);}
+.s-result-cell.missed{background:rgba(239,68,68,0.15);color:#b91c1c;border:1px solid rgba(239,68,68,0.3);}
+.s-result-cell.unrated{background:rgba(100,116,139,0.15);color:#475569;border:1px solid rgba(100,116,139,0.3);}
 .s-result-cell.empty{background:var(--surface2);border:1px dashed var(--border);color:var(--muted);font-size:0.72rem;}
+.s-target-cell{height:22px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.62rem;font-weight:700;letter-spacing:0.02em;background:var(--surface2);border:1px solid var(--border);color:var(--muted);overflow:hidden;white-space:nowrap;padding:0 2px;}
+.s-target-cell.has-target{background:rgba(59,130,246,0.12);color:#2563eb;border:1px solid rgba(59,130,246,0.3);}
 
 /* ── MODALS ── */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:500;backdrop-filter:blur(3px);}
@@ -235,6 +276,10 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .comp-del-btn:hover{color:var(--red);background:rgba(239,68,68,0.1);}
 .comp-edit-panel{display:none;padding:10px 12px 14px;border-top:1px solid var(--border);background:var(--surface);}
 .comp-edit-panel.open{display:block;}
+.chk-ex-panel{display:none;}
+.chk-ex-panel.open{display:block;}
+.chk-ex-chev{display:inline-block;transition:transform 0.15s;}
+.chk-ex-chev.open{transform:rotate(90deg);}
 .comp-imp-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
 .comp-imp-pill{padding:7px 13px;border-radius:6px;font-family:var(--mono);font-size:0.8rem;font-weight:700;cursor:pointer;border:2px solid transparent;transition:all 0.12s;opacity:0.5;}
 .comp-imp-pill.on{opacity:1;border-color:currentColor;}
@@ -301,6 +346,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .mc-exercise-chip:hover{background:var(--surface3);color:var(--text);}
 .mc-tl-bar-wrap{height:5px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-top:4px;}
 .mc-tl-bar{height:100%;border-radius:3px;transition:width 0.4s ease;}
+.mc-vtl-bar-wrap{height:40px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;}
+.mc-vtl-bar{width:60%;border-radius:2px 2px 0 0;transition:height 0.3s ease;min-height:2px;}
 
 /* ── SESSION EDITOR ── */
 .sess-editor{width:620px;max-height:90vh;overflow-y:auto;}
@@ -389,6 +436,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .tim-dp-hist-row:last-child{border-bottom:none;}
 .tim-dp-hist-date{font-family:var(--mono);font-size:0.82rem;color:var(--muted);width:88px;flex-shrink:0;}
 .tim-dp-hist-score{font-family:var(--mono);font-size:1rem;font-weight:700;width:42px;}
+.hist-zone-chart{padding:0 0 12px 0;border-bottom:1px solid var(--border);}
 /* ── upgraded detail panel ── */
 .tim-dp-readiness-big{font-family:var(--mono);font-size:2rem;font-weight:700;line-height:1;}
 .tim-dp-val-row{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;}
@@ -576,6 +624,24 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;" id="season-team-label">Loading...</div>
           </div>
           <div class="row gap-8">
+            <!-- Season Template switcher -->
+            <div class="period-dropdown-wrap" id="template-switcher-wrap">
+              <button class="nav-btn" id="template-switcher-btn" onclick="toggleTemplateSwitcher(event)">&#128209; <span id="template-switcher-label">Season</span> &#9660;</button>
+              <div class="period-dropdown" id="template-switcher-dropdown">
+                <div class="period-dropdown-title">Season Templates</div>
+                <div id="template-switcher-list"></div>
+                <div class="period-divider"></div>
+                <button class="period-auto-btn" onclick="closeTemplateSwitcher();openTemplatesModal();">&#9881; Manage Templates</button>
+              </div>
+            </div>
+            <!-- Select Athlete control — independent of "which template" (Season tab copy) -->
+            <div class="period-dropdown-wrap" id="athlete-switcher-wrap-season">
+              <button class="nav-btn purple" id="athlete-switcher-btn-season" onclick="toggleAthleteSwitcher(event,'season')">&#128100; <span id="athlete-switcher-label-season">— None —</span> &#9660;</button>
+              <div class="period-dropdown" id="athlete-switcher-dropdown-season">
+                <div class="period-dropdown-title">Select Athlete</div>
+                <div id="athlete-switcher-list-season"></div>
+              </div>
+            </div>
             <!-- Periodizacija dropdown -->
             <div class="period-dropdown-wrap" id="period-dropdown-wrap">
               <button class="nav-btn purple" id="period-btn" onclick="togglePeriodDropdown(event)">&#9698; Periodization &#9660;</button>
@@ -591,6 +657,14 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <button class="nav-btn" onclick="confirmResetSeason()">&#x21BA; New Season</button>
             <span id="season-autosave-status" style="font-family:var(--mono);font-size:0.72rem;color:var(--kgreen);opacity:0;transition:opacity 0.6s;margin-right:6px;"></span>
           </div>
+        </div>
+
+        <!-- Contextual banner: viewing an athlete's plan via their template
+             (Fork to Custom Season), or editing their fork directly (Delete
+             Custom Season). Hidden when no athlete context is active. -->
+        <div id="athlete-context-banner" style="display:none;align-items:center;gap:10px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:8px 12px;margin-bottom:12px;">
+          <span style="font-family:var(--mono);font-size:0.72rem;color:#7c3aed;font-weight:700;" id="athlete-context-label"></span>
+          <button class="nav-btn" id="athlete-context-action-btn" style="font-size:0.72rem;padding:4px 9px;"></button>
         </div>
 
         <!-- Date range -->
@@ -638,7 +712,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           <div class="event-popup-title">Edit Week <span id="popup-week-num"></span></div>
           <div class="event-option" onclick="openCompFromWeek(activePopupWeek)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg> Competition</div>
           <div class="event-option" onclick="openCampFromWeek(activePopupWeek)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg> Camp</div>
-          <div class="event-option" onclick="setEventType('clear')" style="color:var(--muted);">&#10005; Remove event</div>
+          <div class="event-option" id="popup-clear-btn" onclick="setEventType('clear')" style="color:var(--muted);">&#10005; Remove event</div>
+          <div class="event-option" id="popup-clear-comp-btn" onclick="setEventType('clear-competition')" style="display:none;color:var(--muted);">&#10005; Remove competition (keep camp)</div>
+          <div class="event-option" id="popup-clear-camp-btn" onclick="setEventType('clear-camp')" style="display:none;color:var(--muted);">&#10005; Remove camp (keep competition)</div>
           <div class="divider" style="margin:6px 0;"></div>
           <div class="event-popup-title" style="margin-bottom:4px;">Week phase</div>
           <div id="popup-phase-options" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
@@ -650,7 +726,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           </div>
         </div>
 
-        <!-- Competition Result modal (individual combat sports) -->
+        <!-- Competition Result modal (individual sports) -->
         <div class="modal-overlay" id="comp-result-overlay" onclick="closeCompResultModal(event)">
           <div class="modal-box" onclick="event.stopPropagation()">
             <div class="modal-title">Competition Result</div>
@@ -659,15 +735,15 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
               <label>Result / Placement</label>
               <select class="modal-input" id="cr-placement" onchange="onCrPlacementChange()">
                 <option value="">— Select —</option>
-                <option value="Gold">Gold</option>
-                <option value="Silver">Silver</option>
-                <option value="Bronze">Bronze</option>
-                <option value="4th place">4th place</option>
-                <option value="5th-8th place">5th–8th place</option>
-                <option value="Did not place">Did not place</option>
-                <option value="Eliminated R1">Eliminated — Round 1</option>
-                <option value="Eliminated R2">Eliminated — Round 2</option>
-                <option value="Eliminated R3">Eliminated — Round 3</option>
+                <option value="Final">F – Final</option>
+                <option value="Top 4">T4 – Top 4</option>
+                <option value="Top 8">T8 – Top 8</option>
+                <option value="Round 16">R16 – Round 16</option>
+                <option value="Round 32">R32 – Round 32</option>
+                <option value="Round 64">R64 – Round 64</option>
+                <option value="Round 96">R96 – Round 96</option>
+                <option value="Round 128">R128 – Round 128</option>
+                <option value="Round 256">R256 – Round 256</option>
                 <option value="other">Other&#8230;</option>
               </select>
             </div>
@@ -711,7 +787,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <!-- Step 2: Number of peaks -->
             <div class="wiz-panel" id="wiz-s2">
               <div class="wiz-section-title">Step 2 — Season Peaks</div>
-              <div class="wiz-section-sub">How many A-level competition peaks does your season have? Each peak gets its own full taper (Pre-Competitive phase). Equal priority between all peaks.</div>
+              <div class="wiz-section-sub">How many A-level competition peaks does your season have? Each peak gets its own full Taper phase. Equal priority between all peaks.</div>
               <div style="display:flex;gap:10px;margin-bottom:16px;">
                 <button class="wiz-peak-btn on" id="wiz-peak-1" onclick="wizSetPeaks(1)"><div class="wiz-peak-num">1</div><div class="wiz-peak-lbl">Single peak</div></button>
                 <button class="wiz-peak-btn" id="wiz-peak-2" onclick="wizSetPeaks(2)"><div class="wiz-peak-num">2</div><div class="wiz-peak-lbl">Double peak</div></button>
@@ -764,7 +840,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 
             <div id="comp-list"></div>
 
+            <button class="comp-add-toggle" id="comp-export-btn" style="display:none;color:var(--kgreen);border-color:var(--kgreen);" onclick="exportCompetitionsCSV()">&#8681; Export CSV</button>
             <button class="comp-add-toggle" id="comp-add-toggle" onclick="toggleCompAddForm()">+ Add Competition</button>
+            <button class="modal-btn-save" id="comp-confirm-btn" style="display:none;width:100%;margin-top:10px;" onclick="closeCompetitionsModalForce()">Confirm List</button>
             <div class="comp-add-form" id="comp-add-form">
               <div class="period-divider" style="margin:12px 0 14px;"></div>
               <div class="modal-field">
@@ -793,7 +871,18 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
               </div>
               <div class="modal-field">
                 <label>Targeted result</label>
-                <input class="modal-input" id="comp-target" type="text" placeholder="e.g. Top 3, Gold, Qualify for finals">
+                <select class="modal-input" id="comp-target">
+                  <option value="">— Select —</option>
+                  <option value="Final">F – Final</option>
+                  <option value="Top 4">T4 – Top 4</option>
+                  <option value="Top 8">T8 – Top 8</option>
+                  <option value="Round 16">R16 – Round 16</option>
+                  <option value="Round 32">R32 – Round 32</option>
+                  <option value="Round 64">R64 – Round 64</option>
+                  <option value="Round 96">R96 – Round 96</option>
+                  <option value="Round 128">R128 – Round 128</option>
+                  <option value="Round 256">R256 – Round 256</option>
+                </select>
               </div>
               <div class="modal-btns">
                 <button class="modal-btn-save" onclick="addCompetition()">Add Competition</button>
@@ -839,10 +928,34 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           </div>
         </div>
 
+        <!-- Season Templates modal -->
+        <div class="modal-overlay" id="template-overlay" onclick="closeTemplatesModal(event)">
+          <div class="modal-box comp-modal" onclick="event.stopPropagation()">
+            <div class="modal-title">&#128209; Season Templates</div>
+            <div class="modal-sub">Manage the season templates for your org. The default template is what the app falls back to; use the switcher in the header to change which one you're editing.</div>
+
+            <div id="template-list"></div>
+
+            <button class="comp-add-toggle" onclick="promptNewTemplate()">+ New Template</button>
+            <div class="modal-btns">
+              <button class="modal-btn-cancel" onclick="closeTemplatesModalForce()">Close</button>
+            </div>
+          </div>
+        </div>
+
       </div><!-- /mod-season -->
 
       <!-- ══════════ MICROCYCLE MODULE ══════════ -->
       <div class="module" id="mod-micro">
+        <div id="mc-not-configured" style="display:none;padding:60px 24px;text-align:center;">
+          <div style="margin-bottom:12px;color:var(--muted);"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+          <div style="font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:8px;">Set up your season first</div>
+          <div style="font-size:0.88rem;color:var(--muted);max-width:420px;margin:0 auto 20px;line-height:1.6;">
+            Your season needs a start date before other features are available. Set that up once, and every training session and athlete metric will line up correctly across desktop, mobile, and the athlete app.
+          </div>
+          <button class="nav-btn primary" onclick="switchModule('season')">Go to Season Setup</button>
+        </div>
+        <div id="mc-active-content">
         <div class="row sb-row mb-12" style="flex-wrap:wrap;gap:8px;">
           <div>
             <div class="row gap-8">
@@ -854,6 +967,14 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div style="font-size:0.85rem;color:var(--muted);margin-top:4px;" id="micro-phase-subtitle"></div>
           </div>
           <div class="row gap-8" style="align-items:center;">
+            <!-- Select Athlete control — independent of "which template" (Micro tab copy) -->
+            <div class="period-dropdown-wrap" id="athlete-switcher-wrap-micro">
+              <button class="nav-btn purple" id="athlete-switcher-btn-micro" onclick="toggleAthleteSwitcher(event,'micro')">&#128100; <span id="athlete-switcher-label-micro">— None —</span> &#9660;</button>
+              <div class="period-dropdown" id="athlete-switcher-dropdown-micro">
+                <div class="period-dropdown-title">Select Athlete</div>
+                <div id="athlete-switcher-list-micro"></div>
+              </div>
+            </div>
             <button class="nav-btn" id="micro-delete-btn" onclick="toggleDeleteMode()" style="display:none;">&#x1F5D1; Delete</button>
             <button class="nav-btn" onclick="confirmApplyTemplate()">&#128161; Phase Recommendation</button>
             <button class="nav-btn" onclick="openCopyPlanModal()">&#128203; Copy Plan</button>
@@ -916,8 +1037,18 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
               <div class="sess-type-pills" id="sess-type-pills"></div>
             </div>
             <div class="modal-field">
+              <label>Session Template <span style="font-weight:400;color:var(--muted);font-size:0.72rem;">(optional)</span></label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select class="modal-input" id="sess-template-select" style="flex:1;" onchange="loadSessTemplateIntoEditor(this.value)">
+                  <option value="">&#8212; Load a saved template &#8212;</option>
+                </select>
+                <button class="nav-btn" style="font-size:0.72rem;padding:6px 10px;white-space:nowrap;" onclick="promptSaveSessTemplate()">Save as Template</button>
+              </div>
+              <div style="margin-top:4px;"><span style="font-size:0.68rem;color:var(--muted);cursor:pointer;text-decoration:underline;" onclick="openSessTemplatesModal()">Manage Session Templates</span></div>
+            </div>
+            <div class="modal-field">
               <label>Session Objective</label>
-              <textarea class="modal-input" id="sess-label-input" rows="3" placeholder="e.g. Rail drilling — focus on tight length and quick recovery to the T" style="resize:vertical;min-height:72px;line-height:1.5;font-family:inherit;"></textarea>
+              <textarea class="modal-input" id="sess-label-input" rows="3" placeholder="e.g. Serve and receive — focus on third-ball attack and placement" style="resize:vertical;min-height:72px;line-height:1.5;font-family:inherit;"></textarea>
             </div>
             <div class="modal-field">
               <label>Duration</label>
@@ -941,6 +1072,14 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
               <div class="section-label">Recommended Exercises</div>
               <div id="sess-exercise-list" style="line-height:1.8;"></div>
             </div>
+            <div class="card" id="sess-exercises-card" style="display:none;margin-bottom:14px;">
+              <div class="row sb-row" style="margin-bottom:8px;">
+                <div class="section-label" style="margin-bottom:0;">Session Exercises</div>
+                <button class="nav-btn" style="padding:4px 10px;font-size:0.72rem;" id="sess-ex-group-btn" onclick="groupSelectedSessExercises()" disabled>Group as Superset</button>
+              </div>
+              <div id="sess-exercises-list"></div>
+              <button class="nav-btn" style="margin-top:4px;width:100%;" onclick="openExercisePicker()">&#10010; Add Exercise</button>
+            </div>
             <div class="modal-btns">
               <button class="modal-btn-save" onclick="saveSessEditor()">Save</button>
               <button class="modal-btn-del" id="sess-del-btn" onclick="deleteSessEditor()">Delete</button>
@@ -948,6 +1087,34 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             </div>
           </div>
         </div>
+
+        <!-- Session Templates modal -->
+        <div class="modal-overlay" id="sess-templates-overlay" onclick="closeSessTemplatesModal(event)">
+          <div class="modal-box comp-modal" onclick="event.stopPropagation()">
+            <div class="modal-title">&#128209; Session Templates</div>
+            <div class="modal-sub">Saved sessions you can reuse when building the weekly plan. Deleting one here does not affect sessions already created from it.</div>
+
+            <div id="sess-templates-list"></div>
+
+            <div class="modal-btns">
+              <button class="modal-btn-cancel" onclick="closeSessTemplatesModal()">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exercise Picker modal -->
+        <div class="modal-overlay" id="ex-picker-overlay" onclick="closeExercisePicker(event)">
+          <div class="modal-box" onclick="event.stopPropagation()" style="width:480px;max-height:80vh;overflow-y:auto;">
+            <div class="modal-title">Add Exercise</div>
+            <div class="sess-ex-tabs" id="ex-picker-tabs"></div>
+            <div id="ex-picker-body"></div>
+            <div class="modal-btns">
+              <button class="modal-btn-cancel" onclick="closeExercisePicker()">Close</button>
+            </div>
+          </div>
+        </div>
+
+        </div><!-- /mc-active-content -->
       </div><!-- /mod-micro -->
 
       <!-- ══════════ COMPETITION CALENDAR MODULE ══════════ -->
@@ -967,6 +1134,15 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
         <div class="tim-roster-layout">
           <div class="tim-list-col">
             <div class="tim-list-col-top">
+              <div class="tim-tdl-card" style="border:1px solid var(--border);border-radius:8px;margin-bottom:10px;overflow:hidden;">
+                <div onclick="toggleTeamDailyLoad()" style="display:flex;align-items:center;gap:5px;cursor:pointer;font-family:var(--mono);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:9px 10px;">
+                  <span class="chk-ex-chev" id="tdl-chev">&#9656;</span>
+                  <span>Team Daily Load</span>
+                </div>
+                <div class="chk-ex-panel" id="tdl-panel">
+                  <div id="tdl-body" style="padding:0 10px 12px;font-family:var(--mono);font-size:0.72rem;color:var(--text);"></div>
+                </div>
+              </div>
               <div class="invite-card" id="roster-invite-card">
                 <div class="invite-card-body">
                   <div class="invite-card-lbl">Athlete Invite Code</div>
@@ -1043,16 +1219,41 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             </div>
             <div class="settings-row">
               <div class="settings-row-lbl">Role</div>
-              <div class="settings-row-val">Coach</div>
+              <div class="settings-row-val" id="set-role">Coach</div>
             </div>
           </div>
-          <div class="settings-section">
+          <div class="settings-section" id="settings-athlete-invite-section">
             <div class="settings-section-lbl">Athlete Invite Code</div>
             <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">Share this code with athletes so they can link to your roster.</div>
             <div class="settings-code-block">
               <div class="settings-code-val" id="set-invite-code">——</div>
               <button class="settings-code-copy" onclick="copySettingsCode()">Copy</button>
             </div>
+          </div>
+          <div class="settings-section" id="settings-assistant-invite-section" style="display:none">
+            <div class="settings-section-lbl">Assistant Invite Code</div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">Share this code with an assistant coach so they can access your plans and stats.</div>
+            <div class="settings-code-block">
+              <div class="settings-code-val" id="set-assistant-invite-code">——</div>
+              <button class="settings-code-copy" onclick="copyAssistantInviteCode(this)">Copy</button>
+            </div>
+            <button class="nav-btn" style="margin-top:8px" onclick="generateAssistantCode(true)">Generate New Code</button>
+            <div style="height:1px;background:var(--border);margin:16px 0 12px;"></div>
+            <div style="font-family:var(--mono);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:8px;">Linked Assistants</div>
+            <div id="assistant-list" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:0.78rem;color:var(--muted);">Loading…</div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <div class="settings-section-lbl">Legal</div>
+            <a class="settings-row" href="/privacy-policy.html" target="_blank" rel="noopener" style="text-decoration:none;cursor:pointer">
+              <div class="settings-row-lbl">Privacy Policy</div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted);flex-shrink:0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+            <a class="settings-row" href="/terms.html" target="_blank" rel="noopener" style="text-decoration:none;cursor:pointer">
+              <div class="settings-row-lbl">Terms of Use</div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted);flex-shrink:0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
           </div>
           <div class="settings-section">
             <div class="settings-section-lbl">Account</div>
@@ -1074,7 +1275,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
       </div>
       <div class="welcome-title">Welcome to ADA Sports</div>
-      <div class="welcome-sub">Your periodization and athlete monitoring platform for combat and racquet sports. Built on science — Bompa, Foster, and Meeusen methods — designed for individual coaches.</div>
+      <div class="welcome-sub">Your periodization and athlete monitoring platform for individual sports. Built on science — Bompa, Foster, Mujika and Milisic methods — designed for coaches in individual sports.</div>
       <div class="welcome-dots"><div class="welcome-dot active"></div><div class="welcome-dot"></div><div class="welcome-dot"></div></div>
       <div class="welcome-footer">
         <button class="welcome-skip" onclick="welcomeClose()">Skip</button>
@@ -1140,7 +1341,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 <div class="del-modal-overlay" id="del-modal-overlay" onclick="closeDeleteModal(event)">
   <div class="del-modal" onclick="event.stopPropagation()">
     <div class="del-modal-title">&#x26A0; Delete Account</div>
-    <div class="del-modal-body">This will permanently delete your account, season plan, weekly plans and unlink all your athletes. This cannot be undone.<br><br>Enter your password to confirm.</div>
+    <div class="del-modal-body" id="del-modal-body">This will permanently delete your account, season plan, weekly plans and unlink all your athletes. This cannot be undone.<br><br>Enter your password to confirm.</div>
     <input class="del-modal-pw" type="password" id="del-modal-pw" placeholder="Your password" autocomplete="current-password">
     <div class="del-modal-status" id="del-modal-status"></div>
     <div class="del-modal-actions">
@@ -1193,7 +1394,7 @@ const phaseConfig = {
   off:     { label:'Off-season',             color:'#64748b' },
   prep:    { label:'General Prep',    color:'#3b82f6' },
   phys:    { label:'Specific Prep', color:'#8b5cf6' },
-  precomp: { label:'Pre-Competitive',   color:'#f59e0b' },
+  precomp: { label:'Taper',   color:'#f59e0b' },
   comp:    { label:'Competitive',       color:'#FF6F61' },
   trans:   { label:'Transition',          color:'#10b981' },
 };
@@ -1309,6 +1510,30 @@ let weekEvents   = {};   // weekIdx → { type, label, competitionId? }
 let competitions = [];   // { id, title, location, startDate, endDate, importance, target }
 let camps        = [];   // { id, title, location, startDate, endDate }
 let CURRENT_WEEK = 0;
+let seasonConfigured = false; // true only once a real season doc with startDate is loaded from Firestore
+
+// Season Templates Stage A. { kind:'legacy', orgId } reads/writes the
+// unchanged seasons/{orgId} singleton for an org with no isDefault
+// template yet — the only kind Stage A itself ever sets. { kind:'template',
+// orgId, templateId } and { kind:'override', athleteUid } are resolved by
+// this function for forward-compatibility with a future template
+// switcher/fork-to-override UI (Stage B, not built in this pass) but
+// nothing in this file constructs those target shapes yet.
+let currentSeasonTarget = null;
+
+// Resolves currentSeasonTarget to the Firestore doc ref every season
+// read/write in this file goes through, so swapping targets is one place.
+function seasonDocRef(db, target) {
+  if (!target) throw new Error('seasonDocRef: currentSeasonTarget not set yet');
+  if (target.kind === 'template') {
+    return db.collection('seasonTemplates').doc(target.orgId)
+      .collection('templates').doc(target.templateId);
+  }
+  if (target.kind === 'override') {
+    return db.collection('athleteSeasonOverrides').doc(target.athleteUid);
+  }
+  return db.collection('seasons').doc(target.orgId); // legacy fallback
+}
 
 const COMPETITION_IMPORTANCE = {
   1: { label: 'Friendly',              color: '#94a3b8' },
@@ -1320,9 +1545,106 @@ const COMPETITION_IMPORTANCE = {
 
 const CAMP_COLOR = '#22c55e'; // green — distinct from competition coral
 
+// Loads season + microcycle data for whatever currentSeasonTarget currently
+// resolves to. Called once at boot; a future template switcher (Stage B,
+// not built in this pass) would call this same function again after
+// changing currentSeasonTarget.
+function loadSeasonForCurrentTarget() {
+  if (!(window.db && window.ADA_USER && window.ADA_USER.orgId && currentSeasonTarget)) {
+    console.warn('[ADA] No db/orgId/currentSeasonTarget — skipping season load.');
+    syncDatePickers();
+    renderSeason();
+    return;
+  }
+  seasonDocRef(window.db, currentSeasonTarget).get()
+    .then(function(snap) {
+      if (snap.exists) {
+        const d = snap.data();
+        if (d.startDate)    { seasonStartDate = parseLocalDate(d.startDate); _seasonMondayAnchor = null; }
+        if (d.endDate)      seasonEndDate   = parseLocalDate(d.endDate);
+        if (d.weekPhases) {
+          // Firestore may return weekPhases as a plain object {0:'none',1:'prep',...}
+          // if it was ever stored that way. Always normalise to a proper Array.
+          if (Array.isArray(d.weekPhases)) {
+            weekPhases = d.weekPhases;
+          } else {
+            weekPhases = Array.from({length: NUM_WEEKS}, function(_,i){ return d.weekPhases[i] || 'none'; });
+          }
+        }
+        if (d.weekEvents)   weekEvents      = d.weekEvents   || {};
+        if (d.competitions) competitions    = d.competitions || [];
+        if (d.camps)        camps           = d.camps        || [];
+        console.log('[ADA] Season doc loaded. competitions:', competitions.length, 'camps:', camps.length);
+        seasonConfigured = !!d.startDate;
+      } else {
+        console.log('[ADA] No season doc found for target:', JSON.stringify(currentSeasonTarget));
+        seasonConfigured = false;
+      }
+      syncCompetitionEvents();
+      syncCampEvents();
+      syncDatePickers();
+      renderSeason();
+      // Load microcycles separately — failure must not wipe season state
+      seasonDocRef(window.db, currentSeasonTarget).collection('microcycles').get()
+        .then(function(microSnap) {
+          microSnap.forEach(function(doc) {
+            const d = doc.data();
+            if (d.weekIdx !== undefined && d.plan) microPlans[d.weekIdx] = d.plan;
+          });
+          microPlansLoaded = true;
+          currentMicroWeek = CURRENT_WEEK; // anchor to actual current week, not always week 0
+          console.log('[ADA] Microcycles loaded:', microSnap.size);
+          // If coach already navigated to micro tab before load finished, re-render now
+          var microMod = document.getElementById('mod-micro');
+          if (microMod && microMod.classList.contains('active')) renderMicro();
+        })
+        .catch(function(err) {
+          console.error('[ADA] Microcycles load error:', err);
+          microPlansLoaded = true; // allow writes even if load failed — prevents silent save lockout
+        });
+    })
+    .catch(function(err) {
+      console.error('[ADA] Season load error:', err);
+      syncDatePickers();
+      renderSeason();
+    });
+}
+
+// ── Generic CSV export utilities — reusable for any future export, not just competitions ──
+function rowsToCSV(headers, rows) {
+  const esc = v => {
+    const s = (v === null || v === undefined) ? '' : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lines = [headers.map(esc).join(',')];
+  rows.forEach(row => lines.push(row.map(esc).join(',')));
+  return lines.join('\r\n');
+}
+function downloadCSV(filename, csvString) {
+  // Leading BOM so Excel reliably detects UTF-8 (accented location names, etc.)
+  const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportCompetitionsCSV() {
+  if (!competitions.length) return;
+  const headers = ['Title','Start Date','End Date','Location','Importance','Target','Result','Notes'];
+  const sorted = [...competitions].sort((a,b) => parseLocalDate(a.startDate) - parseLocalDate(b.startDate));
+  const rows = sorted.map(c => {
+    const imp = COMPETITION_IMPORTANCE[c.importance] || COMPETITION_IMPORTANCE[1];
+    return [c.title, c.startDate, c.endDate, c.location||'', imp.label, c.target||'', c.result||'', c.notes||''];
+  });
+  downloadCSV('competition-report.csv', rowsToCSV(headers, rows));
+}
+
 function computeCurrentWeek() {
-  const diff = Date.now() - seasonStartDate.getTime();
-  CURRENT_WEEK = Math.max(0, Math.min(NUM_WEEKS - 1, Math.floor(diff / (7*24*3600*1000))));
+  var anchor = getSeasonMondayAnchor();
+  var todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+  CURRENT_WEEK = Math.max(0, Math.min(NUM_WEEKS - 1, Math.floor(daysBetweenLocalDates(anchor, todayMidnight) / 7)));
 }
 
 function syncDatePickers() {
@@ -1353,6 +1675,10 @@ function updateSeasonDates() {
   if (!sv) return;
   seasonStartDate = parseLocalDate(sv); _seasonMondayAnchor = null;
   seasonEndDate   = new Date(seasonStartDate.getTime() + 52 * 7 * 24 * 3600 * 1000);
+  // Flip the gate synchronously, matching the boot load's !!d.startDate check —
+  // previously this only updated on the next page reload, since the boot
+  // callback was the sole place seasonConfigured was ever set.
+  seasonConfigured = true;
   updateWeekCountLabel();
   computeCurrentWeek();
   syncCompetitionEvents();
@@ -1378,6 +1704,18 @@ function getSeasonMondayAnchor() {
     _seasonMondayAnchor = d;
   }
   return _seasonMondayAnchor;
+}
+
+// DST-safe day count between two local-midnight Dates, using only their
+// Y/M/D components normalized to UTC midnight — never the real elapsed
+// milliseconds, which drift by ±1h across a DST transition and corrupt a
+// floor-divide-by-7 week index for any date landing exactly on a week
+// boundary (confirmed: every Monday after a spring-forward transition was
+// mapping one week early under the old raw-ms division).
+function daysBetweenLocalDates(a, b) {
+  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcB - utcA) / 86400000);
 }
 
 function getWeekStartDate(w) {
@@ -1408,16 +1746,35 @@ function getWeeksForDateRange(startDate, endDate) {
 
 // Re-applies weekEvents markers for every competition (call after add/delete or season date change)
 function syncCompetitionEvents() {
-  // Clear out any previously auto-applied competition markers
+  // Clear out any previously auto-applied competition markers. A combined
+  // slot (competitionId AND campId) must only lose its competition half —
+  // deleting the whole object here would silently destroy the co-located
+  // camp marker too. Recompute the camp's own label fresh from camps[]
+  // rather than reusing the (possibly combined) stored label, so a lone
+  // syncCompetitionEvents() call never leaves a stale label behind even if
+  // syncCampEvents() doesn't run right after.
   Object.keys(weekEvents).forEach(w => {
-    if (weekEvents[w] && weekEvents[w].competitionId) delete weekEvents[w];
+    const existing = weekEvents[w];
+    if (!existing || !existing.competitionId) return;
+    if (existing.campId) {
+      const camp = camps.find(cm => cm.id === existing.campId);
+      weekEvents[w] = { type: 'camp', label: camp ? camp.title : (existing.label || ''), campId: existing.campId };
+    } else {
+      delete weekEvents[w];
+    }
   });
   // Re-apply for current competitions list
   competitions.forEach(c => {
     getWeeksForDateRange(c.startDate, c.endDate).forEach(w => {
-      // Don't overwrite a manually-set non-competition event on that week
-      if (!weekEvents[w] || weekEvents[w].competitionId) {
+      const existing = weekEvents[w];
+      if (!existing || existing.competitionId) {
+        // Empty slot, or already our own type from this same pass (two
+        // competitions overlapping a week) — same overwrite as before.
         weekEvents[w] = { type: 'match', label: c.title, competitionId: c.id };
+      } else if (existing.campId) {
+        // A camp already claimed this week — merge into a combined marker
+        // instead of silently dropping the competition's marker.
+        weekEvents[w] = { type: 'both', label: existing.label + ' + ' + c.title, competitionId: c.id, campId: existing.campId };
       }
     });
   });
@@ -1446,13 +1803,28 @@ function getCompetitionForDate(date) {
 
 // Re-applies weekEvents markers for every camp (call after add/delete or season date change)
 function syncCampEvents() {
+  // Mirror image of syncCompetitionEvents()'s clear step above — a combined
+  // slot must only lose its camp half, reverting to a pure competition
+  // marker with the competition's own current title, never the whole object.
   Object.keys(weekEvents).forEach(w => {
-    if (weekEvents[w] && weekEvents[w].campId) delete weekEvents[w];
+    const existing = weekEvents[w];
+    if (!existing || !existing.campId) return;
+    if (existing.competitionId) {
+      const comp = competitions.find(cm => cm.id === existing.competitionId);
+      weekEvents[w] = { type: 'match', label: comp ? comp.title : (existing.label || ''), competitionId: existing.competitionId };
+    } else {
+      delete weekEvents[w];
+    }
   });
   camps.forEach(c => {
     getWeeksForDateRange(c.startDate, c.endDate).forEach(w => {
-      if (!weekEvents[w] || weekEvents[w].campId) {
+      const existing = weekEvents[w];
+      if (!existing || existing.campId) {
         weekEvents[w] = { type: 'camp', label: c.title, campId: c.id };
+      } else if (existing.competitionId) {
+        // A competition already claimed this week — merge into a combined
+        // marker instead of silently dropping the camp's marker.
+        weekEvents[w] = { type: 'both', label: c.title + ' + ' + existing.label, competitionId: existing.competitionId, campId: c.id };
       }
     });
   });
@@ -1510,10 +1882,11 @@ function renderCampsList() {
 }
 
 // When Start Date is picked, default End Date to the same date
+var _campEndAutoSet = null;
 function onCampStartChange() {
   const start = document.getElementById('camp-start').value;
   const endEl = document.getElementById('camp-end');
-  if (start && !endEl.value) endEl.value = start;
+  if (start && (!endEl.value || endEl.value === _campEndAutoSet)) { endEl.value = start; _campEndAutoSet = start; }
 }
 
 function addCamp() {
@@ -1579,13 +1952,28 @@ function openCompetitionsModal() {
 function closeCompetitionsModal(e) {
   if (e && e.target.id !== 'comp-overlay') return;
   document.getElementById('comp-overlay').style.display = 'none';
+  if (document.getElementById('ap-overlay').style.display === 'flex') wizRender();
 }
 function closeCompetitionsModalForce() {
   document.getElementById('comp-overlay').style.display = 'none';
+  if (document.getElementById('ap-overlay').style.display === 'flex') wizRender();
+}
+
+// Confirm List should only show once there's something to confirm, and should hide while
+// the add-form is open, since submitting via "Add Competition" already closes that form.
+function updateCompConfirmBtnVisibility() {
+  const btn = document.getElementById('comp-confirm-btn');
+  const form = document.getElementById('comp-add-form');
+  if (!btn) return;
+  const formOpen = form && form.classList.contains('open');
+  btn.style.display = (competitions.length && !formOpen) ? 'block' : 'none';
 }
 
 function renderCompetitionsList() {
   const list = document.getElementById('comp-list');
+  updateCompConfirmBtnVisibility();
+  const exportBtn = document.getElementById('comp-export-btn');
+  if (exportBtn) exportBtn.style.display = competitions.length ? 'block' : 'none';
   if (!competitions.length) {
     list.innerHTML = `<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);padding:8px 2px;">No competitions added yet.</div>`;
   } else {
@@ -1623,7 +2011,10 @@ function renderCompetitionsList() {
           <div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-bottom:5px">IMPORTANCE</div>
           <div class="comp-imp-pills">${pillsHtml}</div>
           <div style="margin-top:8px"><div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-bottom:4px">TARGET</div>
-            <input class="modal-input" style="font-size:0.82rem;padding:6px 9px" value="${c.target||''}" placeholder="e.g. Gold, Top 3" oninput="editCompField('${c.id}','target',this.value)">
+            <select class="modal-input" style="font-size:0.82rem;padding:6px 9px" onchange="editCompField('${c.id}','target',this.value)">
+              <option value="">— Select —</option>
+              ${TARGET_RESULT_OPTIONS.map(([v,l]) => `<option value="${v}" ${c.target===v?'selected':''}>${l}</option>`).join('')}
+            </select>
           </div>
         </div>
       </div>`;
@@ -1650,6 +2041,7 @@ function toggleCompAddForm() {
   const open = form.classList.toggle('open');
   btn.textContent = open ? '— Cancel' : '+ Add Competition';
   if (open) renderCompetitionsList();
+  updateCompConfirmBtnVisibility();
 }
 
 function selectCompImp(val) {
@@ -1686,10 +2078,11 @@ function checkCompDates(startId, endId, warnId, startVal, endVal) {
 }
 
 // When Start Date is picked, default End Date to the same date
+var _compEndAutoSet = null;
 function onCompStartChange() {
   const start = document.getElementById('comp-start').value;
   const endEl = document.getElementById('comp-end');
-  if (start && !endEl.value) endEl.value = start;
+  if (start && (!endEl.value || endEl.value === _compEndAutoSet)) { endEl.value = start; _compEndAutoSet = start; }
 }
 
 function addCompetition() {
@@ -1833,7 +2226,9 @@ function renderSeason() {
       onclick="onWeekClick(event,${w})"
       oncontextmenu="openEventPopup(event,${w});return false;"
       title="W${w+1} ${getWeekDateLabel(w)} &#8212; ${pc.label}">
-      ${ev ? (ev.type==='match'
+      ${ev ? (ev.type==='both'
+        ? `<div class="s-event-icon s-event-comp" style="line-height:1;" title="${ev.label||'Competition'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div><div class="s-event-icon s-event-both-camp" style="line-height:1;" title="${ev.label||'Camp'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
+        : ev.type==='match'
         ? `<div class="s-event-icon s-event-comp" style="line-height:1;" title="${ev.label||'Competition'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div>`
         : ev.type==='camp'
         ? `<div class="s-event-icon s-event-camp" style="line-height:1;" title="${ev.label||'Camp'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
@@ -1860,25 +2255,43 @@ function renderSeason() {
   }
   html += `</div>`;
 
-  // ── Row 6: Result row (only for competition weeks) — click opens Competition Result modal ──
+  // ── Row 6: Target row (only for competition weeks) — shows the targeted result, if set ──
   html += `<div style="display:flex;margin-bottom:3px;">`;
   for (let w=0;w<NUM_WEEKS;w++) {
     const comp = getCompetitionForWeek(w);
     if (comp) {
-      const hasResult = !!comp.result;
-      const cls = hasResult ? 'has-result' : 'empty';
-      const txt = hasResult ? comp.result : '+ Result';
-      html += `<div class="s-result-cell ${cls}"
+      const hasTarget = !!comp.target;
+      const cls = hasTarget ? 'has-target' : '';
+      html += `<div class="s-target-cell ${cls}"
+        style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;"
+        title="${hasTarget ? 'Target: ' + comp.target : 'No target set'}">${hasTarget ? comp.target : ''}</div>`;
+    } else {
+      html += `<div style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;height:22px;"></div>`;
+    }
+  }
+  html += `</div>`;
+
+  // ── Row 7: Result row (only for competition weeks) — click opens Competition Result modal ──
+  html += `<div style="display:flex;margin-bottom:3px;">`;
+  for (let w=0;w<NUM_WEEKS;w++) {
+    const comp = getCompetitionForWeek(w);
+    if (comp) {
+      const outcome = getCompResultOutcome(comp);
+      const txt = comp.result || '+ Result';
+      const tip = comp.result
+        ? comp.result + (comp.target ? ' (target: ' + comp.target + ')' : '') + (comp.notes ? ' — ' + comp.notes : '')
+        : 'Add result';
+      html += `<div class="s-result-cell ${outcome}"
         style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;"
         onclick="openCompResultModal('${comp.id}')"
-        title="${hasResult ? comp.result + (comp.notes ? ' — ' + comp.notes : '') : 'Add result'}">${txt}</div>`;
+        title="${tip}">${txt}</div>`;
     } else {
       html += `<div style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;height:34px;"></div>`;
     }
   }
   html += `</div>`;
 
-  // ── Row 6: Microcycle navigation ──
+  // ── Row 8: Microcycle navigation ──
   html += `<div style="display:flex;">`;
   for (let w=0;w<NUM_WEEKS;w++) {
     html += `<div style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;height:18px;display:flex;align-items:center;justify-content:center;">
@@ -1980,7 +2393,7 @@ function togglePeriodDropdown(e) {
     // Build phase list
     const phaseDurations = {
       off:'2-4 sed.', prep:'6-10 sed.', phys:'3-5 sed.',
-      precomp:'2-4 sed.', comp:'varijabilno', trans:'2-3 sed.'
+      precomp:'1-2 sed.', comp:'varijabilno', trans:'2-3 sed.'
     };
     document.getElementById('period-phase-list').innerHTML =
       Object.entries(phaseConfig).filter(([k]) => k !== 'none').map(([k, v]) =>
@@ -2013,6 +2426,13 @@ function openEventPopup(e, weekIdx) {
   pendingPhase = null;
   document.getElementById('popup-week-num').textContent = `W${weekIdx+1}`;
   document.getElementById('event-label-input').value = weekEvents[weekIdx]?.label || '';
+  // A combined week (competition + camp) needs its two halves clearable
+  // independently — swap the single generic "Remove event" option for two
+  // half-specific ones so clearing one never silently takes the other with it.
+  var isCombined = pendingEventType === 'both';
+  document.getElementById('popup-clear-btn').style.display = isCombined ? 'none' : 'block';
+  document.getElementById('popup-clear-comp-btn').style.display = isCombined ? 'block' : 'none';
+  document.getElementById('popup-clear-camp-btn').style.display = isCombined ? 'block' : 'none';
   // Show "Clear phase" link only when this week already has a non-neutral phase
   var clearBtn = document.getElementById('popup-clear-phase-btn');
   if (clearBtn) clearBtn.style.display = (weekPhases[weekIdx] && weekPhases[weekIdx] !== 'none') ? 'block' : 'none';
@@ -2066,21 +2486,28 @@ function saveEventPopup() {
   if (activePopupWeek < 0) return;
   const label = document.getElementById('event-label-input').value.trim();
 
-  if (pendingEventType === 'clear') {
+  if (pendingEventType === 'clear' || pendingEventType === 'clear-competition' || pendingEventType === 'clear-camp') {
     const ev = weekEvents[activePopupWeek];
-    if (ev && ev.competitionId) {
+    // 'clear' (generic, non-combined weeks) clears whichever one is present.
+    // 'clear-competition'/'clear-camp' (combined weeks only) each target
+    // just their own half, so the other one survives untouched.
+    const clearComp = !!(ev && ev.competitionId && pendingEventType !== 'clear-camp');
+    const clearCamp = !!(ev && ev.campId && pendingEventType !== 'clear-competition');
+    if (clearComp) {
       if (!confirm('This will delete the competition entirely — continue?')) return;
       const id = ev.competitionId;
       competitions = competitions.filter(c => c.id !== id);
       syncCompetitionEvents();
       if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
-    } else if (ev && ev.campId) {
+    }
+    if (clearCamp) {
       if (!confirm('This will delete the camp entirely — continue?')) return;
       const id = ev.campId;
       camps = camps.filter(c => c.id !== id);
       syncCampEvents();
       if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
-    } else {
+    }
+    if (!clearComp && !clearCamp) {
       delete weekEvents[activePopupWeek];
     }
   } else if (pendingEventType) {
@@ -2107,11 +2534,32 @@ function openAddEventHint() {
 }
 
 /* ════════════════════════════════════════════════
-   COMPETITION RESULT MODAL (individual combat sports)
+   COMPETITION RESULT MODAL (individual sports)
 ════════════════════════════════════════════════ */
 let crActiveCompId = null;
 
-const CR_PLACEMENT_OPTIONS = ['Gold','Silver','Bronze','4th place','5th-8th place','Did not place','Eliminated R1','Eliminated R2','Eliminated R3'];
+const CR_PLACEMENT_OPTIONS = ['Final','Top 4','Top 8','Round 16','Round 32','Round 64','Round 96','Round 128','Round 256'];
+
+// [value, display label] pairs for the Targeted Result dropdown — Reported Result
+// (CR_PLACEMENT_OPTIONS) now uses the same round-based values so the two are comparable.
+const TARGET_RESULT_OPTIONS = [
+  ['Final','F – Final'], ['Top 4','T4 – Top 4'], ['Top 8','T8 – Top 8'],
+  ['Round 16','R16 – Round 16'], ['Round 32','R32 – Round 32'], ['Round 64','R64 – Round 64'],
+  ['Round 96','R96 – Round 96'], ['Round 128','R128 – Round 128'], ['Round 256','R256 – Round 256']
+];
+
+// Ranked best→worst (same order as TARGET_RESULT_OPTIONS) — compares a reported result
+// against its target. Custom "Other" values aren't in this list and can't be ranked, so
+// they render as 'unrated' rather than achieved/missed, same as when no target is set.
+const RESULT_RANK = TARGET_RESULT_OPTIONS.map(pair => pair[0]);
+function getCompResultOutcome(comp) {
+  if (!comp.result) return 'empty';
+  if (!comp.target) return 'unrated';
+  const ri = RESULT_RANK.indexOf(comp.result);
+  const ti = RESULT_RANK.indexOf(comp.target);
+  if (ri === -1 || ti === -1) return 'unrated';
+  return ri <= ti ? 'achieved' : 'missed';
+}
 
 function openCompResultModal(compId) {
   const c = competitions.find(x => x.id === compId);
@@ -2190,12 +2638,12 @@ var wizAEvents = [];   // array of competition IDs selected as A-events (in date
 var wizDurs = {};      // {offStart, prep, phys, precomp, trans, offEnd} for block 1; blocks 2+ omit prep
 var _wizPlan = [];     // computed phase array, length = actual season weeks
 
-var WIZ_DUR_DEFAULTS = { offStart:2, prep:8, phys:4, precomp:3, trans:2, offEnd:2 };
+var WIZ_DUR_DEFAULTS = { offStart:2, prep:8, phys:4, precomp:2, trans:2, offEnd:2 };
 var WIZ_DUR_RANGES   = {
   offStart:  { min:1, max:6,  rec:[2,4],   label:'Off-season (start)',    hint:'2–4 weeks recommended' },
   prep:      { min:4, max:16, rec:[6,10],  label:'General Preparation',   hint:'6–10 weeks recommended' },
   phys:      { min:2, max:8,  rec:[3,5],   label:'Specific Preparation',  hint:'3–5 weeks recommended' },
-  precomp:   { min:2, max:5,  rec:[2,4],   label:'Pre-Competitive (taper)',hint:'2–4 weeks recommended' },
+  precomp:   { min:1, max:2,  rec:[1,2],   label:'Taper',hint:'1–2 weeks recommended' },
   trans:     { min:1, max:4,  rec:[2,3],   label:'Transition',             hint:'2–3 weeks recommended' },
   offEnd:    { min:1, max:8,  rec:[2,4],   label:'Off-season (end)',       hint:'2–4 weeks recommended' },
 };
@@ -2380,7 +2828,14 @@ function wizRenderS3() {
 }
 
 function wizDurChange(key, val) {
-  wizDurs[key] = parseInt(val)||0;
+  var v = parseInt(val)||0;
+  // Taper duration is hard-capped, not just recommended — typing past it gets clamped back.
+  if (key === 'precomp' || key.indexOf('precomp_b') === 0) {
+    v = Math.max(1, Math.min(2, v));
+    var el = document.getElementById('wiz-dur-'+key);
+    if (el) el.value = v;
+  }
+  wizDurs[key] = v;
   wizValidateDurs();
 }
 
@@ -2432,34 +2887,43 @@ function wizComputePlan() {
     var phDur = bi===0 ? phys : (d['phys_b'+(bi+1)]||phys);
     var pcDur = bi===0 ? precomp : (d['precomp_b'+(bi+1)]||precomp);
 
-    // Specific Preparation — capped so phys+precomp cannot push past A-event
-    var physEnd = Math.min(w + phDur, aw - pcDur);
+    // Specific Preparation — the ramp toward this peak. For the first peak this follows
+    // General Prep; for later peaks it follows the previous peak's Transition (re-ramp).
+    // Capped so it never pushes past where this peak's own Taper window needs to start —
+    // the Taper window now ends WITH the A-event week itself (see below), so the reserved
+    // room is pcDur weeks counting backward from and including aw.
+    var physEnd = Math.min(w + phDur, aw - pcDur + 1);
     for (; w < physEnd && w < totalWeeks; w++) plan[w]='phys';
-    // Pre-Competitive — capped so precomp ends exactly at A-event week
-    var precompEnd = Math.min(w + pcDur, aw);
-    for (; w < precompEnd && w < totalWeeks; w++) plan[w]='precomp';
-    // Competitive — A-event week itself plus any gap left by shortened phases
-    while (w <= aw && w < totalWeeks) { plan[w]='comp'; w++; }
 
-    // Transition after A-event (except after last peak)
-    if (bi < aWeeks.length-1) {
-      var trDur = d['trans_b'+(bi+2)]||trans;
-      for (var i=0; i<trDur && w<totalWeeks; i++,w++) plan[w]='trans';
+    // Competitive gap between the ramp and this peak's Taper — only exists if the season
+    // calendar leaves room before the Taper window needs to start. Secondary/control
+    // competitions land here and are handled week-by-week (as deload weeks) by
+    // generateRecommendedPlan, not as a macro phase change.
+    var taperStart = Math.max(w, aw - pcDur + 1);
+    for (; w < taperStart && w < totalWeeks; w++) plan[w]='comp';
+
+    // Pre-Competitive/Taper — anchored to and INCLUDING this A-event's own week, so the
+    // week with the actual match is part of Taper (and gets Taper's reduced-load template)
+    // rather than reverting to a regular full-load Competitive week.
+    for (; w <= aw && w < totalWeeks; w++) plan[w]='precomp';
+
+    // Trailing competitions after this peak, before its Transition — only relevant for the
+    // last peak's block, since intermediate blocks re-ramp straight into the next peak.
+    if (bi === aWeeks.length-1) {
+      var lastCompWeek = aw;
+      competitions.forEach(function(c) {
+        var cw = dateToWeek(c.startDate);
+        if (cw > lastCompWeek) lastCompWeek = cw;
+      });
+      while (w <= lastCompWeek && w < totalWeeks) { plan[w]='comp'; w++; }
     }
+
+    // Transition after every peak, including the last — base `trans` duration for the
+    // final peak (no further block to size it), per-block trans_b for intermediate ones.
+    var trDur = (bi < aWeeks.length-1) ? (d['trans_b'+(bi+2)]||trans) : trans;
+    for (var i=0; i<trDur && w<totalWeeks; i++,w++) plan[w]='trans';
   }
 
-  // Find the last competition of any kind in the calendar
-  var lastCompWeek = aWeeks[aWeeks.length-1];
-  competitions.forEach(function(c) {
-    var cw = dateToWeek(c.startDate);
-    if (cw > lastCompWeek) lastCompWeek = cw;
-  });
-
-  // Fill Competitive up to and including last competition week
-  while (w <= lastCompWeek && w < totalWeeks) { plan[w]='comp'; w++; }
-
-  // Transition immediately after last competition → Off-end
-  for (var i=0; i<trans && w<totalWeeks; i++,w++) plan[w]='trans';
   for (var i=0; i<offEnd && w<totalWeeks; i++,w++) plan[w]='off';
 
   _wizPlan = plan;
@@ -2543,9 +3007,8 @@ function wizApply() {
 }
 
 function wizSaveMicrocycles() {
-  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId || !currentSeasonTarget) return;
   var db = window.db;
-  var orgId = window.ADA_USER.orgId;
   var total = _wizPlan.length;
   var saved = 0;
   setAutoSaveStatus('saving');
@@ -2559,7 +3022,7 @@ function wizSaveMicrocycles() {
       });
       if (hasManual) { saved++; if (saved === total) setAutoSaveStatus('saved'); return; }
       microPlans[weekIdx] = plan;
-      db.collection('seasons').doc(orgId).collection('microcycles').doc('week_' + weekIdx).set({
+      seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_' + weekIdx).set({
         weekIdx: weekIdx,
         plan: plan,
         updatedAt: new Date().toISOString(),
@@ -2618,8 +3081,8 @@ function closeGuidancePanel() { document.getElementById('guidance-panel').classL
    SAVE SEASON (Firestore via window.ADA_USER)
 ════════════════════════════════════════════════ */
 function confirmResetSeason() {
-  if (!confirm('Start a new season? This will clear all phases, events, the match calendar and all weekly training plans.')) return;
-  weekPhases  = {};
+  if (!confirm('Start a new season? This will clear all phases, events, and all weekly training plans.')) return;
+  weekPhases  = Array(NUM_WEEKS).fill('none');
   weekEvents  = {};
   competitions = [];
   camps = [];
@@ -2633,8 +3096,8 @@ function confirmResetSeason() {
   renderSeason();
   autoSaveSeason();
   // Delete all microcycle docs from Firestore subcollection
-  if (window.db && window.ADA_USER && window.ADA_USER.orgId) {
-    window.db.collection('seasons').doc(window.ADA_USER.orgId)
+  if (window.db && window.ADA_USER && window.ADA_USER.orgId && currentSeasonTarget) {
+    seasonDocRef(window.db, currentSeasonTarget)
       .collection('microcycles').get()
       .then(function(snap) {
         var batch = window.db.batch();
@@ -2653,9 +3116,10 @@ function autoSaveSeason() {
   _autoSaveSeasonTimer = setTimeout(function() {
     if (!window.ADA_USER || !window.db) { console.warn('[ADA] autoSaveSeason: no ADA_USER or db'); return; }
     if (!window.ADA_USER.orgId) { console.warn('[ADA] autoSaveSeason: orgId is empty!'); return; }
+    if (!currentSeasonTarget) { console.warn('[ADA] autoSaveSeason: currentSeasonTarget not set!'); return; }
     console.log('[ADA] autoSaveSeason firing for orgId:', window.ADA_USER.orgId);
     setSeasonAutoSaveStatus('saving');
-    window.db.collection('seasons').doc(window.ADA_USER.orgId).set({
+    seasonDocRef(window.db, currentSeasonTarget).set({
       startDate: toISO(seasonStartDate), endDate: toISO(seasonEndDate),
       weekPhases, weekEvents, competitions, camps,
       updatedAt: new Date().toISOString(), updatedBy: window.ADA_USER.uid
@@ -2682,6 +3146,513 @@ function setSeasonAutoSaveStatus(state) {
   el.style.color  = s.color;
   el.style.opacity = '1';
   if (state === 'saved') setTimeout(function(){ el.style.opacity = '0'; }, 4500);
+}
+
+/* ════════════════════════════════════════════════
+   SEASON TEMPLATES — Stage B
+   CRUD (create/rename/set-default/delete) + header switcher. Ported
+   function-for-function from the reference vertical.
+════════════════════════════════════════════════ */
+let seasonTemplatesCache = []; // [{id, name, isDefault}] — refreshed by loadTemplatesList()
+
+async function loadTemplatesList() {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return [];
+  const snap = await window.db.collection('seasonTemplates').doc(window.ADA_USER.orgId)
+    .collection('templates').get();
+  seasonTemplatesCache = snap.docs.map(function(d) {
+    const data = d.data();
+    return { id: d.id, name: data.name || '(untitled)', isDefault: !!data.isDefault };
+  }).sort(function(a,b){ return (b.isDefault?1:0) - (a.isDefault?1:0) || a.name.localeCompare(b.name); });
+  return seasonTemplatesCache;
+}
+
+function openTemplatesModal() {
+  loadTemplatesList().then(renderTemplatesList);
+  document.getElementById('template-overlay').style.display = 'flex';
+}
+function closeTemplatesModal(e) {
+  if (e && e.target.id !== 'template-overlay') return;
+  document.getElementById('template-overlay').style.display = 'none';
+}
+function closeTemplatesModalForce() {
+  document.getElementById('template-overlay').style.display = 'none';
+}
+
+function renderTemplatesList() {
+  const list = document.getElementById('template-list');
+  if (!seasonTemplatesCache.length) {
+    list.innerHTML = `<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);padding:8px 2px;">No templates yet.</div>`;
+    return;
+  }
+  list.innerHTML = seasonTemplatesCache.map(function(t) {
+    return `<div class="comp-list-item" id="tpl-item-${t.id}">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;">
+        <input class="modal-input" style="font-size:0.95rem;font-weight:700;flex:1;min-width:0;" value="${t.name}" onchange="renameTemplate('${t.id}', this.value)">
+        ${t.isDefault
+          ? `<div class="comp-imp-badge" style="background:rgba(34,197,94,0.15);color:#15803d;">Default</div>`
+          : `<button class="nav-btn" style="font-size:0.72rem;padding:5px 9px;white-space:nowrap;" onclick="setDefaultTemplate('${t.id}')">Set as Default</button>
+             <div class="comp-del-btn" onclick="confirmDeleteTemplate(this,'${t.id}')" title="Delete">&#10005;</div>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function promptNewTemplate() {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const name = prompt('Template name:', 'New Template');
+  if (!name || !name.trim()) return;
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(start.getTime() + 52*7*24*3600*1000);
+  const orgId = window.ADA_USER.orgId;
+  try {
+    const ref = window.db.collection('seasonTemplates').doc(orgId).collection('templates').doc();
+    await ref.set({
+      id: ref.id,
+      name: name.trim(),
+      isDefault: false,
+      startDate: toISO(start),
+      endDate: toISO(end),
+      weekPhases: Array(NUM_WEEKS).fill('none'),
+      weekEvents: {},
+      competitions: [],
+      camps: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: window.ADA_USER.uid
+    });
+    await loadTemplatesList();
+    renderTemplatesList();
+  } catch (err) {
+    console.error('[ADA] promptNewTemplate failed:', err);
+    alert('Could not create template: ' + (err.message || err.code || 'unknown error'));
+  }
+}
+
+async function renameTemplate(templateId, newName) {
+  const name = (newName || '').trim();
+  if (!name) { renderTemplatesList(); return; } // reject blank, redraw to restore old value
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const orgId = window.ADA_USER.orgId;
+  try {
+    await window.db.collection('seasonTemplates').doc(orgId).collection('templates').doc(templateId)
+      .set({ name: name, updatedAt: new Date().toISOString(), updatedBy: window.ADA_USER.uid }, { merge: true });
+    const t = seasonTemplatesCache.find(function(x){ return x.id === templateId; });
+    if (t) t.name = name;
+    if (currentSeasonTarget && currentSeasonTarget.kind === 'template' && currentSeasonTarget.templateId === templateId) {
+      refreshTemplateSwitcherLabel();
+    }
+  } catch (err) {
+    console.error('[ADA] renameTemplate failed:', err);
+    alert('Could not rename template: ' + (err.message || err.code || 'unknown error'));
+  }
+}
+
+// Enforces exactly one isDefault:true per org — flips whichever template
+// currently holds it (if any) to false in the SAME batch that sets the new
+// one to true, so there is never a moment with two defaults or zero.
+async function setDefaultTemplate(templateId) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const orgId = window.ADA_USER.orgId;
+  const templatesRef = window.db.collection('seasonTemplates').doc(orgId).collection('templates');
+  try {
+    const existingDefault = await templatesRef.where('isDefault', '==', true).limit(1).get();
+    const batch = window.db.batch();
+    existingDefault.docs.forEach(function(d) {
+      if (d.id !== templateId) batch.update(d.ref, { isDefault: false, updatedAt: new Date().toISOString(), updatedBy: window.ADA_USER.uid });
+    });
+    batch.set(templatesRef.doc(templateId), { isDefault: true, updatedAt: new Date().toISOString(), updatedBy: window.ADA_USER.uid }, { merge: true });
+    await batch.commit();
+    await loadTemplatesList();
+    renderTemplatesList();
+    refreshTemplateSwitcher();
+  } catch (err) {
+    console.error('[ADA] setDefaultTemplate failed:', err);
+    alert('Could not set default template: ' + (err.message || err.code || 'unknown error'));
+  }
+}
+
+// 2-click delete confirm — identical pattern to confirmDeleteComp/resetDelBtn,
+// reuses resetDelBtn() as-is (it's already generic, not competition-specific).
+function confirmDeleteTemplate(btn, id) {
+  if (btn.dataset.confirming) {
+    deleteTemplate(id);
+  } else {
+    btn.dataset.confirming = '1';
+    btn.textContent = 'Delete?';
+    btn.style.cssText = 'color:#fff;background:var(--red);border-radius:5px;padding:3px 7px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;';
+    var t = setTimeout(function(){ resetDelBtn(btn); }, 3000);
+    btn.dataset.timer = t;
+    document.addEventListener('click', function h(e){
+      if(e.target !== btn){ resetDelBtn(btn); document.removeEventListener('click',h); }
+    });
+  }
+}
+
+// Two blocking rules (product decisions, not this function's to relax):
+//  1. The org's isDefault template can't be deleted — the UI already omits
+//     the delete button on that row, but this is re-checked here too since
+//     seasonTemplatesCache could be stale.
+//  2. A template any athlete's users/{uid}.templateId currently points at
+//     can't be deleted — no reassignment UI here, so silently falling
+//     those athletes back to the org default would be a surprise with no
+//     way to undo it from here. Blocked via a read-only count query, and
+//     fails CLOSED (delete cancelled) if that query itself errors.
+async function deleteTemplate(templateId) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const orgId = window.ADA_USER.orgId;
+  const t = seasonTemplatesCache.find(function(x){ return x.id === templateId; });
+
+  if (t && t.isDefault) {
+    alert('This is the default template — set a different template as default before deleting it.');
+    return;
+  }
+
+  try {
+    const assignedSnap = await window.db.collection('users')
+      .where('orgId', '==', orgId)
+      .where('templateId', '==', templateId)
+      .get();
+    if (!assignedSnap.empty) {
+      alert(assignedSnap.size + ' athlete(s) are currently assigned to this template — reassign them before deleting it.');
+      return;
+    }
+  } catch (err) {
+    console.error('[ADA] deleteTemplate: assigned-athlete check failed:', err);
+    alert('Could not verify whether athletes are assigned to this template — delete cancelled: ' + (err.message || err.code || 'unknown error'));
+    return;
+  }
+
+  const templateRef = window.db.collection('seasonTemplates').doc(orgId).collection('templates').doc(templateId);
+  try {
+    // Same batch-delete pattern confirmResetSeason() uses for a season's
+    // microcycles subcollection, just scoped to this template's own copy.
+    const microSnap = await templateRef.collection('microcycles').get();
+    const batch = window.db.batch();
+    microSnap.docs.forEach(function(d) { batch.delete(d.ref); });
+    batch.delete(templateRef);
+    await batch.commit();
+  } catch (err) {
+    console.error('[ADA] deleteTemplate failed:', err);
+    alert('Could not delete template: ' + (err.message || err.code || 'unknown error'));
+    return;
+  }
+
+  // If the deleted template was the one currently being edited, redirect to
+  // the org's isDefault template (guaranteed to still exist — deleting the
+  // default itself is blocked above) instead of leaving currentSeasonTarget
+  // pointing at a doc that no longer exists.
+  const wasActive = currentSeasonTarget && currentSeasonTarget.kind === 'template' && currentSeasonTarget.templateId === templateId;
+  if (wasActive) {
+    // Discard (don't flush) any pending debounced save against the
+    // template just deleted — writing to it now would just recreate a
+    // stray doc with the same id. autoSaveMicro() here fires immediately
+    // (no debounce) — only the season-doc-level timer needs clearing.
+    clearTimeout(_autoSaveSeasonTimer);
+  }
+
+  await loadTemplatesList();
+  renderTemplatesList();
+
+  if (wasActive) {
+    const def = seasonTemplatesCache.find(function(x){ return x.isDefault; });
+    if (def) {
+      currentSeasonTarget = { kind: 'template', orgId: orgId, templateId: def.id };
+      weekPhases = Array(NUM_WEEKS).fill('none');
+      weekEvents = {};
+      competitions = [];
+      camps = [];
+      microPlans = {};
+      microPlansLoaded = false;
+      loadSeasonForCurrentTarget();
+    }
+  }
+  refreshTemplateSwitcher();
+}
+
+/* ── Header switcher dropdown — templates only. ── */
+function toggleTemplateSwitcher(e) {
+  e.stopPropagation();
+  const dd = document.getElementById('template-switcher-dropdown');
+  if (dd.classList.contains('open')) {
+    closeTemplateSwitcher();
+  } else {
+    loadTemplatesList().then(function(list) {
+      document.getElementById('template-switcher-list').innerHTML = list.map(function(t) {
+        const isActive = currentSeasonTarget && currentSeasonTarget.kind === 'template' && currentSeasonTarget.templateId === t.id;
+        return `<div class="period-phase-row" onclick="closeTemplateSwitcher();switchSeasonTarget('${t.id}')">
+          <div class="period-phase-dot" style="background:${t.isDefault ? '#22c55e' : 'var(--muted)'};"></div>
+          <span class="period-phase-name">${t.name}${isActive ? ' &#10003;' : ''}</span>
+        </div>`;
+      }).join('');
+      dd.classList.add('open');
+      setTimeout(function(){ document.addEventListener('click', closeTemplateSwitcherOnOutside, {once:true}); }, 10);
+    });
+  }
+}
+function closeTemplateSwitcher() {
+  document.getElementById('template-switcher-dropdown').classList.remove('open');
+}
+function closeTemplateSwitcherOnOutside(e) {
+  const wrap = document.getElementById('template-switcher-wrap');
+  if (!wrap.contains(e.target)) closeTemplateSwitcher();
+}
+function refreshTemplateSwitcherLabel() {
+  const el = document.getElementById('template-switcher-label');
+  if (!el || !currentSeasonTarget) return;
+  if (currentSeasonTarget.kind === 'template') {
+    const t = seasonTemplatesCache.find(function(x){ return x.id === currentSeasonTarget.templateId; });
+    el.textContent = t ? t.name : 'Template';
+  } else if (currentSeasonTarget.kind === 'override') {
+    // Which athlete is now the dedicated Select Athlete control's job —
+    // this button just stays neutral while editing a fork directly.
+    el.textContent = 'Template';
+  } else {
+    el.textContent = 'Legacy season';
+  }
+}
+function refreshTemplateSwitcher() {
+  loadTemplatesList().then(refreshTemplateSwitcherLabel);
+}
+
+// Flushes the pending debounced season-doc save against oldTarget FIRST —
+// an in-flight edit must never be silently dropped or misdirected once
+// currentSeasonTarget changes. Shared by switchSeasonTarget() and
+// switchToAthleteOverride() so both switch paths flush the same way. This
+// file has no per-week _autoSaveTimers map to flush — autoSaveMicro() here
+// fires immediately on every change (no debounce, fixed in Stage A), so
+// every microcycle write is already committed or in flight by the time a
+// switch happens; only the season-doc-level timer can have something
+// pending. Returns a Promise that resolves once that write is underway
+// (errors are caught/logged, never left to reject the switch).
+function flushPendingSeasonSaves(oldTarget) {
+  if (!oldTarget || !window.ADA_USER || !window.db) return Promise.resolve();
+  if (!_autoSaveSeasonTimer) return Promise.resolve();
+
+  clearTimeout(_autoSaveSeasonTimer);
+  return seasonDocRef(window.db, oldTarget).set({
+    startDate: toISO(seasonStartDate), endDate: toISO(seasonEndDate),
+    weekPhases, weekEvents, competitions, camps,
+    updatedAt: new Date().toISOString(), updatedBy: window.ADA_USER.uid
+  }, { merge: true })
+    .catch(function(err) { console.error('[ADA] flushPendingSeasonSaves failed:', err); });
+}
+
+// Clears in-memory season state before loading a new target — nothing from
+// the previous target should leak into the newly-selected one;
+// loadSeasonForCurrentTarget() repopulates everything from the new
+// target's own doc. Shared by switchSeasonTarget() and
+// switchToAthleteOverride(). Deliberately does not touch seasonConfigured —
+// loadSeasonForCurrentTarget() already recalculates it for the new target
+// once its data arrives (see that function), and every reachable switch
+// target already has a real startDate (promptNewTemplate()/
+// doForkAthleteToOverride() both guarantee this), so there's no window
+// where a stale seasonConfigured value produces a wrong gate state.
+function resetInMemorySeasonState() {
+  weekPhases = Array(NUM_WEEKS).fill('none');
+  weekEvents = {};
+  competitions = [];
+  camps = [];
+  microPlans = {};
+  microPlansLoaded = false;
+}
+
+// Switches which seasonTemplates doc the Season Plan editor reads/writes.
+// CRITICAL: flushes any pending debounced save against the OLD target
+// FIRST — see flushPendingSeasonSaves(). Only once that write is underway
+// does currentSeasonTarget actually change and the new target get loaded.
+function switchSeasonTarget(newTemplateId) {
+  if (!window.ADA_USER || !window.ADA_USER.orgId || !window.db) return Promise.resolve();
+  const oldTarget = currentSeasonTarget;
+  if (oldTarget && oldTarget.kind === 'template' && oldTarget.templateId === newTemplateId) return Promise.resolve(); // already active
+
+  const orgId = window.ADA_USER.orgId;
+  return flushPendingSeasonSaves(oldTarget).then(function() {
+    currentSeasonTarget = { kind: 'template', orgId: orgId, templateId: newTemplateId };
+    resetInMemorySeasonState();
+    loadSeasonForCurrentTarget();
+    refreshTemplateSwitcher();
+    // Picking a template directly (not via the athlete picker) means no
+    // athlete context — selectAthleteInSwitcher() re-sets this right after,
+    // when that's actually who called switchSeasonTarget().
+    _viewingAthleteUid = null;
+    refreshAthleteSwitcher();
+    refreshAthleteContextBanner();
+  });
+}
+
+// Switches the Season Plan editor onto one athlete's forked season. Same
+// flush-then-load dance as switchSeasonTarget() (see
+// flushPendingSeasonSaves()), just a different currentSeasonTarget shape.
+// Getting back to a template is just picking one from the Select Athlete or
+// template switcher — no separate "back" path.
+function switchToAthleteOverride(athleteUid) {
+  if (!window.ADA_USER || !window.ADA_USER.orgId || !window.db) return Promise.resolve();
+  const oldTarget = currentSeasonTarget;
+  if (oldTarget && oldTarget.kind === 'override' && oldTarget.athleteUid === athleteUid) return Promise.resolve(); // already active
+
+  return flushPendingSeasonSaves(oldTarget).then(function() {
+    currentSeasonTarget = { kind: 'override', athleteUid: athleteUid };
+    resetInMemorySeasonState();
+    loadSeasonForCurrentTarget();
+    switchModule('season', document.getElementById('nav-season'));
+    refreshTemplateSwitcher();
+    refreshAthleteSwitcher();
+    refreshAthleteContextBanner();
+  });
+}
+
+// Season Templates — dedicated "Select Athlete" control, independent of
+// "which template". Two DOM copies (Season Plan + Weekly Plan headers, ids
+// suffixed -season/-micro) kept in sync via refreshAthleteSwitcher(), since
+// "which template" and "which athlete" are independent questions a coach
+// needs answered from either tab.
+//
+// _viewingAthleteUid is set only when the picker shows a NO-override
+// athlete's resolved effective template — it's how the picker's own
+// selection stays correct in that case, since currentSeasonTarget itself
+// just becomes {kind:'template',...} with no athlete reference. When
+// currentSeasonTarget.kind==='override' the selection is read directly off
+// it instead (currentAthleteSwitcherSelection() below), so an athlete with
+// a fork never needs this variable to know they're selected.
+let _viewingAthleteUid = null;
+
+// Every athlete in the org, each flagged hasSeasonOverride, for the picker's
+// full list ("None" + everyone, "Custom" tag on forked ones). Reuses the TIM
+// tab's own cache if fresh; otherwise queries directly.
+async function loadAllAthletesForSwitcher() {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return [];
+  if (timDataLoaded && timAthletes.length) {
+    return timAthletes.map(function(a){
+      return { id: a.id, name: a.name || 'Athlete', hasSeasonOverride: !!a.hasSeasonOverride, templateId: a.templateId || null };
+    });
+  }
+  const orgId = window.ADA_USER.orgId;
+  const uSnap = await window.db.collection('users')
+    .where('orgId', '==', orgId).where('role', '==', 'athlete').get();
+  const athletes = uSnap.docs.map(function(d){
+    const data = d.data();
+    return { id: d.id, name: data.name || 'Athlete', hasSeasonOverride: false, templateId: data.templateId || null };
+  });
+  await Promise.all(athletes.map(async function(a){
+    try {
+      const snap = await window.db.collection('athleteSeasonOverrides').doc(a.id).get();
+      a.hasSeasonOverride = snap.exists;
+    } catch (e) { console.warn('[ADA] loadAllAthletesForSwitcher: check failed for', a.id, e.message); }
+  }));
+  return athletes;
+}
+
+function currentAthleteSwitcherSelection() {
+  if (currentSeasonTarget && currentSeasonTarget.kind === 'override') return currentSeasonTarget.athleteUid;
+  return _viewingAthleteUid;
+}
+
+/* ── Select Athlete dropdown — same open/close convention as
+   togglePeriodDropdown/closePeriodDropdown/closePeriodOnOutside, but two
+   DOM copies distinguished by a 'season'|'micro' suffix. ── */
+async function toggleAthleteSwitcher(e, suffix) {
+  e.stopPropagation();
+  const dd = document.getElementById('athlete-switcher-dropdown-' + suffix);
+  if (dd.classList.contains('open')) {
+    closeAthleteSwitcher(suffix);
+    return;
+  }
+  const athletes = await loadAllAthletesForSwitcher();
+  const selected = currentAthleteSwitcherSelection();
+  let html = athletes.map(function(a) {
+    const isActive = selected === a.id;
+    const tag = a.hasSeasonOverride
+      ? ' <span style="font-family:var(--mono);font-size:0.6rem;color:#7c3aed;background:rgba(139,92,246,0.14);padding:1px 5px;border-radius:4px;margin-left:4px;">Custom</span>'
+      : '';
+    return '<div class="period-phase-row" onclick="closeAthleteSwitcher(\''+suffix+'\');selectAthleteInSwitcher(\''+a.id+'\')">'
+      + '<div class="period-phase-dot" style="background:'+(a.hasSeasonOverride?'#7c3aed':'var(--muted)')+';"></div>'
+      + '<span class="period-phase-name">'+a.name+(isActive?' &#10003;':'')+'</span>'+tag
+      + '</div>';
+  }).join('');
+  document.getElementById('athlete-switcher-list-' + suffix).innerHTML = html;
+  dd.classList.add('open');
+  setTimeout(function(){ document.addEventListener('click', function h(ev){ closeAthleteSwitcherOnOutside(ev, suffix); }, {once:true}); }, 10);
+}
+function closeAthleteSwitcher(suffix) {
+  const dd = document.getElementById('athlete-switcher-dropdown-' + suffix);
+  if (dd) dd.classList.remove('open');
+}
+function closeAthleteSwitcherOnOutside(e, suffix) {
+  const wrap = document.getElementById('athlete-switcher-wrap-' + suffix);
+  if (wrap && !wrap.contains(e.target)) closeAthleteSwitcher(suffix);
+}
+
+async function selectAthleteInSwitcher(athleteUid) {
+  const athletes = await loadAllAthletesForSwitcher();
+  const ath = athletes.find(function(a){ return a.id === athleteUid; });
+  if (!ath) return;
+
+  if (ath.hasSeasonOverride) {
+    switchToAthleteOverride(athleteUid); // currentSeasonTarget itself now IS the selection
+    return;
+  }
+
+  let effectiveTemplateId = ath.templateId || null;
+  if (!effectiveTemplateId) {
+    if (!seasonTemplatesCache.length) await loadTemplatesList();
+    const def = seasonTemplatesCache.find(function(t){ return t.isDefault; });
+    effectiveTemplateId = def ? def.id : null;
+  }
+  if (!effectiveTemplateId) {
+    alert((ath.name || 'This athlete') + ' has no template assigned and the org has no default template — nothing to view.');
+    return;
+  }
+
+  await switchSeasonTarget(effectiveTemplateId);
+  _viewingAthleteUid = athleteUid;
+  refreshAthleteSwitcher();
+  refreshAthleteContextBanner();
+}
+
+// Keeps both dropdown copies' button labels showing the same selection.
+function refreshAthleteSwitcher() {
+  const selected = currentAthleteSwitcherSelection();
+  ['season', 'micro'].forEach(function(suffix){
+    const el = document.getElementById('athlete-switcher-label-' + suffix);
+    if (!el) return;
+    if (!selected) { el.textContent = '— None —'; return; }
+    const ath = timAthletes.find(function(a){ return a.id === selected; });
+    el.textContent = ath && ath.name ? ath.name : 'Athlete';
+  });
+}
+
+// Season-Plan-tab-only contextual banner: prompts a fork when viewing a
+// no-override athlete's resolved template, or offers delete while actually
+// editing their fork.
+function refreshAthleteContextBanner() {
+  const banner = document.getElementById('athlete-context-banner');
+  const label  = document.getElementById('athlete-context-label');
+  const btn    = document.getElementById('athlete-context-action-btn');
+  if (!banner || !label || !btn) return;
+
+  if (currentSeasonTarget && currentSeasonTarget.kind === 'override') {
+    const ath = timAthletes.find(function(a){ return a.id === currentSeasonTarget.athleteUid; });
+    label.textContent = 'Editing ' + (ath && ath.name ? ath.name : 'athlete') + '’s custom season';
+    btn.textContent = 'Delete Custom Season';
+    btn.onclick = function(){ deleteAthleteOverride(currentSeasonTarget.athleteUid); };
+    banner.style.display = 'flex';
+    return;
+  }
+
+  if (_viewingAthleteUid) {
+    const ath = timAthletes.find(function(a){ return a.id === _viewingAthleteUid; });
+    const t = (currentSeasonTarget && currentSeasonTarget.kind === 'template')
+      ? seasonTemplatesCache.find(function(x){ return x.id === currentSeasonTarget.templateId; })
+      : null;
+    label.textContent = 'Viewing ' + (ath && ath.name ? ath.name : 'athlete') + '’s current plan (via ' + (t ? t.name : 'template') + ')';
+    btn.textContent = 'Fork to Custom Season';
+    btn.onclick = function(){ forkAthleteToOverrideFromSeasonView(_viewingAthleteUid); };
+    banner.style.display = 'flex';
+    return;
+  }
+
+  banner.style.display = 'none';
 }
 
 /* ════════════════════════════════════════════════
@@ -2732,12 +3703,16 @@ const PHASE_WEEKLY_TEMPLATES = {
   trans:   {Mon:[{type:'conditioning',dur:35,rpe:4}],Tue:[{type:'recovery',dur:40,rpe:2}],Wed:[{type:'technical',dur:50,rpe:4}],Thu:[{type:'rest'}],Fri:[{type:'conditioning',dur:35,rpe:4}],Sat:[{type:'recovery',dur:40,rpe:2}],Sun:[{type:'rest'}]},
 };
 
-// Reduced-volume variants for the 3-load:1-deload cadence — only Prep and Specific Prep
-// carry sustained enough weekly load to need a scheduled deload week (see
-// countConsecutivePhaseWeeks / generateRecommendedPlan).
+// Reduced-volume variants for the 3-load:1-deload cadence — Prep and Specific Prep use this
+// on their 4th consecutive week (see countConsecutivePhaseWeeks / generateRecommendedPlan).
+// Competitive uses this instead whenever a week carries a registered competition that is NOT
+// the phase-defining A-event — a minor/control competition still deserves an unloaded week,
+// just not a multi-week Taper. Per Milišić, a deload week keeps only ONE peak (Tue) — Fri's
+// second peak is dropped in favor of light technical work.
 const PHASE_WEEKLY_TEMPLATES_DELOAD = {
   prep: {Mon:[{type:'conditioning',dur:35,rpe:4}],Tue:[{type:'strength',dur:40,rpe:5}],Wed:[{type:'technical',dur:45,rpe:4}],Thu:[{type:'recovery',dur:35,rpe:2}],Fri:[{type:'strength',dur:40,rpe:5}],Sat:[{type:'technical',dur:45,rpe:4}],Sun:[{type:'rest'}]},
   phys: {Mon:[{type:'strength',dur:40,rpe:5}],Tue:[{type:'technical',dur:45,rpe:5}],Wed:[{type:'recovery',dur:35,rpe:2}],Thu:[{type:'conditioning',dur:30,rpe:5}],Fri:[{type:'technical',dur:45,rpe:5}],Sat:[{type:'tactical',dur:40,rpe:5}],Sun:[{type:'recovery',dur:35,rpe:2}]},
+  comp: {Mon:[{type:'technical',dur:30,rpe:4}],Tue:[{type:'tactical',dur:40,rpe:5}],Wed:[{type:'conditioning',dur:30,rpe:4}],Thu:[{type:'recovery',dur:30,rpe:2}],Fri:[{type:'technical',dur:30,rpe:4}],Sat:[{type:'conditioning',dur:30,rpe:4}],Sun:[{type:'recovery',dur:40,rpe:2}]},
 };
 
 const EXERCISE_REC = {
@@ -2779,6 +3754,60 @@ let microPlans = {}, currentMicroWeek = 0, microPlansLoaded = false;
 
 function getSessionType(id) { return sessionTypes.find(s=>s.id===id) || sessionTypes[0]; }
 
+function toggleHistZoneChart(rowEl){
+  var existing=rowEl.nextElementSibling;
+  if(existing && existing.classList && existing.classList.contains('hist-zone-chart')){
+    existing.remove();
+    return;
+  }
+  // Close any other open chart row first, so only one is expanded at a time.
+  document.querySelectorAll('.hist-zone-chart').forEach(function(el){ el.remove(); });
+  var raw=rowEl.getAttribute('data-zone');
+  if(!raw)return;
+  var zs;
+  try{ zs=JSON.parse(raw); }catch(e){ console.error('Failed to parse zone data:',e); return; }
+  var div=document.createElement('div');
+  div.className='hist-zone-chart';
+  div.innerHTML=renderZoneChartDesktop(zs);
+  rowEl.insertAdjacentElement('afterend', div);
+}
+
+/**
+ * Same 5-zone %HRmax stacked-bar chart as athlete.html's renderZoneChart —
+ * duplicated rather than shared since these are separate static HTML files
+ * with no shared JS module, matching how this codebase already handles
+ * per-file duplication (getTotalTL, calcACWR, etc. are also duplicated
+ * across coach-desktop/coach-mobile/athlete rather than imported).
+ */
+function renderZoneChartDesktop(zs){
+  if(!zs)return'';
+  var zones=[
+    {k:'z1',label:'Z1 · 50-60%',color:'var(--blue)'},
+    {k:'z2',label:'Z2 · 60-70%',color:'var(--teal)'},
+    {k:'z3',label:'Z3 · 70-80%',color:'var(--green)'},
+    {k:'z4',label:'Z4 · 80-90%',color:'var(--amber)'},
+    {k:'z5',label:'Z5 · 90-100%',color:'var(--red)'}
+  ];
+  var total=zones.reduce(function(s,z){return s+(zs[z.k]||0);},0);
+  if(!total)return'';
+  var bar=zones.map(function(z){
+    var pct=Math.round((zs[z.k]||0)/total*1000)/10;
+    return pct>0?'<div style="width:'+pct+'%;background:'+z.color+'" title="'+z.label+'"></div>':'';
+  }).join('');
+  var legend=zones.map(function(z){
+    var secs=zs[z.k]||0;
+    if(!secs)return'';
+    var mins=Math.round(secs/60);
+    return '<div style="display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:0.62rem;color:var(--muted)">'
+      +'<span style="width:7px;height:7px;border-radius:2px;background:'+z.color+';flex-shrink:0"></span>'
+      +z.label+' · '+mins+'m</div>';
+  }).join('');
+  return '<div style="padding:8px 0 4px;border-top:1px dashed var(--border)">'
+    +'<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface2)">'+bar+'</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+legend+'</div>'
+    +'</div>';
+}
+
 // How many consecutive weeks (including this one) have carried the same phase —
 // used to trigger a deload week every 4th consecutive week in Prep/Specific Prep.
 function countConsecutivePhaseWeeks(weekIdx) {
@@ -2788,11 +3817,55 @@ function countConsecutivePhaseWeeks(weekIdx) {
   return count;
 }
 
-// Returns the Competition (tournament) whose date range covers a given ISO date, if any.
-// Competitions already store startDate/endDate, so a multi-day tournament is just any
-// date range longer than one day — no separate day-level match data needed.
-function getCompetitionForDate(dateISO) {
-  return competitions.find(c => dateISO >= c.startDate && dateISO <= c.endDate) || null;
+// How many consecutive weeks remain (including this one) before the phase changes —
+// used to position a week within the Pre-Competitive taper relative to the upcoming
+// A-event, so volume can decay progressively as competition approaches.
+function countPhaseWeeksRemaining(weekIdx) {
+  const phase = weekPhases[weekIdx];
+  let count = 1, w = weekIdx + 1;
+  while (w < weekPhases.length && weekPhases[w] === phase) { count++; w++; }
+  return count;
+}
+
+// Whether any registered competition falls on any day of the given week.
+function weekHasCompetition(weekIdx) {
+  const weekStart = getWeekStartDate(weekIdx);
+  return DAYS.some((d, i) => {
+    const dayDate = new Date(weekStart); dayDate.setDate(dayDate.getDate() + i);
+    return !!getCompetitionForDate(dayDate);
+  });
+}
+
+// How many consecutive Competitive-phase weeks with NO registered competition (including
+// this one) have passed — used to trigger a deload week every 4th such "bye" week, the same
+// 3-load:1-deload cadence Prep/Specific Prep use, counted only over weeks with nothing to
+// prepare for. Resets at any competition (minor or major) or phase boundary.
+function countConsecutiveByeWeeks(weekIdx) {
+  let count = 1, w = weekIdx - 1;
+  while (w >= 0 && weekPhases[w] === 'comp' && !weekHasCompetition(w)) { count++; w--; }
+  return count;
+}
+
+// Deload/Taper indicator — small badge shown beside the phase label so coaches can see at a
+// glance when a week carries reduced load, using the same phase-position logic that drives
+// generateRecommendedPlan (deload cadence, taper week count).
+function getMicroPhaseBadge(weekIdx) {
+  const phase = weekPhases[weekIdx];
+  if ((phase === 'prep' || phase === 'phys') && countConsecutivePhaseWeeks(weekIdx) % 4 === 0) {
+    return ' <span class="gp-phase-badge" style="background:#94a3b822;color:#64748b;border:1px solid #94a3b844;">Deload</span>';
+  }
+  if (phase === 'precomp') {
+    const pos = countConsecutivePhaseWeeks(weekIdx);
+    const total = pos + countPhaseWeeksRemaining(weekIdx) - 1;
+    return ` <span class="gp-phase-badge" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;">Taper ${pos}/${total}</span>`;
+  }
+  if (phase === 'comp') {
+    const hasCompetition = weekHasCompetition(weekIdx);
+    if (hasCompetition || countConsecutiveByeWeeks(weekIdx) % 4 === 0) {
+      return ' <span class="gp-phase-badge" style="background:#94a3b822;color:#64748b;border:1px solid #94a3b844;">Deload</span>';
+    }
+  }
+  return '';
 }
 
 function generateRecommendedPlan(weekIdx) {
@@ -2800,24 +3873,39 @@ function generateRecommendedPlan(weekIdx) {
   if (!phase || phase === 'none') {
     const empty = {}; DAYS.forEach(d => { empty[d] = [{id:'rest',type:'rest',duration:0,rpe:0,label:'',recommended:false}]; }); return empty;
   }
-  // Deload cadence: every 4th consecutive week in Prep/Specific Prep drops to the
-  // reduced-volume template — the two phases with sustained enough weekly load to need it.
-  const consecutiveWeeks = countConsecutivePhaseWeeks(weekIdx);
-  const isDeload = (phase === 'prep' || phase === 'phys') && consecutiveWeeks % 4 === 0;
-  const template = (isDeload && PHASE_WEEKLY_TEMPLATES_DELOAD[phase]) || PHASE_WEEKLY_TEMPLATES[phase] || PHASE_WEEKLY_TEMPLATES['prep'];
-
-  // Table tennis tournaments often run multiple matches across consecutive days rather than
-  // one fixed weekly slot — detect every day this week that falls inside a registered
-  // Competition's date range and treat each one as a match day, not just the template's
-  // single default Saturday slot.
+  // Multi-day tournament handling: detect every day this week that falls inside a
+  // registered Competition's date range and treat each one as a match/competition day,
+  // not just the template's single default Saturday slot.
   const weekStart = getWeekStartDate(weekIdx);
   const tournamentDays = {};
   DAYS.forEach((d, i) => {
     const dayDate = new Date(weekStart); dayDate.setDate(dayDate.getDate() + i);
-    const comp = getCompetitionForDate(toISO(dayDate));
+    const comp = getCompetitionForDate(dayDate);
     if (comp) tournamentDays[d] = comp;
   });
   const tournamentDayCount = Object.keys(tournamentDays).length;
+
+  // Deload cadence: every 4th consecutive week in Prep/Specific Prep drops to the
+  // reduced-volume template. In Competitive, a week carrying a registered minor competition
+  // also drops to the reduced-volume template — a minor/control competition still deserves
+  // an unloaded week, just not a multi-week Taper (the A-event itself is never tagged
+  // Competitive — see wizComputePlan — so this only ever catches minor competitions). A
+  // Competitive week with NO competition at all follows the same 4th-week cadence as
+  // Prep/Specific Prep, counted over consecutive bye weeks.
+  const consecutiveWeeks = countConsecutivePhaseWeeks(weekIdx);
+  const isDeload = ((phase === 'prep' || phase === 'phys') && consecutiveWeeks % 4 === 0)
+    || (phase === 'comp' && tournamentDayCount > 0)
+    || (phase === 'comp' && tournamentDayCount === 0 && countConsecutiveByeWeeks(weekIdx) % 4 === 0);
+  const template = (isDeload && PHASE_WEEKLY_TEMPLATES_DELOAD[phase]) || PHASE_WEEKLY_TEMPLATES[phase] || PHASE_WEEKLY_TEMPLATES['prep'];
+
+  // Progressive taper: Mujika-style exponential decay — volume shrinks the closer a
+  // Pre-Competitive week sits to the upcoming A-event, while intensity (rpe) is kept
+  // as prescribed. Only applies to load-bearing session types, not rest/recovery.
+  const taperWeeksRemaining = phase === 'precomp' ? countPhaseWeeksRemaining(weekIdx) : null;
+  const taperFactor = taperWeeksRemaining === 1 ? 0.55
+    : taperWeeksRemaining === 2 ? 0.70
+    : taperWeeksRemaining === 3 ? 0.85
+    : 1.0;
 
   const plan = {};
   DAYS.forEach((d, i) => {
@@ -2836,7 +3924,11 @@ function generateRecommendedPlan(weekIdx) {
     const tpl = template[d] || [{type:'rest'}];
     plan[d] = tpl.map(t => {
       const st = getSessionType(t.type);
-      return {id: Math.random().toString(36).substr(2,6), type:t.type, duration:t.dur||st.dur, rpe:t.rpe||st.rpe, label:'', recommended:true};
+      let duration = t.dur||st.dur;
+      if (phase === 'precomp' && t.type !== 'rest' && t.type !== 'recovery') {
+        duration = Math.round((duration * taperFactor) / 5) * 5;
+      }
+      return {id: Math.random().toString(36).substr(2,6), type:t.type, duration:duration, rpe:t.rpe||st.rpe, label:'', recommended:true};
     });
   });
 
@@ -2871,20 +3963,27 @@ function getMicroPlan(weekIdx) {
 }
 
 function renderMicro() {
+  var notConfiguredEl = document.getElementById('mc-not-configured');
+  var activeContentEl = document.getElementById('mc-active-content');
+  if (!seasonConfigured) {
+    if (notConfiguredEl) notConfiguredEl.style.display = '';
+    if (activeContentEl) activeContentEl.style.display = 'none';
+    return;
+  }
+  if (notConfiguredEl) notConfiguredEl.style.display = 'none';
+  if (activeContentEl) activeContentEl.style.display = '';
   const w     = currentMicroWeek;
   const phase = weekPhases[w] || 'none';
   const pc    = phaseConfig[phase];
   const pg    = PHASE_GUIDANCE[phase];
   const lt    = PHASE_LOAD_TARGETS[phase] || {};
   const plan  = getMicroPlan(w);
-  const isDeloadWeek = (phase === 'prep' || phase === 'phys') && countConsecutivePhaseWeeks(w) % 4 === 0;
 
   // Load athlete checkins in background if not yet loaded from Roster tab
   if(!timDataLoaded && !_timCheckinsLoading) loadTimCheckinsForMicro();
   document.getElementById('micro-week-label').textContent = `W${w+1}`;
   document.getElementById('micro-phase-subtitle').innerHTML =
-    `${getWeekDateLabel(w)} &nbsp;·&nbsp; <span style="color:${pc.color};font-weight:700;">${pc.label}</span>${weekEvents[w] ? ' &nbsp;·&nbsp; ' + weekEvents[w].label : ''}`
-    + (isDeloadWeek ? ` &nbsp;·&nbsp; <span style="color:#8b5cf6;font-weight:700;">&#x27F3; Deload Week</span>` : '');
+    `${getWeekDateLabel(w)} &nbsp;·&nbsp; <span style="color:${pc.color};font-weight:700;">${pc.label}</span>${getMicroPhaseBadge(w)}${weekEvents[w] ? ' &nbsp;·&nbsp; ' + weekEvents[w].label : ''}`;
 
   // Competition / Camp banners — shows if this week is part of a registered event
   const comp = getCompetitionForWeek(w);
@@ -3024,9 +4123,11 @@ function renderMicro() {
   const totalTL = dailyTL.reduce((s,v) => s+v, 0);
 
   document.getElementById('mc-tl-row').innerHTML = dailyTL.map((dayTL, i) => {
-    const tlC = dayTL > 700 ? 'var(--red)' : dayTL > 400 ? 'var(--amber)' : dayTL > 0 ? 'var(--coral)' : 'var(--muted)';
+    const tlC = dayTL > 700 ? 'var(--red)' : dayTL > 400 ? 'var(--amber)' : dayTL > 0 ? 'var(--green)' : 'var(--muted)';
+    const barPct = dayTL > 0 ? Math.max(4, Math.min(100, (dayTL/700)*100)) : 0;
     return `<div class="mc-day-tl">
       <div style="font-family:var(--mono);font-size:0.78rem;font-weight:700;color:${tlC};">${dayTL || '—'}</div>
+      <div class="mc-vtl-bar-wrap"><div class="mc-vtl-bar" style="height:${barPct}%;background:${tlC};"></div></div>
       <div style="font-family:var(--mono);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);">${DAYS[i]}</div>
     </div>`;
   }).join('');
@@ -3112,16 +4213,19 @@ async function renderReportedTL(weekIdx) {
     return toISO(d);
   });
   el.innerHTML = weekDates.map(dateStr => {
-    let sum = 0, count = 0;
-    timAthletes.forEach(ath => {
-      const ci = (timCheckinMap[ath.uid||ath.id]||[]).find(c => c.date === dateStr);
-      if (ci && getTotalTL(ci)) { sum += getTotalTL(ci); count++; }
+    const perAthlete = timAthletes.map(ath => {
+      const athUid = ath.uid||ath.id;
+      const ci = (timCheckinMap[athUid]||[]).find(c => c.date === dateStr) || null;
+      return { uid: athUid, name: ath.name||'Athlete', dailyAU: athleteDailyAU(ci) };
     });
-    const avg  = count > 0 ? Math.round(sum/count) : null;
-    const comp = count + '/' + totalAthletes;
-    const avgC = !avg?'var(--muted)':avg>700?'var(--red)':avg>400?'var(--amber)':'#22c55e';
+    const { n, mean } = computeTeamDailyLoad(perAthlete);
+    const avg  = mean !== null ? Math.round(mean) : null;
+    const comp = n + '/' + totalAthletes;
+    const avgC = avg===null?'var(--muted)':avg>700?'var(--red)':avg>400?'var(--amber)':'#22c55e';
+    const barPct = avg ? Math.max(4, Math.min(100, (avg/700)*100)) : 0;
     return `<div class="mc-reported-cell">
       <div style="font-family:var(--mono);font-size:0.78rem;font-weight:700;color:${avgC};">${avg??'—'}</div>
+      <div class="mc-vtl-bar-wrap"><div class="mc-vtl-bar" style="height:${barPct}%;background:${avgC};"></div></div>
       <div style="font-family:var(--mono);font-size:0.5rem;color:var(--muted);">${comp}</div>
     </div>`;
   }).join('');
@@ -3243,29 +4347,29 @@ function executeCopyPlan() {
   autoSaveMicro(currentMicroWeek);
 }
 
-/* ── Auto-save: debounced, fires 800 ms after any plan mutation ── */
-var _autoSaveTimers = {};
+// Fires immediately on every call — no debounce. Every call site (Apply
+// Template, Delete Selected, Copy Plan, session editor Save/Delete) is
+// already a single, deliberate, discrete action rather than rapid-fire
+// continuous input, so a debounce bought no real coalescing benefit and
+// could silently drop a write if two calls landed within its window. Same
+// fix already applied in the other verticals' autoSaveMicro().
 function autoSaveMicro(weekIdx, force) {
   if (!microPlansLoaded && !force) return; // never overwrite Firestore before we've read it
-  clearTimeout(_autoSaveTimers[weekIdx]);
-  _autoSaveTimers[weekIdx] = setTimeout(function() {
-    if (!window.ADA_USER || !window.db) return;
-    setAutoSaveStatus('saving');
-    window.db.collection('seasons').doc(window.ADA_USER.orgId)
-      .collection('microcycles').doc('week_' + weekIdx).set({
-        weekIdx: weekIdx,
-        plan: microPlans[weekIdx] || {},
-        updatedAt: new Date().toISOString(),
-        updatedBy: window.ADA_USER.uid
-      }, { merge: true })
-      .then(function()  { setAutoSaveStatus('saved'); })
-      .catch(function(err) {
-        console.error('autoSaveMicro failed (week '+weekIdx+'):', err);
-        setAutoSaveStatus('error');
-        showSaveError('Weekly plan save failed: ' + (err.code || err.message || err));
-      });
-  }, 800);
-  setAutoSaveStatus('pending');
+  if (!window.ADA_USER || !window.db || !currentSeasonTarget) return;
+  setAutoSaveStatus('saving');
+  seasonDocRef(window.db, currentSeasonTarget)
+    .collection('microcycles').doc('week_' + weekIdx).set({
+      weekIdx: weekIdx,
+      plan: microPlans[weekIdx] || {},
+      updatedAt: new Date().toISOString(),
+      updatedBy: window.ADA_USER.uid
+    }, { merge: true })
+    .then(function()  { setAutoSaveStatus('saved'); })
+    .catch(function(err) {
+      console.error('autoSaveMicro failed (week '+weekIdx+'):', err);
+      setAutoSaveStatus('error');
+      showSaveError('Weekly plan save failed: ' + (err.code || err.message || err));
+    });
 }
 function setAutoSaveStatus(state) {
   var el = document.getElementById('autosave-status');
@@ -3286,13 +4390,176 @@ function setAutoSaveStatus(state) {
 /* ════════════════════════════════════════════════
    SESSION EDITOR
 ════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════
+   SESSION TEMPLATES — save/load a reusable session preset,
+   sessionTemplates/{orgId}/items/{id}, exercises[] snapshot included.
+   Cache loaded once per session, on first opening the session editor (see
+   openSessEditor() below).
+════════════════════════════════════════════════ */
+let sessionTemplatesList = [];
+let sessionTemplatesLoaded = false;
+
+async function loadSessionTemplates() {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return sessionTemplatesList;
+  try {
+    const snap = await window.db.collection('sessionTemplates').doc(window.ADA_USER.orgId).collection('items').get();
+    sessionTemplatesList = snap.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
+    sessionTemplatesLoaded = true;
+  } catch (e) { console.error('[ADA] loadSessionTemplates failed:', e); }
+  return sessionTemplatesList;
+}
+
+function renderSessTemplatePicker() {
+  const sel = document.getElementById('sess-template-select');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— Load a saved template —</option>'
+    + sessionTemplatesList.map(function(t){ return '<option value="'+t.id+'">'+t.name+'</option>'; }).join('');
+}
+
+// Populates the currently-open editor's fields from a saved template — does
+// NOT save the session; the coach still confirms with the existing Save
+// button, so duration/RPE/label can be tweaked after loading.
+function loadSessTemplateIntoEditor(templateId) {
+  if (!templateId) return;
+  var t = sessionTemplatesList.find(function(x){ return x.id === templateId; });
+  if (!t) return;
+  document.getElementById('sess-label-input').value = t.label || '';
+  document.getElementById('sess-dur-slider').value = t.duration;
+  document.getElementById('sess-dur-display').textContent = t.duration;
+  document.getElementById('sess-rpe-slider').value = t.rpe;
+  updateRpeDisplay(t.rpe);
+  updateSessTL();
+  var typeSel = document.getElementById('sess-type-select');
+  if (typeSel) {
+    typeSel.value = t.type;
+    selectSessType(t.type); // refreshes the EXERCISE_REC chips for the new type, same as picking it by hand
+  }
+  // Populate the structured exercise builder from the template's own
+  // independent snapshot — deep copy (same pattern openSessEditor() already
+  // uses when loading a saved session's exercises), never a live reference
+  // to sessionTemplatesList's array. Missing field (a template saved before
+  // this field existed) is treated as no exercises, not an error.
+  sessExercises = (t.exercises || []).map(function(ex){ return Object.assign({}, ex); });
+  sessExSelected = [];
+  renderSessExercises();
+  // Reset the picker back to the placeholder so it doesn't look "stuck" on
+  // this template if the coach keeps editing fields afterward.
+  document.getElementById('sess-template-select').value = '';
+}
+
+// Reads the CURRENT editor state live — same fields saveSessEditor() reads,
+// including exercises — and saves it as a new reusable template. Does not
+// close the editor; the coach may still be editing this session.
+function promptSaveSessTemplate() {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const typeSel = document.getElementById('sess-type-select');
+  const typeId  = (typeSel && typeSel.value) || 'technical';
+  const duration = +document.getElementById('sess-dur-slider').value;
+  const rpe      = +document.getElementById('sess-rpe-slider').value;
+  const label    = document.getElementById('sess-label-input').value.trim();
+  // Independent snapshot — same {...ex} shallow-copy-per-element pattern
+  // saveSessEditor() itself uses — never a live reference to sessExercises,
+  // so later edits to this session don't retroactively change the template.
+  const exercises = sessExercises.map(function(ex, i){ return Object.assign({}, ex, {order: i}); });
+
+  var suggested = label ? label.slice(0, 40) : 'New Template';
+  var name = prompt('Save this session as a template — name it:', suggested);
+  if (!name || !name.trim()) return;
+  name = name.trim();
+
+  const ref = window.db.collection('sessionTemplates').doc(window.ADA_USER.orgId).collection('items').doc();
+  const now = new Date().toISOString();
+  const doc = { name: name, type: typeId, duration: duration, rpe: rpe, label: label, exercises: exercises, createdAt: now, updatedAt: now, createdBy: window.ADA_USER.uid };
+  ref.set(doc)
+    .then(function(){
+      sessionTemplatesList.push(Object.assign({id: ref.id}, doc));
+      renderSessTemplatePicker();
+    })
+    .catch(function(err){
+      console.error('[ADA] promptSaveSessTemplate failed:', err);
+      alert('Could not save template: ' + (err.message || err.code || 'unknown error'));
+    });
+}
+
+function openSessTemplatesModal() {
+  renderSessTemplatesList();
+  document.getElementById('sess-templates-overlay').style.display = 'flex';
+}
+function closeSessTemplatesModal(e) {
+  if (e && e.target.id !== 'sess-templates-overlay') return;
+  document.getElementById('sess-templates-overlay').style.display = 'none';
+}
+function renderSessTemplatesList() {
+  const list = document.getElementById('sess-templates-list');
+  if (!sessionTemplatesList.length) {
+    list.innerHTML = '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);padding:8px 2px;">No session templates saved yet.</div>';
+    return;
+  }
+  list.innerHTML = sessionTemplatesList.map(function(t){
+    var st = sessionTypes.find(function(s){ return s.id === t.type; });
+    return '<div class="comp-list-item">'
+      + '<div class="comp-info">'
+      + '<div class="comp-title">'+t.name+'</div>'
+      + '<div class="comp-meta">'+(st?st.name:t.type)+' &nbsp;·&nbsp; '+t.duration+' min &nbsp;·&nbsp; RPE '+t.rpe+'</div>'
+      + '</div>'
+      + '<div class="comp-del-btn" onclick="confirmDeleteSessTemplate(this,\''+t.id+'\')" title="Remove">&#10005;</div>'
+      + '</div>';
+  }).join('');
+}
+function confirmDeleteSessTemplate(btn, id) {
+  if (btn.dataset.confirming) {
+    deleteSessTemplate(id);
+  } else {
+    btn.dataset.confirming = '1';
+    btn.textContent = 'Delete?';
+    btn.style.cssText = 'color:#fff;background:var(--red);border-radius:5px;padding:3px 7px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;';
+    var t = setTimeout(function(){ resetDelBtn(btn); }, 3000);
+    btn.dataset.timer = t;
+    document.addEventListener('click', function h(e){
+      if(e.target !== btn){ resetDelBtn(btn); document.removeEventListener('click',h); }
+    });
+  }
+}
+// Removes only the Firestore doc + the in-memory list entry — sessions
+// already created from this template are independent copies (same as how
+// Copy Plan's copies are independent today) and are never touched here.
+function deleteSessTemplate(id) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  window.db.collection('sessionTemplates').doc(window.ADA_USER.orgId).collection('items').doc(id).delete()
+    .then(function(){
+      sessionTemplatesList = sessionTemplatesList.filter(function(t){ return t.id !== id; });
+      renderSessTemplatesList();
+      renderSessTemplatePicker();
+    })
+    .catch(function(err){
+      console.error('[ADA] deleteSessTemplate failed:', err);
+      alert('Could not delete template: ' + (err.message || err.code || 'unknown error'));
+    });
+}
+
 let sessEditor = {weekIdx:null, day:null, sessIdx:null, isNew:false};
 
-function openSessEditor(weekIdx, day, sessIdx) {
+// Working copy of the currently-open session's exercises[] — mutated freely by
+// the builder below and only committed into the plan on Save, same "form isn't
+// live-bound to the underlying object" pattern the rest of this editor already
+// uses for type/duration/rpe/label.
+var sessExercises = [];
+var sessExSelected = [];   // ids currently checked for "Group as Superset"
+
+// exerciseLibrary/exercisesBuiltin caches — loaded once (see loadExerciseData,
+// called from the ada:ready handler), same loaded-once-flag pattern as
+// microPlans/microPlansLoaded rather than re-querying Firestore per picker open.
+var exerciseLibraryCache = {};
+var exerciseLibraryLoaded = false;
+var exercisesBuiltinCache = {};
+var exercisesBuiltinLoaded = false;
+var exPickerTab = 'library'; // 'library' | 'builtin' | 'custom'
+
+async function openSessEditor(weekIdx, day, sessIdx) {
   sessEditor = {weekIdx, day, sessIdx, isNew: sessIdx === null};
   const plan  = getMicroPlan(weekIdx);
   const phase = weekPhases[weekIdx] || 'prep';
-  const sess  = sessEditor.isNew ? {type:'technical', duration:75, rpe:6, label:''} : plan[day][sessIdx];
+  const sess  = sessEditor.isNew ? {type:'technical', duration:75, rpe:6, label:'', exercises:[]} : plan[day][sessIdx];
 
   document.getElementById('sess-editor-title').textContent = sessEditor.isNew ? `Add Session — ${day}` : `Edit Session — ${day}`;
   document.getElementById('sess-editor-sub').textContent   = `W${weekIdx+1} · ${getWeekDateLabel(weekIdx)} · ${phaseConfig[phase].label}`;
@@ -3308,14 +4575,67 @@ function openSessEditor(weekIdx, day, sessIdx) {
     sessionTypes.map(st => `<option value="${st.id}"${sess.type===st.id?' selected':''}>${st.name}</option>`).join('') +
     `</select>`;
 
+  // sess.exercises may be missing on any session saved before this feature
+  // existed — default to [] rather than fabricating placeholder entries.
+  sessExercises = (sess.exercises || []).map(ex => ({...ex}));
+  sessExSelected = [];
+  renderSessExercises();
+  toggleSessExercisesVisibility(sess.type);
+
   document.getElementById('sess-del-btn').style.display = sessEditor.isNew ? 'none' : 'inline-block';
   refreshExerciseRecs(sess.type, phase);
   document.getElementById('sess-editor-overlay').style.display = 'flex';
+
+  // Session Templates — lazy-load once per session, then render every open
+  // so the picker reflects the latest saved/deleted templates.
+  if (!sessionTemplatesLoaded) await loadSessionTemplates();
+  renderSessTemplatePicker();
 }
 
 function selectSessType(typeId) {
   const phase = weekPhases[sessEditor.weekIdx] || 'prep';
   refreshExerciseRecs(typeId, phase);
+  toggleSessExercisesVisibility(typeId);
+  // Rest-scoped only: zero out duration/RPE when Rest Day is selected. Every
+  // other type deliberately leaves these fields exactly as the coach last
+  // set them — this is not a general type-to-defaults auto-sync.
+  //
+  // Bug fix: switching to Rest Day and then back to any other type was
+  // leaving duration/RPE stuck at 0 with no way to recover them — a coach
+  // who set 75/6, previewed Rest Day, then picked Technical would silently
+  // save a 0 min / 0 RPE session with no error, looking exactly like Save
+  // "did nothing". Remember the pre-Rest values and restore them on the way
+  // back out.
+  var durEl = document.getElementById('sess-dur-slider');
+  var rpeEl = document.getElementById('sess-rpe-slider');
+  if (typeId === 'rest') {
+    if (sessEditor._preRestDur === undefined) {
+      sessEditor._preRestDur = +durEl.value;
+      sessEditor._preRestRpe = +rpeEl.value;
+    }
+    durEl.value = 0;
+    document.getElementById('sess-dur-display').textContent = 0;
+    rpeEl.value = 0;
+    updateRpeDisplay(0);
+    updateSessTL();
+  } else if (sessEditor._preRestDur !== undefined) {
+    durEl.value = sessEditor._preRestDur;
+    document.getElementById('sess-dur-display').textContent = sessEditor._preRestDur;
+    rpeEl.value = sessEditor._preRestRpe;
+    updateRpeDisplay(sessEditor._preRestRpe);
+    updateSessTL();
+    delete sessEditor._preRestDur;
+    delete sessEditor._preRestRpe;
+  }
+  // Keep the picker's Built-in tab in sync if it's open on top of the editor.
+  if (exPickerTab === 'builtin' && document.getElementById('ex-picker-overlay').style.display === 'flex') {
+    renderExercisePickerBody();
+  }
+}
+
+function toggleSessExercisesVisibility(typeId) {
+  var card = document.getElementById('sess-exercises-card');
+  if (card) card.style.display = typeId === 'rest' ? 'none' : 'block';
 }
 
 function refreshExerciseRecs(typeId, phase) {
@@ -3370,13 +4690,18 @@ function saveSessEditor() {
   const rpe      = +document.getElementById('sess-rpe-slider').value;
   const label    = document.getElementById('sess-label-input').value.trim();
   const plan     = getMicroPlan(sessEditor.weekIdx);
-  const newSess  = {id:Math.random().toString(36).substr(2,6), type:typeId, duration, rpe, label, recommended:false};
+  const exercises = sessExercises.map((ex, i) => ({...ex, order: i}));
+  const newSess  = {id:Math.random().toString(36).substr(2,6), type:typeId, duration, rpe, label, recommended:false, exercises};
   if (sessEditor.isNew) {
-    var existing = plan[sessEditor.day];
+    // Bug fix: plan[sessEditor.day] can be genuinely absent on data that
+    // predates some schema shape (confirmDeleteSelected already guards the
+    // same case elsewhere via `if (plan[d])`) — treat a missing day as
+    // empty instead of crashing on .length.
+    var existing = plan[sessEditor.day] || [];
     if (existing.length === 1 && existing[0].type === 'rest') {
       plan[sessEditor.day] = [newSess]; // replace rest placeholder
     } else {
-      plan[sessEditor.day].push(newSess);
+      plan[sessEditor.day] = existing.concat([newSess]);
     }
   } else {
     plan[sessEditor.day][sessEditor.sessIdx] = newSess;
@@ -3396,6 +4721,337 @@ function deleteSessEditor() {
   autoSaveMicro(sessEditor.weekIdx);
 }
 
+/* ════════════════════════════════════════════════
+   SESSION EXERCISES — structured sets/reps/weight/rest builder
+════════════════════════════════════════════════ */
+
+// Loads exerciseLibrary/{orgId}/exercises and exercisesBuiltin once, called from
+// the ada:ready handler. Both *Loaded flags are set in the .catch() too (same as
+// microPlansLoaded) so a failed load doesn't silently lock the picker in a
+// perpetual "Loading…" state.
+function loadExerciseData(orgId) {
+  if (!window.db || !orgId) { exerciseLibraryLoaded = true; exercisesBuiltinLoaded = true; return; }
+  window.db.collection('exerciseLibrary').doc(orgId).collection('exercises').get()
+    .then(function(snap) {
+      snap.forEach(function(doc) { exerciseLibraryCache[doc.id] = doc.data(); });
+      exerciseLibraryLoaded = true;
+    })
+    .catch(function(err) {
+      console.error('[ADA] exerciseLibrary load error:', err);
+      exerciseLibraryLoaded = true;
+    });
+  window.db.collection('exercisesBuiltin').get()
+    .then(function(snap) {
+      snap.forEach(function(doc) { exercisesBuiltinCache[doc.id] = doc.data(); });
+      exercisesBuiltinLoaded = true;
+    })
+    .catch(function(err) {
+      console.error('[ADA] exercisesBuiltin load error:', err);
+      exercisesBuiltinLoaded = true;
+    });
+}
+
+// Stable letter per distinct groupId, assigned by order of first appearance in
+// the current sessExercises array — recomputed on every render rather than
+// stored, since groupSelectedSessExercises() keeps group members contiguous.
+function groupLetter(groupId) {
+  var ids = [];
+  sessExercises.forEach(function(ex) { if (ex.groupId && ids.indexOf(ex.groupId) === -1) ids.push(ex.groupId); });
+  var idx = ids.indexOf(groupId);
+  return String.fromCharCode(65 + (idx >= 0 ? idx : 0));
+}
+
+function renderSessExercises() {
+  var list = document.getElementById('sess-exercises-list');
+  if (!list) return;
+  if (!sessExercises.length) {
+    list.innerHTML = '<div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);padding:6px 2px;">No exercises added yet.</div>';
+  } else {
+    var html = '';
+    var lastGroupId = null;
+    sessExercises.forEach(function(ex) {
+      if (ex.groupId && ex.groupId !== lastGroupId) {
+        html += '<div class="sess-ex-group-label">Superset ' + groupLetter(ex.groupId)
+          + ' <span class="sess-ex-ungroup" onclick="ungroupSessExercises(\'' + ex.groupId + '\')">Ungroup</span></div>';
+      }
+      lastGroupId = ex.groupId || null;
+      var slotLabel = ex.groupId ? (groupLetter(ex.groupId) + ex.groupSlot) : '';
+      html += '<div class="sess-ex-row' + (ex.groupId ? ' grouped' : '') + '">'
+        + '<div class="sess-ex-row-top">'
+        + '<input type="checkbox" ' + (sessExSelected.indexOf(ex.id) > -1 ? 'checked' : '') + ' onchange="toggleSessExSelect(\'' + ex.id + '\')">'
+        + (slotLabel ? '<span class="sess-ex-slot">' + slotLabel + '</span>' : '')
+        + '<span class="sess-ex-name">' + ex.name + '</span>'
+        + '<span class="sess-ex-remove" onclick="removeSessExercise(\'' + ex.id + '\')" title="Remove">&#10005;</span>'
+        + '</div>'
+        + '<div class="sess-ex-fields">'
+        + '<div class="sess-ex-field"><label>Sets</label><input type="number" min="0" class="modal-input" value="' + (ex.targetSets != null ? ex.targetSets : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetSets\',this.value)"></div>'
+        + '<div class="sess-ex-field"><label>Reps</label><input type="number" min="0" class="modal-input" value="' + (ex.targetReps != null ? ex.targetReps : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetReps\',this.value)"></div>'
+        + '<div class="sess-ex-field"><label>Weight (kg)</label><input type="number" min="0" step="0.5" class="modal-input" placeholder="BW" value="' + (ex.targetWeightKg != null ? ex.targetWeightKg : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetWeightKg\',this.value)"></div>'
+        + '<div class="sess-ex-field"><label>Rest (sec)</label><input type="number" min="0" class="modal-input" value="' + (ex.targetRestSec != null ? ex.targetRestSec : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetRestSec\',this.value)"></div>'
+        + '</div>'
+        + '<input class="modal-input sess-ex-notes" placeholder="Notes (optional)" value="' + (ex.notes || '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'notes\',this.value)">'
+        + '</div>';
+    });
+    list.innerHTML = html;
+  }
+  var gbtn = document.getElementById('sess-ex-group-btn');
+  if (gbtn) gbtn.disabled = sessExSelected.length < 2;
+}
+
+function toggleSessExSelect(id) {
+  var idx = sessExSelected.indexOf(id);
+  if (idx > -1) sessExSelected.splice(idx, 1); else sessExSelected.push(id);
+  renderSessExercises();
+}
+
+function groupSelectedSessExercises() {
+  if (sessExSelected.length < 2) return;
+  var gid = 'grp_' + Math.random().toString(36).substr(2, 6);
+  var selected = sessExSelected.slice();
+  var members = sessExercises.filter(function(ex) { return selected.indexOf(ex.id) > -1; });
+  var rest     = sessExercises.filter(function(ex) { return selected.indexOf(ex.id) === -1; });
+  var anchorIdx = sessExercises.findIndex(function(ex) { return selected.indexOf(ex.id) > -1; });
+  members.forEach(function(ex, i) { ex.groupId = gid; ex.groupSlot = i + 1; });
+  // Reinsert the now-contiguous group block right where its first member used
+  // to sit, so grouping visually clusters the exercises regardless of where
+  // they started in the list.
+  var beforeAnchorCount = sessExercises.slice(0, anchorIdx).filter(function(ex) { return selected.indexOf(ex.id) === -1; }).length;
+  rest.splice(beforeAnchorCount, 0, ...members);
+  sessExercises = rest;
+  sessExSelected = [];
+  renderSessExercises();
+}
+
+function ungroupSessExercises(groupId) {
+  sessExercises.forEach(function(ex) {
+    if (ex.groupId === groupId) { ex.groupId = null; ex.groupSlot = null; }
+  });
+  renderSessExercises();
+}
+
+function removeSessExercise(id) {
+  var removed = sessExercises.find(function(ex) { return ex.id === id; });
+  sessExercises = sessExercises.filter(function(ex) { return ex.id !== id; });
+  var selIdx = sessExSelected.indexOf(id);
+  if (selIdx > -1) sessExSelected.splice(selIdx, 1);
+  if (removed && removed.groupId) {
+    var remaining = sessExercises.filter(function(ex) { return ex.groupId === removed.groupId; });
+    if (remaining.length === 1) {
+      // A "superset" of one is a contradiction — dissolve the leftover group.
+      remaining[0].groupId = null; remaining[0].groupSlot = null;
+    } else {
+      remaining.forEach(function(ex, i) { ex.groupSlot = i + 1; }); // keep slots sequential
+    }
+  }
+  renderSessExercises();
+}
+
+function updateSessExField(id, field, value) {
+  var ex = sessExercises.find(function(e) { return e.id === id; });
+  if (!ex) return;
+  if (field === 'notes') { ex.notes = value; return; }
+  ex[field] = value === '' ? null : (+value || 0);
+}
+
+function openExercisePicker() {
+  exPickerTab = 'library';
+  renderExercisePickerTabs();
+  renderExercisePickerBody();
+  document.getElementById('ex-picker-overlay').style.display = 'flex';
+}
+function closeExercisePicker(e) {
+  if (e && e.target !== document.getElementById('ex-picker-overlay')) return;
+  document.getElementById('ex-picker-overlay').style.display = 'none';
+}
+function setExPickerTab(tab) {
+  exPickerTab = tab;
+  renderExercisePickerTabs();
+  renderExercisePickerBody();
+}
+function renderExercisePickerTabs() {
+  var tabs = [['library', 'My Library'], ['builtin', 'Built-in'], ['custom', 'Custom']];
+  document.getElementById('ex-picker-tabs').innerHTML = tabs.map(function(t) {
+    return '<button class="sess-ex-tab-btn' + (exPickerTab === t[0] ? ' on' : '') + '" onclick="setExPickerTab(\'' + t[0] + '\')">' + t[1] + '</button>';
+  }).join('');
+}
+// Canonical exercise category taxonomy — stored value (id) is a stable slug;
+// label is what's ever shown to a coach. Keep both in sync with the seeded
+// exercisesBuiltin categories (scripts/seed-exercises-builtin.js).
+const EXERCISE_CATEGORIES = [
+  {id:'strength',          label:'Strength'},
+  {id:'conditioning',      label:'Conditioning'},
+  {id:'plyometric',        label:'Plyometric/Power'},
+  {id:'speed_agility',     label:'Speed/Agility'},
+  {id:'mobility_recovery', label:'Mobility/Recovery'},
+  {id:'core_stability',    label:'Core/Stability'},
+  {id:'technical',         label:'Technical'},
+  {id:'tactical',          label:'Tactical'},
+  {id:'mental',            label:'Mental'},
+];
+function categoryLabel(id) {
+  var found = EXERCISE_CATEGORIES.find(function(c) { return c.id === id; });
+  return found ? found.label : id; // fall back to the raw value for anything unrecognized
+}
+function pickerItemMeta(ex) {
+  return categoryLabel(ex.category) + ' · ' + (ex.defaultSets != null ? ex.defaultSets : '—') + 'x' + (ex.defaultReps != null ? ex.defaultReps : '—')
+    + (ex.defaultWeightKg != null ? ' @ ' + ex.defaultWeightKg + 'kg' : '');
+}
+function renderExercisePickerBody() {
+  var body = document.getElementById('ex-picker-body');
+  if (exPickerTab === 'library') {
+    var items = Object.values(exerciseLibraryCache);
+    body.innerHTML = !exerciseLibraryLoaded ? '<div class="sess-ex-picker-empty">Loading…</div>'
+      : !items.length ? '<div class="sess-ex-picker-empty">Your library is empty. Add a custom exercise below and check "Save to my library".</div>'
+      : items.map(function(ex) {
+          return '<div class="sess-ex-picker-item" style="display:flex;align-items:center;gap:8px;">'
+            + '<div style="flex:1;cursor:pointer;" onclick="addLibraryExercise(\'' + ex.id + '\')">'
+            + '<div class="sess-ex-picker-name">' + ex.name + '</div>'
+            + '<div class="sess-ex-picker-meta">' + pickerItemMeta(ex) + '</div></div>'
+            + '<div class="comp-del-btn" onclick="event.stopPropagation();confirmDeleteLibraryExercise(this,\'' + ex.id + '\')" title="Remove from My Library">&#10005;</div>'
+            + '</div>';
+        }).join('');
+  } else if (exPickerTab === 'builtin') {
+    var typeSel = document.getElementById('sess-type-select');
+    var typeId = typeSel ? typeSel.value : 'technical';
+    var items = Object.values(exercisesBuiltinCache).filter(function(ex) { return (ex.trainingTypes || []).indexOf(typeId) > -1; });
+    body.innerHTML = !exercisesBuiltinLoaded ? '<div class="sess-ex-picker-empty">Loading…</div>'
+      : !items.length ? '<div class="sess-ex-picker-empty">No built-in exercises tagged for this session type.</div>'
+      : items.map(function(ex) {
+          return '<div class="sess-ex-picker-item" onclick="addBuiltinExercise(\'' + ex.id + '\')">'
+            + '<div class="sess-ex-picker-name">' + ex.name + '</div>'
+            + '<div class="sess-ex-picker-meta">' + pickerItemMeta(ex) + '</div></div>';
+        }).join('');
+  } else {
+    body.innerHTML =
+      '<div class="modal-field"><label>Name</label><input class="modal-input" id="ex-custom-name" placeholder="e.g. Landmine Rotation"></div>'
+      + '<div class="modal-field"><label>Category</label><select class="modal-input" id="ex-custom-category">'
+      +   EXERCISE_CATEGORIES.map(function(c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join('')
+      + '</select></div>'
+      + '<div class="grid-2">'
+      +   '<div class="modal-field"><label>Sets</label><input type="number" min="0" class="modal-input" id="ex-custom-sets" value="3"></div>'
+      +   '<div class="modal-field"><label>Reps</label><input type="number" min="0" class="modal-input" id="ex-custom-reps" value="10"></div>'
+      + '</div>'
+      + '<div class="grid-2">'
+      +   '<div class="modal-field"><label>Weight (kg)</label><input type="number" min="0" step="0.5" class="modal-input" id="ex-custom-weight" placeholder="Bodyweight"></div>'
+      +   '<div class="modal-field"><label>Rest (sec)</label><input type="number" min="0" class="modal-input" id="ex-custom-rest" value="60"></div>'
+      + '</div>'
+      + '<div class="modal-field"><label>Notes</label><input class="modal-input" id="ex-custom-notes"></div>'
+      + '<label class="sess-ex-save-lib"><input type="checkbox" id="ex-custom-save-lib"> Save to my library</label>'
+      + '<button class="modal-btn-save" style="width:100%;margin-top:10px;" onclick="addCustomExercise()">Add to Session</button>';
+  }
+}
+
+// Removes a "My Library" exercise permanently — delete only, no edit/rename
+// (Marko's decision). Does NOT touch any session that already has this
+// exercise in its exercises[] array: that's an independent snapshot copy,
+// same principle as every other delete in this file (deleteSessTemplate(),
+// etc.) — never a live reference back here.
+function confirmDeleteLibraryExercise(btn, id) {
+  if (btn.dataset.confirming) {
+    deleteLibraryExercise(id);
+  } else {
+    btn.dataset.confirming = '1';
+    btn.textContent = 'Delete?';
+    btn.style.cssText = 'color:#fff;background:var(--red);border-radius:5px;padding:3px 7px;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;';
+    var t = setTimeout(function(){ resetDelBtn(btn); }, 3000);
+    btn.dataset.timer = t;
+    document.addEventListener('click', function h(e){
+      if(e.target !== btn){ resetDelBtn(btn); document.removeEventListener('click',h); }
+    });
+  }
+}
+function deleteLibraryExercise(id) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  window.db.collection('exerciseLibrary').doc(window.ADA_USER.orgId).collection('exercises').doc(id).delete()
+    .then(function(){
+      delete exerciseLibraryCache[id];
+      renderExercisePickerBody();
+    })
+    .catch(function(err){
+      console.error('[ADA] deleteLibraryExercise failed:', err);
+      alert('Could not delete exercise: ' + (err.message || err.code || 'unknown error'));
+    });
+}
+
+function pushSessExercise(exerciseId, src) {
+  sessExercises.push({
+    id: 'ex_' + Math.random().toString(36).substr(2, 6),
+    exerciseId: exerciseId,
+    name: src.name, category: src.category,
+    groupId: null, groupSlot: null, order: sessExercises.length,
+    targetSets: src.defaultSets != null ? src.defaultSets : null,
+    targetReps: src.defaultReps != null ? src.defaultReps : null,
+    targetWeightKg: src.defaultWeightKg != null ? src.defaultWeightKg : null,
+    targetRestSec: src.defaultRestSec != null ? src.defaultRestSec : null,
+    notes: '',
+  });
+  renderSessExercises();
+}
+function addLibraryExercise(exerciseId) {
+  var src = exerciseLibraryCache[exerciseId];
+  if (!src) return;
+  pushSessExercise(exerciseId, src);
+  closeExercisePicker();
+}
+function addBuiltinExercise(exerciseId) {
+  var src = exercisesBuiltinCache[exerciseId];
+  if (!src) return;
+  pushSessExercise(exerciseId, src);
+  closeExercisePicker();
+}
+
+function addCustomExercise() {
+  var name = document.getElementById('ex-custom-name').value.trim();
+  if (!name) { alert('Please enter an exercise name.'); return; }
+  var category = document.getElementById('ex-custom-category').value;
+  var sets   = document.getElementById('ex-custom-sets').value;
+  var reps   = document.getElementById('ex-custom-reps').value;
+  var weight = document.getElementById('ex-custom-weight').value;
+  var rest   = document.getElementById('ex-custom-rest').value;
+  var notes  = document.getElementById('ex-custom-notes').value.trim();
+  var saveToLib = document.getElementById('ex-custom-save-lib').checked;
+
+  var targetSets     = sets   === '' ? null : (+sets   || 0);
+  var targetReps     = reps   === '' ? null : (+reps   || 0);
+  var targetWeightKg = weight === '' ? null : (+weight || 0);
+  var targetRestSec  = rest   === '' ? null : (+rest   || 0);
+
+  // Independent action, not deferred to session save — writes immediately so
+  // it isn't lost if the session edit is later cancelled.
+  var libExerciseId = null;
+  if (saveToLib && window.db && window.ADA_USER && window.ADA_USER.orgId) {
+    var orgId = window.ADA_USER.orgId;
+    var libRef = window.db.collection('exerciseLibrary').doc(orgId).collection('exercises').doc();
+    libExerciseId = libRef.id;
+    var typeSel = document.getElementById('sess-type-select');
+    var typeId = typeSel ? typeSel.value : 'technical';
+    var libDoc = {
+      id: libExerciseId, name: name, category: category, trainingTypes: [typeId],
+      defaultSets: targetSets, defaultReps: targetReps,
+      defaultWeightKg: targetWeightKg, defaultRestSec: targetRestSec,
+      isBuiltinDerived: false, builtinSourceId: null,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      createdBy: window.ADA_USER.uid,
+    };
+    exerciseLibraryCache[libExerciseId] = libDoc; // optimistic — visible in "My Library" immediately
+    libRef.set(libDoc, { merge: true }).catch(function(err) {
+      console.error('[ADA] Save to exerciseLibrary failed:', err);
+    });
+  }
+
+  sessExercises.push({
+    id: 'ex_' + Math.random().toString(36).substr(2, 6),
+    exerciseId: libExerciseId,
+    name: name, category: category,
+    groupId: null, groupSlot: null, order: sessExercises.length,
+    targetSets: targetSets, targetReps: targetReps,
+    targetWeightKg: targetWeightKg, targetRestSec: targetRestSec,
+    notes: notes,
+  });
+  renderSessExercises();
+  closeExercisePicker();
+}
+
 function closeSessEditor(e) {
   if (e && e.target !== document.getElementById('sess-editor-overlay')) return;
   document.getElementById('sess-editor-overlay').style.display = 'none';
@@ -3405,6 +5061,12 @@ function closeSessEditor(e) {
    MODULE SWITCHING
 ════════════════════════════════════════════════ */
 function switchModule(name, btn) {
+  // Block access to functions that depend on the season start date until it's set —
+  // reuse Weekly Plan's existing "set up your season first" gate rather than duplicating it.
+  if (!seasonConfigured && name === 'tim') {
+    name = 'micro';
+    btn = document.getElementById('nav-micro');
+  }
   document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
   document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
   document.getElementById('mod-'+name).classList.add('active');
@@ -3429,7 +5091,7 @@ function flashBtn(btn, msg, color, resetText) {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     closeEventPopup(); closeGuidancePanel(); closeTimDetail();
-    ['comp-result-overlay','comp-overlay','camp-overlay','ap-overlay','sess-editor-overlay'].forEach(id => {
+    ['comp-result-overlay','comp-overlay','camp-overlay','ap-overlay','sess-editor-overlay','template-overlay','sess-templates-overlay','ex-picker-overlay'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
@@ -3442,7 +5104,7 @@ document.addEventListener('keydown', e => {
 ════════════════════════════════════════════════ */
 let appInitialized = false;
 
-window.addEventListener('ada:ready', (e) => {
+window.addEventListener('ada:ready', async (e) => {
   appInitialized = true;
   const user = window.ADA_USER || {};
   console.group('[ADA] ada:ready fired');
@@ -3462,6 +5124,21 @@ window.addEventListener('ada:ready', (e) => {
     var setCode=document.getElementById('set-invite-code');
     if(setCode) setCode.textContent=window.ADA_USER.inviteCode;
   }
+  // Settings: Role label + role-gated sections
+  var setRoleEl = document.getElementById('set-role');
+  if (setRoleEl) setRoleEl.textContent = (user.role === 'assistantCoach') ? 'Assistant Coach' : 'Head Coach';
+  var athInviteSection = document.getElementById('settings-athlete-invite-section');
+  var assistInviteSection = document.getElementById('settings-assistant-invite-section');
+  if (user.role === 'assistantCoach') {
+    if (athInviteSection) athInviteSection.style.display = 'none';
+  } else if (user.role === 'coach') {
+    if (assistInviteSection) {
+      assistInviteSection.style.display = 'block';
+      var assistCodeEl = document.getElementById('set-assistant-invite-code');
+      if (assistCodeEl) assistCodeEl.textContent = user.assistantInviteCode || '——';
+      loadAssistantList();
+    }
+  }
   // Settings profile fields
   var setName=document.getElementById('set-name');
   var setEmail=document.getElementById('set-email');
@@ -3475,63 +5152,42 @@ window.addEventListener('ada:ready', (e) => {
   var stlEl = document.getElementById('season-team-label');
   if (stlEl) stlEl.textContent = _athleteSubLabel;
 
-  // Load season data from Firestore if available
+  // Load exercise library + built-in curated set (structured exercise logging —
+  // independent of season/microcycle load below, so failure/slowness on one
+  // doesn't block the other).
+  loadExerciseData(user.orgId);
+
+  // Resolve the Season Plan editor's read/write target before the season
+  // load below fires (Season Templates Stage A). An org migrated to
+  // seasonTemplates gets its isDefault template; an org not yet migrated
+  // falls back to the legacy seasons/{orgId} path — seasonDocRef() for a
+  // 'legacy' target resolves to that same doc, so an unmigrated org's
+  // read+write behavior is completely unchanged.
   if (window.db && user.orgId) {
-    window.db.collection('seasons').doc(user.orgId).get()
-      .then(function(snap) {
-        if (snap.exists) {
-          const d = snap.data();
-          if (d.startDate)    { seasonStartDate = parseLocalDate(d.startDate); _seasonMondayAnchor = null; }
-          if (d.endDate)      seasonEndDate   = parseLocalDate(d.endDate);
-          if (d.weekPhases) {
-            // Firestore may return weekPhases as a plain object {0:'none',1:'prep',...}
-            // if it was ever stored that way. Always normalise to a proper Array.
-            if (Array.isArray(d.weekPhases)) {
-              weekPhases = d.weekPhases;
-            } else {
-              weekPhases = Array.from({length: NUM_WEEKS}, function(_,i){ return d.weekPhases[i] || 'none'; });
-            }
-          }
-          if (d.weekEvents)   weekEvents      = d.weekEvents   || {};
-          if (d.competitions) competitions    = d.competitions || [];
-          if (d.camps)        camps           = d.camps        || [];
-          console.log('[ADA] Season doc loaded. competitions:', competitions.length, 'camps:', camps.length);
-        } else {
-          console.log('[ADA] No season doc found for orgId:', user.orgId);
-        }
-        syncCompetitionEvents();
-        syncCampEvents();
-        syncDatePickers();
-        renderSeason();
-        // Load microcycles separately — failure must not wipe season state
-        window.db.collection('seasons').doc(user.orgId).collection('microcycles').get()
-          .then(function(microSnap) {
-            microSnap.forEach(function(doc) {
-              const d = doc.data();
-              if (d.weekIdx !== undefined && d.plan) microPlans[d.weekIdx] = d.plan;
-            });
-            microPlansLoaded = true;
-            currentMicroWeek = CURRENT_WEEK; // anchor to actual current week, not always week 0
-            console.log('[ADA] Microcycles loaded:', microSnap.size);
-            // If coach already navigated to micro tab before load finished, re-render now
-            var microMod = document.getElementById('mod-micro');
-            if (microMod && microMod.classList.contains('active')) renderMicro();
-          })
-          .catch(function(err) {
-            console.error('[ADA] Microcycles load error:', err);
-            microPlansLoaded = true; // allow writes even if load failed — prevents silent save lockout
-          });
-      })
-      .catch(function(err) {
-        console.error('[ADA] Season load error:', err);
-        syncDatePickers();
-        renderSeason();
-      });
+    try {
+      const defaultTplSnap = await window.db.collection('seasonTemplates').doc(user.orgId)
+        .collection('templates').where('isDefault', '==', true).limit(1).get();
+      if (!defaultTplSnap.empty) {
+        currentSeasonTarget = { kind: 'template', orgId: user.orgId, templateId: defaultTplSnap.docs[0].id };
+      } else {
+        currentSeasonTarget = { kind: 'legacy', orgId: user.orgId };
+      }
+    } catch (err) {
+      console.error('[ADA] seasonTemplates default lookup failed, falling back to legacy seasons/{orgId}:', err);
+      currentSeasonTarget = { kind: 'legacy', orgId: user.orgId };
+    }
   } else {
     console.warn('[ADA] No db or orgId — skipping season load. orgId:', user.orgId);
-    syncDatePickers();
-    renderSeason();
   }
+
+  // Populate the header switcher's label/list for whichever target just got
+  // resolved above (Season Templates Stage B).
+  refreshTemplateSwitcher();
+  refreshAthleteSwitcher();
+  refreshAthleteContextBanner();
+
+  // Load season data from Firestore if available
+  loadSeasonForCurrentTarget();
 });
 
 
@@ -3563,6 +5219,12 @@ function openDeleteModal() {
   document.getElementById('del-modal-status').textContent = '';
   document.getElementById('del-modal-status').style.color = '';
   document.getElementById('del-modal-confirm').disabled = false;
+  var bodyEl = document.getElementById('del-modal-body');
+  if (bodyEl) {
+    bodyEl.innerHTML = (window.ADA_USER && window.ADA_USER.role === 'assistantCoach')
+      ? 'This will permanently delete your account and remove your access to this team’s plans and stats. This cannot be undone.<br><br>Enter your password to confirm.'
+      : 'This will permanently delete your account, season plan, weekly plans and unlink all your athletes. This cannot be undone.<br><br>Enter your password to confirm.';
+  }
   document.getElementById('del-modal-overlay').classList.add('open');
   setTimeout(function(){ document.getElementById('del-modal-pw').focus(); }, 50);
 }
@@ -3590,34 +5252,103 @@ async function confirmDeleteAccount() {
     btn.disabled = false; return;
   }
   setDelStatus('Deleting data…', 'var(--muted)');
-  var uid = window.ADA_USER.uid;
-  var orgId = window.ADA_USER.orgId;
-  var db = window.db;
   try {
-    // 1. Unlink all athletes: clear coachId + orgId
-    var athletes = window.ADA_USER.assignedAthletes || [];
-    var unlinkPromises = athletes.map(function(athUid) {
-      return db.collection('users').doc(athUid).update({
-        coachId: firebase.firestore.FieldValue.delete(),
-        orgId: ''
-      });
-    });
-    await Promise.all(unlinkPromises);
-    // 2. Remove self from no coach's list (coach is their own org)
-    // 3. Delete microcycle docs
-    var microSnap = await db.collection('seasons').doc(orgId).collection('microcycles').get();
-    var microDeletes = microSnap.docs.map(function(d){ return d.ref.delete(); });
-    await Promise.all(microDeletes);
-    // 4. Delete season doc
-    await db.collection('seasons').doc(orgId).delete();
-    // 5. Delete user doc
-    await db.collection('users').doc(uid).delete();
-    // 6. Delete Auth account
-    await user.delete();
+    // Unlinking athletes, deleting season/microcycle docs, deleting the
+    // user doc, and deleting the Auth account all happen server-side in
+    // one function — the client has no Firestore rule permission to write
+    // to athlete docs directly, and a single Admin-SDK pass avoids leaving
+    // a half-deleted account if any individual step used to fail.
+    var fnName = (window.ADA_USER && window.ADA_USER.role === 'assistantCoach')
+      ? 'deleteAssistantCoachAccount'
+      : 'deleteCoachAccount';
+    var deleteFn = firebase.app().functions('asia-southeast1')
+      .httpsCallable(fnName);
+    await deleteFn();
     window.location.href = '/login.html';
   } catch(e) {
     setDelStatus('Error: ' + (e.message || 'deletion failed.'));
     btn.disabled = false;
+  }
+}
+
+function copyAssistantInviteCode(btn){
+  var code=document.getElementById('set-assistant-invite-code');
+  if(!code) return;
+  var text = code.textContent;
+  if(!text || text==='——') return;
+  navigator.clipboard.writeText(text).then(function(){
+    if(btn){ var o=btn.textContent; btn.textContent='Copied!'; setTimeout(function(){ btn.textContent=o; },1500); }
+  }).catch(function(){});
+}
+
+// Generates (or, with regenerate=true, replaces) the head coach's assistant
+// invite code via the Cloud Function — never written directly by the
+// client, since Firestore rules don't grant coaches write access to this
+// field and shouldn't: it must come from the same server-side uniqueness
+// check as the athlete invite code.
+async function generateAssistantCode(regenerate){
+  if (!window.ADA_USER || window.ADA_USER.role !== 'coach') return;
+  var el = document.getElementById('set-assistant-invite-code');
+  if (el) el.textContent = '…';
+  try {
+    var fn = firebase.app().functions('asia-southeast1').httpsCallable('generateAssistantInviteCode');
+    var res = await fn({ regenerate: !!regenerate });
+    var code = res.data && res.data.code;
+    if (code) {
+      window.ADA_USER.assistantInviteCode = code;
+      if (el) el.textContent = code;
+    } else if (el) {
+      el.textContent = '——';
+    }
+  } catch(e) {
+    console.error('generateAssistantInviteCode failed:', e);
+    if (el) el.textContent = 'Error — try again';
+  }
+}
+
+// Lists the head coach's linked assistants directly from Firestore. This live
+// query is the source of truth; the old users/{coachUid}.assistants uid array
+// was never populated and has been removed.
+async function loadAssistantList(){
+  var el = document.getElementById('assistant-list');
+  if (!el || !window.db || !window.ADA_USER || window.ADA_USER.role !== 'coach') return;
+  try {
+    var snap = await window.db.collection('users')
+      .where('orgId', '==', window.ADA_USER.orgId)
+      .where('role', '==', 'assistantCoach')
+      .get();
+    if (snap.empty) {
+      el.innerHTML = '<div style="font-size:0.78rem;color:var(--muted);">No assistants linked yet.</div>';
+      return;
+    }
+    el.innerHTML = snap.docs.map(function(d){
+      var a = d.data();
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--surface);border-radius:8px;">'
+        + '<div><div style="font-size:0.85rem;font-weight:600;">'+(a.name||'Unnamed')+'</div><div style="font-size:0.72rem;color:var(--muted);">'+(a.email||'')+'</div></div>'
+        + '<button class="settings-code-copy" style="background:rgba(220,38,38,0.08);color:var(--red);border:1px solid rgba(220,38,38,0.25);" onclick="removeAssistant(\''+d.id+'\',this)">Remove</button>'
+        + '</div>';
+    }).join('');
+  } catch(e) {
+    console.error('loadAssistantList failed:', e);
+    el.innerHTML = '<div style="font-size:0.78rem;color:var(--red);">Could not load assistants.</div>';
+  }
+}
+
+// Full account removal, not a soft unlink — an assistant coach account has
+// no data of its own (no athletes, no season) to fall back to as a
+// self-org, so there's no meaningful "detached but still exists" state for
+// it to land in.
+async function removeAssistant(assistantUid, btn){
+  if (!confirm('Remove this assistant coach? They will lose access immediately and need a new invite code to rejoin.')) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Removing…'; }
+  try {
+    var fn = firebase.app().functions('asia-southeast1').httpsCallable('removeAssistantCoach');
+    await fn({ assistantUid: assistantUid });
+    loadAssistantList();
+  } catch(e) {
+    console.error('removeAssistantCoach failed:', e);
+    if (btn) { btn.disabled = false; btn.textContent = 'Remove'; }
+    alert('Could not remove assistant: ' + (e.message || e.code || 'unknown error'));
   }
 }
 
@@ -3637,6 +5368,18 @@ var _timCheckinsLoading=false;
 async function loadTimCheckinsForMicro(){
   if(_timCheckinsLoading||timDataLoaded)return;
   if(!window.db||!window.ADA_USER)return;
+  // window.ADA_USER.assignedAthletes is a one-time snapshot from auth-gate.js's
+  // boot-time read and never live-syncs — an athlete linking after this
+  // session started would never be picked up here otherwise. Re-fetch the
+  // coach's own doc first so opening Weekly Plan in a stale session still
+  // shows a correct roster, not just a coach who clicks Refresh.
+  try {
+    var freshDoc = await window.db.collection('users').doc(window.ADA_USER.uid).get();
+    if (freshDoc.exists) {
+      var fd = freshDoc.data();
+      window.ADA_USER.assignedAthletes = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null;
+    }
+  } catch (e) { console.warn('[ADA] loadTimCheckinsForMicro: re-fetch of own user doc failed:', e.message); }
   const assigned=window.ADA_USER.assignedAthletes;
   if(!Array.isArray(assigned)||!assigned.length)return;
   _timCheckinsLoading=true;
@@ -3672,6 +5415,62 @@ function avatarColor(i){return AVATAR_COLORS[i%AVATAR_COLORS.length];}
 function getTotalTL(doc){
   if(doc&&doc.sessions&&doc.sessions.length) return doc.sessions.reduce(function(s,x){return s+(x.tl||0);},0);
   return (doc&&doc.tl)||0;
+}
+
+// Per-athlete daily AU for the Team Daily Load card — mirrors getTotalTL()'s
+// own sessions[]/doc.tl fallback exactly, but returns null (not 0) when the
+// doc itself doesn't exist, since a missing checkin is "no log", not a
+// logged rest day (tl:0 is real data and must stay in the aggregate).
+function athleteDailyAU(checkinDoc){
+  if(!checkinDoc)return null;
+  if(checkinDoc.sessions&&checkinDoc.sessions.length) return checkinDoc.sessions.reduce(function(s,x){return s+(x.tl||0);},0);
+  return checkinDoc.tl||0;
+}
+
+function computeTeamDailyLoad(perAthleteResults){
+  var logged=perAthleteResults.filter(function(r){return r.dailyAU!==null;});
+  var n=logged.length;
+  var rosterSize=perAthleteResults.length;
+  if(n===0)return{n:n,rosterSize:rosterSize,mean:null,sd:null,outliers:[],perAthlete:perAthleteResults};
+  var mean=logged.reduce(function(s,r){return s+r.dailyAU;},0)/n;
+  var variance=logged.reduce(function(s,r){return s+Math.pow(r.dailyAU-mean,2);},0)/n; // population SD
+  var sd=Math.sqrt(variance);
+  var outliers=logged.filter(function(r){return Math.abs(r.dailyAU-mean)>2*sd;});
+  return{n:n,rosterSize:rosterSize,mean:mean,sd:sd,outliers:outliers,perAthlete:perAthleteResults};
+}
+
+// Builds the per-athlete/aggregate Team Daily Load for one date. Reuses the
+// already-loaded 28-day timCheckinMap (populated by loadTimData()/
+// loadTimCheckinsForMicro()) when dateStr falls inside that window and the
+// Roster tab has already loaded — no new network calls in that case.
+// Outside that window, fans out one .doc(dateStr) get per roster athlete,
+// same pattern as loadTimData()'s existing fan-out. orgId is accepted per
+// the agreed signature but unused here — timAthletes/timCheckinMap are
+// already org-scoped by loadTimData() by the time this card can be opened.
+async function loadTeamDailyLoad(orgId,dateStr){
+  if(!timAthletes.length)return computeTeamDailyLoad([]);
+  var since28=new Date();since28.setDate(since28.getDate()-28);
+  var since28Str=toISO(since28);
+  var perAthlete=new Array(timAthletes.length);
+  if(timDataLoaded&&dateStr>=since28Str){
+    timAthletes.forEach(function(ath,i){
+      var athUid=ath.uid||ath.id;
+      var checkins=timCheckinMap[athUid]||[];
+      var ci=checkins.find(function(c){return c.date===dateStr;})||null;
+      perAthlete[i]={uid:athUid,name:ath.name||'Athlete',dailyAU:athleteDailyAU(ci)};
+    });
+  } else {
+    await Promise.all(timAthletes.map(async function(ath,i){
+      var athUid=ath.uid||ath.id;
+      try{
+        var snap=await window.db.collection('checkins').doc(athUid).collection('sessions').doc(dateStr).get();
+        perAthlete[i]={uid:athUid,name:ath.name||'Athlete',dailyAU:athleteDailyAU(snap.exists?snap.data():null)};
+      }catch(e){
+        perAthlete[i]={uid:athUid,name:ath.name||'Athlete',dailyAU:null};
+      }
+    }));
+  }
+  return computeTeamDailyLoad(perAthlete);
 }
 
 function calcReadiness(ci){
@@ -3733,23 +5532,26 @@ async function loadTimData(){
     let docs = [];
 
     if (Array.isArray(assigned) && assigned.length) {
-      // Chunk into groups of 30 (Firestore 'in' limit)
-      const chunks = [];
-      for (let i=0; i<assigned.length; i+=30) chunks.push(assigned.slice(i,i+30));
+      // Query by orgId, not by uid list — Firestore security rules aren't
+      // filters: a list query must structurally match the rule's own field
+      // comparison (orgId == myOrgId()) for Firestore to authorize it, even
+      // when every actual result would individually pass a uid-based check.
+      // https://firebase.google.com/docs/firestore/security/rules-conditions#rules_are_not_filters
+      const assignedSet = new Set(assigned);
 
-      // Always try users collection first (free tier)
-      const uResults = await Promise.all(chunks.map(ch =>
-        window.db.collection('users').where('uid','in',ch).get()
-      ));
-      docs = uResults.flatMap(s => s.docs);
+      const uSnap = await window.db.collection('users')
+        .where('orgId','==', window.ADA_USER.orgId)
+        .where('role','==','athlete')
+        .get();
+      docs = uSnap.docs.filter(d => assignedSet.has(d.id) || assignedSet.has(d.data().uid));
       console.log('[ADA] users collection query returned:', docs.length, 'docs');
 
       // If nothing in users, try legacy athletes collection
       if (!docs.length) {
-        const aResults = await Promise.all(chunks.map(ch =>
-          window.db.collection('athletes').where('uid','in',ch).get()
-        ));
-        docs = aResults.flatMap(s => s.docs);
+        const aSnap = await window.db.collection('athletes')
+          .where('orgId','==', window.ADA_USER.orgId)
+          .get();
+        docs = aSnap.docs.filter(d => assignedSet.has(d.id) || assignedSet.has(d.data().uid));
         console.log('[ADA] athletes collection fallback returned:', docs.length, 'docs');
       }
 
@@ -3806,7 +5608,65 @@ async function loadTimData(){
   }catch(e){console.error('[ADA] loadTimData error:',e);showTimEmpty('Error: '+(e.message||e));}
 }
 
-function refreshTimData(){timDataLoaded=false;loadTimData();}
+async function refreshTimData(){
+  timDataLoaded=false;
+  var tdlPanel=document.getElementById('tdl-panel');
+  var tdlWasOpen=!!(tdlPanel&&tdlPanel.classList.contains('open'));
+  // window.ADA_USER.assignedAthletes is a one-time snapshot from auth-gate.js's
+  // boot-time read and never live-syncs — an athlete linking after this
+  // session started would never show up here even after Refresh, since
+  // loadTimData() trusts the same stale in-memory array every time. Re-fetch
+  // the coach's own doc first so Refresh actually refreshes.
+  try {
+    var freshDoc = await window.db.collection('users').doc(window.ADA_USER.uid).get();
+    if (freshDoc.exists) {
+      var fd = freshDoc.data();
+      window.ADA_USER.assignedAthletes = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null;
+    }
+  } catch (e) { console.warn('[ADA] refreshTimData: re-fetch of own user doc failed:', e.message); }
+  loadTimData().then(function(){
+    if(tdlWasOpen)renderTeamDailyLoad();
+  });
+}
+
+// Collapsed-by-default toggle for the Team Daily Load card — reuses the
+// chk-ex-panel/chk-ex-chev CSS-class-toggle convention ported from another
+// vertical's checkin-exercises feature (this file has no toggleCheckinExercises() of
+// its own; the classes were added here specifically for this card).
+// Fetches lazily on first open rather than on every Roster load.
+function toggleTeamDailyLoad(){
+  var panel=document.getElementById('tdl-panel');
+  var chev=document.getElementById('tdl-chev');
+  if(!panel)return;
+  var opening=!panel.classList.contains('open');
+  panel.classList.toggle('open');
+  if(chev)chev.classList.toggle('open');
+  if(opening)renderTeamDailyLoad();
+}
+
+async function renderTeamDailyLoad(){
+  var body=document.getElementById('tdl-body');
+  if(!body)return;
+  body.innerHTML='<div style="color:var(--muted);padding-top:2px;">Loading...</div>';
+  var dateStr=toISO(new Date());
+  var orgId=window.ADA_USER&&window.ADA_USER.orgId;
+  var result=await loadTeamDailyLoad(orgId,dateStr);
+  if(result.rosterSize===0){
+    body.innerHTML='<div style="color:var(--muted);padding-top:2px;">No roster athletes.</div>';
+    return;
+  }
+  var meanStr=result.mean!==null?Math.round(result.mean):'—';
+  var sdStr=result.sd!==null?(Math.round(result.sd*10)/10):'—';
+  var outliersHtml=result.outliers.length
+    ? result.outliers.map(function(o){return '<div style="padding:2px 0;color:var(--red);">'+(o.name||'Athlete')+' — '+o.dailyAU+' AU</div>';}).join('')
+    : '<div style="color:var(--muted);padding:2px 0;">None</div>';
+  body.innerHTML=
+    '<div style="color:var(--muted);padding-top:2px;">'+dateStr+'</div>'
+    +'<div style="margin-top:4px;">Mean AU: <strong>'+meanStr+'</strong> &nbsp;·&nbsp; SD: <strong>'+sdStr+'</strong></div>'
+    +'<div style="color:var(--muted);margin-top:2px;">'+result.n+' of '+result.rosterSize+' logged</div>'
+    +'<div style="margin-top:8px;font-weight:700;">Outliers (&gt;2SD)</div>'
+    +outliersHtml;
+}
 
 function showTimLoading(){
   document.getElementById('tim-loading').style.display='flex';
@@ -3967,7 +5827,167 @@ function closeIdxModal(e){
   if(e&&e.target!==document.getElementById('idx-modal-overlay'))return;
   document.getElementById('idx-modal-overlay').classList.remove('open');
 }
-function openTimDetail(athleteId){
+
+// Roster/TIM detail panel's per-athlete template dropdown onchange handler.
+async function assignAthleteTemplate(athleteId, newValue) {
+  if (!window.db) return;
+  var templateId = newValue || null;
+  try {
+    await window.db.collection('users').doc(athleteId).update({ templateId: templateId });
+    var ath = timAthletes.find(function(a){ return a.id === athleteId; });
+    if (ath) ath.templateId = templateId;
+  } catch (err) {
+    console.error('[ADA] assignAthleteTemplate failed:', err);
+    alert('Could not update template assignment: ' + (err.message || err.code || 'unknown error'));
+    openTimDetail(athleteId); // re-render to restore the actual saved value on failure
+  }
+}
+
+// Season Templates Stage B — one-way fork: copies the athlete's currently-
+// effective template (their own templateId, else the org's isDefault) into
+// a new athleteSeasonOverrides/{athleteUid} doc + its own microcycles
+// subcollection. No revert path exists or is planned.
+//
+// Core logic only — sets ath.hasSeasonOverride=true on success and returns
+// true/false so each caller (Roster panel vs. Season Plan's contextual
+// banner) can decide its own post-fork navigation.
+async function doForkAthleteToOverride(athleteUid) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return false;
+  var ath = timAthletes.find(function(a){ return a.id === athleteUid; });
+  if (!ath || ath.hasSeasonOverride) return false; // already forked
+
+  var orgId = window.ADA_USER.orgId;
+
+  // Resolve the effective source template: the athlete's own assignment,
+  // else the org's isDefault — same resolution order as the athlete app.
+  var sourceId = ath.templateId || null;
+  if (!sourceId) {
+    if (!seasonTemplatesCache.length) await loadTemplatesList();
+    var def = seasonTemplatesCache.find(function(t){ return t.isDefault; });
+    sourceId = def ? def.id : null;
+  }
+  if (!sourceId) {
+    alert('This org has no default template to fork from yet — create and set a default template first (Manage Templates), or assign this athlete a template directly.');
+    return false;
+  }
+
+  if (!confirm('Fork a custom season for ' + (ath.name || 'this athlete') + '? This creates an independent copy only they will use — there is no way to undo this back to following the shared template.')) return false;
+
+  try {
+    var sourceRef = window.db.collection('seasonTemplates').doc(orgId).collection('templates').doc(sourceId);
+    var sourceSnap = await sourceRef.get();
+    if (!sourceSnap.exists) {
+      alert('Could not find the source template — it may have been deleted. Assign this athlete a different template first.');
+      return false;
+    }
+    var sourceData = sourceSnap.data();
+    var sourceMicroSnap = await sourceRef.collection('microcycles').get();
+
+    var overrideRef = window.db.collection('athleteSeasonOverrides').doc(athleteUid);
+    var now = new Date().toISOString();
+    var batch = window.db.batch();
+    batch.set(overrideRef, {
+      startDate: sourceData.startDate || null,
+      endDate: sourceData.endDate || null,
+      weekPhases: sourceData.weekPhases || [],
+      weekEvents: sourceData.weekEvents || {},
+      competitions: sourceData.competitions || [],
+      camps: sourceData.camps || [],
+      forkedFromTemplateId: sourceId,
+      forkedAt: now,
+      updatedAt: now,
+      updatedBy: window.ADA_USER.uid
+    });
+    sourceMicroSnap.docs.forEach(function(weekDoc) {
+      var d = weekDoc.data();
+      batch.set(overrideRef.collection('microcycles').doc(weekDoc.id), {
+        weekIdx: d.weekIdx,
+        plan: d.plan || {},
+        updatedAt: now,
+        updatedBy: window.ADA_USER.uid
+      });
+    });
+    await batch.commit();
+  } catch (err) {
+    console.error('[ADA] doForkAthleteToOverride failed:', err);
+    alert('Could not fork this athlete’s season: ' + (err.message || err.code || 'unknown error'));
+    return false;
+  }
+
+  ath.hasSeasonOverride = true;
+  return true;
+}
+
+// Roster/TIM detail panel's "Fork to Custom Season" button.
+async function forkAthleteToOverride(athleteUid) {
+  var ok = await doForkAthleteToOverride(athleteUid);
+  if (ok) openTimDetail(athleteUid); // re-render — now shows "Custom season (forked)" + Edit button
+}
+
+// Season Plan header's contextual banner "Fork to Custom Season" button —
+// same core fork, but lands the coach straight into editing the new
+// override rather than the Roster detail panel.
+async function forkAthleteToOverrideFromSeasonView(athleteUid) {
+  var ok = await doForkAthleteToOverride(athleteUid);
+  if (ok) {
+    _viewingAthleteUid = null; // now truly editing the override, not "viewing via template"
+    switchToAthleteOverride(athleteUid);
+  }
+}
+
+// Season Templates — delete an athlete's custom season. Callable from either
+// the Roster/TIM detail panel or the Season Plan's contextual banner. Same
+// batch-delete shape used for template deletion (deleteTemplate) and
+// confirmResetSeason()'s microcycle clear. Only redirects the Season Plan
+// editor afterward if it was actually pointed at THIS override when the
+// delete happened (mirrors the fork flow's origin-dependent landing, in
+// reverse) — deleting from the Roster panel while editing something else
+// entirely leaves that editing view untouched.
+async function deleteAthleteOverride(athleteUid) {
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  var ath = timAthletes.find(function(a){ return a.id === athleteUid; });
+  if (!ath || !ath.hasSeasonOverride) return;
+
+  if (!confirm('Delete ' + (ath.name || 'this athlete') + '’s custom season? This permanently removes their forked plan — they will fall back to their assigned template (or the org default).')) return;
+
+  var overrideRef = window.db.collection('athleteSeasonOverrides').doc(athleteUid);
+  try {
+    var microSnap = await overrideRef.collection('microcycles').get();
+    var batch = window.db.batch();
+    microSnap.docs.forEach(function(d) { batch.delete(d.ref); });
+    batch.delete(overrideRef);
+    await batch.commit();
+  } catch (err) {
+    console.error('[ADA] deleteAthleteOverride failed:', err);
+    alert('Could not delete this athlete’s custom season: ' + (err.message || err.code || 'unknown error'));
+    return;
+  }
+
+  ath.hasSeasonOverride = false;
+
+  var wasEditingThisOverride = currentSeasonTarget && currentSeasonTarget.kind === 'override' && currentSeasonTarget.athleteUid === athleteUid;
+  if (wasEditingThisOverride) {
+    var effectiveTemplateId = ath.templateId || null;
+    if (!effectiveTemplateId) {
+      if (!seasonTemplatesCache.length) await loadTemplatesList();
+      var def = seasonTemplatesCache.find(function(t){ return t.isDefault; });
+      effectiveTemplateId = def ? def.id : null;
+    }
+    if (effectiveTemplateId) {
+      await switchSeasonTarget(effectiveTemplateId);
+      _viewingAthleteUid = athleteUid;
+      refreshAthleteSwitcher();
+      refreshAthleteContextBanner();
+    } else {
+      console.warn('[ADA] deleteAthleteOverride: no template to fall back to — org has no isDefault template.');
+    }
+  }
+
+  var timModActive = document.getElementById('mod-tim') && document.getElementById('mod-tim').classList.contains('active');
+  if (timModActive) openTimDetail(athleteUid);
+}
+
+async function openTimDetail(athleteId){
   var ath=timAthletes.find(function(a){return a.id===athleteId;});if(!ath)return;
   var athObj=timAthletes.find(function(a){return a.id===athleteId;});
   var checkins=timCheckinMap[(athObj&&(athObj.uid||athObj.id))||athleteId]||[];
@@ -3981,12 +6001,35 @@ function openTimDetail(athleteId){
   var monotony=calcMonotony(checkins),strain=calcStrain(checkins);
   var ciDateLabel=todayCI?'Logged today':latestCI?('Last: '+latestCI.date):'No check-in';
 
+  // Season Templates Stage B \u2014 reuse the cache if another module already
+  // populated it this session (e.g. Season Plan tab), only refetch if not.
+  if (!seasonTemplatesCache.length) { await loadTemplatesList(); }
+  var templateControlHtml;
+  if (ath.hasSeasonOverride) {
+    // A forked athleteSeasonOverrides/{uid} doc takes priority over templateId
+    // entirely per the resolution logic \u2014 a dropdown here would be meaningless
+    // (and misleading) since nothing this coach picks would take effect.
+    templateControlHtml = '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">'
+      + '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);">Custom season (forked)</div>'
+      + '<button class="nav-btn" style="font-size:0.65rem;padding:3px 8px;" onclick="switchToAthleteOverride(\''+athleteId+'\')">Edit This Athlete\u2019s Season</button>'
+      + '<button class="nav-btn" style="font-size:0.65rem;padding:3px 8px;color:var(--red);border-color:rgba(239,68,68,0.3);" onclick="deleteAthleteOverride(\''+athleteId+'\')">Delete Custom Season</button>'
+      + '</div>';
+  } else {
+    var tplOptions = '<option value=""'+(!ath.templateId?' selected':'')+'>&#8212; Org Default &#8212;</option>'
+      + seasonTemplatesCache.map(function(t){ return '<option value="'+t.id+'"'+(ath.templateId===t.id?' selected':'')+'>'+t.name+'</option>'; }).join('');
+    templateControlHtml = '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">'
+      + '<select class="modal-input" style="font-size:0.68rem;padding:3px 7px;width:auto;" onchange="assignAthleteTemplate(\''+athleteId+'\', this.value)">'+tplOptions+'</select>'
+      + '<button class="nav-btn" style="font-size:0.65rem;padding:3px 8px;" onclick="forkAthleteToOverride(\''+athleteId+'\')">Fork to Custom Season</button>'
+      + '</div>';
+  }
+
   document.getElementById('tim-dp-header').innerHTML=
     '<div style="display:flex;align-items:center;gap:12px;">'+
     '<div class="tim-avatar" style="background:'+color+';width:48px;height:48px;border-radius:12px;font-size:0.85rem;">'+initials+'</div>'+
     '<div><div style="font-size:1.05rem;font-weight:800;">'+(ath.name||'Athlete')+'</div>'+
     '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:3px;">'+(ath.position||'')+(ath.teamName?' \u00b7 '+ath.teamName:'')+'</div>'+
-    '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:2px;">'+ciDateLabel+'</div></div></div>';
+    '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:2px;">'+ciDateLabel+'</div>'+
+    templateControlHtml+'</div></div>';
 
   var wKeys=['sleep','fat','sor','stress','mood'],wLabels=['Sleep','Fatigue','Soreness','Stress','Mood'];
   var wPills=ciRef?wKeys.map(function(k,i){
@@ -4309,8 +6352,12 @@ function openTimDetail(athleteId){
           '<div style="font-family:var(--mono);font-size:0.82rem;color:var(--muted);">—</div></div>';
       }
       var r=calcReadiness(ci),rSt=readinessStatus(r);
-      return '<div class="tim-dp-hist-row">'+
-        '<div class="tim-dp-hist-date">'+hdate+'</div>'+
+      var polarEntry=(ci.sessions||[]).find(function(x){return x.source==='polar';});
+      var zoneAttr=polarEntry&&polarEntry.zoneSummary
+        ?' data-zone="'+JSON.stringify(polarEntry.zoneSummary).replace(/"/g,'&quot;')+'" style="cursor:pointer" onclick="toggleHistZoneChart(this)"'
+        :'';
+      return '<div class="tim-dp-hist-row"'+zoneAttr+'>'+
+        '<div class="tim-dp-hist-date">'+hdate+(polarEntry?' <span style="font-size:0.68rem;color:#4F46E5" title="Synced from Polar">&#x231A;</span>':'')+'</div>'+
         '<div class="tim-dp-hist-score" style="color:'+rSt.color+';">'+(r!==null?r:'—')+'</div>'+
         '<div style="flex:1;font-family:var(--mono);font-size:0.78rem;color:var(--muted);">Sleep:'+(ci.sleep||'—')+' Fat:'+(ci.fat||'—')+' Sor:'+(ci.sor||'—')+' Stress:'+(ci.stress||'—')+' Mood:'+(ci.mood||'—')+(ci.restHR?' HR:'+ci.restHR+' bpm':'')+'</div>'+
         '<div class="tim-dp-hist-tl" style="font-family:var(--mono);font-size:0.82rem;">TL '+(getTotalTL(ci)||'—')+'</div></div>';
@@ -4348,10 +6395,9 @@ function closeTimDetail(){}
 
 /* ── Welcome / Onboarding Modal ── */
 var _welcomeStep = 1;
-var _WELCOME_KEY = 'ada:onboarded_v1';
 
 function welcomeShow() {
-  if (localStorage.getItem(_WELCOME_KEY)) return;
+  if (window.ADA_USER && window.ADA_USER.onboarded) return;
   _welcomeStep = 1;
   welcomeRender();
   document.getElementById('welcome-overlay').classList.add('open');
@@ -4359,7 +6405,12 @@ function welcomeShow() {
 
 function welcomeClose() {
   document.getElementById('welcome-overlay').classList.remove('open');
-  localStorage.setItem(_WELCOME_KEY, '1');
+  if (window.ADA_USER && window.db && window.ADA_USER.uid) {
+    window.ADA_USER.onboarded = true; // don't re-show later this same session
+    window.db.collection('users').doc(window.ADA_USER.uid)
+      .set({ onboarded: true }, { merge: true })
+      .catch(function(e){ console.error('Failed to save onboarded flag:', e); });
+  }
 }
 
 function welcomeNext() {
@@ -4378,13 +6429,11 @@ function welcomeRender() {
   });
 }
 
-// Trigger: show after ada:ready if no season doc exists (new user)
+// Trigger: show after ada:ready if the account hasn't seen onboarding yet
 window.addEventListener('ada:ready', function() {
   // Defer until after season Firestore load has had time to resolve
   setTimeout(function() {
-    if (!localStorage.getItem(_WELCOME_KEY)) {
-      welcomeShow();
-    }
+    welcomeShow();
   }, 800);
 }, { once: true });
 
@@ -4426,9 +6475,11 @@ function showSaveError(msg) {
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="../assets/firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+<script src="../assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <div id="save-error-toast"><span id="save-error-msg"></span><button onclick="document.getElementById('save-error-toast').classList.remove('visible')">✕</button></div>
+<script src="/assets/pwa-register.js"></script>
 </body>
 </html>

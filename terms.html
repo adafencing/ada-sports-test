@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms and Conditions - ADA Sports</title>
+    <link rel="manifest" href="/site.webmanifest">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="ADA Sports">
+    <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-dark: #232033;
+            --primary-navy: #2d2740;
+            --accent-cyan: #C9637A;
+            --accent-electric: #D997A8;
+            --text-light: #e8edf5;
+            --text-muted: #b8b0c8;
+            --text-body: #d0cad8;
+            --surface-dark: #1a1625;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Epilogue', sans-serif;
+            background: var(--primary-dark);
+            color: var(--text-body);
+            line-height: 1.8;
+            overflow-x: hidden;
+        }
+        
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(35, 32, 51, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem 5%;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(201, 99, 122, 0.2);
+        }
+        
+        nav .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #C9637A 0%, #D997A8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+            text-decoration: none;
+        }
+        
+        .back-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: color 0.3s ease;
+        }
+        
+        .back-link:hover {
+            color: var(--accent-cyan);
+        }
+        
+        /* Content Container */
+        .content {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 8rem 5% 4rem;
+        }
+        
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--text-light);
+            margin-bottom: 1rem;
+            letter-spacing: -0.02em;
+        }
+        
+        .company-name {
+            font-size: 1.3rem;
+            color: var(--accent-cyan);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .last-updated {
+            font-style: italic;
+            color: var(--text-muted);
+            margin-bottom: 3rem;
+            font-size: 1rem;
+        }
+        
+        h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-light);
+            margin-top: 3rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        h3 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text-light);
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+        }
+        
+        p {
+            margin-bottom: 1.5rem;
+            color: var(--text-body);
+            font-size: 1.05rem;
+        }
+        
+        ul {
+            margin-left: 2rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        ul li {
+            margin-bottom: 0.8rem;
+            color: var(--text-body);
+            font-size: 1.05rem;
+        }
+        
+        strong {
+            color: var(--text-light);
+            font-weight: 600;
+        }
+        
+        em {
+            color: var(--accent-electric);
+        }
+        
+        a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        
+        a:hover {
+            color: var(--accent-electric);
+        }
+        
+        .warning-box {
+            background: var(--surface-dark);
+            border-left: 4px solid var(--accent-cyan);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .warning-box p {
+            color: var(--text-light);
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+        
+        .contact-box {
+            background: var(--surface-dark);
+            border: 1px solid rgba(201, 99, 122, 0.3);
+            border-radius: 12px;
+            padding: 2rem;
+            margin: 2rem 0;
+            text-align: center;
+        }
+        
+        .contact-box p {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+        
+        /* Footer */
+        footer {
+            background: var(--surface-dark);
+            padding: 2rem 5%;
+            border-top: 1px solid rgba(201, 99, 122, 0.2);
+            text-align: center;
+        }
+        
+        footer p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin: 0;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            h2 {
+                font-size: 1.5rem;
+            }
+            
+            .content {
+                padding: 6rem 5% 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <div class="container">
+            <a href="index.html" class="logo">ADA Sports</a>
+            <a href="index.html" class="back-link">← Back to Home</a>
+        </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="content">
+        <h1>Terms and Conditions</h1>
+        <p class="company-name">Digital Sport Solutions Pte Ltd</p>
+        <p class="last-updated">Last updated: July 2026</p>
+
+        <h2>1. Definitions</h2>
+        <p>Terms used herein have the meanings set out in Section 1 of the Privacy Policy, unless otherwise stated.</p>
+
+        <h2>2. Acceptance of Terms</h2>
+        <p>By accessing or using the Services, the User agrees to be legally bound by these Terms.</p>
+
+        <h2>3. Eligibility and Authority</h2>
+        <p>Users must be legally capable of entering into binding contracts, or must access the Services through an account created and authorized by a parent, legal guardian, coach, or organization on their behalf. Self-registration requires the registrant to confirm, at the point of sign-up, that they are 18 years of age or older, or that they are registering with the knowledge and consent of a parent, guardian, or affiliated club/organization. Parents, guardians, and organizations represent and warrant they have authority to act on behalf of minors or affiliated users, and accept responsibility for such users' compliance with these Terms.</p>
+
+        <h2>4. Scope of Services</h2>
+        <p>The Services provide digital tools for training planning, monitoring, analysis, and visualization.</p>
+        <p>The Services are <strong>not medical devices</strong> and do not provide healthcare services.</p>
+
+        <h2>5. Medical, Health, and Risk Disclaimer</h2>
+        <div class="warning-box">
+            <p>THE SERVICES DO NOT PROVIDE MEDICAL ADVICE.</p>
+            <p>THE COMPANY DISCLAIMS ALL LIABILITY FOR:</p>
+            <ul>
+                <li>injuries;</li>
+                <li>illness;</li>
+                <li>overtraining;</li>
+                <li>performance outcomes;</li>
+                <li>decisions made using the Services.</li>
+            </ul>
+            <p>Users assume all risks associated with athletic training.</p>
+        </div>
+
+        <h2>6. Artificial Intelligence Disclaimer</h2>
+        <p>Where algorithmic or AI-assisted features are active within the Services, their outputs:</p>
+        <ul>
+            <li>are informational only;</li>
+            <li>do not constitute professional advice;</li>
+            <li>do not guarantee results.</li>
+        </ul>
+        <p>Users remain solely responsible for decisions.</p>
+
+        <h2>7. Subscriptions, Fees, and Payments</h2>
+        <p>The Company may offer free, freemium, or subscription-based access ("Pro" tier). Where offered, subscriptions are purchased exclusively through the Company's website (adasports.tech) and processed by third-party payment providers (e.g., Stripe). Subscriptions are not currently sold or purchasable through the Apple App Store or Google Play in-app purchase systems; where the Services are accessed via a mobile application, that application reflects the subscription status of the User's existing account and does not itself process payment. Fees are payable in advance. The Company reserves the right to introduce in-app purchase options in the future, in which case this Section will be updated accordingly.</p>
+
+        <h2>8. Refunds</h2>
+        <p>Refunds are granted solely at the Company's discretion unless otherwise required by law.</p>
+
+        <h2>9. User Obligations and Prohibited Conduct</h2>
+        <p>Users shall not:</p>
+        <ul>
+            <li>misuse or reverse-engineer the Services;</li>
+            <li>provide false information;</li>
+            <li>use the Services for unlawful purposes;</li>
+            <li>rely on the Services for medical decisions.</li>
+        </ul>
+
+        <h2>10. Intellectual Property Rights</h2>
+        <p>All intellectual property rights are owned by the Company.</p>
+        <p>No rights are transferred except as expressly granted.</p>
+
+        <h2>11. Suspension and Termination</h2>
+        <p>The Company may suspend or terminate access at any time, with or without notice, to protect legal, security, or business interests.</p>
+
+        <h2>12. Limitation of Liability</h2>
+        <p>To the maximum extent permitted by law:</p>
+        <ul>
+            <li>the Company shall not be liable for indirect, incidental, or consequential damages;</li>
+            <li>total liability shall not exceed fees paid in the preceding twelve (12) months.</li>
+        </ul>
+
+        <h2>13. Indemnification</h2>
+        <p>The User agrees to indemnify and hold harmless the Company from any claims arising from:</p>
+        <ul>
+            <li>use or misuse of the Services;</li>
+            <li>violation of these Terms;</li>
+            <li>training decisions made using the Services.</li>
+        </ul>
+
+        <h2>14. Force Majeure</h2>
+        <p>The Company shall not be liable for failure or delay due to events beyond reasonable control.</p>
+
+        <h2>15. Governing Law and Jurisdiction</h2>
+        <p>These Terms are governed by the laws of Singapore. All disputes shall be subject to the exclusive jurisdiction of the courts of Singapore.</p>
+
+        <h2>16. Severability</h2>
+        <p>If any provision is found invalid, the remaining provisions remain enforceable.</p>
+
+        <h2>17. Changes to Terms</h2>
+        <p>We may update these Terms at any time. Continued use constitutes acceptance.</p>
+
+        <h2>18. Entire Agreement</h2>
+        <p>These Terms constitute the entire agreement between the parties regarding the Services.</p>
+
+        <h2>19. Contact</h2>
+        <div class="contact-box">
+            <p><a href="mailto:adaoffice@adasports.tech">adaoffice@adasports.tech</a></p>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <p>&copy; 2026 ADA Sports. All rights reserved.</p>
+    </footer>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>

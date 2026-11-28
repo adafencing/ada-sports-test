@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Saudi Fencing – Epee Team</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+</head>
+<body>
+
+<header class="hub-header">
+  <div class="hub-header-inner">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+    <div class="hub-titles">
+      <h1 class="hub-title">Team Saudi Fencing</h1>
+      <div class="hub-subtitle">Epee Team · Head Coach view</div>
+    </div>
+    <div class="hub-user" id="hub-user" style="visibility:hidden">
+      <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
+      <div class="hub-user-name" id="hub-user-name"></div>
+    </div>
+  </div>
+</header>
+
+<div class="hub-error" id="hub-error" style="display:none"></div>
+
+<main class="hub-main">
+  <section class="hub-section">
+    <h2 class="hub-section-title">Modules</h2>
+    <div class="hub-section-sub">Team management and training tools</div>
+    <div class="hub-grid" id="hub-modules"></div>
+  </section>
+
+  <section class="hub-section">
+    <h2 class="hub-section-title">Competition Apps</h2>
+    <div class="hub-section-sub">Opens in a new tab</div>
+    <div class="hub-grid" id="hub-comp-apps"></div>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
+<script>firebase.initializeApp(FIREBASE_CONFIG);</script>
+<script src="/assets/auth-gate.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   HUB CONFIG — edit links here only
+   href '#' = not built yet (card shows "Coming soon")
+═══════════════════════════════════════ */
+var HUB_CONFIG = {
+  modules: [
+    { id: 'groups',        title: 'Athlete Groups',                 desc: 'Assign team, programme and location',               icon: '\u{1F465}', href: '/fencing-hub/athlete-groups/' },
+    { id: 'athletes',     title: 'Athlete Profiles',               desc: 'Roster, profiles and personal details.',            icon: '\u{1F464}', href: '#' },
+    { id: 'periodization',title: 'Periodization',                  desc: 'Season plan, microcycles and training load.',       icon: '\u{1F4C5}', href: '../fencing/coach-desktop.html' },
+    { id: 'sc',           title: 'Strength & Conditioning',        desc: 'Programs, testing and load monitoring.',            icon: '\u{1F3CB}', href: '#' },
+    { id: 'attendance',   title: 'Attendance',                     desc: 'Session attendance for the squad.',                 icon: '✅',    href: '#' },
+    { id: 'physio',       title: 'Physiotherapy',                  desc: 'Injuries, treatment and return to play.',           icon: '\u{1FA7A}', href: '#' },
+    { id: 'analysis',     title: 'Fencing Performance Analysis',   desc: 'Bout statistics and tactical analysis.',            icon: '\u{1F4CA}', href: '#' }
+  ],
+  competitionApps: [
+    { id: 'pool',   title: 'Digital Pool Sheet', desc: 'Pool scoring and results.',  icon: '\u{1F4DD}', href: '#' },
+    { id: 'de',     title: 'DE Brackets',        desc: 'Direct elimination tableau.', icon: '\u{1F3C6}', href: '#' },
+    { id: 'relay',  title: 'Team Relay',         desc: 'Team match relay scoring.',   icon: '\u{1F91D}', href: '#' }
+  ]
+};
+
+/* ═══════════════════════════════════════
+   RENDER
+═══════════════════════════════════════ */
+function hubCard(item, external) {
+  var ready = item.href && item.href !== '#';
+  var a = document.createElement('a');
+  a.className = 'hub-card' + (external ? ' ext' : '');
+  a.href = ready ? item.href : '#';
+  if (ready && external) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  if (!ready) {
+    a.setAttribute('aria-disabled', 'true');
+    a.addEventListener('click', function (e) { e.preventDefault(); });
+  }
+  var icon = document.createElement('div');
+  icon.className = 'hub-card-icon';
+  icon.textContent = item.icon || '';
+  var title = document.createElement('h3');
+  title.className = 'hub-card-title';
+  title.textContent = item.title;
+  var desc = document.createElement('div');
+  desc.className = 'hub-card-desc';
+  desc.textContent = item.desc || '';
+  var tag = document.createElement('span');
+  tag.className = 'hub-card-tag' + (ready ? '' : ' soon');
+  tag.textContent = ready ? (external ? 'Opens in new tab' : 'Open') : 'Coming soon';
+  a.appendChild(icon); a.appendChild(title); a.appendChild(desc); a.appendChild(tag);
+  return a;
+}
+
+function renderHub() {
+  var mods = document.getElementById('hub-modules');
+  var apps = document.getElementById('hub-comp-apps');
+  mods.textContent = ''; apps.textContent = '';
+  HUB_CONFIG.modules.forEach(function (m) { mods.appendChild(hubCard(m, false)); });
+  HUB_CONFIG.competitionApps.forEach(function (m) { apps.appendChild(hubCard(m, true)); });
+}
+
+function initialsOf(name) {
+  return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?';
+}
+
+renderHub();
+
+/* ═══════════════════════════════════════
+   BOOT — auth-gate.js has already checked sign-in, role and folder
+   (coach / assistantCoach only) before it fires ada:ready.
+═══════════════════════════════════════ */
+window.addEventListener('ada:ready', function (e) {
+  var u = e.detail || {};
+  if (u.error) {
+    var err = document.getElementById('hub-error');
+    err.textContent = 'Could not load your account. Please reload the page or sign in again.';
+    err.style.display = 'block';
+    return;
+  }
+  document.getElementById('hub-user-name').textContent = u.name || 'Coach';
+  document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
+  document.getElementById('hub-user').style.visibility = 'visible';
+});
+</script>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>

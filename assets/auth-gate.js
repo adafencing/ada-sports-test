@@ -8,6 +8,17 @@
   const auth = firebase.auth();
   const db   = firebase.firestore();
 
+  // Offline data cache — lets the app open and show last-synced data with
+  // no network, and queues writes to sync once back online. synchronizeTabs
+  // matters because a coach can have two ADA tabs open at once.
+  try {
+    db.enablePersistence({ synchronizeTabs: true }).catch(function (err) {
+      if (err.code !== 'failed-precondition' && err.code !== 'unimplemented') {
+        console.warn('[ada] Firestore persistence not enabled:', err.code);
+      }
+    });
+  } catch (e) {}
+
   // Loading overlay
   const overlay = document.createElement('div');
   overlay.id = 'ada-auth-overlay';
@@ -48,7 +59,10 @@
     if (role === 'admin')      return path.indexOf('/admin/')      === 0;
     // Coaches (head + assistant) and athletes must be inside their sport folder
     var sportFolder = '/' + (discipline||'other') + '/';
-    if (role === 'coach' || role === 'assistantCoach') return path.indexOf(sportFolder) === 0;
+    if (role === 'coach' || role === 'assistantCoach') {
+      // Coaches may also use their discipline's hub (e.g. /fencing-hub/). Athletes may not.
+      return path.indexOf(sportFolder) === 0 || path.indexOf('/' + (discipline||'other') + '-hub/') === 0;
+    }
     if (role === 'athlete') return path.indexOf(sportFolder) === 0;
     return false;
   }
@@ -96,11 +110,11 @@
         coachId:    ud.coachId     || null,
         // Assistant-coach feature: assistantInviteCode + assistantInviteCodeCreatedAt
         // live on the HEAD coach's own doc (set by generateAssistantInviteCode in
-        // functions/index.js); `assistants` is that same doc's array of linked
-        // assistant uids. Both are null/empty for athletes, assistants themselves,
-        // and any head coach who hasn't generated a code yet.
+        // functions/index.js). Null for athletes, assistants themselves, and any
+        // head coach who hasn't generated a code yet. (The old `assistants` uid
+        // array was never populated and has been removed — list assistants by
+        // querying users on orgId + role, as loadAssistantList() does.)
         assistantInviteCode: ud.assistantInviteCode || null,
-        assistants: Array.isArray(ud.assistants) ? ud.assistants : [],
         // Per-account onboarding flag (Firestore-backed, NOT localStorage —
         // a browser-local flag would incorrectly apply to every account that
         // ever signs in on that browser, not just the one that dismissed it)

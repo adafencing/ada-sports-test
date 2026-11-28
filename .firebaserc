@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "ada-sports-main"
-  }
+    "default": "ada-sports-main",
+    "ada sports test": "ada-handball"
+  },
+  "targets": {},
+  "etags": {}
 }

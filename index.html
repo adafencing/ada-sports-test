@@ -1,196 +1,1503 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ADA Sports</title>
-<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#F5F7F2;
-  --s1:#EBF0E8;
-  --s2:#DFE8DA;
-  --tx:#1A2918;
-  --tm:#4A6645;
-  --tl:#8FA585;
-  --teal:#166534;
-  --coral:#EA580C;
-  --bdr:rgba(26,41,24,0.1);
-  --bdr2:rgba(26,41,24,0.15);
-  --mono:'IBM Plex Mono',monospace;
-  --sans:'Epilogue',sans-serif;
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-S39B0GQNP9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-S39B0GQNP9');
+</script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADA Sports — Periodization & Training Load Monitoring</title>
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="ADA Sports">
+    <!-- Performance: Preconnect -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Sitemap -->
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+    <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <!-- ── SEO: Core ── -->
+    <meta name="description" content="ADA Sports helps coaches plan full seasons, track training load and strain, and review every microcycle. Free for individual coaches.">
+    <meta name="keywords" content="training load monitoring, sports periodization software, athlete monitoring tool, microcycle review, mesocycle planning, coach planning app, training management software, periodization for coaches, weekly training load, monotony strain index, RPE tracking, fencing training plan, sports science software, free coaching tool">
+    <meta name="author" content="Digital Sport Solutions Pte Ltd">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://adasports.tech/">
+    <meta name="theme-color" content="#0a0e27">
+    <meta name="application-name" content="ADA Sports">
+    <meta name="generator" content="ADA Sports">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="rating" content="general">
+    <meta name="revisit-after" content="7 days">
+    <meta name="language" content="English">
+
+    <!-- ── SEO: Open Graph (Facebook, LinkedIn, WhatsApp) ── -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://adasports.tech/">
+    <meta property="og:title" content="ADA Sports — Periodization & Training Load Monitoring">
+    <meta property="og:description" content="Free for individual coaches. Plan full seasons, track training load and strain, and review every microcycle — no spreadsheets needed.">
+    <meta property="og:image" content="https://adasports.tech/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="ADA Sports">
+    <meta property="og:locale" content="en_US">
+
+    <!-- ── SEO: Twitter / X Card ── -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://adasports.tech/">
+    <meta name="twitter:title" content="ADA Sports — Periodization & Training Load Monitoring">
+    <meta name="twitter:description" content="A practical periodization and training load tool for coaches. Plan seasons, track load and strain, and review each microcycle with clarity.">
+    <meta name="twitter:image" content="https://adasports.tech/og-image.png">
+    <meta name="twitter:site" content="@adasports">
+    <meta name="twitter:creator" content="@drmarko">
+
+    <!-- ── SEO: Structured Data (JSON-LD) ── -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://adasports.tech/#website",
+          "url": "https://adasports.tech/",
+          "name": "ADA Sports",
+          "description": "Periodization and training monitoring tool for coaches",
+          "publisher": { "@id": "https://adasports.tech/#organization" }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://adasports.tech/#organization",
+          "name": "ADA Sports",
+          "legalName": "Digital Sport Solutions Pte Ltd",
+          "url": "https://adasports.tech/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://adasports.tech/og-image.png"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "160 Robinson Road, #14-04",
+            "addressLocality": "Singapore",
+            "postalCode": "068914",
+            "addressCountry": "SG"
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "email": "info@adasports.tech"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://adasports.tech/#app",
+          "name": "ADA Sports",
+          "applicationCategory": "SportsApplication",
+          "operatingSystem": "Web",
+          "url": "https://adasports.tech",
+          "description": "Periodization planning, training load monitoring, and microcycle review tool for sports coaches.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+            "description": "Free for individual coaches"
+          },
+          "publisher": { "@id": "https://adasports.tech/#organization" }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://adasports.tech/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is ADA Sports?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ADA Sports is a periodization planning and training load monitoring tool designed for sports coaches. It helps coaches plan full seasons, track weekly training load, monotony and strain, and review each microcycle systematically."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Is ADA Sports free?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Try it instantly with no signup — the trial apps store nothing and don't link to athletes. Create a free account when you're ready to save your season, get the mobile PWA, and link your athletes."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What sports is ADA Sports designed for?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ADA Sports covers both individual sports (fencing, combat sports, athletics, and more) and team sports, each with its own dedicated planning structure."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What's the difference between the free trial and a full account?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The trial is a sandbox — nothing you enter is saved or shared with anyone. A free account stores your season and weekly plans, works as an installable mobile app (PWA), and lets you link athletes, who get their own athlete app to log wellness and see their training."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What training metrics does ADA Sports track?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "ADA Sports tracks session training load (TL), weekly training load (WTL), training monotony, strain index, RPE (Rate of Perceived Exertion), session duration, and athlete wellness feedback including fatigue, soreness, sleep and stress."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How is it different from a spreadsheet?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Unlike spreadsheets, ADA Sports connects your annual plan, mesocycles, and microcycles in one structured system. Load calculations, monotony, and strain are automatic. Weekly reviews compare planned vs actual in seconds."
+              }
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://adasports.tech/#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://adasports.tech/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Solution",
+              "item": "https://adasports.tech/#solution"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+
+    <style>
+       :root {
+    --primary-dark: #0a0e27;
+    --primary-navy: #1a2744;
+    --accent-cyan: #FF6F61;
+    --accent-electric: #FF9A8E;
+    --text-light: #e8edf5;
+    --text-muted: #8b9bb4;
+    --surface-dark: #141b2e;
+    --gradient-primary: linear-gradient(135deg, #0a0e27 0%, #1a2744 100%);
+    --gradient-accent: linear-gradient(135deg, #FF6F61 0%, #FF9A8E 100%);
 }
-html,body{
-  min-height:100%;
-  background:var(--bg);
-  font-family:var(--sans);
-  color:var(--tx);
-  display:flex;
-  flex-direction:column;
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Epilogue', sans-serif;
+            background: var(--primary-dark);
+            color: var(--text-light);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        
+        * Force dark mode elements */
+        nav, nav *, .mobile-menu, .mobile-menu * {
+            color-scheme: dark !important;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(10, 14, 39, 0.95);
+            color-scheme: dark;
+            backdrop-filter: blur(10px);
+            padding: 1.5rem 5%;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+        }
+        
+        nav .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+            cursor: pointer;
+            user-select: none;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+            align-items: center;
+        }
+        
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: color 0.3s ease;
+            position: relative;
+        }
+        
+        .nav-links a:hover {
+            color: var(--accent-cyan);
+        }
+        
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--gradient-accent);
+            transition: width 0.3s ease;
+        }
+        
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+        
+        /* Login Button */
+        .nav-cta {
+            background: var(--gradient-accent);
+            color: var(--primary-dark) !important;
+            padding: 0.7rem 1.8rem;
+            border-radius: 6px;
+            font-weight: 700;
+            box-shadow: 0 10px 30px rgba(201, 99, 122, 0.3);
+        }
+        
+        .nav-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 40px rgba(201, 99, 122, 0.4);
+            color: var(--primary-dark) !important;
+        }
+        
+        .nav-cta::after {
+            display: none;
+        }
+
+        /* Mobile Menu Toggle */
+        .mobile-menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            z-index: 1001;
+        }
+        
+        .mobile-menu-toggle span {
+            width: 28px;
+            height: 3px;
+            background: var(--accent-cyan);
+            transition: all 0.3s ease;
+            border-radius: 2px;
+        }
+        
+        .mobile-menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(8px, 8px);
+        }
+        
+        .mobile-menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+        
+        .mobile-menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -7px);
+        }
+        
+        /* Mobile Menu Overlay */
+        .mobile-menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 999;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        
+        .mobile-menu-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all;
+        }
+        
+        /* Mobile Menu Panel */
+        .mobile-menu {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 280px;
+            height: 100vh;
+            background: var(--surface-dark);
+            z-index: 1000;
+            padding: 6rem 2rem 2rem;
+            transition: right 0.3s ease;
+            box-shadow: -2px 0 20px rgba(0, 0, 0, 0.5);
+            border-left: 1px solid rgba(0, 212, 255, 0.2);
+        }
+        
+        .mobile-menu.active {
+            right: 0;
+        }
+        
+        .mobile-menu ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+        
+        .mobile-menu ul li a {
+            color: var(--text-light);
+            text-decoration: none;
+            font-size: 1.3rem;
+            font-weight: 600;
+            transition: color 0.2s ease;
+            display: block;
+            padding: 0.5rem 0;
+        }
+        
+        .mobile-menu ul li a:hover {
+            color: var(--accent-cyan);
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            position: relative;
+            padding: 8rem 5% 4rem;
+            overflow: hidden;
+        }
+        
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 80%;
+            height: 150%;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.08) 0%, transparent 70%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.1); opacity: 0.4; }
+        }
+        
+        .hero-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+            text-align: center;
+        }
+        
+        .hero-text h1 {
+            font-size: 4.5rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.03em;
+            animation: fadeInUp 0.8s ease-out;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .gradient-text {
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .hero-text p {
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            margin-bottom: 2.5rem;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            line-height: 1.7;
+            animation: fadeInUp 0.8s ease-out 0.2s both;
+        }
+        
+        .cta-buttons {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            animation: fadeInUp 0.8s ease-out 0.4s both;
+        }
+
+        .trial-options {
+            display: none;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1.25rem;
+            animation: fadeInUp 0.4s ease-out both;
+        }
+
+        .trial-options.open {
+            display: flex;
+        }
+        
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1.05rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .btn-primary {
+            background: var(--gradient-accent);
+            color: var(--primary-dark);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0, 212, 255, 0.4);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-light);
+            border: 2px solid rgba(0, 212, 255, 0.3);
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 212, 255, 0.1);
+        }
+        
+        .email-form .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
-/* ── NAV ── */
-nav{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:22px 48px;
-  border-bottom:1px solid var(--bdr);
-  background:var(--bg);
+        /* Features Section */
+        .features {
+            padding: 8rem 5%;
+            background: var(--surface-dark);
+            position: relative;
+        }
+        
+        .features::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+        }
+        
+        .section-header {
+            text-align: center;
+            max-width: 800px;
+            margin: 0 auto 5rem;
+        }
+        
+        .section-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            margin-bottom: 1rem;
+        }
+        
+        .section-header h2 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.02em;
+        }
+        
+        .section-header p {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+        
+        .features-grid {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2rem;
+        }
+        
+        .feature-card {
+            background: rgba(26, 39, 68, 0.4);
+            border: 1px solid rgba(0, 212, 255, 0.15);
+            border-radius: 16px;
+            padding: 2.5rem;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--gradient-accent);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.4s ease;
+        }
+        
+        .feature-card:hover::before {
+            transform: scaleX(1);
+        }
+        
+        .feature-card:hover {
+            border-color: rgba(0, 212, 255, 0.4);
+            transform: translateY(-8px);
+            box-shadow: 0 20px 50px rgba(0, 212, 255, 0.2);
+        }
+        
+        
+        .feature-card h3 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+        
+        .feature-card p {
+            color: var(--text-muted);
+            line-height: 1.7;
+            font-size: 1.05rem;
+        }
+        
+        /* Benefits Section */
+        .benefits {
+            padding: 8rem 5%;
+            background: var(--primary-dark);
+        }
+        
+        .benefits-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5rem;
+            align-items: center;
+        }
+        
+        .benefits-visual {
+            position: relative;
+        }
+        
+        .benefit-box {
+            background: var(--surface-dark);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .benefit-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100px;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.05));
+        }
+        
+        .benefit-box h4 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.8rem;
+        }
+        
+        .benefit-box p {
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            line-height: 1.6;
+        }
+        
+        .benefits-content h2 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.02em;
+        }
+        
+        .benefits-list {
+            list-style: none;
+        }
+        
+        .benefits-list li {
+            padding: 1.5rem 0;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+        
+        .benefits-list li::before {
+            content: '✓';
+            color: var(--accent-electric);
+            font-size: 1.5rem;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+        
+        .benefits-list li span {
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        
+        /* CTA Section */
+        .cta-section {
+            padding: 8rem 5%;
+            background: var(--surface-dark);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .cta-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -20%;
+            width: 80%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 255, 136, 0.08) 0%, transparent 70%);
+        }
+        
+        .cta-content {
+            max-width: 900px;
+            margin: 0 auto;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .cta-content h2 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.02em;
+        }
+        
+        .cta-content p {
+            font-size: 1.3rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+            line-height: 1.7;
+        }
+        
+        .cta-microcopy {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            font-style: italic;
+            margin-bottom: 3rem;
+        }
+        
+       .email-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 600px;
+    margin: 0 auto;
 }
-.nav-logo{display:flex;align-items:center;gap:10px}
-.nav-mark{
-  width:34px;height:34px;border-radius:9px;
-  background:#1A2918;
-  display:flex;align-items:center;justify-content:center;
-}
-.nav-dot{
-  width:14px;height:14px;border-radius:50%;
-  background:linear-gradient(135deg,#4ade80,#15803D);
-}
-.nav-name{
-  font-family:var(--mono);font-size:0.9rem;
-  font-weight:700;letter-spacing:0.04em;color:var(--tx);
-}
-.btn-nav{
-  display:inline-flex;align-items:center;gap:6px;
-  padding:9px 22px;border-radius:8px;
-  background:var(--teal);border:none;color:#fff;
-  font-family:var(--sans);font-size:0.9rem;font-weight:700;
-  cursor:pointer;text-decoration:none;
-  transition:background 0.12s,transform 0.1s;
-  letter-spacing:-0.01em;
-}
-.btn-nav:hover{background:#145c2e}
-.btn-nav:active{transform:scale(0.97)}
 
-/* ── HERO ── */
-.hero{
-  flex:1;
-  display:flex;flex-direction:column;
-  align-items:center;justify-content:center;
-  padding:80px 24px 60px;
-  text-align:center;
+.email-form > * {
+    width: 100%;
 }
-.hero-eyebrow{
-  font-family:var(--mono);
-  font-size:0.72rem;
-  text-transform:uppercase;
-  letter-spacing:0.2em;
-  color:var(--tl);
-  margin-bottom:24px;
-}
-.hero-h1{
-  font-size:clamp(2.2rem,5vw,3.4rem);
-  font-weight:900;
-  letter-spacing:-0.03em;
-  line-height:1.1;
-  color:var(--tx);
-  margin-bottom:20px;
-  max-width:580px;
-}
-.hero-h1 em{
-  font-style:normal;
-  color:var(--teal);
-}
-.hero-sub{
-  font-size:1.05rem;
-  color:var(--tm);
-  line-height:1.75;
-  margin-bottom:44px;
-  max-width:420px;
-  font-weight:400;
-}
-.btn-cta{
-  display:inline-flex;align-items:center;gap:8px;
-  padding:15px 36px;border-radius:10px;
-  background:var(--coral);border:none;color:#fff;
-  font-family:var(--sans);font-size:1rem;font-weight:800;
-  cursor:pointer;text-decoration:none;
-  transition:background 0.12s,transform 0.1s;
-  letter-spacing:-0.01em;
-}
-.btn-cta:hover{background:#d44f0a;transform:translateY(-1px)}
-.btn-cta:active{transform:scale(0.97)}
-.hero-note{
-  font-family:var(--mono);
-  font-size:0.72rem;
-  color:var(--tl);
-  margin-top:16px;
+        
+        .email-input {
+    flex: 1;
+    padding: 1.2rem 1.5rem;
+    background: rgba(45, 39, 64, 0.6);
+    border: 2px solid rgba(201, 99, 122, 0.3);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-size: 1rem;
+    font-family: 'Epilogue', sans-serif;
+    transition: all 0.3s ease;
+    min-width: 0;
 }
 
-/* ── FOOTER ── */
-footer{
-  padding:20px 48px;
-  border-top:1px solid var(--bdr);
-  display:flex;align-items:center;justify-content:space-between;
-}
-.footer-copy{
-  font-family:var(--mono);font-size:0.72rem;color:var(--tl);
-}
-.footer-version{
-  font-family:var(--mono);font-size:0.68rem;
-  color:rgba(26,41,24,0.25);
+.email-input:focus {
+    outline: none;
+    border-color: var(--accent-cyan);
+    background: rgba(45, 39, 64, 0.8);
 }
 
-/* ── MOBILE ── */
-@media(max-width:600px){
-  nav{padding:18px 20px}
-  .hero{padding:60px 20px 48px}
-  footer{padding:16px 20px;flex-direction:column;gap:6px;text-align:center}
+.email-input::placeholder {
+    color: var(--text-muted);
 }
-</style>
+        
+       .honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* Form success/error messages */
+.form-message {
+    display: none;
+    margin-top: 1.5rem;
+    padding: 1rem 1.5rem;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 1rem;
+}
+
+.form-message.success {
+    display: block;
+    background: rgba(0, 255, 136, 0.1);
+    border: 1px solid var(--accent-electric);
+    color: var(--accent-electric);
+}
+
+.form-message.error {
+    display: block;
+    background: rgba(255, 99, 71, 0.1);
+    border: 1px solid #ff6347;
+    color: #ff6347;
+}
+
+/* reCAPTCHA custom styling */
+.recaptcha-wrapper {
+    margin: 1rem 0;
+    padding: 1rem;
+    background: rgba(45, 39, 64, 0.4);
+    border: 1px solid rgba(201, 99, 122, 0.2);
+    border-radius: 8px;
+    display: flex;
+    justify-content: center;
+}
+
+/* Override reCAPTCHA default styles */
+.recaptcha-wrapper > div {
+    transform: scale(0.95);
+    transform-origin: center;
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+    .recaptcha-wrapper > div {
+        transform: scale(0.85);
+    }
+}
+
+        /* Footer */
+footer {
+    background: var(--primary-dark);
+    padding: 4rem 5% 2rem;
+    border-top: 1px solid rgba(0, 212, 255, 0.1);
+}
+
+.footer-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 3rem;
+}
+
+.footer-info h3 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    background: var(--gradient-accent);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 1rem;
+}
+
+.footer-info p {
+    color: var(--text-muted);
+    line-height: 1.7;
+    margin-bottom: 0.5rem;
+}
+
+.footer-info a {
+    color: var(--accent-cyan);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.footer-info a:hover {
+    color: var(--text-light);
+}
+
+.footer-legal {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.footer-legal a {
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.footer-legal a:hover {
+    color: var(--accent-cyan);
+}
+
+.footer-bottom {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(0, 212, 255, 0.1);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+        
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .hero-content {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            
+            .hero-text h1 {
+                font-size: 3.5rem;
+            }
+            
+            .benefits-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .footer-content {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        
+       @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+            
+            .mobile-menu-toggle {
+                display: flex;
+            }
+            
+            .hero {
+                padding: 6rem 5% 3rem;
+                min-height: 90vh;
+            }
+            
+            .hero-text h1 {
+                font-size: 2.2rem;
+                line-height: 1.2;
+                margin-bottom: 1.2rem;
+            }
+            
+            .hero-text p {
+                font-size: 1rem;
+                margin-bottom: 2rem;
+            }
+            
+            .cta-buttons,
+            .trial-options {
+                flex-direction: column;
+                width: 100%;
+            }
+            
+            .btn {
+                width: 100%;
+                padding: 1rem 2rem;
+                font-size: 1rem;
+            }
+            
+            .section-header h2 {
+                font-size: 2rem;
+                line-height: 1.2;
+            }
+            
+            .section-header p {
+                font-size: 1rem;
+            }
+            
+            .features {
+                padding: 4rem 5%;
+            }
+            
+            .features-grid {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+            
+            .feature-card {
+                padding: 2rem;
+            }
+            
+            .feature-card h3 {
+                font-size: 1.3rem;
+            }
+            
+            .feature-card p {
+                font-size: 0.95rem;
+            }
+            
+            .benefits {
+                padding: 4rem 5%;
+            }
+            
+            .benefits-container {
+                grid-template-columns: 1fr;
+                gap: 3rem;
+            }
+            
+            .benefits-content h2 {
+                font-size: 2rem;
+            }
+            
+            .benefits-list li {
+                font-size: 0.95rem;
+            }
+            
+            .cta-section {
+                padding: 4rem 5%;
+            }
+            
+            .cta-content h2 {
+                font-size: 2rem;
+                line-height: 1.2;
+            }
+            
+            .cta-content p {
+                font-size: 1rem;
+            }
+            
+            .email-form {
+                flex-direction: column;
+            }
+            
+            .email-input {
+                padding: 1rem;
+                font-size: 1rem;
+            }
+            
+            .footer-content {
+                flex-direction: column;
+                gap: 2rem;
+            }
+        }
+
+        /* ── Product Showcase (how-it-works) ── */
+        .benefits .section-header {
+            text-align: center;
+        }
+
+        .screens-stack {
+            max-width: 1140px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4rem;
+        }
+
+        .screen-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen-label-row {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .screen-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            color: var(--accent-cyan);
+            background: rgba(255,111,97,0.1);
+            border: 1px solid rgba(255,111,97,0.25);
+            border-radius: 4px;
+            padding: 2px 8px;
+            letter-spacing: 0.1em;
+        }
+
+        .screen-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+
+        .screen-desc {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-bottom: 1.4rem;
+            max-width: 640px;
+            line-height: 1.65;
+        }
+
+        .screen-frame {
+            border-radius: 12px 12px 10px 10px;
+            overflow: hidden;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+        }
+
+        .screen-browser-bar {
+            background: #1a1f38;
+            border: 1px solid rgba(255,111,97,0.18);
+            border-bottom: none;
+            padding: 9px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .screen-dots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .screen-dots span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: block;
+        }
+
+        .screen-dots span:nth-child(1) { background: #ff5f57; }
+        .screen-dots span:nth-child(2) { background: #febc2e; }
+        .screen-dots span:nth-child(3) { background: #28c840; }
+
+        .screen-url {
+            background: rgba(10,14,39,0.7);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 5px;
+            padding: 3px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            max-width: 300px;
+        }
+
+        .screen-frame img {
+            width: 100%;
+            display: block;
+            border: 1px solid rgba(255,111,97,0.15);
+            border-top: none;
+        }
+
+        .screen-divider {
+            width: 1px;
+            height: 3rem;
+            background: linear-gradient(to bottom, rgba(255,111,97,0.35), transparent);
+            margin: 0 auto;
+        }
+
+        @media (max-width: 768px) {
+            .screen-title { font-size: 1.15rem; }
+            .screen-desc  { font-size: 0.9rem; }
+            .screen-url   { display: none; }
+            .screens-stack { gap: 3rem; }
+        }
+
+        /* ── FAQ Section ── */
+        .faq-section {
+            padding: 6rem 5%;
+            background: var(--primary-dark);
+            border-top: 1px solid rgba(255,111,97,0.1);
+        }
+
+        .faq-container {
+            max-width: 1140px;
+            margin: 0 auto;
+        }
+
+        .faq-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .faq-item {
+            background: var(--surface-dark);
+            border: 1px solid rgba(255,111,97,0.12);
+            border-radius: 12px;
+            padding: 2rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .faq-item:hover {
+            border-color: rgba(255,111,97,0.3);
+        }
+
+        .faq-item h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 0.8rem;
+            color: var(--text-light);
+        }
+
+        .faq-item p {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        @media (max-width: 768px) {
+            .faq-section { padding: 4rem 5%; }
+            .faq-grid { grid-template-columns: 1fr; gap: 1.2rem; }
+            .faq-item { padding: 1.5rem; }
+        }
+
+    </style>
 </head>
 <body>
+    <!-- Navigation -->
+    <nav>
+        <div class="container">
+            <a href="#" class="logo" id="logo-home">ADA Sports</a>
+            <ul class="nav-links">
+    <li><a href="#trial">Free Trial</a></li>
+    <li><a href="#solution">Solution</a></li>
+    <li><a href="#faq">Questions</a></li>
+    <li><a href="https://drmarko.blog" target="_blank" rel="noopener noreferrer">Dr Marko</a></li>
+    <li><a href="/login.html" class="nav-cta">Log in</a></li>
+</ul>
+            <button class="mobile-menu-toggle" aria-label="Toggle menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
 
-<nav>
-  <div class="nav-logo">
-    <div class="nav-mark"><div class="nav-dot"></div></div>
-    <div class="nav-name">ADA Sports</div>
-  </div>
-  <div style="display:flex;gap:10px;align-items:center"><a class="btn-nav" href="/login.html">Log In</a></div>
-</nav>
+    <!-- Mobile Menu Overlay -->
+    <div class="mobile-menu-overlay"></div>
+    
+    <!-- Mobile Menu Panel -->
+    <div class="mobile-menu">
+    <ul>
+        <li><a href="#trial">Free Trial</a></li>
+        <li><a href="#solution">Solution</a></li>
+        <li><a href="#faq">Questions</a></li>
+        <li><a href="https://drmarko.blog" target="_blank" rel="noopener noreferrer">Dr Marko</a></li>
+        <li><a href="/login.html">Login</a></li>
+    </ul>
+</div>
 
-<section class="hero">
-  <h1 class="hero-h1">Welcome to<br><em>ADA Sports</em></h1>
-  <p class="hero-sub">A platform that helps coaches and athletes on the path to success.</p>
-  <a class="btn-cta" href="/signup.html">Sign Up Free →</a>
-  <div class="hero-note">Already have an account? <a href="/login.html" style="color:var(--teal);font-weight:700;text-decoration:none">Sign in</a></div>
-</section>
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-text">
+                <h1>
+                    Training Load Monitoring<br>
+                    & Periodization Planning<br>
+                    <span class="gradient-text">Grounded in Sport Science.</span>
+                </h1>
+                <p>
+                    We're a group of sport-science and coaching enthusiasts closing the gap between periodization theory and the training floor. ADA Sports turns established models — Bompa/Issurin block periodization, Mujika tapering and the Milišić microcycle framework, ACWR, training monotony and strain — into a tool you actually use every week, not a spreadsheet you dread.
+                </p>
+            </div>
+        </div>
+    </section>
 
-<footer>
-  <div class="footer-copy">© 2026 ADA Sports</div>
-  <div class="footer-version">v2.0 BETA</div>
+    <!-- Trial CTA Section -->
+    <section id="trial" class="cta-section" aria-label="Try ADA Sports Free">
+        <div class="cta-content">
+            <h2>Try it free. No signup, no strings.</h2>
+            <p>
+                Explore a full season plan and weekly training load screens for your sport — nothing is saved, and nothing is linked to athletes. It's a sandbox to get a feel for how ADA Sports works before you commit to anything.
+            </p>
+            <div class="cta-buttons">
+                <button type="button" class="btn btn-primary" onclick="toggleTrialOptions()" aria-expanded="false" aria-controls="trial-options">Free Trial</button>
+                <a href="/signup.html" class="btn btn-secondary">Sign Up</a>
+            </div>
+            <div class="trial-options" id="trial-options">
+                <a href="/trial/individual/" class="btn btn-secondary">Individual Sport</a>
+                <a href="/trial/team/" class="btn btn-secondary">Team Sport</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="solution" class="features" aria-label="ADA Sports Features">
+        <div class="section-header">
+            <h2>Four essential building blocks.</h2>
+            <p>Grounded in established sport-science models — not generic templates — so what you see here reflects methods coaches already trust.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <h3>Periodization Planning</h3>
+                <p>Auto-generate a full season structure from proven models — Bompa block periodization and the Milišić microcycle framework — then adjust freely to fit real training constraints.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Training Load Monitoring</h3>
+                <p>Track session load, weekly volume, monotony, and strain to understand how training stress actually accumulates over time.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Athlete Wellness Feedback</h3>
+                <p>Simple, consistent questionnaires that capture fatigue, soreness, sleep, and stress — translated into usable trends.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Microcycle Review</h3>
+                <p>Review what was planned versus what actually happened each week, identify deviations, and adjust the next cycle with confidence.</p>
+            </div>
+        </div>
+    </section>
+
+
+
+
+    <!-- FAQ Section (SEO) -->
+    <section id="faq" class="faq-section" aria-label="Frequently Asked Questions">
+        <div class="faq-container">
+            <div class="section-header">
+                <div class="section-label">FAQ</div>
+                <h2>Common questions</h2>
+            </div>
+            <div class="faq-grid">
+                <div class="faq-item">
+                    <h3>What is ADA Sports?</h3>
+                    <p>ADA Sports is a periodization planning and training load monitoring tool designed for sports coaches. It helps plan full seasons, track weekly training load, monotony and strain, and review each microcycle systematically — all in one place.</p>
+                </div>
+                <div class="faq-item">
+                    <h3>Is ADA Sports free to use?</h3>
+                    <p>Yes. Try it instantly with no signup — the trial apps run entirely in your browser, store nothing, and don't link to athletes. Create a free account when you're ready to save your season, get the mobile PWA, and link your athletes.</p>
+                </div>
+                <div class="faq-item">
+                    <h3>What sports is it designed for?</h3>
+                    <p>ADA Sports covers both individual sports (fencing, combat sports, athletics, and more) and team sports, each with its own dedicated planning structure. Try either track free before creating an account.</p>
+                </div>
+                <div class="faq-item">
+                    <h3>What's the difference between the free trial and a full account?</h3>
+                    <p>The trial is a sandbox — nothing you enter is saved or shared with anyone. A free account stores your season and weekly plans, works as an installable mobile app (PWA), and lets you link athletes, who get their own athlete app to log wellness and see their training.</p>
+                </div>
+                <div class="faq-item">
+                    <h3>What training metrics does it track?</h3>
+                    <p>ADA Sports tracks session training load (TL), weekly training load (WTL), training monotony, strain index, RPE, session duration, and athlete wellness data including fatigue, soreness, sleep, and stress scores.</p>
+                </div>
+                <div class="faq-item">
+                    <h3>How is it different from a spreadsheet?</h3>
+                    <p>Unlike spreadsheets, ADA Sports connects your annual plan, mesocycles, and microcycles in one structured system. Load calculations, monotony, and strain are automatic. Weekly reviews compare planned vs actual in seconds.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+<footer id="dr-marko">
+    <div class="footer-content">
+        <div class="footer-info">
+            <h3>ADA Sports</h3>
+            <p>Digital Sport Solutions Pte Ltd</p>
+            <p>160 Robinson Road, #14-04, Singapore 068914</p>
+            <p>Email: <a id="email-link" href="#">—</a></p>
+<script>
+  var u = 'support'; var d = 'adasports.tech';
+  var el = document.getElementById('email-link');
+  el.href = 'mailto:' + u + '@' + d;
+  el.textContent = u + '@' + d;
+</script>
+        </div>
+        <div class="footer-legal">
+            <a href="privacy-policy.html">Privacy Policy</a>
+            <span style="color: var(--text-muted); margin: 0 1rem;">•</span>
+            <a href="terms.html">Terms of Use</a>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <p>&copy; 2026 ADA Sports. All rights reserved.</p>
+    </div>
 </footer>
 
+    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+        // Logo click - scroll to top
+        document.getElementById('logo-home').addEventListener('click', function(e) {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // Smooth scrolling for nav links (skip bare # used by logo)
+        document.querySelectorAll('a[href^="#"]').forEach(function(anchor) {
+            anchor.addEventListener('click', function(e) {
+                var href = this.getAttribute('href');
+                if (!href || href === '#') return;
+                e.preventDefault();
+                var target = document.querySelector(href);
+                if (target) {
+                    var navHeight = document.querySelector('nav').offsetHeight;
+                    var targetPosition = target.getBoundingClientRect().top + window.pageYOffset - navHeight - 20;
+                    window.scrollTo({ top: targetPosition, behavior: 'smooth' });
+                }
+            });
+        });
+
+        // Scroll-based navbar background
+        window.addEventListener('scroll', function() {
+            var nav = document.querySelector('nav');
+            nav.style.background = window.scrollY > 100
+                ? 'rgba(10, 14, 39, 0.95)'
+                : 'rgba(10, 14, 39, 0.85)';
+        });
+
+        // Fade-in animation observer
+        var observer = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, { threshold: 0.1, rootMargin: '0px 0px -100px 0px' });
+
+        document.querySelectorAll('.feature-card').forEach(function(el) {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(30px)';
+            el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            observer.observe(el);
+        });
+
+        // Mobile menu
+        var mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
+        var mobileMenu = document.querySelector('.mobile-menu');
+        var mobileMenuOverlay = document.querySelector('.mobile-menu-overlay');
+
+        // Free Trial sport choice toggle
+        function toggleTrialOptions() {
+            var options = document.getElementById('trial-options');
+            var btn = document.querySelector('#trial .btn-primary');
+            if (!options) return;
+            var isOpen = options.classList.toggle('open');
+            if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+
+        function toggleMobileMenu() {
+            mobileMenuToggle.classList.toggle('active');
+            mobileMenu.classList.toggle('active');
+            mobileMenuOverlay.classList.toggle('active');
+            document.body.style.overflow = mobileMenu.classList.contains('active') ? 'hidden' : '';
+        }
+
+        function closeMobileMenu() {
+            mobileMenuToggle.classList.remove('active');
+            mobileMenu.classList.remove('active');
+            mobileMenuOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        if (mobileMenuToggle) {
+            mobileMenuToggle.addEventListener('click', toggleMobileMenu);
+        }
+        if (mobileMenuOverlay) {
+            mobileMenuOverlay.addEventListener('click', closeMobileMenu);
+        }
+        document.querySelectorAll('.mobile-menu a').forEach(function(link) {
+            link.addEventListener('click', closeMobileMenu);
+        });
+
+        // Netlify form submission
+        var contactForm = document.querySelector('.email-form');
+        if (contactForm) {
+            contactForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                var formData = new FormData(this);
+                var formMessage = this.querySelector('.form-message');
+                var submitBtn = this.querySelector('button[type="submit"]');
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Sending...';
+                fetch('/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams(formData).toString()
+                })
+                .then(function() {
+                    formMessage.className = 'form-message success';
+                    formMessage.textContent = 'Thank you! We\'ll be in touch soon.';
+                    contactForm.reset();
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Get started';
+                    setTimeout(function() { formMessage.style.display = 'none'; }, 5000);
+                })
+                    .catch(function() {
+                    formMessage.className = 'form-message error';
+                    formMessage.textContent = 'Something went wrong. Please try again.';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Get started';
+                });
+            });
+        }
+    </script>
+<script src="/assets/pwa-register.js"></script>
 </body>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="/assets/firebase-config.js"></script>
-<script>
-firebase.initializeApp(FIREBASE_CONFIG);
-function buildDest(role, discipline) {
-  if (role === 'admin')      return '/admin/';
-  if (role === 'superadmin') return '/superadmin/';
-  if (role === 'athlete')    return '/' + (discipline||'handball') + '/athlete.html';
-  if (role === 'coach') {
-    var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
-    return '/' + (discipline||'handball') + '/' + app;
-  }
-  return null;
-}
-firebase.auth().onAuthStateChanged(async user => {
-  if (!user) return;
-  try {
-    const doc = await firebase.firestore().collection('users').doc(user.uid).get();
-    if (doc.exists) {
-      const d = doc.data();
-      const dest = buildDest(d.role, d.discipline);
-      if (dest) window.location.href = dest;
-    }
-  } catch(e) { /* silent — user stays on landing page */ }
-});
-</script>
 </html>

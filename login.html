@@ -3,32 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ADA Sports — Sign In</title>
+<title>ADA Sports — Log in</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#F5F7F2;--s1:#EBF0E8;--s2:#DFE8DA;--bdr:rgba(0,0,0,0.08);--bdr2:rgba(0,0,0,0.13);
-  --tx:#1A2918;--tm:#4A6645;--tl:#8FA585;--white:#fff;
-  --teal:#166534;--coral:#EA580C;--red:#DC2626;
-  --sidebar:#1A2918;
+  --bg:#F5F6FA;--s1:#EEF0F4;--s2:#E4E7EE;--bdr:rgba(10,14,39,0.08);--bdr2:rgba(10,14,39,0.14);
+  --tx:#0A0E27;--tm:#4B5563;--tl:#8B93A7;--white:#fff;
+  --navy:#0A0E27;--teal:#166534;--coral:#FF6F61;--red:#DC2626;
   --mono:'IBM Plex Mono',monospace;--sans:'Epilogue',sans-serif;
 }
 html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--tx);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0}
 .wrap{width:100%;max-width:380px;padding:24px 16px}
 .logo-row{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:28px}
-.logo-mark{width:38px;height:38px;border-radius:11px;background:var(--sidebar);display:flex;align-items:center;justify-content:center}
-.logo-dot{width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#4ade80,#15803D)}
+.logo-img{width:38px;height:38px;border-radius:11px;display:block;object-fit:cover}
 .logo-text{font-family:var(--mono);font-size:0.9rem;font-weight:700;color:var(--tx);letter-spacing:0.04em}
-.card{background:var(--white);border:1px solid var(--bdr2);border-radius:14px;padding:28px 28px 24px;box-shadow:0 4px 24px rgba(26,41,24,0.07)}
+.card{position:relative;overflow:hidden;background:var(--white);border:1px solid var(--bdr2);border-radius:14px;padding:28px 28px 24px;box-shadow:0 4px 24px rgba(10,14,39,0.07)}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--navy)}
 .card-title{font-size:1.1rem;font-weight:900;letter-spacing:-0.02em;margin-bottom:4px}
 .card-sub{font-family:var(--mono);font-size:0.72rem;color:var(--tl);margin-bottom:22px}
 .form-field{margin-bottom:14px}
 .form-label{font-family:var(--mono);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--tl);margin-bottom:5px;display:block}
 .form-field input{width:100%;padding:10px 13px;background:var(--s1);border:1.5px solid var(--bdr2);border-radius:8px;color:var(--tx);font-family:var(--sans);font-size:0.95rem;outline:none;transition:all 0.12s}
-.form-field input:focus{background:var(--white);border-color:rgba(22,101,52,0.5);box-shadow:0 0 0 3px rgba(22,101,52,0.07)}
-.btn-full{width:100%;padding:11px;border-radius:9px;background:var(--teal);border:none;color:#fff;font-family:var(--sans);font-size:0.95rem;font-weight:700;cursor:pointer;transition:all 0.12s;margin-top:4px}
-.btn-full:hover{background:#145c2e}
+.form-field input:focus{background:var(--white);border-color:rgba(10,14,39,0.35);box-shadow:0 0 0 3px rgba(10,14,39,0.06)}
+.btn-full{width:100%;padding:11px;border-radius:9px;background:var(--navy);border:none;color:#fff;font-family:var(--sans);font-size:0.95rem;font-weight:700;cursor:pointer;transition:all 0.12s;margin-top:4px}
+.btn-full:hover{background:#141B2E}
 .btn-full:active{transform:scale(0.98)}
 .btn-full:disabled{opacity:0.6;cursor:not-allowed}
 .error-box{background:rgba(220,38,38,0.07);border:1px solid rgba(220,38,38,0.25);border-radius:8px;padding:9px 12px;font-family:var(--mono);font-size:0.72rem;color:var(--red);margin-bottom:14px;display:none}
@@ -36,7 +38,7 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--t
 .back-link{display:block;text-align:center;margin-top:14px;font-family:var(--mono);font-size:0.68rem;color:var(--tl);text-decoration:none}
 .back-link:hover{color:var(--tm)}
 .loading-wrap{text-align:center;padding:24px 0;display:none}
-.spinner{width:28px;height:28px;border:2.5px solid var(--s2);border-top-color:var(--teal);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 10px}
+.spinner{width:28px;height:28px;border:2.5px solid var(--s2);border-top-color:var(--navy);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 10px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-text{font-family:var(--mono);font-size:0.72rem;color:var(--tl)}
 .pw-wrap{position:relative}.pw-wrap input{padding-right:40px}
@@ -47,11 +49,11 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--t
 <body>
 <div class="wrap">
   <div class="logo-row">
-    <div class="logo-mark"><div class="logo-dot"></div></div>
+    <img class="logo-img" src="/assets/ada-logo-black.svg" alt="ADA Sports">
     <div class="logo-text">ADA Sports</div>
   </div>
   <div class="card">
-    <div class="card-title">Sign In</div>
+    <div class="card-title">Log in</div>
     <div class="card-sub">Enter your credentials to access the platform</div>
 
     <div class="error-box" id="error-box"></div>
@@ -68,7 +70,7 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--t
           <button type="button" class="pw-toggle" onclick="togglePw()" tabindex="-1" aria-label="Show password"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
-      <button class="btn-full" id="login-btn" onclick="doLogin()">Sign In</button>
+      <button class="btn-full" id="login-btn" onclick="doLogin()">Log in</button>
       <div style="text-align:center;margin-top:12px">
         <span onclick="doReset()" style="font-family:var(--mono);font-size:0.68rem;color:var(--tl);cursor:pointer;text-decoration:underline">Forgot your password?</span>
       </div>
@@ -76,11 +78,11 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--t
 
     <div class="loading-wrap" id="loading-wrap">
       <div class="spinner"></div>
-      <div class="loading-text" id="loading-text">Signing in...</div>
+      <div class="loading-text" id="loading-text">Logging in...</div>
     </div>
 
     <div class="note">
-      New to ADA Sports? <a href="/signup.html" style="color:var(--teal);font-weight:700;text-decoration:none">Create a free account &rarr;</a>
+      New to ADA Sports? <a href="/signup.html" style="color:var(--navy);font-weight:700;text-decoration:underline;text-decoration-color:var(--coral)">Create a free account &rarr;</a>
     </div>
   </div>
   <a class="back-link" href="/">← Back to home</a>
@@ -89,19 +91,26 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);color:var(--t
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="/assets/firebase-config.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
 <script>
 firebase.initializeApp(FIREBASE_CONFIG);
 const auth = firebase.auth();
 const db   = firebase.firestore();
+try {
+  db.enablePersistence({ synchronizeTabs: true }).catch(function (err) {
+    if (err.code !== 'failed-precondition' && err.code !== 'unimplemented') {
+      console.warn('[ada] Firestore persistence not enabled:', err.code);
+    }
+  });
+} catch (e) {}
 
 function buildDest(role, discipline) {
   if (role === 'admin')      return '/admin/';
   if (role === 'superadmin') return '/superadmin/';
-  if (role === 'athlete')    return '/' + (discipline||'handball') + '/athlete.html';
+  if (role === 'athlete')    return '/' + (discipline||'individual-general') + '/athlete.html';
   if (role === 'coach' || role === 'assistantCoach') {
     var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
-    return '/' + (discipline||'handball') + '/' + app;
+    return '/' + (discipline||'individual-general') + '/' + app;
   }
   return null;
 }
@@ -137,7 +146,7 @@ function showError(msg) { const el=document.getElementById('error-box'); el.text
 function clearError()   { document.getElementById('error-box').style.display='none'; }
 function showLoading(msg) {
   document.getElementById('login-form').style.display = 'none';
-  document.getElementById('loading-text').textContent = msg || 'Signing in...';
+  document.getElementById('loading-text').textContent = msg || 'Logging in...';
   document.getElementById('loading-wrap').style.display = '';
 }
 function hideLoading() {
@@ -165,7 +174,7 @@ async function doLogin() {
 
   btn.disabled = true;
   redirecting  = true;
-  showLoading('Signing in...');
+  showLoading('Logging in...');
 
   try {
     const cred = await auth.signInWithEmailAndPassword(email, pass);
@@ -238,5 +247,6 @@ async function doReset() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 </script>
+<script src="/assets/pwa-register.js"></script>
 </body>
 </html>

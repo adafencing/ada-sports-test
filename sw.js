@@ -1,0 +1,179 @@
+/**
+ * ADA Sports — Service Worker
+ *
+ * Strategy:
+ *  - HTML pages (navigations): network-first, cache fallback, offline fallback to "/".
+ *  - Same-origin static assets (icons, manifest, /assets/*.js): stale-while-revalidate.
+ *  - Cross-origin static assets (Google Fonts, Firebase SDK CDN): stale-while-revalidate.
+ *  - Firestore / Auth / Cloud Functions / Polar OAuth callback: NEVER intercepted —
+ *    these must always hit the live network. Firestore's own offline persistence
+ *    (enabled in assets/firebase-config.js) handles offline *data*; this service
+ *    worker only ever handles offline *app shell*.
+ *
+ * Bump CACHE_VERSION on every deploy that changes cached files, so old caches are
+ * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
+ */
+
+const CACHE_VERSION = 'ada-sports-v2';
+const STATIC_CACHE = CACHE_VERSION + '-static';
+const PAGES_CACHE = CACHE_VERSION + '-pages';
+
+// Never intercept these — always go straight to the network.
+const BYPASS_HOSTS = [
+  'firestore.googleapis.com',
+  'identitytoolkit.googleapis.com',
+  'securetoken.googleapis.com',
+  'cloudfunctions.net',
+  'www.googleapis.com',
+  'polaraccesslink.com',
+  'polarremote.com',
+  'flow.polar.com'
+];
+const BYPASS_PATHS = ['/polar/callback'];
+
+const PRECACHE_URLS = [
+  '/',
+  '/index.html',
+  '/login.html',
+  '/signup.html',
+  '/privacy-policy.html',
+  '/terms.html',
+  '/site.webmanifest',
+  '/favicon.ico',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
+  '/apple-touch-icon.png',
+  '/android-chrome-192x192.png',
+  '/android-chrome-512x512.png',
+  '/maskable-icon-192x192.png',
+  '/maskable-icon-512x512.png',
+  '/assets/ada-logo-black.svg',
+  '/assets/firebase-config.js',
+  '/assets/auth-gate.js',
+  '/assets/pwa-register.js',
+  '/trial/individual/',
+  '/trial/individual/index.html',
+  '/trial/team/',
+  '/trial/team/index.html',
+  '/fencing/athlete.html',
+  '/fencing/coach-desktop.html',
+  '/fencing/coach-mobile.html',
+  '/handball/athlete.html',
+  '/handball/coach-desktop.html',
+  '/handball/coach-mobile.html',
+  '/individual-general/athlete.html',
+  '/individual-general/coach-desktop.html',
+  '/individual-general/coach-mobile.html',
+  '/squash/athlete.html',
+  '/squash/coach-desktop.html',
+  '/squash/coach-mobile.html',
+  '/table-tennis/athlete.html',
+  '/table-tennis/coach-desktop.html',
+  '/table-tennis/coach-mobile.html',
+  '/team-sport/athlete.html',
+  '/team-sport/coach-desktop.html',
+  '/team-sport/coach-mobile.html'
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(PAGES_CACHE).then(function (cache) {
+      // Cache each URL independently so one missing/failed file (e.g. a route
+      // that 404s in this environment) never aborts the whole precache.
+      return Promise.allSettled(
+        PRECACHE_URLS.map(function (url) {
+          return cache.add(url).catch(function (err) {
+            console.warn('[sw] precache failed for', url, err);
+          });
+        })
+      );
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(
+        keys
+          .filter(function (key) { return key.indexOf(CACHE_VERSION) !== 0; })
+          .map(function (key) { return caches.delete(key); })
+      );
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+// Let the page trigger an immediate activation after showing an
+// "update available" prompt (see assets/pwa-register.js).
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+function shouldBypass(url) {
+  if (BYPASS_HOSTS.some(function (h) { return url.hostname.indexOf(h) !== -1; })) return true;
+  if (BYPASS_PATHS.some(function (p) { return url.pathname.indexOf(p) === 0; })) return true;
+  return false;
+}
+
+function networkFirstPage(request) {
+  return fetch(request)
+    .then(function (response) {
+      var copy = response.clone();
+      caches.open(PAGES_CACHE).then(function (cache) { cache.put(request, copy); });
+      return response;
+    })
+    .catch(function () {
+      return caches.match(request).then(function (cached) {
+        return cached || caches.match('/index.html');
+      });
+    });
+}
+
+function staleWhileRevalidate(request) {
+  return caches.open(STATIC_CACHE).then(function (cache) {
+    return cache.match(request).then(function (cached) {
+      var networkFetch = fetch(request)
+        .then(function (response) {
+          if (response && response.status === 200) {
+            cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(function () { return cached; });
+      return cached || networkFetch;
+    });
+  });
+}
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return; // never intercept writes
+
+  var url = new URL(request.url);
+  if (shouldBypass(url)) return; // let the browser handle it natively
+
+  var isNavigation = request.mode === 'navigate' || request.destination === 'document';
+  if (isNavigation) {
+    event.respondWith(networkFirstPage(request));
+    return;
+  }
+
+  // The manifest drives install-time metadata (start_url, icons, name).
+  // Freshness matters far more than offline availability here, so it gets
+  // the same network-first treatment as pages rather than
+  // stale-while-revalidate — a stale cached manifest can otherwise persist
+  // silently for a while after a change, since SW-update detection only
+  // fires when sw.js itself changes, not when cached data goes stale.
+  if (url.pathname === '/site.webmanifest') {
+    event.respondWith(networkFirstPage(request));
+    return;
+  }
+
+  // Same-origin static assets and cross-origin CDN assets (fonts, Firebase SDK)
+  event.respondWith(staleWhileRevalidate(request));
+});

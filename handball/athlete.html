@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>ADA Sports</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -282,6 +285,10 @@ h2{font-size:1.3rem;font-weight:900;letter-spacing:-0.025em}
 .week-nav-btn{width:32px;height:32px;border-radius:8px;border:1px solid var(--bdr);background:var(--s1);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--tm)}
 .week-nav-btn:hover{background:var(--s2)}
 .week-nav-lbl{font-family:var(--mono);font-size:0.72rem;font-weight:600;color:var(--tx)}
+.week-jump{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.week-jump-sel{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--bdr);border-radius:8px;background:var(--s2);color:var(--tx);font-family:var(--mono);font-size:0.68rem;text-overflow:ellipsis}
+.week-jump-btn{flex-shrink:0;height:32px;padding:0 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--s1);color:var(--tx);font-family:var(--mono);font-size:0.68rem;cursor:pointer}
+.week-jump-btn:disabled{opacity:0.4;cursor:default}
 .hr-alert{display:flex;align-items:center;gap:6px;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:7px 10px;margin-top:6px;font-size:0.75rem;color:var(--red);font-weight:600}
 /* RPE */
 .rpe-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}
@@ -398,6 +405,28 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
 .clb-btn{flex:1;padding:11px 0;border:none;border-radius:9px;font-family:'Epilogue',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer}
 .clb-btn-link{background:linear-gradient(135deg,#4F46E5,#6366F1);color:#fff}
 .clb-btn-link:disabled{opacity:0.5;cursor:not-allowed}
+.polar-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:2000;align-items:flex-end;justify-content:center}
+.polar-modal.open{display:flex}
+.polar-sheet{background:var(--s1);border-radius:16px 16px 0 0;padding:22px 18px 36px;width:100%;max-width:430px;max-height:78vh;overflow-y:auto}
+.polar-sheet h3{font-size:1rem;font-weight:900;margin-bottom:4px}
+.polar-sheet>p{font-family:var(--mono);font-size:0.72rem;color:var(--tl);margin-bottom:16px}
+.polar-match-card{background:var(--s2);border:1px solid var(--bdr);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.polar-match-top{display:flex;justify-content:space-between;align-items:baseline}
+.polar-match-date{font-weight:800;font-size:0.85rem}
+.polar-match-load{font-family:var(--mono);font-size:0.78rem;color:#4F46E5;font-weight:700}
+.polar-match-meta{font-family:var(--mono);font-size:0.68rem;color:var(--tl);margin-top:2px}
+.polar-match-actions{display:flex;gap:8px;margin-top:10px}
+.polar-match-confirm{flex:1;padding:9px 0;border:none;border-radius:8px;background:linear-gradient(135deg,#4F46E5,#6366F1);color:#fff;font-family:'Epilogue',sans-serif;font-weight:700;font-size:0.8rem;cursor:pointer}
+.polar-match-reject{flex:1;padding:9px 0;border:1px solid var(--bdr);border-radius:8px;background:var(--bg);color:var(--tx);font-family:'Epilogue',sans-serif;font-weight:700;font-size:0.8rem;cursor:pointer}
+.polar-match-confirm:disabled,.polar-match-reject:disabled{opacity:0.5;cursor:not-allowed}
+.gender-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2100;align-items:center;justify-content:center}
+.gender-modal.open{display:flex}
+.gender-box{background:#fff;border:1px solid var(--bdr);border-radius:16px;padding:22px;width:300px;max-width:90vw;box-shadow:0 16px 48px rgba(28,28,26,0.18)}
+.gender-box h3{font-size:0.95rem;font-weight:900;margin-bottom:4px}
+.gender-box p{font-family:var(--mono);font-size:0.7rem;color:var(--tl);margin-bottom:14px;line-height:1.5}
+.gender-btn{width:100%;padding:12px;border-radius:9px;border:1.5px solid var(--bdr);background:var(--s2);color:var(--tx);font-family:'Epilogue',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer;margin-top:8px}
+.gender-btn:hover{border-color:#4F46E5}
+.gender-cancel{width:100%;padding:9px;background:none;border:none;color:var(--tl);font-family:var(--mono);font-size:0.72rem;cursor:pointer;margin-top:10px}
 .clb-btn-cancel{background:var(--s2);color:var(--tm)}
 /* ── Contextual Tooltips ── */
 .ctx-tip{display:flex;align-items:flex-start;gap:10px;background:rgba(20,184,166,0.07);border:1.5px solid rgba(20,184,166,0.28);border-radius:10px;padding:11px 13px;margin-bottom:10px;animation:ctx-tip-in 0.22s ease;}
@@ -409,6 +438,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
 /* ── Inline plan log form ── */
 .plan-inline-form{background:var(--s1);border:1px solid var(--bdr);border-radius:10px;padding:12px;margin-top:10px;}
 .plan-form-lbl{font-family:var(--mono);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--tl);margin-bottom:5px;}
+.pf-col-h{flex:1;min-width:0;text-align:center;font-family:var(--mono);font-size:0.58rem;color:var(--tl);text-transform:uppercase;letter-spacing:0.06em;}
 .plan-type-pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;}
 .plan-type-pill{padding:4px 10px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--s2);font-family:var(--mono);font-size:0.7rem;font-weight:600;cursor:pointer;color:var(--tl);transition:all 0.13s;}
 .plan-type-pill.on{color:#fff;}
@@ -548,12 +578,22 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
       <span style="font-size:0.9rem;color:var(--amber)">→</span>
     </div>
 
+    <!-- Polar pending-match banner (shown only when unreviewed synced sessions exist) -->
+    <div id="polar-banner" onclick="openPolarModal()" style="display:none;background:rgba(79,70,229,0.08);border:1.5px solid rgba(79,70,229,0.22);border-radius:12px;padding:12px 14px;margin-bottom:12px;cursor:pointer;align-items:center;gap:10px">
+      <span style="font-size:1.2rem">&#x231A;</span>
+      <div style="flex:1">
+        <div id="polar-banner-title" style="font-size:0.82rem;font-weight:800;color:#4F46E5">Session synced from Polar</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-top:1px">Review to add it to your training load</div>
+      </div>
+      <span style="font-size:0.9rem;color:#4F46E5">→</span>
+    </div>
+
     <!-- Coach link modal sheet -->
     <div class="clb-modal" id="clb-modal">
       <div class="clb-sheet">
         <h3>Enter Invite Code</h3>
-        <p>Ask your coach for their 6-character invite code.</p>
-        <input type="text" class="clb-input" id="clb-code-input" maxlength="6" placeholder="ABC123">
+        <p>Ask your coach for their invite code.</p>
+        <input type="text" class="clb-input" id="clb-code-input" maxlength="8" placeholder="ABC123">
         <div class="clb-status" id="clb-status"></div>
         <div class="clb-actions">
           <button class="clb-btn clb-btn-cancel" onclick="closeCoachLinkModal()">Cancel</button>
@@ -698,6 +738,10 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
         <div class="week-nav-lbl" id="plan-week-label">Weekly Plan</div>
         <button class="week-nav-btn" onclick="shiftWeek(1)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
       </div>
+      <div class="week-jump" id="plan-week-jump" style="display:none">
+        <select id="plan-week-select" class="week-jump-sel" aria-label="Jump to week" onchange="jumpToWeekOffset(parseInt(this.value,10))"></select>
+        <button class="week-jump-btn" id="plan-week-today" onclick="jumpToWeekOffset(0)">This week</button>
+      </div>
       <div class="ctx-tip" id="ctx-tip-ath-plan" style="display:none;">
         <div class="ctx-tip-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
         <div class="ctx-tip-body">No training plan yet. Ask your coach for an <strong>invite code</strong> and enter it in <strong>Settings &#x2192; Link to Coach</strong>.</div>
@@ -712,6 +756,25 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
 
 </div>
 
+<div class="polar-modal" id="polar-modal">
+  <div class="polar-sheet">
+    <h3>Synced from Polar</h3>
+    <p>These were auto-matched by date — confirm to add them to your training load, or reject if it's not right.</p>
+    <div id="polar-match-list"></div>
+    <button class="clb-btn clb-btn-cancel" style="width:100%" onclick="closePolarModal()">Close</button>
+  </div>
+</div>
+
+<div class="gender-modal" id="gender-modal">
+  <div class="gender-box">
+    <h3>One more thing</h3>
+    <p>Training load calculated from your Polar watch uses a formula that needs to know your gender. This is only used for this calculation, and only asked once.</p>
+    <button class="gender-btn" onclick="submitGenderAndConnect('male')">Male</button>
+    <button class="gender-btn" onclick="submitGenderAndConnect('female')">Female</button>
+    <button class="gender-cancel" onclick="document.getElementById('gender-modal').classList.remove('open')">Cancel</button>
+  </div>
+</div>
+
 <!-- SETTINGS -->
 <div class="scr" id="s-settings">
   <div class="s-settings-wrap">
@@ -721,6 +784,11 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
       <div class="set-row"><div class="set-row-lbl">Email</div><div class="set-row-val" id="set-email">—</div></div>
       <div class="set-row"><div class="set-row-lbl">Role</div><div class="set-row-val">Athlete</div></div>
       <div class="set-row"><div class="set-row-lbl">Coach</div><div class="set-row-val" id="set-coach">—</div></div>
+    </div>
+    <div class="set-card" style="padding:14px">
+      <div class="set-section-lbl" style="padding-top:0">Wearables</div>
+      <div class="set-row"><div class="set-row-lbl">Polar</div><div class="set-row-val" id="set-polar-status">Not connected</div></div>
+      <button id="set-polar-btn" class="set-signout" style="background:rgba(79,70,229,0.06);border-color:rgba(79,70,229,0.3);color:#4F46E5" onclick="connectPolar()">⌚ Connect Polar</button>
     </div>
     <div class="set-card" style="padding:14px">
       <div class="set-section-lbl" style="padding-top:0">Account</div>
@@ -778,6 +846,20 @@ function goTab(id){
       } else {
         sc.textContent='Not linked';
       }
+    }
+    var spEl=document.getElementById('set-polar-status');
+    var spBtn=document.getElementById('set-polar-btn');
+    if(spEl&&u.uid&&window.db){
+      spEl.textContent='Loading...';
+      window.db.collection('polarConnections').doc(u.uid).get().then(function(d){
+        var connected=d.exists&&d.data().status==='active';
+        spEl.textContent=connected?'Connected':'Not connected';
+        if(spBtn){
+          spBtn.textContent=connected?'✓ Connected':'⌚ Connect Polar';
+          spBtn.disabled=connected;
+          spBtn.style.opacity=connected?'0.6':'1';
+        }
+      }).catch(function(){if(spEl)spEl.textContent='Not connected';});
     }
   }
 }
@@ -1219,12 +1301,41 @@ var seasonMinOffset=null; // earliest allowed weekOffset (set when season loads)
 var seasonMaxOffset=null; // latest allowed weekOffset
 var _seasonMonAnchor=null; // Monday of the season's first week (Date), set once season loads
 var _seasonBaseWeekIdx=0;  // weekIdx of "today" relative to _seasonMonAnchor (clamped >=0)
+var _allMicrocycles={};    // weekIdx -> plan object; whole season preloaded once so week nav is instant (no per-click Firestore read)
+var _allCheckins={};       // ISO date -> checkin doc data; whole season preloaded once alongside microcycles
+var _seasonWeekEvents={};  // cached weekEvents map from season doc (competitions/camps overlay)
+var _seasonPhaseMap={};    // cached weekPhases map from season doc
 var restHRVal=null; // resting HR entered in checkin
 var pastSessions=[];// last 7 days from checkins
 
 var activePlanDay=0,showAllPrev=false,expandedPast=-1;
 var _planFormDay=null,_planFormType='technical',_planFormDur=75,_planFormRpe=6,_planFormNote='';
 var _planFormEditing=false,_planFormOrigId=null,_planFormAddAnother=false,_planFormPlanIdx=0;
+// Structured exercise logging (Stage D) — working copy of the currently-open
+// session's actual exercises. Same "uncommitted until Save" pattern as every
+// other _planForm* field: mutated freely here, only written on submitPlanLog.
+var _planFormExercises=[];
+var _planFormAddingExercise=false;
+// Same nine-value taxonomy as coach-desktop.html's EXERCISE_CATEGORIES —
+// duplicated per this codebase's existing per-file convention (see
+// EXERCISE_REC/sessionTypes elsewhere). No athlete UI ever queries
+// exerciseLibrary/exercisesBuiltin directly — this is a static local list,
+// not a picker.
+var EXERCISE_CATEGORIES=[
+  {id:'strength',          label:'Strength'},
+  {id:'conditioning',      label:'Conditioning'},
+  {id:'plyometric',        label:'Plyometric/Power'},
+  {id:'speed_agility',     label:'Speed/Agility'},
+  {id:'mobility_recovery', label:'Mobility/Recovery'},
+  {id:'core_stability',    label:'Core/Stability'},
+  {id:'technical',         label:'Technical'},
+  {id:'tactical',          label:'Tactical'},
+  {id:'mental',            label:'Mental'}
+];
+function pfCategoryLabel(id){
+  var found=EXERCISE_CATEGORIES.find(function(c){return c.id===id;});
+  return found?found.label:id;
+}
 var _weekLoggedSessions={}; // day index -> full sessions[] array from Firestore
 // Legacy compat vars
 var todayLogged=false,_loggedSessions=[],_loggingDate=null,_editingSessionId=null,todaySessionType='training',todaySessionName='Training';
@@ -1274,6 +1385,17 @@ function buildWeekDates(){
 }
 
 function parseLocalDate(s){var p=s.split('-');return new Date(parseInt(p[0]),parseInt(p[1])-1,parseInt(p[2]));}
+// DST-safe day count between two local-midnight Dates, using only their
+// Y/M/D components normalized to UTC midnight — never the real elapsed
+// milliseconds, which drift by ±1h across a DST transition and corrupt a
+// floor-divide-by-7 week index for any date landing exactly on a week
+// boundary (confirmed: every Monday after a spring-forward transition was
+// mapping one week early under the old raw-ms division).
+function daysBetweenLocalDates(a, b) {
+  var utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  var utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcB - utcA) / 86400000);
+}
 function p2(n){return n<10?'0'+n:''+n;}
 function toISO(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
 
@@ -1281,150 +1403,212 @@ function sessTypeInfo(type){
   return SESS_TYPES[type]||{icon:'',svg:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M3 9.5h3v5H3z"/><path d="M18 9.5h3v5h-3z"/><path d="M6.5 12h11"/></svg>`,name:type||'Training',col:'#9C9C92'};
 }
 
+// Resolves which Firestore doc this athlete's weekPhases + microcycles
+// should actually be read from — matching coach-desktop.html's own
+// per-athlete resolution order (see selectAthleteInSwitcher()/
+// doForkAthleteToOverride() there): the athlete's own fork takes priority,
+// else their assigned template, else the org's default template, else (an
+// org that's never migrated to Season Templates) the legacy seasons/{orgId}
+// singleton. Team-level fields (season dates, weekEvents, competitions,
+// camps, matchCalendar) are NEVER part of this resolution — those always
+// live on seasons/{orgId} regardless of which template/override is active,
+// same split as coach-desktop.html's own doAutoSaveSeasonNow()/boot handler.
+// Read-only — athlete.html never writes season data.
+async function resolveAthleteSeasonRef(orgId, uid) {
+  if (uid) {
+    var overrideRef = window.db.collection('athleteSeasonOverrides').doc(uid);
+    try {
+      var overrideSnap = await overrideRef.get();
+      if (overrideSnap.exists) return overrideRef;
+    } catch (e) { console.warn('[ADA] resolveAthleteSeasonRef: override check failed:', e.message); }
+  }
+  var templateId = null;
+  if (uid) {
+    try {
+      var userSnap = await window.db.collection('users').doc(uid).get();
+      templateId = userSnap.exists ? (userSnap.data().templateId || null) : null;
+    } catch (e) { console.warn('[ADA] resolveAthleteSeasonRef: templateId lookup failed:', e.message); }
+  }
+  var templatesRef = window.db.collection('seasonTemplates').doc(orgId).collection('templates');
+  if (templateId) return templatesRef.doc(templateId);
+  try {
+    var defaultSnap = await templatesRef.where('isDefault', '==', true).limit(1).get();
+    if (!defaultSnap.empty) return defaultSnap.docs[0].ref;
+  } catch (e) { console.warn('[ADA] resolveAthleteSeasonRef: isDefault lookup failed:', e.message); }
+  return window.db.collection('seasons').doc(orgId); // legacy fallback — org not migrated
+}
+
 // Load current week plan from coach microcycle
+// Bulk-load the whole season once (season doc + ALL microcycles + ALL checkins) and cache
+// in memory, mirroring coach-mobile/coach-desktop's "load once, render from memory" pattern.
+// Week navigation (shiftWeek → renderWeek) then does zero Firestore reads.
 async function loadWeekPlan(orgId,offset){
   if(!orgId||!window.db)return;
   if(offset===undefined)offset=0;
-  weekOffset=offset; currentOrgId=orgId;
-  // Reset plan form state on week change
+  currentOrgId=orgId;
+  // Reset plan form state on season (re)load
   _loggingDate=null;
   _weekLoggedSessions={};
   try{
-    var phase='none'; // will be set from season doc
-    const seasonDoc=await window.db.collection('seasons').doc(orgId).get();
     var baseWeekIdx=0;
-    var weekEvents={};
-    if(seasonDoc.exists&&seasonDoc.data().startDate){
-      const start=parseLocalDate(seasonDoc.data().startDate);
-      const end=seasonDoc.data().endDate?parseLocalDate(seasonDoc.data().endDate):null;
+    var checkinsStartISO=null, checkinsEndISO=null;
+    // Team-level fields (season dates, weekEvents, competitions, camps,
+    // matchCalendar) always come from seasons/{orgId} — Handball's
+    // team-shared architecture, unaffected by which template/override is
+    // active. weekPhases + microcycles come from the resolved target.
+    const teamDoc=await window.db.collection('seasons').doc(orgId).get();
+    const seasonRef=await resolveAthleteSeasonRef(orgId, ADA_UID);
+    const weekPhasesDoc=await seasonRef.get();
+    if(teamDoc.exists&&teamDoc.data().startDate){
+      const start=parseLocalDate(teamDoc.data().startDate);
+      const end=teamDoc.data().endDate?parseLocalDate(teamDoc.data().endDate):null;
       // Snap to Monday of season start week — matches desktop getSeasonMondayAnchor()
       var startDow=start.getDay();
       var mondayAnchor=new Date(start);
       mondayAnchor.setDate(start.getDate()-(startDow===0?6:startDow-1));
       // Use today's local midnight as anchor (not Date.now()) to avoid sub-day drift
       var todayMidnight=new Date(); todayMidnight.setHours(0,0,0,0);
-      baseWeekIdx=Math.max(0,Math.floor((todayMidnight.getTime()-mondayAnchor.getTime())/(7*24*3600*1000)));
+      baseWeekIdx=Math.max(0,Math.floor(daysBetweenLocalDates(mondayAnchor, todayMidnight)/7));
       _seasonMonAnchor=mondayAnchor;
       _seasonBaseWeekIdx=baseWeekIdx;
       // Compute and store season offset bounds for shiftWeek clamping
       seasonMinOffset=-baseWeekIdx; // can't go before season start
       if(end){
         seasonMaxOffset=Math.floor((end.getTime()-Date.now())/(7*24*3600*1000))+1;
-        if(weekOffset>seasonMaxOffset) weekOffset=seasonMaxOffset;
+        if(offset>seasonMaxOffset) offset=seasonMaxOffset;
       }
-      if(weekOffset<seasonMinOffset) weekOffset=seasonMinOffset;
-      var phaseMap=seasonDoc.data().weekPhases||{};
-      weekEvents=seasonDoc.data().weekEvents||{};
-      window._competitions=seasonDoc.data().competitions||[];
-      window._camps=seasonDoc.data().camps||[];
-      window._matches=seasonDoc.data().matchCalendar||[];
-      var weekIdx=Math.max(0,baseWeekIdx+weekOffset);
-      phase=phaseMap[weekIdx]||'none';
-    }
-    var weekIdx=Math.max(0,baseWeekIdx+weekOffset);
-    console.log('[ADA][date-diag] loadWeekPlan', { orgId: orgId, weekOffset: weekOffset, baseWeekIdx: baseWeekIdx, weekIdx: weekIdx, seasonStart: (seasonDoc.exists?seasonDoc.data().startDate:null), docPath: 'seasons/'+orgId+'/microcycles/week_'+weekIdx, todayLocal: toISO(new Date()) });
-    const microDoc=await window.db.collection('seasons').doc(orgId)
-      .collection('microcycles').doc('week_'+weekIdx).get();
-    const weekDates=buildWeekDatesOffset(weekOffset);
-    dayDates=weekDates.map(d=>d.getDate());
-    sessions=[];
-    if(microDoc.exists&&microDoc.data().plan){
-      const plan=microDoc.data().plan;
-      dayKeys.forEach(function(key,i){
-        const daySessions=plan[key]||[];
-        const nonRest=daySessions.filter(function(s){return s.type!=='rest'&&s.id!=='rest';});
-        if(!nonRest.length){
-          sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:'Rest day',dur:0,rpe:0,tl:0,done:false,_planned:[]});
-        } else {
-          const s=nonRest[0];
-          const t=sessTypeInfo(s.type);
-          const dur=s.duration||s.dur||0;
-          const rpe=s.rpe||0;
-          // Build _planned array for all non-rest sessions (multi-session support)
-          const plannedAll=nonRest.map(function(ps){
-            var pt=sessTypeInfo(ps.type);
-            var pd=ps.duration||ps.dur||0;
-            var pr=ps.rpe||0;
-            return {type:ps.type,icon:pt.icon,col:pt.col,name:ps.label||pt.name,dur:pd,rpe:pr,tl:pd*pr};
-          });
-          sessions.push({day:i,type:s.type,icon:t.icon,col:t.col,
-            name:s.label||t.name,dur:dur,rpe:rpe,tl:dur*rpe,done:false,_planned:plannedAll});
-        }
-      });
+      if(offset<seasonMinOffset) offset=seasonMinOffset;
+      _seasonPhaseMap=weekPhasesDoc.exists?(weekPhasesDoc.data().weekPhases||{}):{};
+      _seasonWeekEvents=teamDoc.data().weekEvents||{};
+      window._competitions=teamDoc.data().competitions||[];
+      window._camps=teamDoc.data().camps||[];
+      window._matches=teamDoc.data().matchCalendar||[];
+      checkinsStartISO=toISO(mondayAnchor);
+      checkinsEndISO=toISO(end||new Date(Date.now()+120*24*3600*1000));
     } else {
-      // No plan yet — show empty days
-      for(var i=0;i<7;i++){
-        sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:'Plan not created',dur:0,rpe:0,tl:0,done:false});
-      }
+      // No season configured — fall back to a wide window around today so nav still works
+      _seasonMonAnchor=null; _seasonBaseWeekIdx=0;
+      var wideStart=new Date(); wideStart.setDate(wideStart.getDate()-90);
+      var wideEnd=new Date(); wideEnd.setDate(wideEnd.getDate()+90);
+      checkinsStartISO=toISO(wideStart); checkinsEndISO=toISO(wideEnd);
     }
-    // Show phase in topbar
-    var phTag=document.getElementById('phase-tag');
-    if(phTag&&phase&&phase!=='none'){
-      var phLabels={off:'Off-season',prep:'General Prep',phys:'Specific Prep',precomp:'Pre-Competitive',comp:'Competitive',trans:'Transition'};
-      phTag.textContent=(phLabels[phase]||phase)+' · W'+(weekIdx+1);
-      phTag.style.display='';
-    }
-    // Update Today screen hero card
-    if(weekOffset===0){
-      var tIdx=(new Date().getDay()===0?6:new Date().getDay()-1);
-      var tS=sessions.find(function(s){return s.day===tIdx;})||null;
-      var ea=document.getElementById('hero-sess-icon'),eb=document.getElementById('hero-sess-name'),ec=document.getElementById('hero-sess-meta'),ed=document.getElementById('hero-sess-badge');
-      if(eb){
-        if(tS&&tS.type!=='rest'){eb.textContent=tS.name||'Training';if(ec)ec.textContent=(tS.type||'')+' · '+tS.dur+' min · RPE '+tS.rpe;if(ea){ea.innerHTML=tS.svg||tS.icon||'';ea.style.background=(tS.col||'#888')+'20';}if(ed)ed.textContent='Planned';}
-        else{eb.textContent='Rest day';if(ec)ec.textContent='No training today';if(ea){ea.innerHTML='';ea.style.background='var(--s2)';}if(ed)ed.textContent='Rest';}
-      }
-    }
-    var weekStartDate=buildWeekDatesOffset(weekOffset)[0];
-    var weekEndDate=buildWeekDatesOffset(weekOffset)[6];
-    var fmtD=function(d){return d.getDate()+'. '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];};
-    var pl=document.getElementById('plan-week-label');
-    if(pl){
-      var lbl=weekOffset===0?'This Week':weekOffset===-1?'Last Week':weekOffset===1?'Next Week':(weekOffset>0?'+':'')+weekOffset+' weeks';
-      pl.textContent=lbl+' · '+fmtD(weekStartDate)+' – '+fmtD(weekEndDate)+' · '+weekEndDate.getFullYear();
-    }
-    // Store weekEvents for competition marking
-    window._weekEventsCache=weekEvents; window._currentWeekIdx=weekIdx;
-    // Mark sessions as done for any day in this week that has a logged checkin
-    if(ADA_UID && window.db){
-      try{
-        var weekDatesCheck=buildWeekDatesOffset(weekOffset);
-        var weekStart=toISO(weekDatesCheck[0]);
-        var weekEnd=toISO(weekDatesCheck[6]);
-        var weekSnap=await window.db.collection('checkins').doc(ADA_UID)
-          .collection('sessions').where('date','>=',weekStart).where('date','<=',weekEnd).get();
-        _weekLoggedSessions={};
-        weekSnap.forEach(function(doc){
-          var data=doc.data();
-          var loggedIso=data.date;
-          weekDatesCheck.forEach(function(d,i){
-            if(toISO(d)===loggedIso){
-              var ps=sessions.find(function(x){return x.day===i;});
-              if(ps){
-                ps.done=true;
-                // Overlay first logged session values over coach's plan
-                var ls=(data.sessions&&data.sessions.length)?data.sessions[0]:data;
-                if(ls.type&&ls.type!=='rest'){
-                  ps.type=ls.type;ps.name=ls.name||ps.name;ps.rpe=ls.rpe||ps.rpe;
-                  ps.dur=ls.duration||ls.dur||ps.dur;
-                  ps.tl=(data.sessions&&data.sessions.length)?data.sessions.reduce(function(s,x){return s+(x.tl||0);},0):(ls.rpe||ps.rpe)*(ls.duration||ls.dur||ps.dur);
-                  ps.col=(SESS_TYPES[ls.type]&&SESS_TYPES[ls.type].col)||ps.col;
-                }
-                // Cache full sessions array for multi-session display
-                _weekLoggedSessions[i]=(data.sessions&&data.sessions.length)?data.sessions
-                  :[{id:data.date,type:data.type||'training',name:data.name||'Training',
-                     rpe:data.rpe||0,duration:data.duration||0,tl:data.tl||0,note:data.note||''}];
-              }
-            }
-          });
-        });
+    weekOffset=offset;
 
+    // Preload ALL microcycles for the season in one round-trip (like coach-mobile/desktop)
+    _allMicrocycles={};
+    const microSnap=await seasonRef.collection('microcycles').get();
+    microSnap.forEach(function(doc){
+      var wIdx=(doc.data().weekIdx!==undefined)?doc.data().weekIdx:parseInt(doc.id.replace('week_',''),10);
+      _allMicrocycles[wIdx]=doc.data().plan||{};
+    });
+
+    // Preload ALL checkins across the season's date range in one query
+    _allCheckins={};
+    if(ADA_UID){
+      try{
+        const checkinSnap=await window.db.collection('checkins').doc(ADA_UID)
+          .collection('sessions').where('date','>=',checkinsStartISO).where('date','<=',checkinsEndISO).get();
+        checkinSnap.forEach(function(doc){ _allCheckins[doc.data().date]=doc.data(); });
       }catch(e){}
     }
-    renderPlan();
+
+    renderWeek(weekOffset);
   }catch(e){
     console.warn('loadWeekPlan:',e.message);
     renderPlan();
   }
+}
+
+// Pure in-memory render of a given week offset — reads from _allMicrocycles/_allCheckins
+// caches populated by loadWeekPlan. No Firestore calls, so week navigation is instant.
+function renderWeek(offset){
+  weekOffset=offset;
+  var weekIdx=Math.max(0,_seasonBaseWeekIdx+weekOffset);
+  var phase=_seasonPhaseMap[weekIdx]||'none';
+  const weekDates=buildWeekDatesOffset(weekOffset);
+  dayDates=weekDates.map(d=>d.getDate());
+  sessions=[];
+  const plan=_allMicrocycles[weekIdx];
+  if(plan){
+    dayKeys.forEach(function(key,i){
+      const daySessions=plan[key]||[];
+      const nonRest=daySessions.filter(function(s){return s.type!=='rest'&&s.id!=='rest';});
+      if(!nonRest.length){
+        sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:'Rest day',dur:0,rpe:0,tl:0,done:false,_planned:[]});
+      } else {
+        const s=nonRest[0];
+        const t=sessTypeInfo(s.type);
+        const dur=s.duration||s.dur||0;
+        const rpe=s.rpe||0;
+        // Build _planned array for all non-rest sessions (multi-session support)
+        const plannedAll=nonRest.map(function(ps){
+          var pt=sessTypeInfo(ps.type);
+          var pd=ps.duration||ps.dur||0;
+          var pr=ps.rpe||0;
+          return {type:ps.type,icon:pt.icon,col:pt.col,name:ps.label||pt.name,dur:pd,rpe:pr,tl:pd*pr,exercises:ps.exercises||[]};
+        });
+        sessions.push({day:i,type:s.type,icon:t.icon,col:t.col,
+          name:s.label||t.name,dur:dur,rpe:rpe,tl:dur*rpe,done:false,_planned:plannedAll});
+      }
+    });
+  } else {
+    // No plan cached for this week — show empty days
+    for(var i=0;i<7;i++){
+      sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:'Plan not created',dur:0,rpe:0,tl:0,done:false});
+    }
+  }
+  // Show phase in topbar
+  var phTag=document.getElementById('phase-tag');
+  if(phTag&&phase&&phase!=='none'){
+    var phLabels={off:'Off-season',prep:'General Prep',phys:'Specific Prep',precomp:'Pre-Competitive',comp:'Competitive',trans:'Transition'};
+    phTag.textContent=(phLabels[phase]||phase)+' · W'+(weekIdx+1);
+    phTag.style.display='';
+  }
+  // Update Today screen hero card
+  if(weekOffset===0){
+    var tIdx=(new Date().getDay()===0?6:new Date().getDay()-1);
+    var tS=sessions.find(function(s){return s.day===tIdx;})||null;
+    var ea=document.getElementById('hero-sess-icon'),eb=document.getElementById('hero-sess-name'),ec=document.getElementById('hero-sess-meta'),ed=document.getElementById('hero-sess-badge');
+    if(eb){
+      if(tS&&tS.type!=='rest'){eb.textContent=tS.name||'Training';if(ec)ec.textContent=(tS.type||'')+' · '+tS.dur+' min · RPE '+tS.rpe;if(ea){ea.innerHTML=tS.svg||tS.icon||'';ea.style.background=(tS.col||'#888')+'20';}if(ed)ed.textContent='Planned';}
+      else{eb.textContent='Rest day';if(ec)ec.textContent='No training today';if(ea){ea.innerHTML='';ea.style.background='var(--s2)';}if(ed)ed.textContent='Rest';}
+    }
+  }
+  var weekStartDate=weekDates[0];
+  var weekEndDate=weekDates[6];
+  var fmtD=function(d){return d.getDate()+'. '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];};
+  var pl=document.getElementById('plan-week-label');
+  if(pl){
+    var lbl=weekOffset===0?'This Week':weekOffset===-1?'Last Week':weekOffset===1?'Next Week':(weekOffset>0?'+':'')+weekOffset+' weeks';
+    pl.textContent=lbl+' · '+fmtD(weekStartDate)+' – '+fmtD(weekEndDate)+' · '+weekEndDate.getFullYear();
+  }
+  syncWeekSelect(_seasonPhaseMap);
+  // Store weekEvents for competition marking
+  window._weekEventsCache=_seasonWeekEvents; window._currentWeekIdx=weekIdx;
+  // Mark sessions as done for any day in this week that has a logged checkin (from cache)
+  _weekLoggedSessions={};
+  weekDates.forEach(function(d,i){
+    var iso=toISO(d);
+    var data=_allCheckins[iso];
+    if(!data)return;
+    var ps=sessions.find(function(x){return x.day===i;});
+    if(ps){
+      ps.done=true;
+      // Overlay first logged session values over coach's plan
+      var ls=(data.sessions&&data.sessions.length)?data.sessions[0]:data;
+      if(ls.type&&ls.type!=='rest'){
+        ps.type=ls.type;ps.name=ls.name||ps.name;ps.rpe=ls.rpe||ps.rpe;
+        ps.dur=ls.duration||ls.dur||ps.dur;
+        ps.tl=(data.sessions&&data.sessions.length)?data.sessions.reduce(function(s,x){return s+(x.tl||0);},0):(ls.rpe||ps.rpe)*(ls.duration||ls.dur||ps.dur);
+        ps.col=(SESS_TYPES[ls.type]&&SESS_TYPES[ls.type].col)||ps.col;
+      }
+      // Cache full sessions array for multi-session display
+      _weekLoggedSessions[i]=(data.sessions&&data.sessions.length)?data.sessions
+        :[{id:data.date,type:data.type||'training',name:data.name||'Training',
+           rpe:data.rpe||0,duration:data.duration||0,tl:data.tl||0,note:data.note||''}];
+    }
+  });
+  renderPlan();
 }
 
 // Load last 7 checkin sessions for past sessions list
@@ -1736,6 +1920,9 @@ function savePast(i){
   if(!ADA_UID||!window.db)return;
   window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(s.isoDate)
     .set({date:s.isoDate,tl:tl,rpe:rpe,duration:dur,type:s.type||'training',name:s.name||'Training'},{merge:true})
+    .then(function(){
+      _allCheckins[s.isoDate]={date:s.isoDate,tl:tl,rpe:rpe,duration:dur,type:s.type||'training',name:s.name||'Training'};
+    })
     .catch(function(e){console.warn('Past save:',e.message);});
 }
 
@@ -1853,6 +2040,18 @@ function renderPlan(){
           +'<div style="font-size:0.82rem;font-weight:700;margin-bottom:2px">'+(ls.name||ps.name)+'</div>'
           +'<div style="font-family:var(--mono);font-size:0.7rem;color:var(--tl)">'+(ls.duration||ls.dur)+' min · RPE '+ls.rpe+' · TL '+ls.tl+'</div>'
           +'</div>'
+          // Per-session Edit/Delete — each logged session in this day gets its
+          // own control, keyed to its own real idx, instead of one shared
+          // day-level button hardcoded to index 0 (was the root cause of a
+          // day with 2+ sessions only ever exposing the first one for editing).
+          +(!showForm
+            ?'<div style="display:flex;gap:8px;margin-top:7px">'
+              +'<button class="btn" style="flex:1;background:var(--s2);border:1px solid var(--bdr);font-size:0.82rem" onclick="openPlanForm('+activePlanDay+',true,false,'+idx+')">'
+              +'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4L16.5 3.5z"/></svg> Edit</button>'
+              +'<button class="btn" style="flex:1;background:rgba(220,38,38,0.06);border:1px solid rgba(220,38,38,0.3);color:#dc2626;font-size:0.82rem" onclick="deletePlanLogSession('+activePlanDay+','+idx+')">'
+              +'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg> Delete</button>'
+              +'</div>'
+            :'')
         :'')
       +(!isLogged&&canLog&&!showForm
         ?'<button class="btn btn-p" style="width:100%;margin-top:8px;font-size:0.8rem" onclick="openPlanForm('+activePlanDay+',false,false,'+idx+')">'
@@ -1870,13 +2069,9 @@ function renderPlan(){
     +(isToday?'<div style="font-family:var(--mono);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--coral);margin-bottom:8px">&#x2605; Today</div>':'')
     +stackHTML
     +totalRow
-    +(s.done&&!showForm
+    +(allLogged&&!showForm
       ?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
-        +'<button class="btn" style="flex:1;background:var(--s2);border:1px solid var(--bdr);font-size:0.82rem" onclick="openPlanForm('+activePlanDay+',true,false,0)">'
-        +'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4L16.5 3.5z"/></svg> Edit</button>'
-        +'<button class="btn" style="flex:1;background:rgba(220,38,38,0.06);border:1px solid rgba(220,38,38,0.3);color:#dc2626;font-size:0.82rem" onclick="deletePlanLog('+activePlanDay+')">'
-        +'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg> Delete</button>'
-        +(allLogged?'<button class="btn" style="width:100%;background:var(--s2);border:1.5px dashed var(--bdr);font-size:0.82rem;color:var(--tm);margin-top:2px" onclick="openPlanForm('+activePlanDay+',false,true,'+plannedStack.length+')">+ Add Extra Session</button>':'')
+        +'<button class="btn" style="width:100%;background:var(--s2);border:1.5px dashed var(--bdr);font-size:0.82rem;color:var(--tm)" onclick="openPlanForm('+activePlanDay+',false,true,'+plannedStack.length+')">+ Add Extra Session</button>'
         +'</div>'
       :'')
     +inlineForm+'</div>';
@@ -1905,6 +2100,241 @@ function renderPlan(){
 }
 
 /* ── Inline Plan Form ── */
+/* ── Structured exercise logging (Stage D) ── */
+function pfGroupLetter(groupId){
+  var ids=[];
+  _planFormExercises.forEach(function(ex){ if(ex.groupId&&ids.indexOf(ex.groupId)===-1) ids.push(ex.groupId); });
+  var idx=ids.indexOf(groupId);
+  return String.fromCharCode(65+(idx>=0?idx:0));
+}
+// Built-in exercise picker (Stage E) — Built-in + Custom only, no My Library
+// (athletes have no exerciseLibrary read access under current rules; this
+// is a deliberate two-tab scope, not a placeholder for a third tab later).
+// exercisesBuiltin is global/org-agnostic, so unlike the coach-side
+// loadExerciseData(orgId), no org scoping is needed for this query.
+var _exBuiltinCache={};
+var _exBuiltinLoaded=false;
+var _exPickerTab='builtin'; // 'builtin' | 'custom'
+function loadExerciseData(){
+  if(!window.db){ _exBuiltinLoaded=true; return; }
+  window.db.collection('exercisesBuiltin').get()
+    .then(function(snap){
+      snap.forEach(function(doc){ _exBuiltinCache[doc.id]=doc.data(); });
+      _exBuiltinLoaded=true;
+    })
+    .catch(function(err){
+      console.error('[ADA] exercisesBuiltin load error:',err);
+      _exBuiltinLoaded=true;
+    });
+}
+function setExPickerTab(tab){
+  _exPickerTab=tab;
+  renderPlan();
+}
+// Targeted update (not a full renderPlan()) so typing in the search box
+// doesn't lose focus mid-keystroke — same discipline as updatePlanFormSetField.
+function filterBuiltinExercises(){
+  var list=document.getElementById('pf-ex-builtin-list');
+  if(!list)return;
+  list.innerHTML=renderBuiltinPickerItems();
+}
+function renderBuiltinPickerItems(){
+  if(!_exBuiltinLoaded) return '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--tl);padding:8px 2px">Loading…</div>';
+  var searchEl=document.getElementById('pf-ex-search');
+  var q=(searchEl?searchEl.value:'').trim().toLowerCase();
+  var items=Object.keys(_exBuiltinCache).map(function(id){return Object.assign({id:id},_exBuiltinCache[id]);})
+    .filter(function(ex){return !q||(ex.name||'').toLowerCase().indexOf(q)>-1;})
+    .sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});
+  if(!items.length) return '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--tl);padding:8px 2px">No matching exercises.</div>';
+  return items.map(function(ex){
+    return '<div onclick="addBuiltinExerciseToPlanForm(\''+ex.id+'\')" style="background:var(--s2);border:1px solid var(--bdr);border-radius:7px;padding:8px 10px;margin-bottom:6px;cursor:pointer">'
+      +'<div style="font-size:0.8rem;font-weight:700">'+ex.name+'</div>'
+      +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-top:2px">'+pfCategoryLabel(ex.category)+' · '+(ex.defaultSets!=null?ex.defaultSets:'—')+'x'+(ex.defaultReps!=null?ex.defaultReps:'—')+(ex.defaultWeightKg!=null?' @ '+ex.defaultWeightKg+'kg':'')+'</div>'
+      +'</div>';
+  }).join('');
+}
+// Same _planFormExercises entry shape seedPlanFormExercisesFromPlanned()
+// produces for a coach-planned exercise — sets[] built from the catalog's
+// defaultSets count, each set pre-filled from defaultReps/defaultWeightKg/
+// defaultRestSec (not blank, unlike the Custom tab's addAdHocExercise()).
+// plannedExerciseId stays null so isAdHoc/removeAdHocExercise() treat this
+// exactly like a Custom-tab exercise — downstream code never needs to know
+// which tab an exercise came from.
+function addBuiltinExerciseToPlanForm(exerciseId){
+  var src=_exBuiltinCache[exerciseId];
+  if(!src)return;
+  var n=Math.max(1,src.defaultSets||0);
+  var sets=[];
+  for(var i=0;i<n;i++){
+    sets.push({setNumber:i+1,reps:src.defaultReps!=null?src.defaultReps:null,weightKg:src.defaultWeightKg!=null?src.defaultWeightKg:null,restSec:src.defaultRestSec!=null?src.defaultRestSec:null,completed:false});
+  }
+  _planFormExercises.push({
+    id:'ex_'+Math.random().toString(36).substr(2,6),
+    exerciseId:exerciseId,plannedExerciseId:null,
+    name:src.name,category:src.category,
+    groupId:null,groupSlot:null,
+    sets:sets,notes:''
+  });
+  _planFormAddingExercise=false;
+  renderPlan();
+}
+function togglePlanFormAddExercise(){
+  _planFormAddingExercise=!_planFormAddingExercise;
+  if(_planFormAddingExercise){
+    _exPickerTab='builtin';
+    if(!_exBuiltinLoaded) loadExerciseData();
+  }
+  renderPlan();
+}
+function addAdHocExercise(){
+  var nameEl=document.getElementById('pf-adhoc-name');
+  var name=nameEl?nameEl.value.trim():'';
+  if(!name){alert('Enter an exercise name.');return;}
+  var catEl=document.getElementById('pf-adhoc-category');
+  var category=catEl?catEl.value:'strength';
+  var setsEl=document.getElementById('pf-adhoc-sets');
+  var setsN=Math.max(1,+((setsEl&&setsEl.value)||1));
+  var sets=[];
+  for(var i=0;i<setsN;i++){ sets.push({setNumber:i+1,reps:null,weightKg:null,restSec:null,completed:false}); }
+  _planFormExercises.push({
+    id:'ex_'+Math.random().toString(36).substr(2,6),
+    exerciseId:null,plannedExerciseId:null,
+    name:name,category:category,
+    groupId:null,groupSlot:null,
+    sets:sets,notes:''
+  });
+  _planFormAddingExercise=false;
+  renderPlan();
+}
+// Removing an AD-HOC exercise deletes it from the list — it was never part of
+// the plan, so there's nothing for a coach to see as "prescribed but skipped."
+// A PLANNED exercise has no remove control at all (see buildPlanFormExercisesHTML)
+// — leaving zero sets marked completed is how an athlete "skips" a prescribed
+// exercise, so the coach still sees it was planned and simply wasn't done,
+// rather than it silently disappearing from their view of the session.
+function removeAdHocExercise(id){
+  _planFormExercises=_planFormExercises.filter(function(ex){return ex.id!==id;});
+  renderPlan();
+}
+function addPlanFormSet(exId){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(!ex)return;
+  var last=ex.sets[ex.sets.length-1];
+  ex.sets.push({setNumber:ex.sets.length+1,reps:last?last.reps:null,weightKg:last?last.weightKg:null,restSec:last?last.restSec:null,completed:false});
+  renderPlan();
+}
+function removePlanFormSet(exId,setIdx){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(!ex||!ex.sets[setIdx])return;
+  ex.sets.splice(setIdx,1);
+  ex.sets.forEach(function(st,i){st.setNumber=i+1;});
+  renderPlan();
+}
+function togglePlanFormSetCompleted(exId,setIdx){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(!ex||!ex.sets[setIdx])return;
+  ex.sets[setIdx].completed=!ex.sets[setIdx].completed;
+  renderPlan();
+}
+// Leaf numeric fields mutate state directly on input without a full re-render
+// (avoids losing focus/cursor mid-keystroke) — same pattern as the coach-side
+// exercise builder's updateSessExField.
+function updatePlanFormSetField(exId,setIdx,field,value){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(!ex||!ex.sets[setIdx])return;
+  ex.sets[setIdx][field]=value===''?null:(+value||0);
+}
+// Batch-fill: once the athlete finishes editing Set 1 (onblur, not every
+// keystroke), copy its values into any OTHER set on this exercise that's
+// still fully blank — closes the "N identical sets = N*3 blank fields" gap
+// left by addAdHocExercise()'s batch set creation, without touching
+// addPlanFormSet()'s existing one-at-a-time carry-forward. A set counts as
+// blank only if ALL THREE fields are still null — a set the athlete already
+// started customizing (even one field) is left alone entirely. Wired only
+// to Set 1's own inputs (see buildPlanFormExercisesHTML) since propagation
+// is deliberately Set-1-driven, not triggered by editing any other set.
+function maybeFillBlankSets(exId){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(!ex||!ex.sets[0])return;
+  var src=ex.sets[0];
+  var changed=false;
+  ex.sets.forEach(function(st,i){
+    if(i===0)return;
+    if(st.reps==null&&st.weightKg==null&&st.restSec==null){
+      st.reps=src.reps;st.weightKg=src.weightKg;st.restSec=src.restSec;
+      changed=true;
+    }
+  });
+  if(changed)renderPlan();
+}
+function updatePlanFormExerciseNotes(exId,value){
+  var ex=_planFormExercises.find(function(e){return e.id===exId;});
+  if(ex) ex.notes=value;
+}
+function buildPlanFormExercisesHTML(){
+  var fieldStyle='width:0;flex:1;min-width:0;padding:5px 6px;border:1px solid var(--bdr);border-radius:6px;font-size:0.75rem;background:var(--s2);color:var(--tx)';
+  var html='<div class="plan-form-lbl">Exercises</div>';
+  if(!_planFormExercises.length){
+    html+='<div style="font-family:var(--mono);font-size:0.72rem;color:var(--tl);padding:2px 0 8px">No exercises for this session.</div>';
+  } else {
+    var lastGroupId=null;
+    html+=_planFormExercises.map(function(ex){
+      var out='';
+      if(ex.groupId&&ex.groupId!==lastGroupId){
+        out+='<div style="font-family:var(--mono);font-size:0.65rem;font-weight:800;color:var(--teal);text-transform:uppercase;letter-spacing:0.06em;margin:8px 0 4px">Superset '+pfGroupLetter(ex.groupId)+'</div>';
+      }
+      lastGroupId=ex.groupId||null;
+      var slotLabel=ex.groupId?(pfGroupLetter(ex.groupId)+ex.groupSlot):'';
+      var isAdHoc=!ex.plannedExerciseId;
+      out+='<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:9px;padding:9px 10px;margin-bottom:8px">'
+        +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">'
+        +(slotLabel?'<span style="font-family:var(--mono);font-size:0.65rem;font-weight:800;color:var(--teal);background:rgba(0,0,0,0.06);border-radius:5px;padding:1px 6px;flex-shrink:0">'+slotLabel+'</span>':'')
+        +'<span style="font-size:0.84rem;font-weight:800;flex:1">'+ex.name+'</span>'
+        +(isAdHoc?'<span onclick="removeAdHocExercise(\''+ex.id+'\')" style="cursor:pointer;color:var(--tl);font-size:0.85rem;padding:2px 4px;flex-shrink:0">&#10005;</span>':'')
+        +'</div>'
+        +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);text-transform:none;margin-bottom:6px">'+pfCategoryLabel(ex.category)+'</div>'
+        +(ex.sets.length?'<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px"><span style="width:32px;flex-shrink:0"></span><span class="pf-col-h">Reps</span><span class="pf-col-h">Kg</span><span class="pf-col-h">Rest (s)</span><span style="width:18px;flex-shrink:0"></span><span style="width:22px;flex-shrink:0"></span></div>':'')
+        +ex.sets.map(function(st,si){
+          var blurAttr=(si===0)?' onblur="maybeFillBlankSets(\''+ex.id+'\')"':'';
+          return '<div style="display:flex;align-items:center;gap:5px;margin-bottom:5px">'
+            +'<span style="font-family:var(--mono);font-size:0.62rem;color:var(--tl);width:32px;flex-shrink:0">Set '+(si+1)+'</span>'
+            +'<input type="number" min="0" placeholder="reps" value="'+(st.reps!=null?st.reps:'')+'" oninput="updatePlanFormSetField(\''+ex.id+'\','+si+',\'reps\',this.value)"'+blurAttr+' style="'+fieldStyle+'">'
+            +'<input type="number" min="0" step="0.5" placeholder="kg" value="'+(st.weightKg!=null?st.weightKg:'')+'" oninput="updatePlanFormSetField(\''+ex.id+'\','+si+',\'weightKg\',this.value)"'+blurAttr+' style="'+fieldStyle+'">'
+            +'<input type="number" min="0" placeholder="sec" value="'+(st.restSec!=null?st.restSec:'')+'" oninput="updatePlanFormSetField(\''+ex.id+'\','+si+',\'restSec\',this.value)"'+blurAttr+' style="'+fieldStyle+'">'
+            +'<input type="checkbox" '+(st.completed?'checked':'')+' onchange="togglePlanFormSetCompleted(\''+ex.id+'\','+si+')" style="flex-shrink:0;width:18px;height:18px" title="Completed">'
+            +'<span onclick="removePlanFormSet(\''+ex.id+'\','+si+')" style="cursor:pointer;color:var(--tl);font-size:0.85rem;padding:2px 4px;flex-shrink:0;width:22px;text-align:center">&#10005;</span>'
+            +'</div>';
+        }).join('')
+        +'<button onclick="addPlanFormSet(\''+ex.id+'\')" style="width:100%;padding:5px;border-radius:6px;border:1px dashed var(--bdr);background:transparent;font-family:var(--mono);font-size:0.65rem;color:var(--tl);cursor:pointer;margin-top:2px;margin-bottom:6px">+ Add Set</button>'
+        +'<input type="text" placeholder="Note (optional)" value="'+(ex.notes||'')+'" oninput="updatePlanFormExerciseNotes(\''+ex.id+'\',this.value)" style="width:100%;box-sizing:border-box;padding:5px 7px;border:1px solid var(--bdr);border-radius:6px;font-size:0.72rem;background:var(--s2);color:var(--tx)">'
+        +'</div>';
+      return out;
+    }).join('');
+  }
+  html+=_planFormAddingExercise
+    ?('<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:9px;padding:9px 10px;margin-bottom:10px">'
+      +'<div style="display:flex;gap:6px;margin-bottom:8px">'
+      +'<button onclick="setExPickerTab(\'builtin\')" style="flex:1;padding:6px 10px;border-radius:7px;border:1px solid '+(_exPickerTab==='builtin'?'var(--teal)':'var(--bdr)')+';cursor:pointer;font-family:var(--mono);font-size:0.68rem;font-weight:700;background:'+(_exPickerTab==='builtin'?'var(--teal)':'var(--s2)')+';color:'+(_exPickerTab==='builtin'?'#fff':'var(--tl)')+'">Built-in</button>'
+      +'<button onclick="setExPickerTab(\'custom\')" style="flex:1;padding:6px 10px;border-radius:7px;border:1px solid '+(_exPickerTab==='custom'?'var(--teal)':'var(--bdr)')+';cursor:pointer;font-family:var(--mono);font-size:0.68rem;font-weight:700;background:'+(_exPickerTab==='custom'?'var(--teal)':'var(--s2)')+';color:'+(_exPickerTab==='custom'?'#fff':'var(--tl)')+'">Custom</button>'
+      +'</div>'
+      +(_exPickerTab==='builtin'
+        ?('<input id="pf-ex-search" type="text" placeholder="Search exercises..." oninput="filterBuiltinExercises()" style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--bdr);border-radius:7px;font-size:0.8rem;background:var(--s2);color:var(--tx);margin-bottom:8px">'
+          +'<div id="pf-ex-builtin-list" style="max-height:220px;overflow-y:auto">'+renderBuiltinPickerItems()+'</div>')
+        :('<input id="pf-adhoc-name" type="text" placeholder="Exercise name" style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--bdr);border-radius:7px;font-size:0.8rem;background:var(--s2);color:var(--tx);margin-bottom:6px">'
+          +'<select id="pf-adhoc-category" style="width:100%;padding:7px 9px;border:1px solid var(--bdr);border-radius:7px;font-size:0.8rem;background:var(--s2);color:var(--tx);margin-bottom:6px">'
+          +EXERCISE_CATEGORIES.map(function(c){return '<option value="'+c.id+'">'+c.label+'</option>';}).join('')
+          +'</select>'
+          +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">'
+          +'<span style="font-family:var(--mono);font-size:0.68rem;color:var(--tl)">Sets</span>'
+          +'<input id="pf-adhoc-sets" type="number" min="1" value="3" style="width:56px;padding:5px 6px;border:1px solid var(--bdr);border-radius:6px;font-size:0.75rem;background:var(--s2);color:var(--tx)">'
+          +'</div>'
+          +'<button class="btn btn-p" style="width:100%;font-size:0.78rem" onclick="addAdHocExercise()">Add</button>')
+      )
+      +'<button class="btn" style="width:100%;background:var(--s2);border:1px solid var(--bdr);font-size:0.78rem;margin-top:8px" onclick="togglePlanFormAddExercise()">Cancel</button>'
+      +'</div>')
+    :('<button onclick="togglePlanFormAddExercise()" style="width:100%;padding:8px;border-radius:8px;border:1.5px dashed var(--bdr);background:transparent;font-family:var(--mono);font-size:0.72rem;color:var(--tl);cursor:pointer;margin-bottom:10px">+ Add Exercise</button>');
+  return html;
+}
 function buildPlanInlineForm(day){
   var typeHtml='<select class="plan-type-select" style="width:100%;background:var(--s1);border:1.5px solid var(--bdr);border-radius:8px;padding:9px 11px;font-size:0.8rem;color:var(--tx);outline:none;margin-bottom:10px;-webkit-appearance:none" onchange="setPlanFormType(this.value)">'
     +Object.keys(SESS_TYPES).filter(function(k){return k!=='rest';}).map(function(k){
@@ -1918,13 +2348,14 @@ function buildPlanInlineForm(day){
   }).join('');
   return '<div class="plan-inline-form">'
     +'<div class="plan-form-lbl">Session Type</div><div class="plan-type-pills">'+typeHtml+'</div>'
+    +'<textarea id="pf-note" rows="2" placeholder="Note for coach..." style="width:100%;box-sizing:border-box;border:1px solid var(--bdr);border-radius:7px;padding:7px 9px;font-size:0.8rem;background:var(--s2);color:var(--tx);resize:none;margin-bottom:10px;">'+(_planFormNote||'')+'</textarea>'
     +'<div class="plan-form-lbl">Duration</div>'
     +'<div class="dur-row" style="margin-bottom:10px"><button class="dur-btn" onclick="adjPlanDur(-5)">&#x2212;</button>'
     +'<div class="dur-disp"><span id="pf-dur">'+_planFormDur+'</span> min</div>'
     +'<button class="dur-btn" onclick="adjPlanDur(5)">+</button></div>'
     +'<div class="plan-form-lbl">RPE <span id="pf-rpe-desc" style="font-family:var(--mono);font-size:0.68rem;color:var(--tl);text-transform:none;letter-spacing:0"></span></div>'
     +'<div class="plan-rpe-grid">'+rpeHtml+'</div>'
-    +'<textarea id="pf-note" rows="2" placeholder="Note for coach..." style="width:100%;box-sizing:border-box;border:1px solid var(--bdr);border-radius:7px;padding:7px 9px;font-size:0.8rem;background:var(--s2);color:var(--tx);resize:none;margin-bottom:10px;">'+(_planFormNote||'')+'</textarea>'
+    +buildPlanFormExercisesHTML()
     +'<div style="display:flex;gap:8px">'
     +'<button class="btn btn-p" style="flex:1" onclick="submitPlanLog('+day+')">Save Session</button>'
     +'<button class="btn" style="background:var(--s2);border:1px solid var(--bdr)" onclick="cancelPlanForm()">Cancel</button>'
@@ -1935,11 +2366,53 @@ function shiftWeek(dir){
   var newOffset=weekOffset+dir;
   if(seasonMinOffset!==null&&newOffset<seasonMinOffset)return;
   if(seasonMaxOffset!==null&&newOffset>seasonMaxOffset)return;
-  _planFormDay=null;
-  loadWeekPlan(currentOrgId,newOffset);
+  _planFormDay=null;_planFormExercises=[];_planFormAddingExercise=false;
+  renderWeek(newOffset);
+}
+function jumpToWeekOffset(n){
+  if(!currentOrgId)return;
+  var newOffset=n;
+  if(typeof newOffset!=='number'||isNaN(newOffset))return;
+  if(seasonMinOffset!==null&&newOffset<seasonMinOffset)return;
+  if(seasonMaxOffset!==null&&newOffset>seasonMaxOffset)return;
+  _planFormDay=null;_planFormExercises=[];_planFormAddingExercise=false;
+  renderWeek(newOffset);
+}
+// Week picker: one <option> per season week from seasonMinOffset..seasonMaxOffset
+// (capped to the 52-week plan), labelled with week number, phase and dates. Week
+// number and dates come from _seasonBaseWeekIdx / buildWeekDatesOffset only — the
+// same DST-safe sources the chevrons and the week label use. Called from the
+// week-label render so it re-syncs on every week change (chevrons included).
+function syncWeekSelect(phaseMap){
+  var sel=document.getElementById('plan-week-select');
+  var row=document.getElementById('plan-week-jump');
+  if(!sel||!row)return;
+  if(!_seasonMonAnchor||seasonMinOffset===null){row.style.display='none';return;}
+  var lo=seasonMinOffset,hi=seasonMaxOffset;
+  var capOff=51-_seasonBaseWeekIdx;
+  if(hi===null||hi>capOff)hi=capOff;
+  if(weekOffset>hi)hi=weekOffset;
+  if(weekOffset<lo)lo=weekOffset;
+  if(hi<lo){row.style.display='none';return;}
+  var phLabels={off:'Off-season',prep:'General Prep',phys:'Specific Prep',precomp:'Pre-Competitive',comp:'Competitive',trans:'Transition'};
+  var mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var fmt=function(d){return d.getDate()+'. '+mon[d.getMonth()];};
+  var pm=phaseMap||{};
+  while(sel.options.length)sel.remove(0);
+  for(var o=lo;o<=hi;o++){
+    var wIdx=Math.max(0,_seasonBaseWeekIdx+o);
+    var ds=buildWeekDatesOffset(o);
+    var ph=pm[wIdx];
+    var txt=(o===0?'This week · ':'')+'W'+(wIdx+1)+(ph&&ph!=='none'?' · '+(phLabels[ph]||ph):'')+' · '+fmt(ds[0])+' – '+fmt(ds[6]);
+    sel.add(new Option(txt,String(o)));
+  }
+  sel.value=String(weekOffset);
+  var tb=document.getElementById('plan-week-today');
+  if(tb)tb.disabled=(weekOffset===0||0<lo||0>hi);
+  row.style.display='flex';
 }
 function selectPlanDay(i){
-  activePlanDay=i;_planFormDay=null;renderPlan();
+  activePlanDay=i;_planFormDay=null;_planFormExercises=[];_planFormAddingExercise=false;renderPlan();
   var dd=document.getElementById('plan-day-detail');
   if(dd)dd.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -1960,7 +2433,13 @@ function openPlanForm(day,editing,addAnother,planIdx){
           var s=sarr[_planFormPlanIdx]||sarr[0];
           _planFormType=s.type||'technical';_planFormDur=s.duration||s.dur||75;_planFormRpe=s.rpe||6;_planFormNote=s.note||'';
           _planFormOrigId=s.id||null;
+          // Editing: seed from the previously-saved ACTUAL exercises (real
+          // completed/actual values), not re-derived from the plan.
+          seedPlanFormExercisesFromLogged(s.exercises);
+        } else {
+          _planFormExercises=[];
         }
+        _planFormAddingExercise=false;
         renderPlan();
       }).catch(function(){renderPlan();});
   }else{
@@ -1970,10 +2449,50 @@ function openPlanForm(day,editing,addAnother,planIdx){
     _planFormType=ps?ps.type:((pl&&pl.type!=='rest')?pl.type:'technical');
     _planFormDur=ps?ps.dur:((pl&&pl.dur)||75);
     _planFormRpe=ps?ps.rpe:((pl&&pl.rpe)||6);
+    // New log: seed from the PLANNED exercises for this specific session, so
+    // the athlete confirms/adjusts real prescribed values rather than
+    // starting blank.
+    seedPlanFormExercisesFromPlanned(ps&&ps.exercises);
+    _planFormAddingExercise=false;
     renderPlan();
   }
 }
-function cancelPlanForm(){_planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormPlanIdx=0;renderPlan();}
+function seedPlanFormExercisesFromPlanned(plannedExercises){
+  _planFormExercises=(plannedExercises||[]).map(function(pe){
+    var sets=[];
+    // Same Math.max(1,...) floor addAdHocExercise() already uses — a coach-
+    // planned exercise with no explicit target-sets count (null/0, e.g. a
+    // Built-in/My Library exercise with no default, or a coach who cleared
+    // the field) must still render at least one editable set row, so the
+    // athlete always has somewhere to log reps/weight/rest.
+    var n=Math.max(1,pe.targetSets||0);
+    for(var i=0;i<n;i++){
+      sets.push({setNumber:i+1,reps:pe.targetReps,weightKg:pe.targetWeightKg,restSec:pe.targetRestSec,completed:false});
+    }
+    return {
+      id:'ex_'+Math.random().toString(36).substr(2,6),
+      exerciseId:pe.exerciseId||null,
+      plannedExerciseId:pe.id||null,
+      name:pe.name,category:pe.category,
+      groupId:pe.groupId||null,groupSlot:pe.groupSlot||null,
+      sets:sets,notes:''
+    };
+  });
+}
+function seedPlanFormExercisesFromLogged(loggedExercises){
+  _planFormExercises=(loggedExercises||[]).map(function(ex){
+    return {
+      id:ex.id||('ex_'+Math.random().toString(36).substr(2,6)),
+      exerciseId:ex.exerciseId||null,
+      plannedExerciseId:ex.plannedExerciseId||null,
+      name:ex.name,category:ex.category,
+      groupId:ex.groupId||null,groupSlot:ex.groupSlot||null,
+      sets:(ex.sets||[]).map(function(st){return {setNumber:st.setNumber,reps:st.reps,weightKg:st.weightKg,restSec:st.restSec,completed:!!st.completed};}),
+      notes:ex.notes||''
+    };
+  });
+}
+function cancelPlanForm(){_planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormPlanIdx=0;_planFormExercises=[];_planFormAddingExercise=false;renderPlan();}
 function setPlanFormType(t){
   var noteEl=document.getElementById('pf-note'); if(noteEl)_planFormNote=noteEl.value;
   _planFormType=t;renderPlan();
@@ -1996,24 +2515,38 @@ function submitPlanLog(day){
   var tl=_planFormRpe*_planFormDur;
   var nm=SESS_TYPES[_planFormType]?SESS_TYPES[_planFormType].name:_planFormType;
   var sessId=(_planFormEditing&&_planFormOrigId)?_planFormOrigId:('s'+Date.now());
-  var newSess={id:sessId,type:_planFormType,name:nm,rpe:_planFormRpe,duration:_planFormDur,tl:tl,note:_planFormNote};
+  // Finalize the working exercises array — recompute setNumber from current
+  // position (mirrors coach-side order recompute at save time).
+  var exercisesFinal=_planFormExercises.map(function(ex){
+    return {
+      id:ex.id,exerciseId:ex.exerciseId||null,plannedExerciseId:ex.plannedExerciseId||null,
+      name:ex.name,category:ex.category,
+      groupId:ex.groupId||null,groupSlot:ex.groupSlot||null,
+      sets:ex.sets.map(function(st,i){return {setNumber:i+1,reps:st.reps,weightKg:st.weightKg,restSec:st.restSec,completed:!!st.completed};}),
+      notes:ex.notes||''
+    };
+  });
+  var newSess={id:sessId,type:_planFormType,name:nm,rpe:_planFormRpe,duration:_planFormDur,tl:tl,note:_planFormNote,exercises:exercisesFinal};
   if(!ADA_UID||!window.db)return;
   if(_planFormAddAnother){
     // Append to existing sessions array — read first, then write
+    var _appendDocData=null;
     window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso)
       .get().then(function(doc){
         var existing=doc.exists?(doc.data().sessions||[]):[];
         var updatedSessions=existing.concat([newSess]);
         var combinedTL=updatedSessions.reduce(function(s,x){return s+(x.tl||0);},0);
-        var docData={date:iso,sessions:updatedSessions,tl:combinedTL};
-        return window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso).set(docData,{merge:true});
+        _appendDocData={date:iso,sessions:updatedSessions,tl:combinedTL};
+        return window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso).set(_appendDocData,{merge:true});
       }).then(function(){
         var ps=sessions.find(function(x){return x.day===day;});
         if(ps){ps.done=true;ps.tl=(ps.tl||0)+tl;}
         // Update local cache for immediate multi-session display
         if(!_weekLoggedSessions[day]) _weekLoggedSessions[day]=[];
         _weekLoggedSessions[day]=_weekLoggedSessions[day].concat([newSess]);
-        _planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;
+        // Keep season-wide checkins cache in sync so revisiting this week later stays correct
+        _allCheckins[iso]=_appendDocData;
+        _planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormExercises=[];_planFormAddingExercise=false;
         renderPlan();
         showSuccess('ok','Session Added','TL '+tl+' · RPE '+_planFormRpe+' · '+_planFormDur+' min');
       }).catch(function(e){console.warn('submitPlanLog append:',e.message);});
@@ -2030,7 +2563,9 @@ function submitPlanLog(day){
         }
         // Update local cache — replace first session (edit) or initialise (new)
         _weekLoggedSessions[day]=[newSess];
-        _planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;
+        // Keep season-wide checkins cache in sync so revisiting this week later stays correct
+        _allCheckins[iso]=doc;
+        _planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormExercises=[];_planFormAddingExercise=false;
         renderPlan();
         showSuccess('ok','Session Saved','TL '+tl+' · RPE '+_planFormRpe+' · '+_planFormDur+' min');
       }).catch(function(e){console.warn('submitPlanLog:',e.message);});
@@ -2042,9 +2577,53 @@ function deletePlanLog(day){
   window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso).delete()
     .then(function(){
       var ps=sessions.find(function(x){return x.day===day;});if(ps)ps.done=false;
-      _planFormDay=null;renderPlan();
+      // Keep season-wide checkins cache in sync
+      delete _allCheckins[iso];
+      delete _weekLoggedSessions[day];
+      _planFormDay=null;
+      // Rebuild sessions[] from cache so any overlaid logged-session fields
+      // (type/name/rpe/dur/tl/col) revert to the original planned session —
+      // renderPlan() alone would just re-render the still-stale data.
+      renderWeek(weekOffset);
       showSuccess('ok','Session Deleted','Log removed.');
     }).catch(function(e){console.warn('deletePlanLog:',e.message);});
+}
+function deletePlanLogSession(day,idx){
+  var iso=toISO(buildWeekDatesOffset(weekOffset)[day]);
+  if(!ADA_UID||!window.db)return;
+  var docRef=window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso);
+  docRef.get().then(function(doc){
+    if(!doc.exists)return;
+    var d=doc.data();
+    var sarr=(d.sessions&&d.sessions.length)?d.sessions.slice():[d];
+    if(idx<0||idx>=sarr.length)return;
+    sarr.splice(idx,1);
+    if(!sarr.length){
+      // No sessions left for the day — match deletePlanLog()'s existing
+      // "zero logged sessions" convention exactly: delete the whole doc
+      // rather than writing an empty sessions array, so the day reverts to
+      // the same clean "no check-in" state as a never-logged day.
+      deletePlanLog(day);
+      return;
+    }
+    var newTl=sarr.reduce(function(s,x){return s+(x.tl||0);},0);
+    // type/name/rpe/duration/note at the top level are legacy single-session
+    // fallback fields (see getTotalTL) — once sessions[] is non-empty every
+    // real reader sources from it directly, so only tl needs to stay in sync.
+    var newDocData={sessions:sarr,tl:newTl};
+    return docRef.set(newDocData,{merge:true}).then(function(){
+      // Update the in-memory cache to the ACTUAL post-splice state directly,
+      // instead of deleting it — renderWeek() is a pure in-memory render with
+      // no Firestore fetch of its own, so deleting the entry here would make
+      // the day render as "zero sessions logged" rather than "one session
+      // remaining".
+      _allCheckins[iso]=Object.assign({},d,newDocData);
+      _weekLoggedSessions[day]=sarr;
+      _planFormDay=null;
+      renderWeek(weekOffset);
+      showSuccess('ok','Session Deleted','Log removed.');
+    });
+  }).catch(function(e){console.warn('deletePlanLogSession:',e.message);});
 }
 
 
@@ -2225,6 +2804,7 @@ function welcomeCloseAndLink() {
 }
 
 window.addEventListener('ada:ready', function(e){
+  checkPolarRedirectResult();
   var u=window.ADA_USER;
   if(u&&!u.error){
     ADA_UID=u.uid;
@@ -2232,6 +2812,7 @@ window.addEventListener('ada:ready', function(e){
     setAthAvatar(u.name);
     // Initialise check-in slider displays to match default value of 3
     ['sleep','fat','sor','stress','mood'].forEach(function(k){ upSlider(k,3); });
+    loadExerciseData();
     loadWeekPlan(u.orgId,0);
     if(!u.orgId){ renderPlan(); }
     loadPastSessions(u.uid);
@@ -2240,11 +2821,205 @@ window.addEventListener('ada:ready', function(e){
     if(!u.coachId){
       document.getElementById('coach-link-banner').classList.add('visible');
     }
+    loadPolarPendingMatches(u.uid);
     setTimeout(function(){ welcomeShow(); }, 800);
   } else {
     init();
   }
 });
+
+function polarConnectFn(payload){
+  return firebase.app().functions('asia-southeast1')
+    .httpsCallable('startPolarConnection')(payload);
+}
+
+/**
+ * Kicks off the Polar connect flow: asks startPolarConnection for a
+ * single-use authorization URL, then hands the browser off to Polar's own
+ * consent screen. returnPath is this exact page's URL, so
+ * polarOAuthCallback (functions/index.js) redirects the athlete right back
+ * here afterward with a ?polar=connected or ?polar=error flag — handled by
+ * checkPolarRedirectResult() below, called on every page load.
+ *
+ * Note: returnPath is only honored if it passes isAllowedReturnPath() on
+ * the server (must start with https://adasports.tech/ and end in
+ * athlete.html) — on the test site (ada-sports.netlify.app) it silently
+ * falls back to the production squash athlete.html instead, which is
+ * expected, not a bug, until this is live on the real domain.
+ */
+/**
+ * Entry point for the Connect Polar button. Banister TRIMP (Stage 2) needs
+ * gender, which doesn't exist in the schema for athletes who've never
+ * connected a wearable — so this is collected right here, once, rather
+ * than added to signup.html for every athlete regardless of whether
+ * they'll ever use it.
+ */
+function connectPolar(){
+  var u=window.ADA_USER;
+  if(u&&!u.gender){
+    document.getElementById('gender-modal').classList.add('open');
+    return;
+  }
+  startPolarConnectionFlow();
+}
+
+function submitGenderAndConnect(g){
+  document.getElementById('gender-modal').classList.remove('open');
+  var uid=window.ADA_USER&&window.ADA_USER.uid;
+  if(!uid||!window.db){ startPolarConnectionFlow(); return; }
+  window.db.collection('users').doc(uid).set({gender:g},{merge:true})
+    .then(function(){
+      if(window.ADA_USER)window.ADA_USER.gender=g;
+      startPolarConnectionFlow();
+    })
+    .catch(function(err){
+      console.error('Failed to save gender:',err);
+      showSuccess('warn','Could Not Save','Please try again.');
+    });
+}
+
+function startPolarConnectionFlow(){
+  var btn=document.getElementById('set-polar-btn');
+  if(btn){btn.disabled=true;btn.textContent='Connecting…';}
+  polarConnectFn({returnPath: window.location.origin + window.location.pathname})
+    .then(function(res){
+      if(res&&res.data&&res.data.authUrl){
+        window.location.href=res.data.authUrl;
+      } else {
+        showSuccess('warn','Connection Failed','Could not start Polar connection.');
+        if(btn){btn.disabled=false;btn.textContent='⌚ Connect Polar';}
+      }
+    })
+    .catch(function(err){
+      console.error('startPolarConnection failed:',err);
+      showSuccess('warn','Connection Failed',(err&&err.message)||'Please try again.');
+      if(btn){btn.disabled=false;btn.textContent='⌚ Connect Polar';}
+    });
+}
+
+/**
+ * Checks for the ?polar=connected / ?polar=error&reason=... flag that
+ * polarOAuthCallback appends when it redirects back here, shows the
+ * matching toast, then strips those params from the URL via
+ * history.replaceState so refreshing the page doesn't re-show the same
+ * toast. Called unconditionally on every ada:ready fire (see below) — safe
+ * to call even when there's nothing to show, since it no-ops on a missing
+ * `polar` param.
+ */
+function checkPolarRedirectResult(){
+  try{
+    var params=new URLSearchParams(window.location.search);
+    var polar=params.get('polar');
+    if(!polar)return;
+    if(polar==='connected'){
+      showSuccess('ok','Polar Connected','Your watch data will sync after your next session.');
+    } else if(polar==='error'){
+      var reason=params.get('reason')||'unknown';
+      showSuccess('warn','Polar Connection Failed','Please try again. ('+reason+')');
+    }
+    var cleanUrl=window.location.origin+window.location.pathname;
+    window.history.replaceState({},document.title,cleanUrl);
+  }catch(e){
+    console.error('checkPolarRedirectResult failed:',e);
+  }
+}
+
+function confirmPolarMatchFn(payload){
+  return firebase.app().functions('asia-southeast1')
+    .httpsCallable('confirmPolarMatch')(payload);
+}
+function rejectPolarMatchFn(payload){
+  return firebase.app().functions('asia-southeast1')
+    .httpsCallable('rejectPolarMatch')(payload);
+}
+
+/**
+ * Fetches this athlete's pending polarPendingMatches (readable per the
+ * Stage 2 Firestore rule: own athleteUid, status filtered client-side
+ * since a compound where() on status+athleteUid needs a matching index —
+ * simpler to fetch by athleteUid and filter 'pending' in JS given the
+ * expected volume here is small). Populates both the Today-tab banner and
+ * the modal's list. Called once on ada:ready; also re-called after a
+ * confirm/reject so the list and banner count stay in sync without a
+ * full page reload.
+ */
+function loadPolarPendingMatches(uid){
+  if(!uid||!window.db)return;
+  window.db.collection('polarPendingMatches').where('athleteUid','==',uid).get()
+    .then(function(snap){
+      var pending=[];
+      snap.forEach(function(d){
+        var m=d.data();
+        if(m.status==='pending'){ m._id=d.id; pending.push(m); }
+      });
+      renderPolarPending(pending);
+    })
+    .catch(function(err){ console.error('Failed to load Polar pending matches:',err); });
+}
+
+function renderPolarPending(pending){
+  var banner=document.getElementById('polar-banner');
+  var title=document.getElementById('polar-banner-title');
+  var list=document.getElementById('polar-match-list');
+  if(!pending.length){
+    if(banner)banner.style.display='none';
+    if(list)list.innerHTML='<div style="font-family:var(--mono);font-size:0.75rem;color:var(--tl);text-align:center;padding:20px 0">Nothing pending.</div>';
+    return;
+  }
+  if(banner)banner.style.display='flex';
+  if(title)title.textContent=pending.length===1?'1 session synced from Polar':(pending.length+' sessions synced from Polar');
+  if(!list)return;
+  list.innerHTML=pending.map(function(m){
+    var mins=Math.round((m.exerciseDurationSec||0)/60);
+    var load=Math.round((m.trimpLoad||0)*10)/10;
+    var hrText=(m.avgHr?('avg '+m.avgHr+' bpm'):'')+(m.maxHr?(' · max '+m.maxHr+' bpm'):'');
+    return '<div class="polar-match-card" id="polar-match-'+m._id+'">'
+      +'<div class="polar-match-top"><div class="polar-match-date">'+m.matchedDate+'</div>'
+      +'<div class="polar-match-load">TRIMP '+load+'</div></div>'
+      +'<div class="polar-match-meta">'+mins+' min'+(hrText?(' · '+hrText):'')+'</div>'
+      +'<div class="polar-match-actions">'
+      +'<button class="polar-match-confirm" onclick="polarConfirmMatch(\''+m._id+'\')">Confirm</button>'
+      +'<button class="polar-match-reject" onclick="polarRejectMatch(\''+m._id+'\')">Reject</button>'
+      +'</div></div>';
+  }).join('');
+}
+
+function polarConfirmMatch(matchId){
+  var card=document.getElementById('polar-match-'+matchId);
+  if(card)card.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+  confirmPolarMatchFn({matchId:matchId})
+    .then(function(){
+      showSuccess('ok','Session Added','Your training load has been updated.');
+      loadPolarPendingMatches(window.ADA_UID||(window.ADA_USER&&window.ADA_USER.uid));
+      if(typeof loadLastCheckin==='function')loadLastCheckin(window.ADA_UID||(window.ADA_USER&&window.ADA_USER.uid));
+    })
+    .catch(function(err){
+      console.error('confirmPolarMatch failed:',err);
+      showSuccess('warn','Could Not Confirm',(err&&err.message)||'Please try again.');
+      if(card)card.querySelectorAll('button').forEach(function(b){b.disabled=false;});
+    });
+}
+
+function polarRejectMatch(matchId){
+  var card=document.getElementById('polar-match-'+matchId);
+  if(card)card.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+  rejectPolarMatchFn({matchId:matchId})
+    .then(function(){
+      loadPolarPendingMatches(window.ADA_UID||(window.ADA_USER&&window.ADA_USER.uid));
+    })
+    .catch(function(err){
+      console.error('rejectPolarMatch failed:',err);
+      showSuccess('warn','Could Not Reject',(err&&err.message)||'Please try again.');
+      if(card)card.querySelectorAll('button').forEach(function(b){b.disabled=false;});
+    });
+}
+
+function openPolarModal(){
+  document.getElementById('polar-modal').classList.add('open');
+}
+function closePolarModal(){
+  document.getElementById('polar-modal').classList.remove('open');
+}
 
 // ── Coach Link Modal ──────────────────────────────────────────────
 var clbResolvedCoach = null;
@@ -2371,8 +3146,9 @@ function ctxTipDismiss(key) {
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
-<script src="../assets/firebase-config.js"></script>
+<script src="../assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
+<script src="/assets/pwa-register.js"></script>
 </body>
 </html>

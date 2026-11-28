@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>ADA Sports Coach</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -16,7 +19,7 @@
 }
 html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden}
 .shell{width:390px;height:844px;margin:0 auto;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
-@media(max-width:430px){.shell{width:100%;height:100dvh}}
+@media(max-width:430px){.shell{width:100%;height:100%}}
 @media(min-width:431px){body{display:flex;align-items:center;justify-content:center;min-height:100vh}.shell{border-radius:40px;box-shadow:0 0 0 6px #D1D9CA,0 24px 48px rgba(26,41,24,0.18);border:1.5px solid #C4CFC0}}
 .mono{font-family:var(--mono)}
 /* ── LAYERS ── */
@@ -311,6 +314,33 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 .cr-sheet.open{display:flex}
 .cr-sheet-inner{background:var(--s1);border-radius:16px 16px 0 0;padding:20px 18px 36px;width:100%;max-width:430px;max-height:90dvh;overflow-y:auto}
 .cr-sheet-title{font-size:0.95rem;font-weight:900;margin-bottom:2px}
+.mob-exercise-rec-chip{display:inline-block;background:var(--s2);border:1px solid var(--bdr2);border-radius:6px;padding:4px 8px;font-size:0.68rem;color:var(--tm);margin:2px}
+.mob-ex-group-btn{padding:5px 10px;border-radius:7px;border:1px solid var(--bdr2);background:var(--s2);color:var(--tl);font-family:'Epilogue',sans-serif;font-size:0.68rem;font-weight:700;cursor:pointer}
+.mob-ex-group-btn:disabled{opacity:0.4}
+.mob-ex-add-btn{width:100%;padding:9px;border-radius:8px;border:1.5px dashed var(--bdr2);background:transparent;font-family:var(--mono);font-size:0.72rem;color:var(--tl);cursor:pointer;margin-top:4px}
+.mob-ex-group-label{font-family:var(--mono);font-size:0.65rem;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:0.06em;margin:10px 0 4px;display:flex;align-items:center;gap:8px}
+.mob-ex-ungroup{font-weight:400;text-transform:none;color:var(--tl);text-decoration:underline;letter-spacing:0}
+.mob-ex-row{background:#fff;border:1px solid var(--bdr2);border-radius:9px;padding:10px;margin-bottom:8px}
+.mob-ex-row.grouped{border-left:3px solid var(--green)}
+.mob-ex-row-top{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.mob-ex-slot{font-family:var(--mono);font-size:0.68rem;font-weight:800;color:var(--green);background:rgba(21,128,61,0.1);border-radius:5px;padding:1px 6px;flex-shrink:0}
+.mob-ex-name{font-weight:800;font-size:0.85rem;flex:1}
+.mob-ex-remove{cursor:pointer;color:var(--tl);font-size:0.85rem;padding:2px 4px;flex-shrink:0}
+.mob-ex-fields{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:6px}
+.mob-ex-fields label{display:block;font-family:var(--mono);font-size:0.58rem;color:var(--tl);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px}
+.mob-ex-fields input{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1.5px solid var(--bdr2);background:var(--bg);font-size:0.8rem}
+.mob-ex-notes{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1.5px solid var(--bdr2);background:var(--bg);font-size:0.78rem}
+.ex-sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:2000;align-items:flex-end;justify-content:center}
+.ex-sheet.open{display:flex}
+.ex-sheet-inner{background:var(--s1);border-radius:16px 16px 0 0;padding:20px 18px 36px;width:100%;max-width:430px;max-height:85dvh;overflow-y:auto}
+.ex-sheet-tabs{display:flex;gap:6px;margin-bottom:12px}
+.ex-sheet-tab-btn{padding:6px 12px;border-radius:7px;border:1px solid var(--bdr2);background:var(--s2);color:var(--tl);font-family:'Epilogue',sans-serif;font-size:0.74rem;font-weight:700;cursor:pointer}
+.ex-sheet-tab-btn.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.ex-picker-item{background:#fff;border:1px solid var(--bdr2);border-radius:8px;padding:9px 11px;margin-bottom:6px}
+.ex-picker-name{font-weight:800;font-size:0.84rem}
+.ex-picker-meta{font-family:var(--mono);font-size:0.68rem;color:var(--tl);margin-top:2px;text-transform:capitalize}
+.ex-picker-empty{font-family:var(--mono);font-size:0.7rem;color:var(--tl);padding:10px 2px}
+.ex-save-lib{display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--tl);margin:6px 0 2px}
 .cr-sheet-sub{font-family:var(--mono);font-size:0.68rem;color:var(--tl);margin-bottom:14px}
 .cr-lbl{font-family:var(--mono);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--tl);margin-bottom:5px;display:block}
 .cr-select{width:100%;padding:10px 12px;border:1px solid var(--bdr2);border-radius:9px;font-family:'Epilogue',sans-serif;font-size:0.9rem;background:var(--bg);color:var(--tx);margin-bottom:12px}
@@ -337,7 +367,7 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
-<script src="../assets/firebase-config.js"></script>
+<script src="../assets/firebase-config.test.js"></script>
 </head>
 <body>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
@@ -436,15 +466,15 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
         <label class="cr-lbl">Placement</label>
         <select class="cr-select" id="cr-placement">
           <option value="">— Select result —</option>
-          <option>Gold</option>
-          <option>Silver</option>
-          <option>Bronze</option>
-          <option>4th place</option>
-          <option>5th-8th place</option>
-          <option>Did not place</option>
-          <option>Eliminated R1</option>
-          <option>Eliminated R2</option>
-          <option>Eliminated R3</option>
+          <option>Final</option>
+          <option>Top 4</option>
+          <option>Top 8</option>
+          <option>Round 16</option>
+          <option>Round 32</option>
+          <option>Round 64</option>
+          <option>Round 96</option>
+          <option>Round 128</option>
+          <option>Round 256</option>
           <option value="other">Other…</option>
         </select>
         <div id="cr-other-wrap" style="display:none;margin-top:-8px;margin-bottom:12px">
@@ -514,7 +544,7 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
     <div class="ov-scroll">
       <div class="sf-row">
         <div class="sf-lbl">Session Type</div>
-        <select class="cr-select" id="sess-type-select">
+        <select class="cr-select" id="sess-type-select" onchange="onSessTypeChangeMob(this.value)">
           <option value="technical">Technical</option>
           <option value="tactical">Tactical</option>
           <option value="strength">Strength</option>
@@ -546,6 +576,20 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
         <div><div class="tl-num" id="tl-display">360</div><div class="tl-label">Training Load (RPE × min)</div></div>
         <div style="text-align:right;font-family:var(--mono);font-size:0.68rem;color:var(--tl)">TL = <span id="tl-formula">6 × 60</span></div>
       </div>
+      <div class="sf-row" id="mob-exercise-rec-section" style="display:none">
+        <div class="sf-lbl">Recommended Exercises</div>
+        <div id="mob-exercise-rec-list" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"></div>
+      </div>
+      <div class="card" id="mob-sess-ex-card" style="margin-bottom:12px">
+        <div class="cb">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div class="sf-lbl" style="margin-bottom:0">Session Exercises</div>
+            <button class="mob-ex-group-btn" id="mob-ex-group-btn" onclick="groupSelectedSessExercises()" disabled>Group as Superset</button>
+          </div>
+          <div id="mob-sess-ex-list"></div>
+          <button class="mob-ex-add-btn" onclick="openExercisePicker()">+ Add Exercise</button>
+        </div>
+      </div>
       <div class="sf-row" style="margin-top:12px">
         <div class="sf-lbl">Notes for Athletes (optional)</div>
         <textarea class="sf-input" id="sess-note-input" placeholder="Session focus, special instructions..." style="height:68px;resize:none;line-height:1.5"></textarea>
@@ -554,6 +598,19 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
       <button class="btn-full" id="sess-publish-btn" onclick="publishSession()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Publish to Team</button>
       <button class="btn-full" style="background:var(--s2);color:var(--tx);margin-top:8px;border:1px solid var(--bdr2)" onclick="saveDraft()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save as Draft</button>
       <button class="btn-full" id="sess-delete-btn" style="background:rgba(220,38,38,0.07);color:var(--red);margin-top:8px;border:1px solid rgba(220,38,38,0.25);display:none" onclick="deleteSession()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Delete Session</button>
+    </div>
+  </div>
+
+  <!-- ADD EXERCISE — bottom sheet, opens on top of #sess-overlay (same
+       stacking pattern as #cr-sheet above: z-index 2000 vs .overlay's 50) -->
+  <div class="ex-sheet" id="ex-sheet" onclick="if(event.target===this)closeExercisePicker()">
+    <div class="ex-sheet-inner">
+      <div class="cr-sheet-title">Add Exercise</div>
+      <div class="ex-sheet-tabs" id="ex-sheet-tabs"></div>
+      <div id="ex-sheet-body"></div>
+      <div class="cr-actions" style="margin-top:10px">
+        <button class="cr-cancel" style="flex:1" onclick="closeExercisePicker()">Close</button>
+      </div>
     </div>
   </div>
 
@@ -579,7 +636,18 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
           <div id="comp-imp-pills-add" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px"></div>
           <input type="hidden" id="comp-importance" value="1">
         </div>
-        <div class="sf-row"><div class="sf-lbl">Targeted result</div><input class="sf-input" id="comp-target" type="text" placeholder="e.g. Top 3, Gold, Qualify for finals"></div>
+        <div class="sf-row"><div class="sf-lbl">Targeted result</div><select class="sf-input" id="comp-target">
+          <option value="">— Select —</option>
+          <option value="Final">F – Final</option>
+          <option value="Top 4">T4 – Top 4</option>
+          <option value="Top 8">T8 – Top 8</option>
+          <option value="Round 16">R16 – Round 16</option>
+          <option value="Round 32">R32 – Round 32</option>
+          <option value="Round 64">R64 – Round 64</option>
+          <option value="Round 96">R96 – Round 96</option>
+          <option value="Round 128">R128 – Round 128</option>
+          <option value="Round 256">R256 – Round 256</option>
+        </select></div>
         <div class="action-row" style="margin-top:8px">
           <button class="btn btn-secondary" onclick="toggleCompAddForm()">Cancel</button>
           <button class="btn btn-primary" onclick="addCompetition()">Add Competition</button>
@@ -766,6 +834,10 @@ window.addEventListener('ada:ready', function(e) {
     uid:        u.uid        || '',
     role:       u.role       || ''
   };
+
+  // Load exercise library + built-in curated set (structured exercise
+  // logging) — independent of the athlete/season load below.
+  loadExerciseData(coach.orgId);
 
   // Populate settings + invite cards — head coach only. u.inviteCode is also
   // populated for assistant coaches (it holds the code THEY typed in at
@@ -1021,18 +1093,63 @@ function loadInjuries(u) {
   });
 }
 
-function loadWeekPlan(u) {
+// Season Templates Stage B — read/write target for every season/microcycle
+// call below. Ported verbatim from fencing/coach-desktop.html's own
+// seasonDocRef(); coach-mobile always resolves to the org's default
+// template (or the legacy seasons/{orgId} singleton if the org hasn't
+// migrated yet) — no per-athlete override, since coach-mobile has no
+// override-switching UI (Option B scope, deliberately narrower than desktop).
+let currentSeasonTarget = null;
+function seasonDocRef(db, target) {
+  if (!target) throw new Error('seasonDocRef: currentSeasonTarget not set yet');
+  if (target.kind === 'template') {
+    return db.collection('seasonTemplates').doc(target.orgId)
+      .collection('templates').doc(target.templateId);
+  }
+  if (target.kind === 'override') {
+    // One athlete's forked season (Slice 3) — same doc+microcycles shape as
+    // a template, so every existing season/microcycle read+write in this
+    // file works against it with no other changes.
+    return db.collection('athleteSeasonOverrides').doc(target.athleteUid);
+  }
+  return db.collection('seasons').doc(target.orgId); // legacy fallback
+}
+
+async function loadWeekPlan(u) {
   var db = window.db;
   if (!db || !u.orgId) { enterApp(); return; }
 
-  db.collection('seasons').doc(u.orgId).get().then(function(snap) {
+  // Resolve the read/write target before the season load below fires —
+  // mirrors coach-desktop's own boot-time resolution exactly (Season
+  // Templates Stage B): an org migrated to seasonTemplates gets its
+  // isDefault template; an org not yet migrated falls back to the legacy
+  // seasons/{orgId} path — seasonDocRef() for a 'legacy' target resolves to
+  // that same doc, so an unmigrated org's read+write behavior is completely
+  // unchanged. Resolved once and reused on any later loadWeekPlan() re-call.
+  if (!currentSeasonTarget) {
+    try {
+      const defaultTplSnap = await db.collection('seasonTemplates').doc(u.orgId)
+        .collection('templates').where('isDefault', '==', true).limit(1).get();
+      if (!defaultTplSnap.empty) {
+        currentSeasonTarget = { kind: 'template', orgId: u.orgId, templateId: defaultTplSnap.docs[0].id };
+      } else {
+        console.warn('[ADA] No isDefault seasonTemplates doc for orgId:', u.orgId, '— falling back to legacy seasons/{orgId}.');
+        currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
+      }
+    } catch (err) {
+      console.error('[ADA] seasonTemplates default lookup failed, falling back to legacy seasons/{orgId}:', err);
+      currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
+    }
+  }
+
+  seasonDocRef(db, currentSeasonTarget).get().then(function(snap) {
     if (snap.exists) {
       var d = snap.data();
       loadSeasonFromSnap(d);
       coach.seasonStart = d.startDate || null;
 
       if (d.startDate) {
-        db.collection('seasons').doc(u.orgId).collection('microcycles').get()
+        seasonDocRef(db, currentSeasonTarget).collection('microcycles').get()
           .then(function(mSnap) {
             var start    = parseLocalDate(d.startDate);
             var startDow = start.getDay();
@@ -1041,15 +1158,16 @@ function loadWeekPlan(u) {
             mSnap.forEach(function(doc) {
               var weekIdx = doc.data().weekIdx;
               var plan    = doc.data().plan || {};
-              var weekMon = new Date(start.getTime() + weekIdx*7*24*3600*1000);
+              var weekMon = new Date(start); weekMon.setDate(weekMon.getDate() + weekIdx*7);
               DAY_KEYS.forEach(function(dk, i) {
-                var dayDate  = new Date(weekMon.getTime() + i*24*3600*1000);
+                var dayDate = new Date(weekMon); dayDate.setDate(dayDate.getDate() + i);
                 var iso      = toISO(dayDate);
                 var nonRest  = (plan[dk]||[]).filter(function(s){ return s.id!=='rest'&&s.type!=='rest'; });
                 if (nonRest.length > 0) {
                   sessions[iso] = nonRest.map(function(s){
                     return { name:s.label||s.type||'Training', type:s.type||'technical',
                       dur:s.duration||s.dur||60, rpe:s.rpe||6, note:s.note||'',
+                      exercises:s.exercises||[],
                       status:'published', weekIdx:weekIdx, dayKey:dk };
                   });
                 }
@@ -1075,13 +1193,25 @@ function loadWeekPlan(u) {
 }
 
 // Get week index from a date ISO string relative to season start
+// DST-safe day count between two local-midnight Dates, using only their
+// Y/M/D components normalized to UTC midnight — never the real elapsed
+// milliseconds, which drift by ±1h across a DST transition and corrupt a
+// floor-divide-by-7 week index for any date landing exactly on a week
+// boundary (confirmed: every Monday after a spring-forward transition was
+// mapping one week early under the old raw-ms division).
+function daysBetweenLocalDates(a, b) {
+  var utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  var utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcB - utcA) / 86400000);
+}
+
 function getWeekIdxForDate(isoDate) {
   if (!coach.seasonStart) return 0;
   var start = parseLocalDate(coach.seasonStart);
   var startDow = start.getDay();
   start.setDate(start.getDate() + (startDow === 0 ? -6 : 1 - startDow));
   var target = parseLocalDate(isoDate);
-  return Math.max(0, Math.floor((target.getTime() - start.getTime()) / (7*24*3600*1000)));
+  return Math.max(0, Math.floor(daysBetweenLocalDates(start, target) / 7));
 }
 
 // Convert mobile session type to desktop day plan format and save to Firestore
@@ -1091,7 +1221,7 @@ function saveSessionToFirestore(iso, sessData, isNew) {
   var weekIdx = sessData !== null && sessData.weekIdx !== undefined ? sessData.weekIdx : getWeekIdxForDate(iso);
   var DAY_FALLBACK = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][parseLocalDate(iso).getDay() === 0 ? 6 : parseLocalDate(iso).getDay() - 1];
   var dayKey  = (sessData && sessData.dayKey) ? sessData.dayKey : DAY_FALLBACK;
-  var docRef  = db.collection('seasons').doc(coach.orgId).collection('microcycles').doc('week_'+weekIdx);
+  var docRef  = seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_'+weekIdx);
 
   // Read existing plan first to avoid overwriting other days
   docRef.get().then(function(snap) {
@@ -1109,6 +1239,7 @@ function saveSessionToFirestore(iso, sessData, isNew) {
         duration: sessData.dur,
         rpe:      sessData.rpe,
         note:     sessData.note || '',
+        exercises: sessData.exercises || [],
       });
       plan[dayKey] = existing;
     } else {
@@ -1121,6 +1252,7 @@ function saveSessionToFirestore(iso, sessData, isNew) {
         duration: sessData.dur,
         rpe:      sessData.rpe,
         note:     sessData.note || '',
+        exercises: sessData.exercises || [],
       }];
       plan[dayKey] = updated.concat(others);
     }
@@ -1289,7 +1421,7 @@ function getWeekDates(offset){
     var anchor = new Date(start);
     anchor.setDate(anchor.getDate() + (startDow === 0 ? -6 : 1 - startDow));
     var todayMid = new Date(); todayMid.setHours(0,0,0,0);
-    var baseIdx = Math.max(0, Math.floor((todayMid.getTime() - anchor.getTime()) / (7*24*3600*1000)));
+    var baseIdx = Math.max(0, Math.floor(daysBetweenLocalDates(anchor, todayMid) / 7));
     var wIdx = Math.max(0, baseIdx + off);
     var mon = new Date(anchor.getTime());
     mon.setDate(mon.getDate() + wIdx*7);
@@ -1353,6 +1485,21 @@ function selectDay(i){
 }
 
 var crActiveCompId = null;
+
+// [value, display label] pairs for the Targeted Result dropdown, mirroring desktop's
+// TARGET_RESULT_OPTIONS (round-based, distinct from the medal/elimination Reported Result list).
+var TARGET_RESULT_OPTIONS = [
+  ['Final','F – Final'], ['Top 4','T4 – Top 4'], ['Top 8','T8 – Top 8'],
+  ['Round 16','R16 – Round 16'], ['Round 32','R32 – Round 32'], ['Round 64','R64 – Round 64'],
+  ['Round 96','R96 – Round 96'], ['Round 128','R128 – Round 128'], ['Round 256','R256 – Round 256']
+];
+function targetOptionsHtml(selected) {
+  var html = '<option value="">— Select —</option>';
+  TARGET_RESULT_OPTIONS.forEach(function(pair) {
+    html += '<option value="'+pair[0]+'"'+(selected===pair[0]?' selected':'')+'>'+pair[1]+'</option>';
+  });
+  return html;
+}
 
 function getWeekIdxFromOffset(offset) {
   // Get the Monday of the displayed week, then find which season week it falls in
@@ -1423,7 +1570,7 @@ function openCompResultSheet() {
   var sel = document.getElementById('cr-placement');
   var otherWrap = document.getElementById('cr-other-wrap');
   var otherInput = document.getElementById('cr-other');
-  var CR_OPTIONS = ['Gold','Silver','Bronze','4th place','5th-8th place','Did not place','Eliminated R1','Eliminated R2','Eliminated R3'];
+  var CR_OPTIONS = ['Final','Top 4','Top 8','Round 16','Round 32','Round 64','Round 96','Round 128','Round 256'];
   var result = comp.result || '';
   if (result && !CR_OPTIONS.includes(result)) {
     sel.value = 'other';
@@ -1468,13 +1615,21 @@ function saveCompResultMobile() {
 
 
 function changeWeek(dir){
+  // thisMon is built at local midnight (never carrying the current time of day), and both
+  // bounds are whole-week counts from daysBetweenLocalDates() — no raw-ms division.
   var now = new Date();
-  var dow = now.getDay();
-  var thisMon = new Date(now); thisMon.setDate(now.getDate() + (dow===0?-6:1-dow));
-  // Min offset: week containing season start
-  var minOffset = Math.floor((seasonStartDate.getTime() - thisMon.getTime()) / (7*24*3600*1000));
-  // Max offset: week containing season end
-  var maxOffset = Math.floor((seasonEndDate.getTime() - thisMon.getTime()) / (7*24*3600*1000));
+  var thisMon = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var dow = thisMon.getDay();
+  thisMon.setDate(thisMon.getDate() + (dow===0?-6:1-dow));
+  // Min offset: week containing season start (its Monday anchor)
+  var anchor = getSeasonMondayAnchor();
+  var minOffset = Math.floor(daysBetweenLocalDates(thisMon, anchor) / 7);
+  // Max offset: week containing the season's last day, never past the grid's last week
+  // (NUM_WEEKS-1). seasonEndDate is start + 52 weeks, i.e. the day AFTER the last day; for a
+  // non-Monday start that last day can fall in calendar week 52, which the grid doesn't have.
+  var lastDay = new Date(seasonEndDate.getFullYear(), seasonEndDate.getMonth(), seasonEndDate.getDate() - 1);
+  var maxOffset = Math.min(Math.floor(daysBetweenLocalDates(thisMon, lastDay) / 7),
+                           Math.floor(daysBetweenLocalDates(thisMon, anchor) / 7) + NUM_WEEKS - 1);
   weekOffset = Math.max(minOffset, Math.min(maxOffset, weekOffset + dir));
   selectedDay = 0;
   renderNedeljni();
@@ -1620,9 +1775,390 @@ function deleteAthleteCheckin(athleteUid, iso){
     .catch(function(e){ console.warn('deleteAthleteCheckin:', e.message); alert('Could not delete session — please try again.'); });
 }
 
+// Ported verbatim from squash/coach-mobile.html's structured exercise
+// builder. EXERCISE_REC below is NOT part of that port — it's Fencing's own
+// existing phase/type recommendation content, copied from
+// fencing/coach-desktop.html's own EXERCISE_REC (not squash's, which is
+// squash-specific drill content) since refreshExerciseRecsMob() depends on
+// it and no mobile copy existed yet.
+const EXERCISE_REC = {
+  prep: {
+    conditioning:['Continuous aerobic run 25–35 min @ Zone 2 (60–70% HRmax)','Aerobic intervals: 4×4 min @ Zone 3 · 3 min active rest','General circuit: squats, lunges, push-ups, pull-ups · 3×10','Cycling or rowing 30 min @ moderate pace — cross-training base'],
+    strength:['Lower body compound: back squat 4×5 @ 75% 1RM','Upper body push/pull: bench press + bent-over row 3×8','Core stability: plank progressions, anti-rotation holds · 3×30 sec','Olympic lifting intro: power clean 3×5 @ technique focus'],
+    technical:['Footwork patterns: shadow movement 15–20 min','Isolated skill repetition: 3×10 min blocks with rest','Solo drill sequences at low intensity — quality over speed','Video review + deliberate practice on one technical element'],
+    recovery:['Easy jog or walk 15–20 min @ Zone 1','Foam rolling: quads, hip flexors, upper back · 10–15 min','Static stretching: full body, 30 sec holds','Cold water immersion 10–12 min @ 14°C (optional)'],
+  },
+  phys: {
+    conditioning:['Speed endurance intervals: 6×30 sec max effort + 90 sec rest','Sport-specific footwork circuits: 5×2 min @ high intensity','Power endurance: 8×20 sec explosive effort + 40 sec rest','Repeated sprint ability: 10×10m with 30 sec rest'],
+    strength:['Max strength phase: squat/deadlift 5×3 @ 85–90% 1RM','Explosive power: jump squats, medicine ball throws · 4×6','Sport-specific resistance: partner resistance drills','Rotational power: cable rotations, landmine press · 3×8'],
+    technical:['Technical combinations at 70–80% speed · 3×10 min','Isolated pattern drilling against a partner at controlled intensity','Video analysis of own recent performance — 1 correction focus','Tactical variation: apply one new strategy to practiced skills'],
+    recovery:['Contrast hydrotherapy: 3×(2 min warm / 1 min cold)','Aqua jogging or swimming 15–20 min','Therapeutic massage of primary loaded muscle groups','Progressive muscle relaxation + breathing 15 min'],
+  },
+  precomp: {
+    technical:['Competition-speed technical rehearsal: 3×8 min rounds','Sharpening: full combination sequences at 90–95% speed','Competition simulation warm-up routine — rehearse exactly','Refine one competition-specific strategy with partner'],
+    tactical:['Match-plan rehearsal: entry strategies, defensive patterns','Video scouting of likely opponents — 30–40 min session','Mental rehearsal + visualisation: 15–20 min','Pre-competition tactical debrief with coach'],
+    recovery:['Full-body massage 45–60 min','Cold water immersion 12–15 min @ 12–14°C post key sessions','9 hrs sleep; no screens 60 min before bed','Nutrition: carb load 2 days pre-competition'],
+  },
+  comp: {
+    technical:['Pre-competition activation: technical warm-up 20–25 min at 80% intensity','Maintenance drilling: 30–40 min at moderate intensity · mid-week only','Post-competition technical debrief — identify 1–2 correction points','Light technical touch session: low fatigue, high confidence focus'],
+    tactical:['Competition week strategy review: 20–30 min','Opponent analysis if known: key patterns, preferred entries','Mental preparation: visualisation, competition routine rehearsal'],
+    recovery:['CWI immediately post-competition: 10–15 min @ 12°C','Carbohydrate + protein intake within 30 min of finish','Active recovery: 15–20 min easy movement day after competition','Sleep priority: 9+ hrs in competition week'],
+  },
+  trans: {
+    conditioning:['Cross-training: cycling, swimming, hiking — 30 min @ own pace','General movement circuit: bodyweight only, low intensity','Recreational activity of own choice — maintain enjoyment','Yoga or mobility flow: 30–40 min'],
+    technical:['Light skill maintenance: 30–40 min, no partner pressure','Focus on enjoyment — free practice without correction pressure','Optional: introduce one new technical element for curiosity'],
+    recovery:['Full passive rest days — no structured exercise','Sleep at own schedule: recovery debt repayment','Deep tissue massage of chronic problem areas','Mindfulness or breathing practice: 10–15 min daily'],
+  },
+  off: {
+    conditioning:['Recreational activity of own choice: 30–40 min','Unstructured movement — walks, leisure sports, gardening','No performance targets — enjoyment only'],
+    recovery:['Full passive rest — no structured recovery protocol','Sleep at own schedule','Socialise and disconnect from sport mentally'],
+  },
+};
+
+// Canonical exercise category taxonomy — identical id/label pairs to
+// coach-desktop.html's Stage B/Bug-2 EXERCISE_CATEGORIES. Keep both files in
+// sync if this list ever changes.
+var EXERCISE_CATEGORIES = [
+  {id:'strength',          label:'Strength'},
+  {id:'conditioning',      label:'Conditioning'},
+  {id:'plyometric',        label:'Plyometric/Power'},
+  {id:'speed_agility',     label:'Speed/Agility'},
+  {id:'mobility_recovery', label:'Mobility/Recovery'},
+  {id:'core_stability',    label:'Core/Stability'},
+  {id:'technical',         label:'Technical'},
+  {id:'tactical',          label:'Tactical'},
+  {id:'mental',            label:'Mental'},
+];
+function categoryLabel(id) {
+  var found = EXERCISE_CATEGORIES.find(function(c) { return c.id === id; });
+  return found ? found.label : id;
+}
+
+// Working copy of the currently-open session's exercises[] — same
+// "form isn't live-bound to the underlying object until Save" pattern as the
+// rest of this editor (type/duration/rpe/name aren't committed until
+// publishSession()/saveDraft() either).
+var sessExercises = [];
+var sessExSelected = [];
+
+// exerciseLibrary/exercisesBuiltin caches — loaded once (see loadExerciseData,
+// called from the ada:ready handler below), not re-queried per picker open.
+var exerciseLibraryCache = {};
+var exerciseLibraryLoaded = false;
+var exercisesBuiltinCache = {};
+var exercisesBuiltinLoaded = false;
+var exPickerTab = 'library'; // 'library' | 'builtin' | 'custom'
+
+function loadExerciseData(orgId) {
+  if (!window.db || !orgId) { exerciseLibraryLoaded = true; exercisesBuiltinLoaded = true; return; }
+  window.db.collection('exerciseLibrary').doc(orgId).collection('exercises').get()
+    .then(function(snap) {
+      snap.forEach(function(doc) { exerciseLibraryCache[doc.id] = doc.data(); });
+      exerciseLibraryLoaded = true;
+    })
+    .catch(function(err) {
+      console.error('[ADA] exerciseLibrary load error:', err);
+      exerciseLibraryLoaded = true;
+    });
+  window.db.collection('exercisesBuiltin').get()
+    .then(function(snap) {
+      snap.forEach(function(doc) { exercisesBuiltinCache[doc.id] = doc.data(); });
+      exercisesBuiltinLoaded = true;
+    })
+    .catch(function(err) {
+      console.error('[ADA] exercisesBuiltin load error:', err);
+      exercisesBuiltinLoaded = true;
+    });
+}
+
+function refreshExerciseRecsMob(typeId, phase) {
+  var sec  = document.getElementById('mob-exercise-rec-section');
+  var list = document.getElementById('mob-exercise-rec-list');
+  var recs = EXERCISE_REC[phase]?.[typeId];
+  if (recs && recs.length) {
+    list.innerHTML = recs.map(function(r) { return '<span class="mob-exercise-rec-chip">' + r + '</span>'; }).join('');
+    sec.style.display = 'block';
+  } else {
+    sec.style.display = 'none';
+  }
+}
+
+function onSessTypeChangeMob(typeId) {
+  var phase = (weekPhases[getWeekIdxForDate(editingISO)] || 'prep');
+  refreshExerciseRecsMob(typeId, phase);
+  toggleSessExercisesVisibilityMob(typeId);
+  // Rest-scoped only: zero out duration/RPE when Rest Day is selected —
+  // mirrors desktop's selectSessType() exactly, including the fix for the
+  // same regression found there: switching to Rest Day and back to any
+  // other type must restore the coach's original values, not leave them
+  // stuck at 0 (which would silently save a hollow 0 min / 0 RPE session
+  // with no error).
+  var durEl = document.getElementById('dur-slider');
+  var rpeEl = document.getElementById('rpe-slider');
+  if (typeId === 'rest') {
+    if (_preRestDur === undefined) {
+      _preRestDur = +durEl.value;
+      _preRestRpe = +rpeEl.value;
+    }
+    durEl.value = 0;
+    rpeEl.value = 0;
+    updateTL();
+  } else if (_preRestDur !== undefined) {
+    durEl.value = _preRestDur;
+    rpeEl.value = _preRestRpe;
+    updateTL();
+    _preRestDur = undefined;
+    _preRestRpe = undefined;
+  }
+  if (exPickerTab === 'builtin' && document.getElementById('ex-sheet').classList.contains('open')) {
+    renderExercisePickerBody();
+  }
+}
+
+// Mirrors desktop's toggleSessExercisesVisibility — a rest day shouldn't
+// prompt for exercises.
+function toggleSessExercisesVisibilityMob(typeId) {
+  var card = document.getElementById('mob-sess-ex-card');
+  if (card) card.style.display = typeId === 'rest' ? 'none' : 'block';
+}
+
+function groupLetter(groupId) {
+  var ids = [];
+  sessExercises.forEach(function(ex) { if (ex.groupId && ids.indexOf(ex.groupId) === -1) ids.push(ex.groupId); });
+  var idx = ids.indexOf(groupId);
+  return String.fromCharCode(65 + (idx >= 0 ? idx : 0));
+}
+
+function renderSessExercises() {
+  var list = document.getElementById('mob-sess-ex-list');
+  if (!list) return;
+  if (!sessExercises.length) {
+    list.innerHTML = '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--tl);padding:4px 2px 8px">No exercises added yet.</div>';
+  } else {
+    var html = '';
+    var lastGroupId = null;
+    sessExercises.forEach(function(ex) {
+      if (ex.groupId && ex.groupId !== lastGroupId) {
+        html += '<div class="mob-ex-group-label">Superset ' + groupLetter(ex.groupId)
+          + ' <span class="mob-ex-ungroup" onclick="ungroupSessExercises(\'' + ex.groupId + '\')">Ungroup</span></div>';
+      }
+      lastGroupId = ex.groupId || null;
+      var slotLabel = ex.groupId ? (groupLetter(ex.groupId) + ex.groupSlot) : '';
+      html += '<div class="mob-ex-row' + (ex.groupId ? ' grouped' : '') + '">'
+        + '<div class="mob-ex-row-top">'
+        + '<input type="checkbox" ' + (sessExSelected.indexOf(ex.id) > -1 ? 'checked' : '') + ' onchange="toggleSessExSelect(\'' + ex.id + '\')">'
+        + (slotLabel ? '<span class="mob-ex-slot">' + slotLabel + '</span>' : '')
+        + '<span class="mob-ex-name">' + ex.name + '</span>'
+        + '<span class="mob-ex-remove" onclick="removeSessExercise(\'' + ex.id + '\')">&#10005;</span>'
+        + '</div>'
+        + '<div class="mob-ex-fields">'
+        + '<div><label>Sets</label><input type="number" min="0" value="' + (ex.targetSets != null ? ex.targetSets : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetSets\',this.value)"></div>'
+        + '<div><label>Reps</label><input type="number" min="0" value="' + (ex.targetReps != null ? ex.targetReps : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetReps\',this.value)"></div>'
+        + '<div><label>Weight (kg)</label><input type="number" min="0" step="0.5" placeholder="BW" value="' + (ex.targetWeightKg != null ? ex.targetWeightKg : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetWeightKg\',this.value)"></div>'
+        + '<div><label>Rest (sec)</label><input type="number" min="0" value="' + (ex.targetRestSec != null ? ex.targetRestSec : '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'targetRestSec\',this.value)"></div>'
+        + '</div>'
+        + '<input class="mob-ex-notes" placeholder="Notes (optional)" value="' + (ex.notes || '') + '" oninput="updateSessExField(\'' + ex.id + '\',\'notes\',this.value)">'
+        + '</div>';
+    });
+    list.innerHTML = html;
+  }
+  var gbtn = document.getElementById('mob-ex-group-btn');
+  if (gbtn) gbtn.disabled = sessExSelected.length < 2;
+}
+
+function toggleSessExSelect(id) {
+  var idx = sessExSelected.indexOf(id);
+  if (idx > -1) sessExSelected.splice(idx, 1); else sessExSelected.push(id);
+  renderSessExercises();
+}
+
+function groupSelectedSessExercises() {
+  if (sessExSelected.length < 2) return;
+  var gid = 'grp_' + Math.random().toString(36).substr(2, 6);
+  var selected = sessExSelected.slice();
+  var members = sessExercises.filter(function(ex) { return selected.indexOf(ex.id) > -1; });
+  var rest     = sessExercises.filter(function(ex) { return selected.indexOf(ex.id) === -1; });
+  var anchorIdx = sessExercises.findIndex(function(ex) { return selected.indexOf(ex.id) > -1; });
+  members.forEach(function(ex, i) { ex.groupId = gid; ex.groupSlot = i + 1; });
+  var beforeAnchorCount = sessExercises.slice(0, anchorIdx).filter(function(ex) { return selected.indexOf(ex.id) === -1; }).length;
+  rest.splice(beforeAnchorCount, 0, ...members);
+  sessExercises = rest;
+  sessExSelected = [];
+  renderSessExercises();
+}
+
+function ungroupSessExercises(groupId) {
+  sessExercises.forEach(function(ex) {
+    if (ex.groupId === groupId) { ex.groupId = null; ex.groupSlot = null; }
+  });
+  renderSessExercises();
+}
+
+function removeSessExercise(id) {
+  var removed = sessExercises.find(function(ex) { return ex.id === id; });
+  sessExercises = sessExercises.filter(function(ex) { return ex.id !== id; });
+  var selIdx = sessExSelected.indexOf(id);
+  if (selIdx > -1) sessExSelected.splice(selIdx, 1);
+  if (removed && removed.groupId) {
+    var remaining = sessExercises.filter(function(ex) { return ex.groupId === removed.groupId; });
+    if (remaining.length === 1) {
+      remaining[0].groupId = null; remaining[0].groupSlot = null;
+    } else {
+      remaining.forEach(function(ex, i) { ex.groupSlot = i + 1; });
+    }
+  }
+  renderSessExercises();
+}
+
+function updateSessExField(id, field, value) {
+  var ex = sessExercises.find(function(e) { return e.id === id; });
+  if (!ex) return;
+  if (field === 'notes') { ex.notes = value; return; }
+  ex[field] = value === '' ? null : (+value || 0);
+}
+
+function openExercisePicker() {
+  exPickerTab = 'library';
+  renderExercisePickerTabs();
+  renderExercisePickerBody();
+  document.getElementById('ex-sheet').classList.add('open');
+}
+function closeExercisePicker() {
+  document.getElementById('ex-sheet').classList.remove('open');
+}
+function setExPickerTab(tab) {
+  exPickerTab = tab;
+  renderExercisePickerTabs();
+  renderExercisePickerBody();
+}
+function renderExercisePickerTabs() {
+  var tabs = [['library', 'My Library'], ['builtin', 'Built-in'], ['custom', 'Custom']];
+  document.getElementById('ex-sheet-tabs').innerHTML = tabs.map(function(t) {
+    return '<button class="ex-sheet-tab-btn' + (exPickerTab === t[0] ? ' on' : '') + '" onclick="setExPickerTab(\'' + t[0] + '\')">' + t[1] + '</button>';
+  }).join('');
+}
+function pickerItemMeta(ex) {
+  return categoryLabel(ex.category) + ' · ' + (ex.defaultSets != null ? ex.defaultSets : '—') + 'x' + (ex.defaultReps != null ? ex.defaultReps : '—')
+    + (ex.defaultWeightKg != null ? ' @ ' + ex.defaultWeightKg + 'kg' : '');
+}
+function renderExercisePickerBody() {
+  var body = document.getElementById('ex-sheet-body');
+  if (exPickerTab === 'library') {
+    var items = Object.values(exerciseLibraryCache);
+    body.innerHTML = !exerciseLibraryLoaded ? '<div class="ex-picker-empty">Loading…</div>'
+      : !items.length ? '<div class="ex-picker-empty">Your library is empty. Add a custom exercise below and check "Save to my library".</div>'
+      : items.map(function(ex) {
+          return '<div class="ex-picker-item" onclick="addLibraryExercise(\'' + ex.id + '\')">'
+            + '<div class="ex-picker-name">' + ex.name + '</div>'
+            + '<div class="ex-picker-meta">' + pickerItemMeta(ex) + '</div></div>';
+        }).join('');
+  } else if (exPickerTab === 'builtin') {
+    var typeSel = document.getElementById('sess-type-select');
+    var typeId = typeSel ? typeSel.value : 'technical';
+    var items = Object.values(exercisesBuiltinCache).filter(function(ex) { return (ex.trainingTypes || []).indexOf(typeId) > -1; });
+    body.innerHTML = !exercisesBuiltinLoaded ? '<div class="ex-picker-empty">Loading…</div>'
+      : !items.length ? '<div class="ex-picker-empty">No built-in exercises tagged for this session type.</div>'
+      : items.map(function(ex) {
+          return '<div class="ex-picker-item" onclick="addBuiltinExercise(\'' + ex.id + '\')">'
+            + '<div class="ex-picker-name">' + ex.name + '</div>'
+            + '<div class="ex-picker-meta">' + pickerItemMeta(ex) + '</div></div>';
+        }).join('');
+  } else {
+    body.innerHTML =
+      '<div class="sf-row"><div class="sf-lbl">Name</div><input class="sf-input" id="ex-custom-name" placeholder="e.g. Landmine Rotation"></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Category</div><select class="cr-select" id="ex-custom-category" style="margin-bottom:0">'
+      +   EXERCISE_CATEGORIES.map(function(c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join('')
+      + '</select></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Sets</div><input type="number" min="0" class="sf-input" id="ex-custom-sets" value="3"></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Reps</div><input type="number" min="0" class="sf-input" id="ex-custom-reps" value="10"></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Weight (kg)</div><input type="number" min="0" step="0.5" class="sf-input" id="ex-custom-weight" placeholder="Bodyweight"></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Rest (sec)</div><input type="number" min="0" class="sf-input" id="ex-custom-rest" value="60"></div>'
+      + '<div class="sf-row"><div class="sf-lbl">Notes</div><input class="sf-input" id="ex-custom-notes"></div>'
+      + '<label class="ex-save-lib"><input type="checkbox" id="ex-custom-save-lib"> Save to my library</label>'
+      + '<button class="btn-full" style="margin-top:10px" onclick="addCustomExercise()">Add to Session</button>';
+  }
+}
+
+function pushSessExercise(exerciseId, src) {
+  sessExercises.push({
+    id: 'ex_' + Math.random().toString(36).substr(2, 6),
+    exerciseId: exerciseId,
+    name: src.name, category: src.category,
+    groupId: null, groupSlot: null, order: sessExercises.length,
+    targetSets: src.defaultSets != null ? src.defaultSets : null,
+    targetReps: src.defaultReps != null ? src.defaultReps : null,
+    targetWeightKg: src.defaultWeightKg != null ? src.defaultWeightKg : null,
+    targetRestSec: src.defaultRestSec != null ? src.defaultRestSec : null,
+    notes: '',
+  });
+  renderSessExercises();
+}
+function addLibraryExercise(exerciseId) {
+  var src = exerciseLibraryCache[exerciseId];
+  if (!src) return;
+  pushSessExercise(exerciseId, src);
+  closeExercisePicker();
+}
+function addBuiltinExercise(exerciseId) {
+  var src = exercisesBuiltinCache[exerciseId];
+  if (!src) return;
+  pushSessExercise(exerciseId, src);
+  closeExercisePicker();
+}
+
+function addCustomExercise() {
+  var name = document.getElementById('ex-custom-name').value.trim();
+  if (!name) { alert('Please enter an exercise name.'); return; }
+  var category = document.getElementById('ex-custom-category').value;
+  var sets   = document.getElementById('ex-custom-sets').value;
+  var reps   = document.getElementById('ex-custom-reps').value;
+  var weight = document.getElementById('ex-custom-weight').value;
+  var rest   = document.getElementById('ex-custom-rest').value;
+  var notes  = document.getElementById('ex-custom-notes').value.trim();
+  var saveToLib = document.getElementById('ex-custom-save-lib').checked;
+
+  var targetSets     = sets   === '' ? null : (+sets   || 0);
+  var targetReps     = reps   === '' ? null : (+reps   || 0);
+  var targetWeightKg = weight === '' ? null : (+weight || 0);
+  var targetRestSec  = rest   === '' ? null : (+rest   || 0);
+
+  var libExerciseId = null;
+  if (saveToLib && window.db && coach && coach.orgId) {
+    var orgId = coach.orgId;
+    var libRef = window.db.collection('exerciseLibrary').doc(orgId).collection('exercises').doc();
+    libExerciseId = libRef.id;
+    var typeSel = document.getElementById('sess-type-select');
+    var typeId = typeSel ? typeSel.value : 'technical';
+    var libDoc = {
+      id: libExerciseId, name: name, category: category, trainingTypes: [typeId],
+      defaultSets: targetSets, defaultReps: targetReps,
+      defaultWeightKg: targetWeightKg, defaultRestSec: targetRestSec,
+      isBuiltinDerived: false, builtinSourceId: null,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      createdBy: coach.uid,
+    };
+    exerciseLibraryCache[libExerciseId] = libDoc; // optimistic — visible in "My Library" immediately
+    libRef.set(libDoc, { merge: true }).catch(function(err) {
+      console.error('[ADA] Save to exerciseLibrary failed:', err);
+    });
+  }
+
+  sessExercises.push({
+    id: 'ex_' + Math.random().toString(36).substr(2, 6),
+    exerciseId: libExerciseId,
+    name: name, category: category,
+    groupId: null, groupSlot: null, order: sessExercises.length,
+    targetSets: targetSets, targetReps: targetReps,
+    targetWeightKg: targetWeightKg, targetRestSec: targetRestSec,
+    notes: notes,
+  });
+  renderSessExercises();
+  closeExercisePicker();
+}
 
 let editingISO = null;
 let isNewSess = true;
+var _preRestDur, _preRestRpe; // remembers duration/RPE across a Rest Day preview — see onSessTypeChangeMob
 
 function openSessEditor(editISO, dateISO){
   editingISO = dateISO;
@@ -1633,8 +2169,10 @@ function openSessEditor(editISO, dateISO){
   document.getElementById('ov-sess-title').textContent = isNewSess ? 'New Session' : 'Edit Session';
   document.getElementById('ov-sess-date').textContent = `${LABELS[selectedDay]}, ${fmtDate(d)}`;
 
+  var sessExisting = null;
   if(!isNewSess && sessions[dateISO] && sessions[dateISO].length){
     const s = sessions[dateISO][0]; // edit always applies to first session on mobile
+    sessExisting = s;
     document.getElementById('sess-name-input').value = s.name||'';
     document.getElementById('dur-slider').value = s.dur||60;
     document.getElementById('dur-val').textContent = s.dur||60;
@@ -1650,6 +2188,19 @@ function openSessEditor(editISO, dateISO){
     document.getElementById('sess-type-select').value = 'technical';
   }
   updateTL();
+
+  // exercises may be missing on any session saved before this feature existed
+  // — default to [] rather than fabricating placeholder entries. Working copy
+  // is cloned, not aliased, same "uncommitted until Save" rule as every other
+  // field in this editor.
+  sessExercises = ((sessExisting && sessExisting.exercises) || []).map(function(ex) { return {...ex}; });
+  sessExSelected = [];
+  renderSessExercises();
+  var typeNow = document.getElementById('sess-type-select').value;
+  var phaseNow = weekPhases[getWeekIdxForDate(dateISO)] || 'prep';
+  refreshExerciseRecsMob(typeNow, phaseNow);
+  toggleSessExercisesVisibilityMob(typeNow);
+
   document.getElementById('sess-delete-btn').style.display = isNewSess ? 'none' : '';
   document.getElementById('sess-overlay').classList.add('open');
 }
@@ -1700,6 +2251,7 @@ function collectSessData(status){
     dur: +document.getElementById('dur-slider').value,
     rpe: +document.getElementById('rpe-slider').value,
     note: document.getElementById('sess-note-input').value.trim(),
+    exercises: sessExercises.map(function(ex, i) { return {...ex, order: i}; }),
     status,
     createdAt: new Date().toISOString()
   };
@@ -1876,19 +2428,24 @@ function openAthlete(id){
     var SESS_TYPE_COLORS={'technical':'#3b82f6','tactical':'#8b5cf6','strength':'#ef4444','conditioning':'#22c55e','competition':'#FF6F61','match':'#FF6F61','recovery':'#06b6d4','rest':'#cbd5e1'};
     var sessHTML = allSessEntries.length
       ? allSessEntries.map(function(s, idx){
-          var rpeDiff = plannedSess ? (s.actualRpe - (plannedSess.rpe||0)) : null;
-          var devHTML = plannedSess
+          var isPolar = s.source==='polar';
+          var rpeDiff = (plannedSess && !isPolar) ? (s.actualRpe - (plannedSess.rpe||0)) : null;
+          var devHTML = isPolar
             ? '<div style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap">'
-              + '<span style="font-family:var(--mono);font-size:0.6rem;padding:2px 7px;border-radius:5px;background:'+(Math.abs(rpeDiff)>=2?'rgba(239,68,68,0.1)':'rgba(34,197,94,0.1)')+';color:'+(rpeDiff>2?'var(--red)':rpeDiff<-2?'var(--amber)':'var(--green)')+'">RPE '+(rpeDiff>=0?'+':'')+rpeDiff+' vs plan</span>'
-              + '<span style="font-family:var(--mono);font-size:0.6rem;padding:2px 7px;border-radius:5px;background:var(--s1);color:var(--tl)">Planned: '+plannedSess.rpe+' RPE · '+plannedSess.dur+' min</span>'
-              + '</div>' : '';
+              + '<span style="font-family:var(--mono);font-size:0.6rem;padding:2px 7px;border-radius:5px;background:rgba(79,70,229,0.08);color:#4F46E5">&#x231A; HR-based, synced from Polar</span>'
+              + '</div>'
+            : (plannedSess
+              ? '<div style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap">'
+                + '<span style="font-family:var(--mono);font-size:0.6rem;padding:2px 7px;border-radius:5px;background:'+(Math.abs(rpeDiff)>=2?'rgba(239,68,68,0.1)':'rgba(34,197,94,0.1)')+';color:'+(rpeDiff>2?'var(--red)':rpeDiff<-2?'var(--amber)':'var(--green)')+'">RPE '+(rpeDiff>=0?'+':'')+rpeDiff+' vs plan</span>'
+                + '<span style="font-family:var(--mono);font-size:0.6rem;padding:2px 7px;border-radius:5px;background:var(--s1);color:var(--tl)">Planned: '+plannedSess.rpe+' RPE · '+plannedSess.dur+' min</span>'
+                + '</div>' : '');
           return '<div style="background:var(--s1);border-radius:9px;padding:10px 12px;margin-bottom:6px;border-left:3px solid '+(SESS_TYPE_COLORS[s.type]||'var(--teal)')+';">'
             + (allSessEntries.length>1?'<div style="font-family:var(--mono);font-size:0.68rem;color:var(--tl);margin-bottom:4px">Session '+(idx+1)+'</div>':'')
-            + '<div style="font-size:0.82rem;font-weight:700;margin-bottom:6px">'+s.name+'</div>'
+            + '<div style="font-size:0.82rem;font-weight:700;margin-bottom:6px">'+s.name+(isPolar?' <span style="font-size:0.7rem;color:#4F46E5" title="Synced from Polar">&#x231A;</span>':'')+'</div>'
             + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px">'
             + '<div style="background:var(--s2);border-radius:7px;padding:7px 4px;text-align:center"><div style="font-family:var(--mono);font-size:0.92rem;font-weight:700;color:var(--teal)">'+(s.actualTl||'—')+'</div><div style="font-family:var(--mono);font-size:0.67rem;color:var(--tl);margin-top:2px">TL</div></div>'
             + '<div style="background:var(--s2);border-radius:7px;padding:7px 4px;text-align:center"><div style="font-family:var(--mono);font-size:0.92rem;font-weight:700">'+(s.dur||'—')+'</div><div style="font-family:var(--mono);font-size:0.67rem;color:var(--tl);margin-top:2px">min</div></div>'
-            + '<div style="background:var(--s2);border-radius:7px;padding:7px 4px;text-align:center"><div style="font-family:var(--mono);font-size:0.92rem;font-weight:700;color:var(--coral)">'+(s.actualRpe||'—')+'</div><div style="font-family:var(--mono);font-size:0.67rem;color:var(--tl);margin-top:2px">RPE</div></div>'
+            + '<div style="background:var(--s2);border-radius:7px;padding:7px 4px;text-align:center"><div style="font-family:var(--mono);font-size:0.92rem;font-weight:700;color:var(--coral)">'+(isPolar?'HR':(s.actualRpe||'—'))+'</div><div style="font-family:var(--mono);font-size:0.67rem;color:var(--tl);margin-top:2px">RPE</div></div>'
             + '</div>' + devHTML
             + (s.note?'<div style="font-family:var(--mono);font-size:0.7rem;color:var(--tm);margin-top:7px;line-height:1.5">'+s.note+'</div>':'')
             + '</div>';
@@ -1945,20 +2502,28 @@ function openAthlete(id){
           var planned = sessions[iso] && sessions[iso].length ? sessions[iso][0] : null;
           var loggedEntries = Object.values(a.sessionLogs||{}).filter(function(s){ return s.date===iso; });
           var isLogged = loggedEntries.length > 0;
+          // Fallback: if the coach didn't plan anything this day but the athlete logged a
+          // session anyway (ad-hoc / self-initiated), show that instead of "Rest".
+          var loggedOnly = (!planned && isLogged) ? loggedEntries[0] : null;
+          var dispName = planned ? planned.name : (loggedOnly ? loggedOnly.name : null);
+          var dispType = planned ? planned.type : (loggedOnly ? loggedOnly.type : null);
+          var dispDur  = planned ? planned.dur  : (loggedOnly ? loggedOnly.dur : null);
+          var dispRpe  = planned ? planned.rpe  : (loggedOnly ? loggedOnly.actualRpe : null);
+          var dispIsPolar = loggedOnly && loggedOnly.source==='polar';
           var isToday = iso === todayStr;
           var isPast = iso < todayStr;
-          var tc = planned ? (TYPE_COLORS[planned.type]||'var(--teal)') : 'var(--s3)';
+          var tc = dispType ? (TYPE_COLORS[dispType]||'var(--teal)') : 'var(--s3)';
           var statusIcon = isLogged
             ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
             : (planned && isPast ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
             : (planned ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--tl)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' : ''));
           return '<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;background:'+(isToday?'rgba(22,101,52,0.07)':'transparent')+';border:1px solid '+(isToday?'rgba(22,101,52,0.2)':'transparent')+'">'
             + '<div style="font-family:var(--mono);font-size:0.72rem;color:'+(isToday?'var(--teal)':'var(--tl)')+';width:28px;font-weight:'+(isToday?'700':'400')+'">'+DAY_SHORT[i]+'</div>'
-            + (planned
+            + (dispName
                 ? '<div style="width:3px;height:28px;border-radius:2px;background:'+tc+';flex-shrink:0"></div>'
                   + '<div style="flex:1;min-width:0">'
-                  + '<div style="font-size:0.78rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+planned.name+'</div>'
-                  + '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl)">'+planned.dur+' min · RPE '+planned.rpe+'</div>'
+                  + '<div style="font-size:0.78rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+dispName+(loggedOnly?' <span style="font-weight:400;color:var(--tl)">(self-logged)</span>':'')+'</div>'
+                  + '<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl)">'+dispDur+' min · '+(dispIsPolar?'HR-based (Polar)':'RPE '+dispRpe)+'</div>'
                   + '</div>'
                 : '<div style="flex:1;font-family:var(--mono);font-size:0.72rem;color:var(--tl)">Rest</div>')
             + '<div style="flex-shrink:0;display:flex;align-items:center">'+statusIcon+'</div>'
@@ -2293,44 +2858,109 @@ var phaseEditMode    = false;
 var activePhasePaint = null;
 var selectedWeeks    = new Set();
 
+// Monday-aligned week-0 start — matches coach-desktop.html's own
+// getSeasonMondayAnchor(), and this file's own getAllWeeks()/
+// getWeekIdxForDate(), both of which already snap to the preceding Monday
+// inline. computeCurrentSeasonWeek()/getWeeksForDateRange() below
+// previously used the raw, un-snapped seasonStartDate instead — a real
+// bug, not a cosmetic one: whenever the season's actual start date isn't
+// itself a Monday, that mismatch made these two functions (which
+// syncCompetitionEvents()/syncCampEvents() use to decide which
+// weekEvents[w] slot a competition/camp belongs to) disagree with the
+// week index renderSeason() actually displays data under (via
+// getAllWeeks()) — so a correctly-merged {type:'both',...} entry got
+// silently stripped and never restored at its real index on every single
+// boot's self-heal pass, even though the last-saved Firestore data was
+// completely correct.
+var _seasonMondayAnchor = null;
+function getSeasonMondayAnchor() {
+  if (!_seasonMondayAnchor || _seasonMondayAnchor._src !== seasonStartDate.getTime()) {
+    var d = new Date(seasonStartDate);
+    var dow = d.getDay();
+    d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+    d._src = seasonStartDate.getTime();
+    _seasonMondayAnchor = d;
+  }
+  return _seasonMondayAnchor;
+}
+
 function computeCurrentSeasonWeek() {
-  var diff = Date.now() - seasonStartDate.getTime();
-  SEASON_CURRENT_WEEK = Math.max(0, Math.min(NUM_WEEKS-1, Math.floor(diff/(7*24*3600*1000))));
+  var todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+  SEASON_CURRENT_WEEK = Math.max(0, Math.min(NUM_WEEKS-1, Math.floor(daysBetweenLocalDates(getSeasonMondayAnchor(), todayMidnight) / 7)));
 }
 
 function getWeeksForDateRange(startISO, endISO) {
   var result = [];
   var start  = new Date(startISO+'T12:00:00');
   var end    = new Date(endISO+'T12:00:00');
+  var anchor = getSeasonMondayAnchor();
   for (var w = 0; w < NUM_WEEKS; w++) {
-    var ws = new Date(seasonStartDate.getTime() + w*7*24*3600*1000);
-    var we = new Date(ws.getTime() + 6*24*3600*1000);
+    // Built via explicit Y/M/D + fixed hour (noon) rather than adding raw
+    // milliseconds to anchor's own time-of-day (midnight) — the latter made
+    // "we" land at midnight on the week's 7th day, which is BEFORE that
+    // same day's noon-parsed start/end above, so a competition/camp whose
+    // date fell on a week's last day silently matched no week at all.
+    var ws = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + w*7,     12, 0, 0);
+    var we = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + w*7 + 6, 12, 0, 0);
     if (ws <= end && we >= start) result.push(w);
   }
   return result;
 }
 
 function syncCompetitionEvents() {
+  // A combined slot (competitionId AND campId) must only lose its
+  // competition half — deleting the whole object here would silently
+  // destroy the co-located camp marker too. Recompute the camp's own label
+  // fresh from camps[] rather than reusing the (possibly combined) stored
+  // label, so a lone syncCompetitionEvents() call never leaves a stale
+  // label behind even if syncCampEvents() doesn't run right after.
   Object.keys(weekEvents).forEach(function(w) {
-    if (weekEvents[w] && weekEvents[w].competitionId) delete weekEvents[w];
+    var existing = weekEvents[w];
+    if (!existing || !existing.competitionId) return;
+    if (existing.campId) {
+      var camp = camps.find(function(cm){ return cm.id === existing.campId; });
+      weekEvents[w] = { type:'camp', label: camp ? camp.title : (existing.label || ''), campId: existing.campId };
+    } else {
+      delete weekEvents[w];
+    }
   });
   competitions.forEach(function(c) {
     getWeeksForDateRange(c.startDate, c.endDate).forEach(function(w) {
-      if (!weekEvents[w] || weekEvents[w].competitionId) {
+      var existing = weekEvents[w];
+      if (!existing || existing.competitionId) {
         weekEvents[w] = { type:'match', label:c.title, competitionId:c.id };
+      } else if (existing.campId) {
+        // A camp already claimed this week — merge into a combined marker
+        // instead of silently dropping the competition's marker.
+        weekEvents[w] = { type:'both', label: existing.label + ' + ' + c.title, competitionId:c.id, campId: existing.campId };
       }
     });
   });
 }
 
 function syncCampEvents() {
+  // Mirror image of syncCompetitionEvents()'s clear step above — a combined
+  // slot must only lose its camp half, reverting to a pure competition
+  // marker with the competition's own current title, never the whole object.
   Object.keys(weekEvents).forEach(function(w) {
-    if (weekEvents[w] && weekEvents[w].campId) delete weekEvents[w];
+    var existing = weekEvents[w];
+    if (!existing || !existing.campId) return;
+    if (existing.competitionId) {
+      var comp = competitions.find(function(cm){ return cm.id === existing.competitionId; });
+      weekEvents[w] = { type:'match', label: comp ? comp.title : (existing.label || ''), competitionId: existing.competitionId };
+    } else {
+      delete weekEvents[w];
+    }
   });
   camps.forEach(function(c) {
     getWeeksForDateRange(c.startDate, c.endDate).forEach(function(w) {
-      if (!weekEvents[w] || weekEvents[w].campId) {
+      var existing = weekEvents[w];
+      if (!existing || existing.campId) {
         weekEvents[w] = { type:'camp', label:c.title, campId:c.id };
+      } else if (existing.competitionId) {
+        // A competition already claimed this week — merge into a combined
+        // marker instead of silently dropping the camp's marker.
+        weekEvents[w] = { type:'both', label: c.title + ' + ' + existing.label, competitionId: existing.competitionId, campId:c.id };
       }
     });
   });
@@ -2345,7 +2975,7 @@ function getCompetitionForWeek(w) {
 function saveSeasonToFirestore() {
   var db = window.db;
   if (!db || !coach.orgId) return;
-  db.collection('seasons').doc(coach.orgId).set({
+  seasonDocRef(db, currentSeasonTarget).set({
     startDate:    toISO(seasonStartDate),
     endDate:      toISO(seasonEndDate),
     weekPhases:   weekPhases,
@@ -2431,8 +3061,13 @@ function renderSeason() {
 
     var evDot = '';
     if (ev) {
-      if (ev.type==='match') evDot = '<div style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,111,97,0.2);flex-shrink:0" title="'+(ev.label||'Competition')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#FF6F61" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div>';
-      else if (ev.type==='camp') evDot = '<div style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(34,197,94,0.15);flex-shrink:0" title="'+(ev.label||'Camp')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="'+CAMP_COLOR+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>';
+      var compDot = '<div style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,111,97,0.2);flex-shrink:0" title="'+(ev.label||'Competition')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#FF6F61" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div>';
+      var campDot = '<div style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(34,197,94,0.15);flex-shrink:0" title="'+(ev.label||'Camp')+'"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="'+CAMP_COLOR+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>';
+      // .tl-wevents is already a multi-item flex row (gap:4px) — both dots
+      // render side by side with no CSS change needed.
+      if (ev.type==='both') evDot = compDot + campDot;
+      else if (ev.type==='match') evDot = compDot;
+      else if (ev.type==='camp') evDot = campDot;
     }
     var compForWeek = getCompetitionForWeek(w.idx);
     var impBadge = '';
@@ -2585,7 +3220,7 @@ function renderCompetitionsList() {
         +'</div>'
         +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:5px">IMPORTANCE</div>'
         +'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">'+editPills+'</div>'
-        +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">TARGET</div><input class="sf-input" style="padding:7px 9px;font-size:0.8rem" value="'+(c.target||'')+'" placeholder="e.g. Gold, Top 3" oninput="editCompFieldMob(\x27'+c.id+'\x27,\x27target\x27,this.value)"></div>'
+        +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">TARGET</div><select class="sf-input" style="padding:7px 9px;font-size:0.8rem" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27target\x27,this.value)">'+targetOptionsHtml(c.target||'')+'</select></div>'
         +'</div></div>';
     }).join('');
   }
@@ -2661,10 +3296,11 @@ function resetDelBtnMob(btn) {
   btn.textContent = '✕'; btn.style.cssText = 'background:none;border:none;color:var(--tl);cursor:pointer;font-size:0.8rem;padding:3px 6px;border-radius:4px;flex-shrink:0';
 }
 
+var _compEndAutoSet = null;
 function onCompStartChange() {
   var start = document.getElementById('comp-start').value;
   var endEl = document.getElementById('comp-end');
-  if (start && !endEl.value) endEl.value = start;
+  if (start && (!endEl.value || endEl.value === _compEndAutoSet)) { endEl.value = start; _compEndAutoSet = start; }
 }
 
 function addCompetition() {
@@ -2728,10 +3364,11 @@ function renderCampsList() {
   }).join('');
 }
 
+var _campEndAutoSet = null;
 function onCampStartChange() {
   var start = document.getElementById('camp-start').value;
   var endEl = document.getElementById('camp-end');
-  if (start && !endEl.value) endEl.value = start;
+  if (start && (!endEl.value || endEl.value === _campEndAutoSet)) { endEl.value = start; _campEndAutoSet = start; }
 }
 
 function addCamp() {
@@ -2906,8 +3543,9 @@ async function generateAssistantCode(regenerate){
 
 // Lists the head coach's linked assistants directly from Firestore (covered
 // by the existing `allow list: if isCoach() && resource.data.orgId ==
-// myOrgId()` rule — no new rule needed) rather than trusting
-// window.ADA_USER.assistants, which only has uids and can go stale.
+// myOrgId()` rule — no new rule needed). This live query is the source of
+// truth; the old users/{coachUid}.assistants uid array was never populated
+// and has been removed.
 async function loadAssistantList(){
   var el = document.getElementById('assistant-list');
   if (!el || !window.db || !window.ADA_USER || window.ADA_USER.role !== 'coach') return;
@@ -2992,5 +3630,6 @@ function ctxTipDismiss(key) {
   if (el) el.style.display = 'none';
 }
 </script>
+<script src="/assets/pwa-register.js"></script>
 </body>
 </html>
