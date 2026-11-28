@@ -26,17 +26,20 @@ a.rp-tab:hover{color:var(--ts-green)}
 .rp-btn.ghost{background:#fff;color:var(--ts-green);border:1px solid var(--ts-border)}
 .rp-btn.ghost:hover{border-color:var(--ts-mint)}
 .rp-btn:disabled{opacity:.45;cursor:not-allowed}
-.rp-btn:focus-visible,.rp-in:focus-visible,.rp-chip:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.rp-btn:focus-visible,.rp-in:focus-visible,.rp-reset:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .rp-in{min-height:44px;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 .rp-lbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
 .rp-panel{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px;margin-bottom:16px}
 .rp-panel h2{font-size:1.2rem;color:var(--ts-green);margin-bottom:10px}
 .rp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .rp-row:last-child{margin-bottom:0}
-.rp-chips{display:flex;flex-wrap:wrap;gap:8px}
-.rp-chip{min-height:44px;padding:0 16px;border:1px solid var(--ts-border);background:#fff;border-radius:22px;font:600 .9rem var(--ts-body);color:var(--ts-muted);cursor:pointer}
-.rp-chip.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
-.rp-frow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.rp-bar-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.rp-fld{display:flex;flex-direction:column;gap:4px}
+.rp-fld .rp-in{min-width:130px}
+.rp-custom{display:none;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.rp-reset{min-height:44px;padding:0 12px;border:0;background:none;color:var(--ts-green);font:600 .9rem var(--ts-body);text-decoration:underline;cursor:pointer;display:none}
+.rp-sum{margin-top:10px;font-size:.85rem;color:var(--ts-muted)}
+.rp-sum b{color:var(--ts-green)}
 .rp-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;cursor:pointer}
 .rp-toggle input{width:22px;height:22px;accent-color:var(--ts-green)}
 .rp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
@@ -113,21 +116,20 @@ a.rp-tab:hover{color:var(--ts-green)}
 
 <main class="hub-main">
   <section class="rp-panel" aria-label="Filters">
-    <div class="rp-row">
-      <span class="rp-lbl">Period</span>
-      <div class="rp-chips" id="rp-period"></div>
-      <span id="rp-custom" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
-        <input class="rp-in" id="rp-from" type="date" aria-label="From">
-        <span aria-hidden="true">–</span>
-        <input class="rp-in" id="rp-to" type="date" aria-label="To">
+    <div class="rp-bar-row">
+      <label class="rp-fld"><span class="rp-lbl">Period</span><select class="rp-in" id="rp-sel-period"></select></label>
+      <span class="rp-custom" id="rp-custom">
+        <label class="rp-fld"><span class="rp-lbl">From</span><input class="rp-in" id="rp-from" type="date"></label>
+        <label class="rp-fld"><span class="rp-lbl">To</span><input class="rp-in" id="rp-to" type="date"></label>
       </span>
-      <span class="rp-note" id="rp-range" style="margin:0"></span>
+      <label class="rp-fld"><span class="rp-lbl">Location</span><select class="rp-in" id="rp-sel-loc"></select></label>
+      <label class="rp-fld"><span class="rp-lbl">Team</span><select class="rp-in" id="rp-sel-team"></select></label>
+      <label class="rp-fld"><span class="rp-lbl">Programme</span><select class="rp-in" id="rp-sel-prog"></select></label>
+      <label class="rp-fld"><span class="rp-lbl">Session</span><select class="rp-in" id="rp-sel-sess"></select></label>
+      <label class="rp-toggle"><input type="checkbox" id="rp-excl"><span>Exclude excused (E)</span></label>
+      <button class="rp-reset" id="rp-reset" type="button">Reset</button>
     </div>
-    <div class="rp-frow"><span class="rp-lbl" style="min-width:70px">Location</span><div class="rp-chips" id="rp-f-loc"></div></div>
-    <div class="rp-frow"><span class="rp-lbl" style="min-width:70px">Team</span><div class="rp-chips" id="rp-f-team"></div></div>
-    <div class="rp-frow"><span class="rp-lbl" style="min-width:70px">Programme</span><div class="rp-chips" id="rp-f-prog"></div></div>
-    <div class="rp-frow"><span class="rp-lbl" style="min-width:70px">Session</span><div class="rp-chips" id="rp-f-sess"></div></div>
-    <label class="rp-toggle"><input type="checkbox" id="rp-excl"><span>Exclude excused (E) from the total</span></label>
+    <div class="rp-sum"><span id="rp-range"></span> <span id="rp-filtered"></span></div>
   </section>
 
   <div class="rp-empty" id="rp-status">Loading…</div>
@@ -187,7 +189,6 @@ var MAX_COLS = 30;
 var GROUPS = [['Senior', 'Senior', null], ['U20', 'U20', null],
               ['U17 Dammam', 'U17', 'Dammam'], ['U17 Riyadh', 'U17', 'Riyadh'],
               ['U14 Dammam', 'U14', 'Dammam'], ['U14 Riyadh', 'U14', 'Riyadh']];
-var PERIODS = [['week', 'This week'], ['month', 'This month'], ['30', 'Last 30 days'], ['custom', 'Custom']];
 
 var user = null;
 var roster = [];            // [{id, name, team, programme, location}]
@@ -394,26 +395,54 @@ function filteredAthletes() {
     return (!F.loc || a.location === F.loc) && (!F.team || a.team === F.team) && (!F.prog || a.programme === F.prog);
   });
 }
-function chipRow(boxId, items, current, onPick) {
-  var box = document.getElementById(boxId);
-  box.textContent = '';
-  items.forEach(function (it) {
-    var b = el('button', 'rp-chip' + (it[0] === current ? ' on' : ''), it[1]); b.type = 'button';
-    b.setAttribute('aria-pressed', it[0] === current ? 'true' : 'false');
-    b.addEventListener('click', function () { onPick(it[0]); });
-    box.appendChild(b);
-  });
+function optionsFor(id, items) {
+  var sel = document.getElementById(id);
+  sel.textContent = '';
+  items.forEach(function (it) { var o = el('option', null, it[1]); o.value = it[0]; sel.appendChild(o); });
 }
+function initControls() {
+  optionsFor('rp-sel-period', [['30', 'Last 30 days'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom']]);
+  optionsFor('rp-sel-loc', [['', 'All']].concat(HUB_LOCATIONS.map(function (l) { return [l, l]; })));
+  optionsFor('rp-sel-team', [['', 'All']].concat(HUB_TEAMS.map(function (t) { return [t, t]; })));
+  optionsFor('rp-sel-prog', [['', 'All']].concat(HUB_PROGRAMMES.map(function (p) { return [p.id, p.label]; })));
+  optionsFor('rp-sel-sess', [['', 'All'], ['fencing', 'Fencing'], ['sc', 'S&C']]);
+  document.getElementById('rp-sel-period').addEventListener('change', function (ev) { setPeriod(ev.target.value); });
+  [['rp-sel-loc', 'loc'], ['rp-sel-team', 'team'], ['rp-sel-prog', 'prog'], ['rp-sel-sess', 'sess']].forEach(function (x) {
+    document.getElementById(x[0]).addEventListener('change', function (ev) { F[x[1]] = ev.target.value; renderControls(); render(); });
+  });
+  document.getElementById('rp-reset').addEventListener('click', resetFilters);
+}
+function selLabel(id) { var sl = document.getElementById(id); return sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ''; }
+function filtersDiffer() { return F.period !== '30' || !!(F.loc || F.team || F.prog || F.sess || F.excl); }
 function renderControls() {
-  chipRow('rp-period', PERIODS, F.period, setPeriod);
-  chipRow('rp-f-loc', [['', 'All']].concat(HUB_LOCATIONS.map(function (l) { return [l, l]; })), F.loc, function (v) { F.loc = v; renderControls(); render(); });
-  chipRow('rp-f-team', [['', 'All']].concat(HUB_TEAMS.map(function (t) { return [t, t]; })), F.team, function (v) { F.team = v; renderControls(); render(); });
-  chipRow('rp-f-prog', [['', 'All']].concat(HUB_PROGRAMMES.map(function (p) { return [p.id, p.label]; })), F.prog, function (v) { F.prog = v; renderControls(); render(); });
-  chipRow('rp-f-sess', [['', 'All'], ['fencing', 'Fencing'], ['sc', 'S&C']], F.sess, function (v) { F.sess = v; renderControls(); render(); });
-  document.getElementById('rp-custom').style.display = F.period === 'custom' ? 'inline-flex' : 'none';
+  document.getElementById('rp-sel-period').value = F.period;
+  document.getElementById('rp-sel-loc').value = F.loc;
+  document.getElementById('rp-sel-team').value = F.team;
+  document.getElementById('rp-sel-prog').value = F.prog;
+  document.getElementById('rp-sel-sess').value = F.sess;
+  document.getElementById('rp-excl').checked = F.excl;
+  document.getElementById('rp-custom').style.display = F.period === 'custom' ? 'flex' : 'none';
   document.getElementById('rp-from').value = F.from;
   document.getElementById('rp-to').value = F.to;
   document.getElementById('rp-range').textContent = F.from + ' → ' + F.to;
+  var parts = [];
+  if (F.period !== '30') parts.push(selLabel('rp-sel-period'));
+  if (F.team) parts.push(selLabel('rp-sel-team'));
+  if (F.loc) parts.push(selLabel('rp-sel-loc'));
+  if (F.prog) parts.push(selLabel('rp-sel-prog'));
+  if (F.sess) parts.push(selLabel('rp-sel-sess'));
+  if (F.excl) parts.push('excluding excused');
+  var fl = document.getElementById('rp-filtered');
+  fl.textContent = '';
+  if (parts.length) { fl.appendChild(document.createTextNode('· Filtered: ')); fl.appendChild(el('b', null, parts.join(' · '))); }
+  document.getElementById('rp-reset').style.display = filtersDiffer() ? 'inline-block' : 'none';
+}
+function resetFilters() {
+  var periodChanged = F.period !== '30';
+  F.loc = ''; F.team = ''; F.prog = ''; F.sess = ''; F.excl = false;
+  if (periodChanged) { setPeriod('30'); return; }
+  renderControls();
+  render();
 }
 function setPeriod(kind) {
   F.period = kind;
@@ -544,9 +573,10 @@ function renderGroups(rep) {
    BOOT
 ═══════════════════════════════════════ */
 renderLegend();
-document.getElementById('rp-excl').addEventListener('change', function (ev) { F.excl = ev.target.checked; render(); });
-document.getElementById('rp-from').addEventListener('change', function (ev) { F.from = ev.target.value; document.getElementById('rp-range').textContent = F.from + ' → ' + F.to; loadRecords(); });
-document.getElementById('rp-to').addEventListener('change', function (ev) { F.to = ev.target.value; document.getElementById('rp-range').textContent = F.from + ' → ' + F.to; loadRecords(); });
+initControls();
+document.getElementById('rp-excl').addEventListener('change', function (ev) { F.excl = ev.target.checked; renderControls(); render(); });
+document.getElementById('rp-from').addEventListener('change', function (ev) { F.from = ev.target.value; renderControls(); loadRecords(); });
+document.getElementById('rp-to').addEventListener('change', function (ev) { F.to = ev.target.value; renderControls(); loadRecords(); });
 document.getElementById('rp-exp-sum').addEventListener('click', function () {
   if (lastReport) download('attendance-summary_' + F.from + '_' + F.to + '.csv', summaryCsvRows(lastReport));
 });
