@@ -67,9 +67,43 @@
     return false;
   }
 
+  // Standalone-app hook. A host page (e.g. the standalone Attendance site)
+  // can set window.ADA_APP_HOME before this script runs. Then: signed-out
+  // users go to /login.html?next=<current path>, and a role/discipline
+  // mismatch shows a "coaches only" screen instead of redirecting into ADA
+  // pages that don't exist on that site. With ADA_APP_HOME unset, none of
+  // this runs and behaviour is exactly as before.
+  function goLogin() {
+    if (window.ADA_APP_HOME) {
+      window.location.href = '/login.html?next=' +
+        encodeURIComponent(window.location.pathname + window.location.search);
+    } else {
+      window.location.href = '/login.html';
+    }
+  }
+
+  function showCoachesOnly(email) {
+    overlay.style.cssText = 'position:fixed;inset:0;background:#14301F;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:14px;padding:24px;text-align:center;font-family:Inter,system-ui,sans-serif;color:#fff';
+    overlay.innerHTML = '';
+    var h = document.createElement('div');
+    h.style.cssText = 'font-size:1.25rem;font-weight:700';
+    h.textContent = 'This app is for coaches';
+    var p = document.createElement('div');
+    p.style.cssText = 'font-size:.9rem;opacity:.85;max-width:360px';
+    p.textContent = (email ? 'Signed in as ' + email + '. ' : '') + 'Please sign in with a coach or assistant coach account.';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'min-height:44px;padding:0 20px;border:0;border-radius:10px;background:#67C29A;color:#14301F;font-weight:700;font-size:.9rem;cursor:pointer';
+    b.textContent = 'Sign out';
+    b.addEventListener('click', function () {
+      auth.signOut().then(goLogin, goLogin);
+    });
+    overlay.appendChild(h); overlay.appendChild(p); overlay.appendChild(b);
+  }
+
   auth.onAuthStateChanged(async function(user) {
     if (!user) {
-      window.location.href = '/login.html';
+      goLogin();
       return;
     }
 
@@ -78,7 +112,7 @@
 
       if (!userDoc || !userDoc.exists) {
         await auth.signOut();
-        window.location.href = '/login.html';
+        goLogin();
         return;
       }
 
@@ -87,6 +121,7 @@
 
       // Redirect if on wrong app or wrong sport folder
       if (!allowedOnThisPage(role, ud.discipline)) {
+        if (window.ADA_APP_HOME) { showCoachesOnly(ud.email || user.email || ''); return; }
         window.location.href = buildDest(role, ud.discipline);
         return;
       }

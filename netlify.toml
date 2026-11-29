@@ -163,6 +163,12 @@
   force = true
 
 [[redirects]]
+  from = "/apps/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/functions/*"
   to = "/index.html"
   status = 404
