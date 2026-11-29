@@ -30,7 +30,6 @@ a.at-tab:hover{color:var(--ts-green)}
 .at-btn:focus-visible,.at-in:focus-visible,.at-st:focus-visible,.at-item:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .at-in{min-height:44px;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 .at-date{font-weight:600}
-.at-note{font-size:.8rem;color:var(--ts-muted);margin-bottom:14px}
 .at-lbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
 .at-cols{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
 @media(max-width:820px){.at-cols{grid-template-columns:1fr}}
@@ -53,14 +52,15 @@ a.at-tab:hover{color:var(--ts-green)}
 .at-chip{min-height:44px;padding:0 16px;border:1px solid var(--ts-border);background:#fff;border-radius:22px;font:600 .9rem var(--ts-body);color:var(--ts-muted);cursor:pointer}
 .at-chip.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
 .at-chip:focus-visible{outline:2px solid var(--ts-mint)}
+.at-cats{margin-bottom:14px}
+.at-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.at-tag{padding:0 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-muted)}
+.at-ath-t{display:inline-block;margin-left:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
 .at-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:10px 12px;background:var(--ts-tint);border:1px solid var(--ts-border);border-radius:var(--ts-radius)}
 .at-count{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.85rem;font-weight:600;flex:1;min-width:200px}
-.at-show{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;cursor:pointer}
-.at-show input{width:22px;height:22px;accent-color:var(--ts-green)}
 .at-ath{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .at-ath:last-child{border-bottom:0}
 .at-ath-n{flex:1 1 160px;min-width:140px;font-weight:600}
-.at-ath-n small{display:block;font-weight:400;font-size:.75rem;color:var(--ts-muted)}
 .at-sts{display:flex;gap:6px}
 .at-st{width:44px;height:44px;min-width:44px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-muted);font:700 .95rem var(--ts-body);cursor:pointer}
 .at-st.on.P{background:#16a34a;border-color:#16a34a;color:#fff}
@@ -99,28 +99,26 @@ a.at-tab:hover{color:var(--ts-green)}
 <nav class="at-subnav" aria-label="Attendance sections">
   <div class="at-subnav-inner">
     <a class="at-tab active" href="/fencing-hub/attendance/" aria-current="page">Take attendance</a>
-    <a class="at-tab" href="/fencing-hub/attendance/reports/">Reports</a>
+    <a class="at-tab" id="at-tab-reports" href="/fencing-hub/attendance/reports/">Reports</a>
   </div>
 </nav>
 
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
+  <div class="at-chips at-cats" id="at-cats" role="group" aria-label="Category"></div>
   <div class="at-bar">
     <button class="at-btn ghost" id="at-prev" type="button" aria-label="Previous day">&larr;</button>
     <input class="at-in at-date" id="at-date" type="date" aria-label="Date">
     <button class="at-btn ghost" id="at-next" type="button" aria-label="Next day">&rarr;</button>
     <button class="at-btn ghost" id="at-today" type="button">Today</button>
-    <span class="at-lbl" style="margin-left:8px">Plan</span>
-    <select class="at-in" id="at-plan" aria-label="Plan"></select>
   </div>
-  <div class="at-note">Sessions come from the selected plan. Per-athlete custom seasons (overrides) are not applied in this version.</div>
 
   <div class="at-cols">
     <section class="at-panel" aria-label="Sessions">
       <h2>Sessions</h2>
       <div class="at-list" id="at-list"></div>
-      <div class="at-savebar"><button class="at-btn ghost" id="at-extra" type="button">+ Extra session</button></div>
+      <div class="at-savebar"><button class="at-btn ghost" id="at-extra" type="button">+ New session</button></div>
     </section>
     <section class="at-panel" aria-label="Athletes" id="at-right">
       <div class="at-empty">Loading…</div>
@@ -138,31 +136,21 @@ a.at-tab:hover{color:var(--ts-green)}
 <script src="/fencing-hub/assets/hub-constants.js"></script>
 <script>
 /* ═══════════════════════════════════════
-   CONSTANTS
-   Plan shape (fencing/coach-desktop.html): microcycles/week_N = { weekIdx, plan:{Mon..Sun:[{id,type,duration,rpe,label,...}]} }.
-   Session ids are NOT stable (regenerated on every editor save), so the record key is a slot key: {typeId}{n}.
+   CONSTANTS + STATE
+   Record: attendance/{orgId}/records/{date}_x_{base36}  (older plan-slot ids like {date}_strength1 still open and save).
+   The category filter (All | one of HUB_TEAMS) decides which athletes are listed, which sessions are shown,
+   and the teams[] of a NEW session. teams[] is not an editable field.
 ═══════════════════════════════════════ */
-var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-var NUM_WEEKS = 52;
-var TYPE_NAMES = { technical: 'Technical', tactical: 'Tactical', strength: 'Strength', conditioning: 'Conditioning',
-                   match: 'Sparring', competition: 'Competition', recovery: 'Recovery' };
-var TYPE_KIND = { strength: 'sc', conditioning: 'sc', recovery: 'sc',
-                  technical: 'fencing', tactical: 'fencing', match: 'fencing', competition: 'fencing' };   // rest excluded
 var STATUSES = [['P', 'Present'], ['L', 'Late'], ['E', 'Excused'], ['I', 'Injured'], ['A', 'Absent']];
+var CAT_KEY = 'ts:attendance:category';
 
-/* ═══════════════════════════════════════
-   STATE
-═══════════════════════════════════════ */
 var user = null;
 var roster = [];            // [{id, name, team}]
-var templates = [];         // [{id, name, isDefault}]
-var planCache = {};         // 'tpl:<id>'|'legacy' -> { startDate } | { none:true }
-var weekCache = {};         // planKey + '|' + week -> plan object | null
 var curDate = '';
-var dayItems = [];          // [{recordId, key, source:'plan'|'record'|'draft', plan, rec}]
+var cat = 'All';            // 'All' | HUB_TEAMS[i]
+var dayItems = [];          // [{recordId, source:'record'|'draft', rec, teams}]
 var cur = null;             // working copy of the selected item
 var loadTok = 0;
-var planNotice = '';
 
 /* ═══════════════════════════════════════
    HELPERS
@@ -180,31 +168,6 @@ function errText(e) { return (e && (e.message || e.code)) || 'unknown error'; }
 function pad(n) { return String(n).padStart(2, '0'); }
 function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }   // local, never toISOString()
 function parseISO(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-function daysBetween(a, b) {
-  return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
-}
-/* Week index of dateISO in a season starting startISO, or null when outside weeks 0..51 (never clamped). */
-function weekFor(startISO, dateISO) {
-  var sd = parseISO(startISO);
-  var dow = sd.getDay();
-  var mon = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate() - (dow === 0 ? 6 : dow - 1));
-  var diff = daysBetween(mon, parseISO(dateISO));
-  if (diff < 0) return null;
-  var w = Math.floor(diff / 7);
-  return w > NUM_WEEKS - 1 ? null : w;
-}
-function dayKey(dateISO) { return DAYS[(parseISO(dateISO).getDay() + 6) % 7]; }
-function planSelValue() { return document.getElementById('at-plan').value; }
-function planKey() {
-  var v = planSelValue();
-  return v === '__legacy__' ? 'legacy' : 'tpl:' + v;
-}
-function planDocRef() {
-  var org = user.orgId;
-  var v = planSelValue();
-  if (v === '__legacy__') return window.db.collection('seasons').doc(org);
-  return window.db.collection('seasonTemplates').doc(org).collection('templates').doc(v);
-}
 function recordsCol() { return window.db.collection('attendance').doc(user.orgId).collection('records'); }
 function setMsg(text, kind) {
   var m = document.getElementById('at-msg');
@@ -217,7 +180,55 @@ function confirmDiscard() {
 }
 
 /* ═══════════════════════════════════════
-   LOADERS
+   CATEGORY FILTER
+═══════════════════════════════════════ */
+function validCat(c) { return c === 'All' || HUB_TEAMS.indexOf(c) > -1; }
+function loadCat() {
+  try { var v = window.localStorage.getItem(CAT_KEY); if (validCat(v)) return v; } catch (e) {}
+  return 'All';
+}
+function saveCat() { try { window.localStorage.setItem(CAT_KEY, cat); } catch (e) {} }
+function teamRank(t) { var i = HUB_TEAMS.indexOf(t); return i < 0 ? HUB_TEAMS.length : i; }
+function newSessionTeams() { return cat === 'All' ? HUB_TEAMS.slice() : [cat]; }
+
+/* Category an existing record belongs to: its single team, or All for a multi-team (or unknown) record. */
+function catForTeams(teams) {
+  var t = (Array.isArray(teams) ? teams : []).filter(function (x) { return HUB_TEAMS.indexOf(x) > -1; });
+  return t.length === 1 ? t[0] : 'All';
+}
+/* Athletes listed for the current category. All = every athlete, ordered by team (HUB_TEAMS order, then no team), then name. */
+function listedAthletes() {
+  var list = cat === 'All' ? roster.slice() : roster.filter(function (a) { return a.team === cat; });
+  return list.sort(function (a, b) { return teamRank(a.team) - teamRank(b.team) || a.name.localeCompare(b.name); });
+}
+/* Sessions shown on the left for the current category. */
+function shownItems() {
+  return dayItems.filter(function (i) {
+    return i.source === 'draft' || cat === 'All' || (Array.isArray(i.rec.teams) && i.rec.teams.indexOf(cat) > -1);
+  });
+}
+
+function renderChips() {
+  var box = document.getElementById('at-cats');
+  box.textContent = '';
+  ['All'].concat(HUB_TEAMS).forEach(function (c) {
+    var b = el('button', 'at-chip' + (c === cat ? ' on' : ''), c); b.type = 'button';
+    b.setAttribute('aria-pressed', c === cat ? 'true' : 'false');
+    b.addEventListener('click', function () { setCat(c); });
+    box.appendChild(b);
+  });
+}
+function setCat(c) {
+  if (c === cat) return;
+  if (!confirmDiscard()) return;
+  cat = c; saveCat();
+  dayItems = dayItems.filter(function (i) { return i.source !== 'draft'; });
+  cur = null;
+  renderChips(); renderList(); renderRight();
+}
+
+/* ═══════════════════════════════════════
+   LOAD
 ═══════════════════════════════════════ */
 async function loadRoster(u) {
   var assigned = u.assignedAthletes;
@@ -239,78 +250,15 @@ async function loadRoster(u) {
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
-async function loadTemplates(u) {
-  var snap = await window.db.collection('seasonTemplates').doc(u.orgId).collection('templates').get();
-  templates = snap.docs.map(function (d) {
-    var x = d.data();
-    return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault };
-  }).sort(function (a, b) { return (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.name.localeCompare(b.name); });
-  var sel = document.getElementById('at-plan');
-  sel.textContent = '';
-  if (!templates.length) {
-    var o = el('option', null, 'Legacy season'); o.value = '__legacy__'; sel.appendChild(o);
-    sel.disabled = true;
-    return;
-  }
-  templates.forEach(function (t) {
-    var op = el('option', null, t.name + (t.isDefault ? ' (default)' : '')); op.value = t.id; sel.appendChild(op);
-  });
-  sel.value = templates[0].id;                            // sorted: default first
-  sel.disabled = false;
-}
-
-/* startDate is stored as a 'YYYY-MM-DD' local-date string (toISO(seasonStartDate) in coach-desktop). */
-async function getPlanInfo() {
-  var key = planKey();
-  if (planCache[key]) return planCache[key];
-  var snap = await planDocRef().get();
-  var d = snap.exists ? snap.data() : null;
-  var info = (d && /^\d{4}-\d{2}-\d{2}$/.test(d.startDate || '')) ? { startDate: d.startDate } : { none: true };
-  planCache[key] = info;
-  return info;
-}
-async function getWeekPlan(w) {
-  var ck = planKey() + '|' + w;
-  if (Object.prototype.hasOwnProperty.call(weekCache, ck)) return weekCache[ck];
-  var snap = await planDocRef().collection('microcycles').doc('week_' + w).get();
-  var p = snap.exists && snap.data().plan ? snap.data().plan : null;
-  weekCache[ck] = p;
-  return p;
-}
-
-/* Sessions planned for a date, excluding rest. Slot key = typeId + (count of that type so far that day). */
-async function plannedSessions(dateISO) {
-  planNotice = '';
-  var info = await getPlanInfo();
-  if (info.none) { planNotice = 'This plan has no season start date.'; return []; }
-  var w = weekFor(info.startDate, dateISO);
-  if (w === null) { planNotice = 'No planned sessions'; return []; }
-  var plan = await getWeekPlan(w);
-  var day = dayKey(dateISO);
-  var list = plan && Array.isArray(plan[day]) ? plan[day] : [];
-  var counts = {};
-  var out = [];
-  list.forEach(function (s, idx) {
-    if (!s || !s.type || s.type === 'rest') return;
-    counts[s.type] = (counts[s.type] || 0) + 1;
-    out.push({ key: s.type + counts[s.type],
-               plan: { type: s.type, label: s.label || '', duration: s.duration || 0, week: w, day: day, idx: idx } });
-  });
-  if (!out.length) planNotice = 'No planned sessions';
-  return out;
-}
-
 async function loadDay(keepRecordId) {
   var tok = ++loadTok;
   var list = document.getElementById('at-list');
   list.textContent = '';
   list.appendChild(el('div', 'at-empty', 'Loading…'));
   cur = null; renderRight();
-  var planned, recs;
+  var snap;
   try {
-    planned = await plannedSessions(curDate);
-    var rs = await recordsCol().where('date', '==', curDate).get();
-    recs = {}; rs.docs.forEach(function (d) { recs[d.id] = d.data(); });
+    snap = await recordsCol().where('date', '==', curDate).get();
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
@@ -319,17 +267,11 @@ async function loadDay(keepRecordId) {
     return;
   }
   if (tok !== loadTok) return;
-  dayItems = [];
-  var used = {};
-  planned.forEach(function (p) {
-    var rid = curDate + '_' + p.key;
-    used[rid] = true;
-    dayItems.push({ recordId: rid, key: p.key, source: 'plan', plan: p.plan, rec: recs[rid] || null });
-  });
-  Object.keys(recs).sort().forEach(function (rid) {
-    if (used[rid]) return;                                // extra sessions, or records whose plan slot no longer exists
-    dayItems.push({ recordId: rid, key: rid.slice(curDate.length + 1), source: 'record', plan: null, rec: recs[rid] });
-  });
+  dayItems = snap.docs.map(function (d) { return { recordId: d.id, source: 'record', rec: d.data() }; })
+    .sort(function (a, b) {
+      var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
+      return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
+    });
   renderList();
   var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId; })[0];
   if (pick) selectItem(pick, true); else renderRight();
@@ -340,14 +282,6 @@ async function loadDay(keepRecordId) {
 ═══════════════════════════════════════ */
 function makeCur(item) {
   var r = item.rec;
-  var type, title;
-  if (r) {
-    type = r.type === 'sc' ? 'sc' : 'fencing';
-    title = r.title || '';
-  } else if (item.plan) {
-    type = TYPE_KIND[item.plan.type] || 'fencing';
-    title = item.plan.label || TYPE_NAMES[item.plan.type] || item.plan.type;
-  } else { type = 'fencing'; title = ''; }
   var marks = {};
   var orig = {};
   if (r && r.marks) Object.keys(r.marks).forEach(function (k) {
@@ -356,51 +290,58 @@ function makeCur(item) {
     orig[k] = true;
   });
   return {
-    item: item, isNew: !r, dirty: false, showAll: false,
-    type: type, title: title,
-    time: r ? (r.time || '') : '', location: r ? (r.location || '') : '',
-    teams: r && Array.isArray(r.teams) ? r.teams.slice() : HUB_TEAMS.slice(),
+    item: item, isNew: !r, dirty: false,
+    type: r ? (r.type === 'sc' ? 'sc' : 'fencing') : 'fencing',
+    title: r ? (r.title || '') : '',
+    time: r ? (r.time || '') : '',
+    location: r ? (r.location || '') : 'Dammam',
+    teams: r ? (Array.isArray(r.teams) ? r.teams.slice() : []) : item.teams.slice(),   // not editable; shown only as tags
     marks: marks, origMarks: orig
   };
 }
 function selectItem(item, force) {
   if (!force && cur && cur.item !== item && !confirmDiscard()) return;
   dayItems = dayItems.filter(function (i) { return i.source !== 'draft' || i === item; });
+  if (item.rec) {                                         // opening a saved session switches the filter to its category
+    var c = catForTeams(item.rec.teams);
+    if (c !== cat) { cat = c; saveCat(); renderChips(); }
+  }
   cur = makeCur(item);
   renderList(); renderRight();
-}
-function visibleAthletes() {
-  return roster.filter(function (a) { return cur.showAll || (a.team && cur.teams.indexOf(a.team) > -1); });
 }
 
 /* ═══════════════════════════════════════
    RENDER — left
 ═══════════════════════════════════════ */
-function itemTitle(i) {
-  if (i.rec && i.rec.title) return i.rec.title;
-  if (i.plan) return i.plan.label || TYPE_NAMES[i.plan.type] || i.plan.type;
-  return 'New extra session';
+function teamTags(teams) {
+  var box = el('div', 'at-tags');
+  var t = Array.isArray(teams) ? teams : [];
+  if (t.length === HUB_TEAMS.length && HUB_TEAMS.every(function (x) { return t.indexOf(x) > -1; })) {
+    box.appendChild(el('span', 'at-tag', 'All teams'));
+  } else {
+    t.forEach(function (x) { box.appendChild(el('span', 'at-tag', x)); });
+  }
+  return box;
 }
 function renderList() {
   var list = document.getElementById('at-list');
   list.textContent = '';
-  if (!dayItems.length) {
-    list.appendChild(el('div', 'at-empty', planNotice || 'No planned sessions'));
+  var items = shownItems();
+  if (!items.length) {
+    list.appendChild(el('div', 'at-empty', 'No sessions recorded for ' + (cat === 'All' ? 'this date' : cat + ' on this date') + '. Use "+ New session".'));
     return;
   }
-  if (planNotice && !dayItems.some(function (i) { return i.source === 'plan'; })) {
-    list.appendChild(el('div', 'at-empty', planNotice));
-  }
-  dayItems.forEach(function (i) {
+  items.forEach(function (i) {
     var b = el('button', 'at-item' + (cur && cur.item === i ? ' on' : ''));
     b.type = 'button';
-    b.appendChild(el('span', 'at-item-t', itemTitle(i)));
-    var sub = i.plan ? (TYPE_NAMES[i.plan.type] || i.plan.type) + (i.plan.duration ? ' · ' + i.plan.duration + ' min' : '')
-                     : (i.rec && i.rec.type === 'sc' ? 'S&C' : 'Fencing') + (i.source === 'record' ? ' · extra / unlinked' : ' · extra');
-    if (i.rec && i.rec.time) sub = i.rec.time + ' · ' + sub;
-    b.appendChild(el('span', 'at-item-s', sub));
-    var n = i.rec && i.rec.marks ? Object.keys(i.rec.marks).length : 0;
-    b.appendChild(el('span', 'at-badge' + (i.rec ? ' done' : ''), i.rec ? 'Taken · ' + n + ' marked' : (i.source === 'draft' ? 'Unsaved' : 'Not taken')));
+    var r = i.rec;
+    b.appendChild(el('span', 'at-item-t', r && r.title ? r.title : 'New session'));
+    var sub = (r ? (r.type === 'sc' ? 'S&C' : 'Fencing') : '');
+    if (r && r.time) sub = r.time + ' · ' + sub;
+    if (sub) b.appendChild(el('span', 'at-item-s', sub));
+    b.appendChild(teamTags(r ? r.teams : i.teams));
+    var n = r && r.marks ? Object.keys(r.marks).length : 0;
+    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? 'Taken · ' + n + ' marked' : 'Unsaved'));
     b.addEventListener('click', function () { selectItem(i, false); });
     list.appendChild(b);
   });
@@ -421,23 +362,24 @@ function renderRight() {
   var box = document.getElementById('at-right');
   box.textContent = '';
   if (!cur) {
-    box.appendChild(el('div', 'at-empty', 'Select a session, or add an extra session.'));
+    box.appendChild(el('div', 'at-empty', 'Select a session, or add a new one.'));
     return;
   }
-  box.appendChild(el('h2', null, 'Take attendance'));
+  box.appendChild(el('h2', null, cur.isNew ? 'New session' : 'Take attendance'));
 
   var grid = el('div', 'at-grid');
-  var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = cur.title; title.setAttribute('aria-label', 'Title');
+  var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = cur.title;
+  title.setAttribute('aria-label', 'Title'); title.setAttribute('aria-required', 'true');
   title.addEventListener('input', function () { cur.title = title.value; touch(); });
-  grid.appendChild(field('Title', title));
+  grid.appendChild(field('Title (required)', title));
   var time = el('input', 'at-in'); time.type = 'time'; time.value = cur.time; time.setAttribute('aria-label', 'Time');
   time.addEventListener('input', function () { cur.time = time.value; touch(); });
   grid.appendChild(field('Time', time));
   var loc = el('select', 'at-in'); loc.setAttribute('aria-label', 'Location');
-  var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0);
-  var knownLoc = false;
-  HUB_LOCATIONS.forEach(function (l) { var o = el('option', null, l); o.value = l; if (l === cur.location) knownLoc = true; loc.appendChild(o); });
-  if (cur.location && !knownLoc) { var lx = el('option', null, cur.location); lx.value = cur.location; loc.appendChild(lx); }
+  var opts = HUB_LOCATIONS.slice();
+  if (cur.location && opts.indexOf(cur.location) < 0) opts.push(cur.location);   // keep a stored value that isn't in the list
+  if (!cur.location) { var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0); }
+  opts.forEach(function (l) { var o = el('option', null, l); o.value = l; loc.appendChild(o); });
   loc.value = cur.location;
   loc.addEventListener('change', function () { cur.location = loc.value; touch(); });
   grid.appendChild(field('Location', loc));
@@ -453,37 +395,17 @@ function renderRight() {
   grid.appendChild(field('Type', seg));
   box.appendChild(grid);
 
-  var chips = el('div', 'at-chips');
-  HUB_TEAMS.forEach(function (t) {
-    var b = el('button', 'at-chip' + (cur.teams.indexOf(t) > -1 ? ' on' : ''), t); b.type = 'button';
-    b.setAttribute('aria-pressed', cur.teams.indexOf(t) > -1 ? 'true' : 'false');
-    b.addEventListener('click', function () {
-      var i = cur.teams.indexOf(t);
-      if (i > -1) cur.teams.splice(i, 1); else cur.teams.push(t);
-      var on = cur.teams.indexOf(t) > -1;
-      b.className = 'at-chip' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      touch(); renderAthletes();
-    });
-    chips.appendChild(b);
-  });
-  box.appendChild(field('Teams', chips));
-
   var tools = el('div', 'at-tools');
   var cnt = el('div', 'at-count'); cnt.id = 'at-count'; cnt.setAttribute('aria-live', 'polite');
   tools.appendChild(cnt);
-  var showLbl = el('label', 'at-show');
-  var sc = el('input'); sc.type = 'checkbox'; sc.checked = cur.showAll;
-  sc.addEventListener('change', function () { cur.showAll = sc.checked; renderAthletes(); });
-  showLbl.appendChild(sc); showLbl.appendChild(el('span', null, 'Show all athletes'));
-  tools.appendChild(showLbl);
   var allP = el('button', 'at-btn ghost', 'Mark all present'); allP.type = 'button';
   allP.addEventListener('click', function () {
-    visibleAthletes().forEach(function (a) { if (!cur.marks[a.id]) cur.marks[a.id] = { s: 'P', note: '' }; });
+    listedAthletes().forEach(function (a) { if (!cur.marks[a.id]) cur.marks[a.id] = { s: 'P', note: '' }; });
     touch(); renderAthletes();
   });
   var clr = el('button', 'at-btn ghost', 'Clear'); clr.type = 'button';
   clr.addEventListener('click', function () {
-    visibleAthletes().forEach(function (a) { delete cur.marks[a.id]; });
+    listedAthletes().forEach(function (a) { delete cur.marks[a.id]; });
     touch(); renderAthletes();
   });
   tools.appendChild(allP); tools.appendChild(clr);
@@ -506,29 +428,29 @@ function renderRight() {
 function renderCounts() {
   var box = document.getElementById('at-count');
   if (!box) return;
-  var vis = visibleAthletes();
+  var vis = listedAthletes();
   var c = { P: 0, L: 0, E: 0, I: 0, A: 0, U: 0 };
   vis.forEach(function (a) { var m = cur.marks[a.id]; if (m && c[m.s] != null) c[m.s]++; else c.U++; });
   box.textContent = '';
   STATUSES.forEach(function (s) { box.appendChild(el('span', null, s[0] + ' ' + c[s[0]])); });
   box.appendChild(el('span', null, 'Unmarked ' + c.U));
-  box.appendChild(el('span', null, '· ' + vis.length + ' shown'));
+  box.appendChild(el('span', null, '· ' + vis.length + ' listed'));
 }
 
 function renderAthletes() {
   var box = document.getElementById('at-ath');
   if (!box) return;
   box.textContent = '';
-  var vis = visibleAthletes();
+  var vis = listedAthletes();
   if (!vis.length) {
-    box.appendChild(el('div', 'at-empty', roster.length ? 'No athletes in the selected teams. Pick a team or tick "Show all athletes".' : 'No athletes found.'));
+    box.appendChild(el('div', 'at-empty', roster.length ? 'No athletes in ' + cat + '.' : 'No athletes found.'));
     renderCounts();
     return;
   }
   vis.forEach(function (a) {
     var row = el('div', 'at-ath');
     var nm = el('div', 'at-ath-n', a.name);
-    nm.appendChild(el('small', null, a.team || 'No team'));
+    if (cat === 'All') nm.appendChild(el('span', 'at-ath-t', a.team || 'No team'));
     row.appendChild(nm);
     var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', 'Status for ' + a.name);
     var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = 'Note';
@@ -563,30 +485,25 @@ function renderAthletes() {
    SAVE — one set(..., {merge:true}) of the record doc.
    Rules: create → takenBy = updatedBy = my uid; update → takenBy untouched, updatedBy = my uid.
    merge:true deep-merges maps, so athletes unmarked since load are sent as FieldValue.delete().
+   Marks for athletes not currently listed (other categories) are kept as loaded and saved with the rest.
 ═══════════════════════════════════════ */
 async function doSave() {
   if (!cur) return;
   var title = cur.title.trim();
   if (!title) { setMsg('Enter a title.', 'err'); return; }
-  if (!cur.teams.length) { setMsg('Select at least one team.', 'err'); return; }
-  var un = visibleAthletes().filter(function (a) { return !cur.marks[a.id]; }).length;
+  var un = listedAthletes().filter(function (a) { return !cur.marks[a.id]; }).length;
   if (un > 0 && !window.confirm(un + ' athlete' + (un === 1 ? ' is' : 's are') + ' unmarked. Save anyway?')) return;
   var item = cur.item;
   var FV = firebase.firestore.FieldValue;
   var marks = {};
   Object.keys(cur.marks).forEach(function (k) { marks[k] = { s: cur.marks[k].s, note: cur.marks[k].note || '' }; });
   Object.keys(cur.origMarks).forEach(function (k) { if (!cur.marks[k]) marks[k] = FV.delete(); });
-  var sourceRef = null;
-  if (item.plan) {
-    sourceRef = { templateId: planKey() === 'legacy' ? 'legacy' : planSelValue(),
-                  week: item.plan.week, day: item.plan.day, idx: item.plan.idx };
-  }
   var data = {
     orgId: user.orgId, date: curDate, time: cur.time || '', type: cur.type, title: title,
-    location: cur.location || '', teams: cur.teams.slice(), sourceRef: sourceRef, marks: marks,
+    location: cur.location || '', teams: cur.teams.slice(), marks: marks,
     updatedBy: user.uid, updatedAt: FV.serverTimestamp()
   };
-  if (cur.isNew) data.takenBy = user.uid;
+  if (cur.isNew) { data.takenBy = user.uid; data.sourceRef = null; }   // existing records keep whatever sourceRef they have
   var btn = document.getElementById('at-save');
   btn.disabled = true; setMsg('Saving…');
   try {
@@ -603,7 +520,7 @@ async function doSave() {
 }
 
 /* ═══════════════════════════════════════
-   DATE + EXTRA SESSION + BOOT
+   DATE + NEW SESSION + BOOT
 ═══════════════════════════════════════ */
 function setDate(iso) {
   if (!iso) return;
@@ -615,10 +532,10 @@ function setDate(iso) {
 function shiftDate(n) {
   var d = parseISO(curDate); d.setDate(d.getDate() + n); setDate(toISO(d));
 }
-function addExtra() {
+function addNew() {
   if (cur && !confirmDiscard()) return;
   var rid = curDate + '_x_' + Date.now().toString(36);
-  var item = { recordId: rid, key: rid.slice(curDate.length + 1), source: 'draft', plan: null, rec: null };
+  var item = { recordId: rid, source: 'draft', rec: null, teams: newSessionTeams() };
   dayItems = dayItems.filter(function (i) { return i.source !== 'draft'; });
   dayItems.push(item);
   selectItem(item, true);
@@ -628,13 +545,10 @@ document.getElementById('at-prev').addEventListener('click', function () { shift
 document.getElementById('at-next').addEventListener('click', function () { shiftDate(1); });
 document.getElementById('at-today').addEventListener('click', function () { setDate(toISO(new Date())); });
 document.getElementById('at-date').addEventListener('change', function (ev) { setDate(ev.target.value); });
-document.getElementById('at-extra').addEventListener('click', addExtra);
-document.getElementById('at-plan').addEventListener('change', function () {
-  var sel = document.getElementById('at-plan');
-  if (!confirmDiscard()) { sel.value = sel.getAttribute('data-prev'); return; }
-  sel.setAttribute('data-prev', sel.value);
-  loadDay();
-});
+document.getElementById('at-extra').addEventListener('click', addNew);
+
+cat = loadCat();
+renderChips();
 
 window.addEventListener('ada:ready', async function (e) {
   var u = e.detail || {};
@@ -648,16 +562,19 @@ window.addEventListener('ada:ready', async function (e) {
   document.getElementById('hub-user-name').textContent = u.name || 'Coach';
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   document.getElementById('hub-user').style.visibility = 'visible';
+  if (u.role === 'assistantCoach') {                      // assistants take attendance only
+    var rt = document.getElementById('at-tab-reports');
+    if (rt) rt.style.display = 'none';
+  }
   if (!u.orgId) { document.getElementById('at-right').textContent = 'Your account has no organisation.'; return; }
   try {
-    await Promise.all([loadRoster(u), loadTemplates(u)]);
+    await loadRoster(u);
   } catch (ex) {
     console.error('[hub] boot load failed', ex);
-    err.textContent = 'Could not load athletes or plans: ' + errText(ex);
+    err.textContent = 'Could not load athletes: ' + errText(ex);
     err.style.display = 'block';
     return;
   }
-  var p = document.getElementById('at-plan'); p.setAttribute('data-prev', p.value);
   curDate = toISO(new Date());
   document.getElementById('at-date').value = curDate;
   loadDay();

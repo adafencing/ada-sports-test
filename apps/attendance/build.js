@@ -8,6 +8,7 @@
  * paths, so the pages work unchanged. The only edits are applied to the COPIES in dist/:
  *   - window.ADA_APP_HOME is injected right before the auth-gate tag (enables the standalone hook)
  *   - with ADA_FIREBASE=production the config <script> is pointed at the production config
+ *   - the "← Home" link and the breadcrumb are removed from the two pages (standalone has no hub to go back to)
  *   - the install-banner title in the pwa-register.js copy says "Team Saudi Attendance" instead of "ADA Sports"
  * The source pages in fencing-hub/ are never modified.
  */
@@ -46,6 +47,22 @@ function once(text, needle, what) {
   const n = text.split(needle).length - 1;
   if (n !== 1) throw new Error('build: expected exactly one ' + what + ' but found ' + n);
 }
+/**
+ * Standalone only: remove the "← Home" link and the "Attendance" breadcrumb from a COPIED page.
+ * The breadcrumb is one <nav class="at-crumb|rp-crumb">…</nav> block. Fails the build if there is not
+ * exactly one such block, or if it no longer contains the Home link and the "Attendance" label.
+ */
+function stripBreadcrumb(destRel) {
+  const p = path.join(DIST, destRel);
+  const t = fs.readFileSync(p, 'utf8');
+  const re = /[ \t]*<nav class="(?:at|rp)-crumb" aria-label="Breadcrumb">[\s\S]*?<\/nav>\r?\n?/g;
+  const found = t.match(re) || [];
+  if (found.length !== 1) throw new Error('build: expected exactly one breadcrumb <nav> in ' + destRel + ' but found ' + found.length);
+  if (found[0].indexOf('<a href="/fencing-hub/">') < 0) throw new Error('build: breadcrumb in ' + destRel + ' no longer has the Home link');
+  if (found[0].indexOf('>Attendance</span>') < 0) throw new Error('build: breadcrumb in ' + destRel + ' no longer has the "Attendance" label');
+  fs.writeFileSync(p, t.replace(re, ''));
+}
+
 /** Edits an HTML COPY in dist/ (never the source). */
 function patchHtml(destRel, opts) {
   const p = path.join(DIST, destRel);
@@ -89,6 +106,8 @@ fs.writeFileSync(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 }
 patchHtml('fencing-hub/attendance/index.html', { injectHome: true });
 patchHtml('fencing-hub/attendance/reports/index.html', { injectHome: true });
+stripBreadcrumb('fencing-hub/attendance/index.html');
+stripBreadcrumb('fencing-hub/attendance/reports/index.html');
 patchHtml('login.html', { injectHome: false });                // login.html sets ADA_APP_HOME itself
 
 /* ───────── integrity check: every local reference in dist/ HTML must resolve ───────── */

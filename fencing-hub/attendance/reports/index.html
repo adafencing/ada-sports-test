@@ -23,6 +23,7 @@ a.rp-tab:hover{color:var(--ts-green)}
 .rp-tab.active{background:var(--ts-green);color:#fff}
 @media(max-width:560px){.rp-subnav-inner{padding:0 14px}}
 .rp-btn{min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ts-green);color:#fff;font:600 .9rem var(--ts-body);cursor:pointer}
+a.rp-btn{display:inline-flex;align-items:center}
 .rp-btn.ghost{background:#fff;color:var(--ts-green);border:1px solid var(--ts-border)}
 .rp-btn.ghost:hover{border-color:var(--ts-mint)}
 .rp-btn:disabled{opacity:.45;cursor:not-allowed}
@@ -115,7 +116,7 @@ a.rp-tab:hover{color:var(--ts-green)}
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
-  <section class="rp-panel" aria-label="Filters">
+  <section class="rp-panel" id="rp-filters" aria-label="Filters">
     <div class="rp-bar-row">
       <label class="rp-fld"><span class="rp-lbl">Period</span><select class="rp-in" id="rp-sel-period"></select></label>
       <span class="rp-custom" id="rp-custom">
@@ -130,6 +131,12 @@ a.rp-tab:hover{color:var(--ts-green)}
       <button class="rp-reset" id="rp-reset" type="button">Reset</button>
     </div>
     <div class="rp-sum"><span id="rp-range"></span> <span id="rp-filtered"></span></div>
+  </section>
+
+  <section class="rp-panel" id="rp-denied" style="display:none" aria-label="Reports unavailable">
+    <h2>Reports</h2>
+    <p style="margin-bottom:14px">Reports are available to head coaches.</p>
+    <a class="rp-btn" href="/fencing-hub/attendance/">Take attendance</a>
   </section>
 
   <div class="rp-empty" id="rp-status">Loading…</div>
@@ -596,6 +603,13 @@ window.addEventListener('ada:ready', async function (e) {
   document.getElementById('hub-user-name').textContent = u.name || 'Coach';
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   document.getElementById('hub-user').style.visibility = 'visible';
+  if (u.role === 'assistantCoach') {                      // head coaches only: load nothing, show the notice
+    document.getElementById('rp-filters').style.display = 'none';
+    document.getElementById('rp-status').style.display = 'none';
+    document.getElementById('rp-body').style.display = 'none';
+    document.getElementById('rp-denied').style.display = 'block';
+    return;
+  }
   if (!u.orgId) { document.getElementById('rp-status').textContent = 'Your account has no organisation.'; return; }
   try {
     await loadRoster(u);
