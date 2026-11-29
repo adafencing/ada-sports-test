@@ -56,8 +56,6 @@ a.at-tab:hover{color:var(--ts-green)}
 .at-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .at-tag{padding:0 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-muted)}
 .at-ath-t{display:inline-block;margin-left:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
-.at-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:10px 12px;background:var(--ts-tint);border:1px solid var(--ts-border);border-radius:var(--ts-radius)}
-.at-count{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.85rem;font-weight:600;flex:1;min-width:200px}
 .at-ath{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .at-ath:last-child{border-bottom:0}
 .at-ath-n{flex:1 1 160px;min-width:140px;font-weight:600}
@@ -395,22 +393,6 @@ function renderRight() {
   grid.appendChild(field('Type', seg));
   box.appendChild(grid);
 
-  var tools = el('div', 'at-tools');
-  var cnt = el('div', 'at-count'); cnt.id = 'at-count'; cnt.setAttribute('aria-live', 'polite');
-  tools.appendChild(cnt);
-  var allP = el('button', 'at-btn ghost', 'Mark all present'); allP.type = 'button';
-  allP.addEventListener('click', function () {
-    listedAthletes().forEach(function (a) { if (!cur.marks[a.id]) cur.marks[a.id] = { s: 'P', note: '' }; });
-    touch(); renderAthletes();
-  });
-  var clr = el('button', 'at-btn ghost', 'Clear'); clr.type = 'button';
-  clr.addEventListener('click', function () {
-    listedAthletes().forEach(function (a) { delete cur.marks[a.id]; });
-    touch(); renderAthletes();
-  });
-  tools.appendChild(allP); tools.appendChild(clr);
-  box.appendChild(tools);
-
   box.appendChild(el('div', 'at-legend', STATUSES.map(function (s) { return s[0] + ' = ' + s[1]; }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
   box.appendChild(ath);
@@ -425,18 +407,6 @@ function renderRight() {
   renderAthletes();
 }
 
-function renderCounts() {
-  var box = document.getElementById('at-count');
-  if (!box) return;
-  var vis = listedAthletes();
-  var c = { P: 0, L: 0, E: 0, I: 0, A: 0, U: 0 };
-  vis.forEach(function (a) { var m = cur.marks[a.id]; if (m && c[m.s] != null) c[m.s]++; else c.U++; });
-  box.textContent = '';
-  STATUSES.forEach(function (s) { box.appendChild(el('span', null, s[0] + ' ' + c[s[0]])); });
-  box.appendChild(el('span', null, 'Unmarked ' + c.U));
-  box.appendChild(el('span', null, '· ' + vis.length + ' listed'));
-}
-
 function renderAthletes() {
   var box = document.getElementById('at-ath');
   if (!box) return;
@@ -444,7 +414,6 @@ function renderAthletes() {
   var vis = listedAthletes();
   if (!vis.length) {
     box.appendChild(el('div', 'at-empty', roster.length ? 'No athletes in ' + cat + '.' : 'No athletes found.'));
-    renderCounts();
     return;
   }
   vis.forEach(function (a) {
@@ -468,7 +437,7 @@ function renderAthletes() {
         var m = cur.marks[a.id];
         if (m && m.s === s[0]) delete cur.marks[a.id];    // tap again to unmark
         else cur.marks[a.id] = { s: s[0], note: m ? m.note : '' };
-        touch(); paint(); renderCounts();
+        touch(); paint();
       });
       btns.push({ code: s[0], el: b });
       sts.appendChild(b);
@@ -478,7 +447,6 @@ function renderAthletes() {
     paint();
     box.appendChild(row);
   });
-  renderCounts();
 }
 
 /* ═══════════════════════════════════════
