@@ -1,0 +1,19 @@
+{
+  "name": "Team Saudi Attendance",
+  "short_name": "TS Attendance",
+  "description": "Take and review squad attendance for Team Saudi Fencing.",
+  "id": "/fencing-hub/attendance/",
+  "start_url": "/fencing-hub/attendance/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#204F35",
+  "background_color": "#204F35",
+  "lang": "en",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/maskable-icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

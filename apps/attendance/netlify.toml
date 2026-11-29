@@ -1,0 +1,46 @@
+# Standalone Team Saudi Attendance site.
+# Netlify site settings: Base directory = apps/attendance  (this file is read from there).
+# The build copies files out of the rest of this repo — see build.js. Nothing is duplicated in git.
+[build]
+  publish = "dist"
+  command = "node build.js"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # Firebase project: unset or "test" = ada-handball (assets/firebase-config.test.js).
+  # Set ADA_FIREBASE = "production" in the Netlify UI of THIS site only to switch to
+  # ada-sports-main (assets/firebase-config.js). See README.md before doing that.
+
+# The hub's "← Home" link points at /fencing-hub/, which does not exist here.
+[[redirects]]
+  from = "/"
+  to = "/fencing-hub/attendance/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/fencing-hub"
+  to = "/fencing-hub/attendance/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/fencing-hub/"
+  to = "/fencing-hub/attendance/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/login"
+  to = "/login.html"
+  status = 200
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

@@ -1,0 +1,8 @@
+{
+  "cleanUrls": ["/fencing-hub/**"],
+  "redirects": [
+    { "source": "/", "destination": "/fencing-hub/attendance/", "type": 302 },
+    { "source": "/fencing-hub", "destination": "/fencing-hub/attendance/", "type": 302 },
+    { "source": "/fencing-hub/", "destination": "/fencing-hub/attendance/", "type": 302 }
+  ]
+}
