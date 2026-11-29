@@ -87,7 +87,7 @@ a.at-tab:hover{color:var(--ts-green)}
         <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><span class="cur" aria-current="page">Attendance</span>
       </nav>
       <h1 class="hub-title">Attendance</h1>
-      <div class="hub-subtitle">Team Saudi Fencing · Epee Team · Head Coach view</div>
+      <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
     </div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
@@ -561,6 +561,7 @@ window.addEventListener('ada:ready', async function (e) {
   user = u;
   document.getElementById('hub-user-name').textContent = u.name || 'Coach';
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
+  document.getElementById('hub-subtitle').textContent = 'Epee Team · ' + (u.role === 'assistantCoach' ? 'Assistant Coach view' : 'Head Coach view');
   document.getElementById('hub-user').style.visibility = 'visible';
   if (u.role === 'assistantCoach') {                      // assistants take attendance only
     var rt = document.getElementById('at-tab-reports');
