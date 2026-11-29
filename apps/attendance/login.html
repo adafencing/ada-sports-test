@@ -3,18 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sign in – Team Saudi Attendance</title>
+<title data-i18n="login.docTitle">Sign in – Team Saudi Attendance</title>
 <meta name="theme-color" content="#204F35">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+<script src="/fencing-hub/assets/hub-i18n.js"></script>
 <style>
 body{display:flex;align-items:center;justify-content:center;padding:20px;background:var(--ts-green)}
-.lg-card{width:100%;max-width:400px;background:#fff;border-radius:var(--ts-radius);padding:28px 24px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.lg-wrap{width:100%;max-width:400px}
+.lg-lang{display:flex;justify-content:flex-end;margin-bottom:12px}
+.lg-card{width:100%;background:#fff;border-radius:var(--ts-radius);padding:28px 24px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .lg-logo{display:block;height:72px;width:auto;margin:0 auto 12px;background:var(--ts-green);border-radius:12px;padding:6px 10px}
 .lg-card h1{font-size:1.6rem;color:var(--ts-green);text-align:center;text-transform:uppercase}
 .lg-sub{font-size:.85rem;color:var(--ts-muted);text-align:center;margin:2px 0 18px}
@@ -29,22 +32,33 @@ body{display:flex;align-items:center;justify-content:center;padding:20px;backgro
 .lg-msg.err{color:var(--ts-warn)}
 .lg-msg.ok{color:var(--ts-green)}
 .lg-foot{margin-top:14px;font-size:.78rem;color:var(--ts-muted);text-align:center}
+/* credentials stay left-to-right even in Arabic */
+.lg-in[type="email"],.lg-in[type="password"]{direction:ltr;text-align:start}
+[dir="rtl"] .lg-in[type="email"],[dir="rtl"] .lg-in[type="password"]{text-align:right}
 </style>
 </head>
 <body>
-<main class="lg-card">
-  <img class="lg-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
-  <h1>Attendance</h1>
-  <div class="lg-sub">Team Saudi Fencing · coaches</div>
-  <form id="lg-form" novalidate>
-    <label class="lg-fld"><span>Email</span><input class="lg-in" id="lg-email" type="email" autocomplete="username" inputmode="email" required></label>
-    <label class="lg-fld"><span>Password</span><input class="lg-in" id="lg-pass" type="password" autocomplete="current-password" required></label>
-    <button class="lg-btn" id="lg-go" type="submit">Sign in</button>
-    <button class="lg-link" id="lg-forgot" type="button">Forgot password?</button>
-    <div class="lg-msg" id="lg-msg" role="status" aria-live="polite"></div>
-  </form>
-  <div class="lg-foot">Accounts are created in ADA Sports. There is no sign-up here.</div>
-</main>
+<div class="lg-wrap">
+  <div class="lg-lang">
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
+  </div>
+  <main class="lg-card">
+    <img class="lg-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
+    <h1 data-i18n="att.title">Attendance</h1>
+    <div class="lg-sub" data-i18n="login.sub">Team Saudi Fencing · coaches</div>
+    <form id="lg-form" novalidate>
+      <label class="lg-fld"><span data-i18n="login.email">Email</span><input class="lg-in" id="lg-email" type="email" autocomplete="username" inputmode="email" required></label>
+      <label class="lg-fld"><span data-i18n="login.password">Password</span><input class="lg-in" id="lg-pass" type="password" autocomplete="current-password" required></label>
+      <button class="lg-btn" id="lg-go" type="submit" data-i18n="login.signin">Sign in</button>
+      <button class="lg-link" id="lg-forgot" type="button" data-i18n="login.forgot">Forgot password?</button>
+      <div class="lg-msg" id="lg-msg" role="status" aria-live="polite"></div>
+    </form>
+    <div class="lg-foot" data-i18n="login.foot">Accounts are created in ADA Sports. There is no sign-up here.</div>
+  </main>
+</div>
 
 <script>window.ADA_APP_HOME = '/fencing-hub/attendance/';</script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -66,7 +80,13 @@ function safeNext() {
   return HOME;
 }
 var msg = document.getElementById('lg-msg');
-function say(text, kind) { msg.className = 'lg-msg' + (kind ? ' ' + kind : ''); msg.textContent = text || ''; }
+var lastMsg = null;       // {key, kind} — kept so the message is re-translated when the language changes
+function say(key, kind) {
+  lastMsg = key ? { key: key, kind: kind } : null;
+  msg.className = 'lg-msg' + (kind ? ' ' + kind : '');
+  msg.textContent = key ? hubT(key) : '';
+}
+window.addEventListener('hub:lang', function () { if (lastMsg) say(lastMsg.key, lastMsg.kind); });
 var go = document.getElementById('lg-go');
 var forgot = document.getElementById('lg-forgot');
 var emailEl = document.getElementById('lg-email');
@@ -77,44 +97,45 @@ function leave() { if (leaving) return; leaving = true; window.location.replace(
 // Already signed in on this site: go straight on. auth-gate.js on the target page does the role check.
 auth.onAuthStateChanged(function (u) { if (u) leave(); });
 
-function errMessage(e) {
+function errKey(e) {
   switch (e && e.code) {
     case 'auth/invalid-credential': case 'auth/invalid-login-credentials': case 'auth/user-not-found': case 'auth/wrong-password':
-      return 'Incorrect email or password.';
-    case 'auth/invalid-email': return 'Enter a valid email address.';
-    case 'auth/user-disabled': return 'This account has been disabled.';
-    case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes or reset your password.';
-    case 'auth/network-request-failed': return 'No connection. Check your network and try again.';
-    default: return 'Could not sign in. Please try again.';
+      return 'login.errBad';
+    case 'auth/invalid-email': return 'login.errEmail';
+    case 'auth/user-disabled': return 'login.errDisabled';
+    case 'auth/too-many-requests': return 'login.errMany';
+    case 'auth/network-request-failed': return 'login.errNetwork';
+    default: return 'login.errGeneric';
   }
 }
 
 document.getElementById('lg-form').addEventListener('submit', async function (ev) {
   ev.preventDefault();
   var email = emailEl.value.trim(), pass = passEl.value;
-  if (!email || !pass) { say('Enter your email and password.', 'err'); return; }
-  go.disabled = true; forgot.disabled = true; say('Signing in…');
+  if (!email || !pass) { say('login.enterBoth', 'err'); return; }
+  go.disabled = true; forgot.disabled = true; say('login.signingIn');
   try {
     await auth.signInWithEmailAndPassword(email, pass);
-    say('Signed in. Opening…', 'ok');
+    say('login.signedIn', 'ok');
     leave();
   } catch (e) {
     go.disabled = false; forgot.disabled = false;
-    say(errMessage(e), 'err');
+    say(errKey(e), 'err');
   }
 });
 
 forgot.addEventListener('click', async function () {
   var email = emailEl.value.trim();
-  if (!email) { say('Enter your email above, then tap "Forgot password?".', 'err'); emailEl.focus(); return; }
+  if (!email) { say('login.enterEmailFirst', 'err'); emailEl.focus(); return; }
   forgot.disabled = true;
   try {
     await auth.sendPasswordResetEmail(email);
-    say('If an account exists for that email, a reset link has been sent.', 'ok');
+    say('login.resetSent', 'ok');
   } catch (e) {
-    say(e && e.code === 'auth/invalid-email' ? 'Enter a valid email address.'
-        : e && e.code === 'auth/network-request-failed' ? 'No connection. Check your network and try again.'
-        : 'If an account exists for that email, a reset link has been sent.', e && (e.code === 'auth/invalid-email' || e.code === 'auth/network-request-failed') ? 'err' : 'ok');
+    var code = e && e.code;
+    if (code === 'auth/invalid-email') say('login.errEmail', 'err');
+    else if (code === 'auth/network-request-failed') say('login.errNetwork', 'err');
+    else say('login.resetSent', 'ok');                     // never reveal whether an account exists
   }
   forgot.disabled = false;
 });

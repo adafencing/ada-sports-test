@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Attendance Reports – Team Saudi Fencing</title>
+<title data-i18n="rep.docTitle">Attendance Reports – Team Saudi Fencing</title>
 <link rel="manifest" href="/site.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+<script src="/fencing-hub/assets/hub-i18n.js"></script>
 <style>
 .rp-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .rp-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -58,7 +59,7 @@ a.rp-btn{display:inline-flex;align-items:center}
 .rp-grid th.rp-sess{min-width:30px;border-bottom-width:3px;border-bottom-style:solid}
 .rp-grid th.rp-sess.f{border-bottom-color:#204F35}
 .rp-grid th.rp-sess.s{border-bottom-color:#0E7490}
-.rp-grid .rp-name{position:sticky;left:0;z-index:1;text-align:left;background:#fff;padding:4px 10px;font-weight:600;min-width:150px;border-right:1px solid var(--ts-border)}
+.rp-grid .rp-name{position:sticky;inset-inline-start:0;z-index:1;text-align:start;background:#fff;padding:4px 10px;font-weight:600;min-width:150px;border-inline-end:1px solid var(--ts-border)}
 .rp-grid th.rp-name{background:var(--ts-bg);z-index:2}
 .rp-grid tbody td{border-bottom:1px solid var(--ts-border)}
 .rp-cell{display:block;width:26px;height:26px;margin:0 auto;border-radius:6px;line-height:26px;font-size:.7rem;font-weight:700}
@@ -68,12 +69,13 @@ a.rp-btn{display:inline-flex;align-items:center}
 .rp-cell.I{background:#f59e0b;color:#14301F}
 .rp-cell.A{background:#C2410C;color:#fff}
 .rp-cell.U{background:#EEF1EF;color:#9AA7A0}
-.rp-pct{min-width:64px;font-weight:700;padding:4px 8px !important}
+.rp-pct{min-width:64px;font-weight:700;padding:4px 8px !important;white-space:nowrap}
+.rp-num{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .rp-pct.low{background:#FDEEE4;color:#C2410C}
 .rp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--ts-muted);margin-bottom:10px}
-.rp-sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.rp-sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
 .rp-defs{font-size:.8rem;color:var(--ts-muted);line-height:1.5}
-.rp-defs li{margin-left:18px}
+.rp-defs li{margin-inline-start:18px}
 .rp-attn{display:flex;flex-direction:column;gap:6px}
 .rp-attn-i{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:8px 10px;border:1px solid var(--ts-border);border-radius:10px}
 .rp-attn-n{font-weight:600}
@@ -91,87 +93,91 @@ a.rp-btn{display:inline-flex;align-items:center}
 
 <header class="hub-header">
   <div class="hub-header-inner">
-    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
     <div class="hub-titles">
-      <nav class="rp-crumb" aria-label="Breadcrumb">
-        <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><span>Attendance</span><span aria-hidden="true">·</span><span class="cur" aria-current="page">Reports</span>
+      <nav class="rp-crumb" aria-label="Breadcrumb" data-i18n-aria="att.breadcrumb">
+        <a href="/fencing-hub/"><span class="hub-arrow">&larr;</span> <span data-i18n="common.home">Home</span></a><span aria-hidden="true">·</span><span data-i18n="att.title">Attendance</span><span aria-hidden="true">·</span><span class="cur" aria-current="page" data-i18n="att.tabReports">Reports</span>
       </nav>
-      <h1 class="hub-title">Attendance</h1>
+      <h1 class="hub-title" data-i18n="att.title">Attendance</h1>
       <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
     </div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
     </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
   </div>
 </header>
 
-<nav class="rp-subnav" aria-label="Attendance sections">
+<nav class="rp-subnav" aria-label="Attendance sections" data-i18n-aria="att.navLabel">
   <div class="rp-subnav-inner">
-    <a class="rp-tab" href="/fencing-hub/attendance/">Take attendance</a>
-    <a class="rp-tab active" href="/fencing-hub/attendance/reports/" aria-current="page">Reports</a>
+    <a class="rp-tab" href="/fencing-hub/attendance/" data-i18n="att.tabTake">Take attendance</a>
+    <a class="rp-tab active" href="/fencing-hub/attendance/reports/" aria-current="page" data-i18n="att.tabReports">Reports</a>
   </div>
 </nav>
 
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
-  <section class="rp-panel" id="rp-filters" aria-label="Filters">
+  <section class="rp-panel" id="rp-filters" aria-label="Filters" data-i18n-aria="rep.filters">
     <div class="rp-bar-row">
-      <label class="rp-fld"><span class="rp-lbl">Period</span><select class="rp-in" id="rp-sel-period"></select></label>
+      <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.period">Period</span><select class="rp-in" id="rp-sel-period"></select></label>
       <span class="rp-custom" id="rp-custom">
-        <label class="rp-fld"><span class="rp-lbl">From</span><input class="rp-in" id="rp-from" type="date"></label>
-        <label class="rp-fld"><span class="rp-lbl">To</span><input class="rp-in" id="rp-to" type="date"></label>
+        <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.from">From</span><input class="rp-in" id="rp-from" type="date"></label>
+        <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.to">To</span><input class="rp-in" id="rp-to" type="date"></label>
       </span>
-      <label class="rp-fld"><span class="rp-lbl">Location</span><select class="rp-in" id="rp-sel-loc"></select></label>
-      <label class="rp-fld"><span class="rp-lbl">Team</span><select class="rp-in" id="rp-sel-team"></select></label>
-      <label class="rp-fld"><span class="rp-lbl">Programme</span><select class="rp-in" id="rp-sel-prog"></select></label>
-      <label class="rp-fld"><span class="rp-lbl">Session</span><select class="rp-in" id="rp-sel-sess"></select></label>
-      <label class="rp-toggle"><input type="checkbox" id="rp-excl"><span>Exclude excused (E)</span></label>
-      <button class="rp-reset" id="rp-reset" type="button">Reset</button>
+      <label class="rp-fld"><span class="rp-lbl" data-i18n="att.fLocation">Location</span><select class="rp-in" id="rp-sel-loc"></select></label>
+      <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.team">Team</span><select class="rp-in" id="rp-sel-team"></select></label>
+      <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.programme">Programme</span><select class="rp-in" id="rp-sel-prog"></select></label>
+      <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.session">Session</span><select class="rp-in" id="rp-sel-sess"></select></label>
+      <label class="rp-toggle"><input type="checkbox" id="rp-excl"><span data-i18n="rep.exclE">Exclude excused (E)</span></label>
+      <button class="rp-reset" id="rp-reset" type="button" data-i18n="rep.reset">Reset</button>
     </div>
     <div class="rp-sum"><span id="rp-range"></span> <span id="rp-filtered"></span></div>
   </section>
 
-  <section class="rp-panel" id="rp-denied" style="display:none" aria-label="Reports unavailable">
-    <h2>Reports</h2>
-    <p style="margin-bottom:14px">Reports are available to head coaches.</p>
-    <a class="rp-btn" href="/fencing-hub/attendance/">Take attendance</a>
+  <section class="rp-panel" id="rp-denied" style="display:none" aria-label="Reports unavailable" data-i18n-aria="rep.deniedAria">
+    <h2 data-i18n="att.tabReports">Reports</h2>
+    <p style="margin-bottom:14px" data-i18n="rep.denied">Reports are available to head coaches.</p>
+    <a class="rp-btn" href="/fencing-hub/attendance/" data-i18n="att.tabTake">Take attendance</a>
   </section>
 
-  <div class="rp-empty" id="rp-status">Loading…</div>
+  <div class="rp-empty" id="rp-status" data-i18n="common.loading">Loading…</div>
 
   <div id="rp-body" style="display:none">
     <div class="rp-cards" id="rp-cards"></div>
 
-    <section class="rp-panel" aria-label="Register">
-      <h2>Register</h2>
+    <section class="rp-panel" aria-label="Register" data-i18n-aria="rep.register">
+      <h2 data-i18n="rep.register">Register</h2>
       <div class="rp-legend" id="rp-legend"></div>
       <div class="rp-scroll"><table class="rp-grid" id="rp-grid"></table></div>
       <div class="rp-note" id="rp-gridnote"></div>
     </section>
 
-    <section class="rp-panel" aria-label="Needs attention">
-      <h2>Needs attention</h2>
+    <section class="rp-panel" aria-label="Needs attention" data-i18n-aria="rep.attention">
+      <h2 data-i18n="rep.attention">Needs attention</h2>
       <div class="rp-attn" id="rp-attn"></div>
     </section>
 
-    <section class="rp-panel" aria-label="By group">
-      <h2>By group</h2>
+    <section class="rp-panel" aria-label="By group" data-i18n-aria="rep.byGroup">
+      <h2 data-i18n="rep.byGroup">By group</h2>
       <div class="rp-bars" id="rp-groups"></div>
     </section>
 
-    <section class="rp-panel" aria-label="Definitions and export">
-      <h2>Definitions</h2>
+    <section class="rp-panel" aria-label="Definitions and export" data-i18n-aria="rep.defs">
+      <h2 data-i18n="rep.defs">Definitions</h2>
       <ul class="rp-defs">
-        <li><b>Attended</b> = P, L or I (I = attended with a modified plan).</li>
-        <li><b>Counted</b> = any mark (P, L, I, E, A). An unmarked athlete is not counted for that session.</li>
-        <li><b>Rate</b> = attended ÷ counted. With the toggle on, the denominator is counted minus E.</li>
-        <li>With athlete filters active, only sessions where at least one selected athlete is marked are listed. Fencing / S&amp;C follows the type saved on each record.</li>
+        <li><b data-i18n="rep.defAttT">Attended</b> <span data-i18n="rep.defAtt">= P, L or I (I = attended with a modified plan).</span></li>
+        <li><b data-i18n="rep.defCntT">Counted</b> <span data-i18n="rep.defCnt">= any mark (P, L, I, E, A). An unmarked athlete is not counted for that session.</span></li>
+        <li><b data-i18n="rep.defRateT">Rate</b> <span data-i18n="rep.defRate">= attended ÷ counted. With the toggle on, the denominator is counted minus E.</span></li>
+        <li data-i18n="rep.defNote">With athlete filters active, only sessions where at least one selected athlete is marked are listed. Fencing / S&amp;C follows the type saved on each record.</li>
       </ul>
       <div class="rp-row" style="margin-top:12px">
-        <button class="rp-btn" id="rp-exp-sum" type="button">Export summary</button>
-        <button class="rp-btn ghost" id="rp-exp-log" type="button">Export detailed log</button>
+        <button class="rp-btn" id="rp-exp-sum" type="button" data-i18n="rep.expSummary">Export summary</button>
+        <button class="rp-btn ghost" id="rp-exp-log" type="button" data-i18n="rep.expLog">Export detailed log</button>
       </div>
     </section>
   </div>
@@ -189,7 +195,7 @@ a.rp-btn{display:inline-flex;align-items:center}
 /* ═══════════════════════════════════════
    CONSTANTS + STATE   (read-only page: no writes anywhere)
 ═══════════════════════════════════════ */
-var CODES = ['P', 'L', 'I', 'E', 'A'];
+var CODES = ['P', 'L', 'I', 'E', 'A'];          // stored values never change; labels come from hubT('common.mark.*')
 var ATTENDED = { P: true, L: true, I: true };
 var THRESHOLD = 0.8;
 var MAX_COLS = 30;
@@ -216,11 +222,23 @@ function el(tag, cls, text) {
 function initialsOf(name) {
   return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?';
 }
-function errText(e) { return (e && (e.message || e.code)) || 'unknown error'; }
+function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknownError'); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }   // local, never toISOString()
 function parseISO(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+/* A percentage inside running Arabic text would render as "%56"; a left-to-right isolate keeps "56%". */
+function pctInText(r) { return String.fromCharCode(0x2066) + pct(r) + String.fromCharCode(0x2069); }
+function markNameOf(c) { return hubT('common.mark.' + c + '.name'); }
 function pct(r) { return r == null ? '–' : Math.round(r * 100) + '%'; }
+function numSpan(text, cls) { var n = el('span', 'rp-num' + (cls ? ' ' + cls : ''), text); return n; }
+function groupLabel(name) {
+  for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i][0] === name) return GROUPS[i][1] + (GROUPS[i][2] ? ' ' + hubOpt('common.loc', GROUPS[i][2]) : '');
+  return name;
+}
+function setSubtitle() {
+  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
+}
 
 function periodRange(kind) {
   var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
@@ -317,8 +335,9 @@ function csvCell(v) {
 function csvText(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
 function pctCsv(r) { return r == null ? '' : (Math.round(r * 1000) / 10).toFixed(1); }
 function summaryCsvRows(rep) {
-  var out = [['Athlete', 'Team', 'Programme', 'Location', 'Fencing attended', 'Fencing counted', 'S&C attended', 'S&C counted',
-              'Total %', 'P', 'L', 'I', 'E', 'A']];
+  var out = [[hubT('rep.hAthlete'), hubT('rep.team'), hubT('rep.programme'), hubT('att.fLocation'),
+              hubT('csv.fAtt'), hubT('csv.fCnt'), hubT('csv.sAtt'), hubT('csv.sCnt'), hubT('rep.hTotal')]
+             .concat(CODES.map(function (c) { return hubT('common.mark.' + c + '.btn'); }))];
   rep.rows.forEach(function (r) {
     out.push([r.a.name, r.a.team || '', r.a.programme || '', r.a.location || '', r.f.att, r.f.cnt, r.s.att, r.s.cnt,
               pctCsv(r.rateT), r.n.P, r.n.L, r.n.I, r.n.E, r.n.A]);
@@ -326,12 +345,12 @@ function summaryCsvRows(rep) {
   return out;
 }
 function logCsvRows(rep) {
-  var out = [['Date', 'Session title', 'Type', 'Athlete', 'Team', 'Mark', 'Note']];
+  var out = [[hubT('att.date'), hubT('csv.sessionTitle'), hubT('att.fType'), hubT('rep.hAthlete'), hubT('rep.team'), hubT('csv.mark'), hubT('att.note')]];
   rep.recs.forEach(function (rec) {
     rep.rows.forEach(function (r) {
       var m = rec.marks && rec.marks[r.a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      out.push([rec.date, rec.title || '', rec.type === 'sc' ? 'S&C' : 'Fencing', r.a.name, r.a.team || '', m.s, m.note || '']);
+      out.push([rec.date, rec.title || '', rec.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'), r.a.name, r.a.team || '', m.s, m.note || '']);
     });
   });
   return out;
@@ -364,7 +383,7 @@ async function loadRoster(u) {
   }
   roster = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || 'Athlete', team: x.team || null, programme: x.programme || null, location: x.location || null };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: x.programme || null, location: x.location || null };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
@@ -372,11 +391,11 @@ async function loadRecords() {
   var tok = ++loadTok;
   var status = document.getElementById('rp-status');
   if (!F.from || !F.to || F.from > F.to) {
-    status.style.display = 'block'; status.textContent = 'Choose a valid date range (From must not be after To).';
+    status.style.display = 'block'; status.textContent = hubT('rep.badRange');
     document.getElementById('rp-body').style.display = 'none';
     return;
   }
-  status.style.display = 'block'; status.textContent = 'Loading…';
+  status.style.display = 'block'; status.textContent = hubT('common.loading');
   try {
     var snap = await window.db.collection('attendance').doc(user.orgId).collection('records')
       .where('date', '>=', F.from).where('date', '<=', F.to).orderBy('date').get();
@@ -385,7 +404,7 @@ async function loadRecords() {
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance reports load failed', e);
-    status.textContent = 'Could not load attendance records: ' + errText(e);
+    status.textContent = hubT('rep.loadError', { err: errText(e) });
     document.getElementById('rp-body').style.display = 'none';
     return;
   }
@@ -407,12 +426,16 @@ function optionsFor(id, items) {
   sel.textContent = '';
   items.forEach(function (it) { var o = el('option', null, it[1]); o.value = it[0]; sel.appendChild(o); });
 }
+function buildOptions() {
+  var all = hubT('common.all');
+  optionsFor('rp-sel-period', [['30', hubT('rep.p30')], ['week', hubT('rep.pWeek')], ['month', hubT('rep.pMonth')], ['custom', hubT('rep.pCustom')]]);
+  optionsFor('rp-sel-loc', [['', all]].concat(HUB_LOCATIONS.map(function (l) { return [l, hubOpt('common.loc', l)]; })));
+  optionsFor('rp-sel-team', [['', all]].concat(HUB_TEAMS.map(function (t) { return [t, t]; })));
+  optionsFor('rp-sel-prog', [['', all]].concat(HUB_PROGRAMMES.map(function (p) { return [p.id, hubOpt('common.prog', p.id)]; })));
+  optionsFor('rp-sel-sess', [['', all], ['fencing', hubT('common.fencing')], ['sc', hubT('common.sc')]]);
+}
 function initControls() {
-  optionsFor('rp-sel-period', [['30', 'Last 30 days'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom']]);
-  optionsFor('rp-sel-loc', [['', 'All']].concat(HUB_LOCATIONS.map(function (l) { return [l, l]; })));
-  optionsFor('rp-sel-team', [['', 'All']].concat(HUB_TEAMS.map(function (t) { return [t, t]; })));
-  optionsFor('rp-sel-prog', [['', 'All']].concat(HUB_PROGRAMMES.map(function (p) { return [p.id, p.label]; })));
-  optionsFor('rp-sel-sess', [['', 'All'], ['fencing', 'Fencing'], ['sc', 'S&C']]);
+  buildOptions();
   document.getElementById('rp-sel-period').addEventListener('change', function (ev) { setPeriod(ev.target.value); });
   [['rp-sel-loc', 'loc'], ['rp-sel-team', 'team'], ['rp-sel-prog', 'prog'], ['rp-sel-sess', 'sess']].forEach(function (x) {
     document.getElementById(x[0]).addEventListener('change', function (ev) { F[x[1]] = ev.target.value; renderControls(); render(); });
@@ -431,17 +454,17 @@ function renderControls() {
   document.getElementById('rp-custom').style.display = F.period === 'custom' ? 'flex' : 'none';
   document.getElementById('rp-from').value = F.from;
   document.getElementById('rp-to').value = F.to;
-  document.getElementById('rp-range').textContent = F.from + ' → ' + F.to;
+  document.getElementById('rp-range').textContent = F.from && F.to ? hubFmtDate(F.from, 'short') + ' – ' + hubFmtDate(F.to, 'short') : '';
   var parts = [];
   if (F.period !== '30') parts.push(selLabel('rp-sel-period'));
   if (F.team) parts.push(selLabel('rp-sel-team'));
   if (F.loc) parts.push(selLabel('rp-sel-loc'));
   if (F.prog) parts.push(selLabel('rp-sel-prog'));
   if (F.sess) parts.push(selLabel('rp-sel-sess'));
-  if (F.excl) parts.push('excluding excused');
+  if (F.excl) parts.push(hubT('rep.exclSummary'));
   var fl = document.getElementById('rp-filtered');
   fl.textContent = '';
-  if (parts.length) { fl.appendChild(document.createTextNode('· Filtered: ')); fl.appendChild(el('b', null, parts.join(' · '))); }
+  if (parts.length) { fl.appendChild(document.createTextNode('· ' + hubT('rep.filtered') + ' ')); fl.appendChild(el('b', null, parts.join(' · '))); }
   document.getElementById('rp-reset').style.display = filtersDiffer() ? 'inline-block' : 'none';
 }
 function resetFilters() {
@@ -473,11 +496,11 @@ function render() {
 
   var cards = document.getElementById('rp-cards');
   cards.textContent = '';
-  cards.appendChild(card(pct(rep.overall), 'Overall rate', F.excl ? 'excluding excused' : 'attended ÷ counted', true));
-  cards.appendChild(card(String(rep.heldF + rep.heldS), 'Sessions held', rep.heldF + ' fencing / ' + rep.heldS + ' S&C'));
-  cards.appendChild(card(String(ath.length), 'Athletes in selection', ''));
-  cards.appendChild(card(String(rep.below), 'Athletes below 80%', ''));
-  cards.appendChild(card(String(rep.iCount), 'Injured / modified', 'I marks in period'));
+  cards.appendChild(card(pct(rep.overall), hubT('rep.cOverall'), F.excl ? hubT('rep.exclSummary') : hubT('rep.cAttCnt'), true));
+  cards.appendChild(card(String(rep.heldF + rep.heldS), hubT('rep.cHeld'), hubT('rep.cHeldSub', { f: rep.heldF, s: rep.heldS })));
+  cards.appendChild(card(String(ath.length), hubT('rep.cAthletes'), ''));
+  cards.appendChild(card(String(rep.below), hubT('rep.cBelow'), ''));
+  cards.appendChild(card(String(rep.iCount), hubT('common.mark.I.name'), hubT('rep.cInjuredSub')));
 
   renderGrid(rep);
   renderAttention(rep);
@@ -489,17 +512,17 @@ function render() {
 function renderLegend() {
   var lg = document.getElementById('rp-legend');
   lg.textContent = '';
-  [['P', 'Present', '#204F35'], ['L', 'Late', '#67C29A'], ['I', 'Injured / modified', '#f59e0b'], ['E', 'Excused', '#B9C9BF'],
-   ['A', 'Absent', '#C2410C'], ['', 'Unmarked', '#EEF1EF']].forEach(function (x) {
+  [['P', '#204F35'], ['L', '#67C29A'], ['I', '#f59e0b'], ['E', '#B9C9BF'], ['A', '#C2410C'], ['', '#EEF1EF']].forEach(function (x) {
     var s = el('span');
-    var sw = el('span', 'rp-sw'); sw.style.background = x[2];
-    s.appendChild(sw); s.appendChild(document.createTextNode((x[0] ? x[0] + ' ' : '') + x[1]));
+    var sw = el('span', 'rp-sw'); sw.style.background = x[1];
+    var label = x[0] ? hubT('common.mark.' + x[0] + '.cell') + ' ' + hubT('common.mark.' + x[0] + '.name') : hubT('common.unmarked');
+    s.appendChild(sw); s.appendChild(document.createTextNode(label));
     lg.appendChild(s);
   });
-  [['Fencing session', '#204F35'], ['S&C session', '#0E7490']].forEach(function (x) {
+  [[hubT('rep.legendFencing'), '#204F35'], [hubT('rep.legendSC'), '#0E7490']].forEach(function (x) {
     var s = el('span');
     var sw = el('span', 'rp-sw'); sw.style.background = x[1]; sw.style.height = '3px'; sw.style.borderRadius = '0'; sw.style.verticalAlign = '1px';
-    s.appendChild(sw); s.appendChild(document.createTextNode(x[0] + ' (column underline)'));
+    s.appendChild(sw); s.appendChild(document.createTextNode(x[0]));
     lg.appendChild(s);
   });
 }
@@ -509,19 +532,19 @@ function renderGrid(rep) {
   t.textContent = '';
   var note = document.getElementById('rp-gridnote');
   note.textContent = '';
-  if (!rep.rows.length) { note.textContent = 'No athletes match the selected filters.'; return; }
+  if (!rep.rows.length) { note.textContent = hubT('rep.gridNoAthletes'); return; }
   var cols = rep.recs.slice(-MAX_COLS);
-  if (rep.recs.length > MAX_COLS) note.textContent = 'Showing the latest ' + MAX_COLS + ' of ' + rep.recs.length + ' sessions. Percentages cover all ' + rep.recs.length + '.';
-  else if (!rep.recs.length) note.textContent = 'No attendance records in this period.';
+  if (rep.recs.length > MAX_COLS) note.textContent = hubT('rep.gridLatest', { max: MAX_COLS, n: rep.recs.length });
+  else if (!rep.recs.length) note.textContent = hubT('rep.gridNoRecords');
 
   var thead = el('thead'); var hr = el('tr');
-  var h0 = el('th', 'rp-name', 'Athlete'); hr.appendChild(h0);
+  var h0 = el('th', 'rp-name', hubT('rep.hAthlete')); hr.appendChild(h0);
   cols.forEach(function (r) {
     var th = el('th', 'rp-sess ' + (r.type === 'sc' ? 's' : 'f'), String(parseInt(r.date.slice(8, 10), 10)));
-    th.title = r.date + ' · ' + (r.title || '') + ' · ' + (r.type === 'sc' ? 'S&C' : 'Fencing');
+    th.title = hubFmtDate(r.date, 'short') + ' · ' + (r.title || '') + ' · ' + (r.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
     hr.appendChild(th);
   });
-  ['Fencing %', 'S&C %', 'Total %'].forEach(function (h) { hr.appendChild(el('th', 'rp-pct', h)); });
+  [hubT('rep.hFencing'), hubT('rep.hSC'), hubT('rep.hTotal')].forEach(function (h) { hr.appendChild(el('th', 'rp-pct', h)); });
   thead.appendChild(hr); t.appendChild(thead);
 
   var tb = el('tbody');
@@ -532,12 +555,12 @@ function renderGrid(rep) {
       var m = r.marks && r.marks[row.a.id];
       var code = m && CODES.indexOf(m.s) > -1 ? m.s : 'U';
       var td = el('td');
-      var c = el('span', 'rp-cell ' + code, code === 'U' ? '' : code);
-      c.title = r.date + ' · ' + (r.title || '') + ' · ' + (code === 'U' ? 'unmarked' : code) + (m && m.note ? ' · ' + m.note : '');
+      var c = el('span', 'rp-cell ' + code, code === 'U' ? '' : hubT('common.mark.' + code + '.cell'));
+      c.title = hubFmtDate(r.date, 'short') + ' · ' + (r.title || '') + ' · ' + (code === 'U' ? hubT('common.unmarked') : markNameOf(code)) + (m && m.note ? ' · ' + m.note : '');
       td.appendChild(c); tr.appendChild(td);
     });
     [row.rateF, row.rateS, row.rateT].forEach(function (v) {
-      tr.appendChild(el('td', 'rp-pct' + (v != null && v < THRESHOLD ? ' low' : ''), pct(v)));
+      var pc = el('td', 'rp-pct' + (v != null && v < THRESHOLD ? ' low' : '')); pc.appendChild(numSpan(pct(v))); tr.appendChild(pc);
     });
     tb.appendChild(tr);
   });
@@ -549,13 +572,13 @@ function renderAttention(rep) {
   box.textContent = '';
   var items = rep.rows.filter(function (r) { return (r.rateT != null && r.rateT < THRESHOLD) || r.n.I > 0; })
     .sort(function (a, b) { return (a.rateT == null ? 2 : a.rateT) - (b.rateT == null ? 2 : b.rateT); });
-  if (!items.length) { box.appendChild(el('div', 'rp-empty', 'Nobody needs attention in this selection.')); return; }
+  if (!items.length) { box.appendChild(el('div', 'rp-empty', hubT('rep.attnNone'))); return; }
   items.forEach(function (r) {
     var d = el('div', 'rp-attn-i');
     d.appendChild(el('span', 'rp-attn-n', r.a.name));
     var why = [];
-    if (r.rateT != null && r.rateT < THRESHOLD) why.push(pct(r.rateT) + ' attendance');
-    if (r.n.I > 0) why.push(r.n.I + ' injured / modified session' + (r.n.I === 1 ? '' : 's'));
+    if (r.rateT != null && r.rateT < THRESHOLD) why.push(hubT('rep.attnPct', { pct: pctInText(r.rateT) }));
+    if (r.n.I > 0) why.push(r.n.I === 1 ? hubT('rep.attnI1') : hubT('rep.attnIN', { n: r.n.I }));
     d.appendChild(el('span', 'rp-attn-r', why.join(' · ')));
     box.appendChild(d);
   });
@@ -564,12 +587,12 @@ function renderAttention(rep) {
 function renderGroups(rep) {
   var box = document.getElementById('rp-groups');
   box.textContent = '';
-  if (!rep.groups.length) { box.appendChild(el('div', 'rp-empty', 'No group data in this selection.')); return; }
+  if (!rep.groups.length) { box.appendChild(el('div', 'rp-empty', hubT('rep.groupNone'))); return; }
   rep.groups.forEach(function (g) {
     var w = el('div');
     var h = el('div', 'rp-bar-h');
-    h.appendChild(el('span', null, g.name)); h.appendChild(el('span', null, pct(g.rate)));
-    var tr = el('div', 'rp-bar-t'); tr.setAttribute('role', 'img'); tr.setAttribute('aria-label', g.name + ' ' + pct(g.rate));
+    h.appendChild(el('span', null, groupLabel(g.name))); h.appendChild(numSpan(pct(g.rate)));
+    var tr = el('div', 'rp-bar-t'); tr.setAttribute('role', 'img'); tr.setAttribute('aria-label', groupLabel(g.name) + ' ' + pct(g.rate));
     var f = el('div', 'rp-bar-f' + (g.rate != null && g.rate < THRESHOLD ? ' low' : ''));
     f.style.width = (g.rate == null ? 0 : Math.round(g.rate * 100)) + '%';
     tr.appendChild(f); w.appendChild(h); w.appendChild(tr); box.appendChild(w);
@@ -591,18 +614,25 @@ document.getElementById('rp-exp-log').addEventListener('click', function () {
   if (lastReport) download('attendance-log_' + F.from + '_' + F.to + '.csv', logCsvRows(lastReport));
 });
 
+/* Language switch: rebuild option labels and re-render from state (nothing is reloaded). */
+window.addEventListener('hub:lang', function () {
+  setSubtitle(); buildOptions(); renderControls(); renderLegend();
+  if (user && document.getElementById('rp-body').style.display === 'block') render();
+});
+setSubtitle();
+
 window.addEventListener('ada:ready', async function (e) {
   var u = e.detail || {};
   var err = document.getElementById('hub-error');
   if (u.error) {
-    err.textContent = 'Could not load your account. Please reload the page or sign in again.';
+    err.textContent = hubT('common.accountError');
     err.style.display = 'block';
     return;
   }
   user = u;
-  document.getElementById('hub-user-name').textContent = u.name || 'Coach';
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
-  document.getElementById('hub-subtitle').textContent = 'Epee Team · ' + (u.role === 'assistantCoach' ? 'Assistant Coach view' : 'Head Coach view');
+  setSubtitle();
   document.getElementById('hub-user').style.visibility = 'visible';
   if (u.role === 'assistantCoach') {                      // head coaches only: load nothing, show the notice
     document.getElementById('rp-filters').style.display = 'none';
@@ -611,12 +641,12 @@ window.addEventListener('ada:ready', async function (e) {
     document.getElementById('rp-denied').style.display = 'block';
     return;
   }
-  if (!u.orgId) { document.getElementById('rp-status').textContent = 'Your account has no organisation.'; return; }
+  if (!u.orgId) { document.getElementById('rp-status').textContent = hubT('common.noOrg'); return; }
   try {
     await loadRoster(u);
   } catch (ex) {
     console.error('[hub] roster load failed', ex);
-    err.textContent = 'Could not load athletes: ' + errText(ex);
+    err.textContent = hubT('common.athletesError', { err: errText(ex) });
     err.style.display = 'block';
     return;
   }

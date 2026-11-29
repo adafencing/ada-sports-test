@@ -55,11 +55,11 @@ function once(text, needle, what) {
 function stripBreadcrumb(destRel) {
   const p = path.join(DIST, destRel);
   const t = fs.readFileSync(p, 'utf8');
-  const re = /[ \t]*<nav class="(?:at|rp)-crumb" aria-label="Breadcrumb">[\s\S]*?<\/nav>\r?\n?/g;
+  const re = /[ \t]*<nav class="(?:at|rp)-crumb"[^>]*>[\s\S]*?<\/nav>\r?\n?/g;
   const found = t.match(re) || [];
   if (found.length !== 1) throw new Error('build: expected exactly one breadcrumb <nav> in ' + destRel + ' but found ' + found.length);
   if (found[0].indexOf('<a href="/fencing-hub/">') < 0) throw new Error('build: breadcrumb in ' + destRel + ' no longer has the Home link');
-  if (found[0].indexOf('>Attendance</span>') < 0) throw new Error('build: breadcrumb in ' + destRel + ' no longer has the "Attendance" label');
+  if (found[0].indexOf('data-i18n="att.title"') < 0) throw new Error('build: breadcrumb in ' + destRel + ' no longer has the "Attendance" label');
   fs.writeFileSync(p, t.replace(re, ''));
 }
 
@@ -84,6 +84,7 @@ fs.mkdirSync(DIST, { recursive: true });
 copyDir(path.join(ROOT, 'fencing-hub', 'attendance'), path.join('fencing-hub', 'attendance'));
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub.css'), 'fencing-hub/assets/hub.css');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-constants.js'), 'fencing-hub/assets/hub-constants.js');
+copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-i18n.js'), 'fencing-hub/assets/hub-i18n.js');
 
 // shared assets
 copyFile(path.join(ROOT, 'assets', 'auth-gate.js'), 'assets/auth-gate.js');

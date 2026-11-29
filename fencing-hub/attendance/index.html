@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Attendance – Team Saudi Fencing</title>
+<title data-i18n="att.docTitle">Attendance – Team Saudi Fencing</title>
 <link rel="manifest" href="/site.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+<script src="/fencing-hub/assets/hub-i18n.js"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -30,13 +31,14 @@ a.at-tab:hover{color:var(--ts-green)}
 .at-btn:focus-visible,.at-in:focus-visible,.at-st:focus-visible,.at-item:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .at-in{min-height:44px;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 .at-date{font-weight:600}
+.at-datelabel{font-weight:600;color:var(--ts-green)}
 .at-lbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
 .at-cols{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
 @media(max-width:820px){.at-cols{grid-template-columns:1fr}}
 .at-panel{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px}
 .at-panel h2{font-size:1.2rem;color:var(--ts-green);margin-bottom:10px}
 .at-list{display:flex;flex-direction:column;gap:8px}
-.at-item{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:10px 12px;text-align:left;background:#fff;border:1px solid var(--ts-border);border-radius:10px;cursor:pointer;font:inherit;color:var(--ts-ink)}
+.at-item{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:10px 12px;text-align:start;background:#fff;border:1px solid var(--ts-border);border-radius:10px;cursor:pointer;font:inherit;color:var(--ts-ink)}
 .at-item.on{border-color:var(--ts-green);background:var(--ts-tint)}
 .at-item-t{font-weight:600}
 .at-item-s{font-size:.8rem;color:var(--ts-muted)}
@@ -55,12 +57,12 @@ a.at-tab:hover{color:var(--ts-green)}
 .at-cats{margin-bottom:14px}
 .at-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .at-tag{padding:0 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-muted)}
-.at-ath-t{display:inline-block;margin-left:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
+.at-ath-t{display:inline-block;margin-inline-start:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
 .at-ath{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .at-ath:last-child{border-bottom:0}
 .at-ath-n{flex:1 1 160px;min-width:140px;font-weight:600}
 .at-sts{display:flex;gap:6px}
-.at-st{width:44px;height:44px;min-width:44px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-muted);font:700 .95rem var(--ts-body);cursor:pointer}
+.at-st{height:44px;min-width:44px;padding:0 10px;white-space:nowrap;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-muted);font:700 .95rem var(--ts-body);cursor:pointer}
 .at-st.on.P{background:#16a34a;border-color:#16a34a;color:#fff}
 .at-st.on.L{background:#d97706;border-color:#d97706;color:#fff}
 .at-st.on.E{background:#2563eb;border-color:#2563eb;color:#fff}
@@ -79,47 +81,52 @@ a.at-tab:hover{color:var(--ts-green)}
 
 <header class="hub-header">
   <div class="hub-header-inner">
-    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
     <div class="hub-titles">
-      <nav class="at-crumb" aria-label="Breadcrumb">
-        <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><span class="cur" aria-current="page">Attendance</span>
+      <nav class="at-crumb" aria-label="Breadcrumb" data-i18n-aria="att.breadcrumb">
+        <a href="/fencing-hub/"><span class="hub-arrow">&larr;</span> <span data-i18n="common.home">Home</span></a><span aria-hidden="true">·</span><span class="cur" aria-current="page" data-i18n="att.title">Attendance</span>
       </nav>
-      <h1 class="hub-title">Attendance</h1>
+      <h1 class="hub-title" data-i18n="att.title">Attendance</h1>
       <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
     </div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
     </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
   </div>
 </header>
 
-<nav class="at-subnav" aria-label="Attendance sections">
+<nav class="at-subnav" aria-label="Attendance sections" data-i18n-aria="att.navLabel">
   <div class="at-subnav-inner">
-    <a class="at-tab active" href="/fencing-hub/attendance/" aria-current="page">Take attendance</a>
-    <a class="at-tab" id="at-tab-reports" href="/fencing-hub/attendance/reports/">Reports</a>
+    <a class="at-tab active" href="/fencing-hub/attendance/" aria-current="page" data-i18n="att.tabTake">Take attendance</a>
+    <a class="at-tab" id="at-tab-reports" href="/fencing-hub/attendance/reports/" data-i18n="att.tabReports">Reports</a>
   </div>
 </nav>
 
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
-  <div class="at-chips at-cats" id="at-cats" role="group" aria-label="Category"></div>
+  <div class="at-chips at-cats" id="at-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
   <div class="at-bar">
-    <button class="at-btn ghost" id="at-prev" type="button" aria-label="Previous day">&larr;</button>
-    <input class="at-in at-date" id="at-date" type="date" aria-label="Date">
-    <button class="at-btn ghost" id="at-next" type="button" aria-label="Next day">&rarr;</button>
-    <button class="at-btn ghost" id="at-today" type="button">Today</button>
+    <button class="at-btn ghost" id="at-prev" type="button" aria-label="Previous day" data-i18n-aria="att.prevDay"><span class="hub-arrow">&larr;</span></button>
+    <input class="at-in at-date" id="at-date" type="date" aria-label="Date" data-i18n-aria="att.date">
+    <button class="at-btn ghost" id="at-next" type="button" aria-label="Next day" data-i18n-aria="att.nextDay"><span class="hub-arrow">&rarr;</span></button>
+    <button class="at-btn ghost" id="at-today" type="button" data-i18n="att.today">Today</button>
+    <span class="at-datelabel" id="at-datelabel"></span>
   </div>
 
   <div class="at-cols">
-    <section class="at-panel" aria-label="Sessions">
-      <h2>Sessions</h2>
+    <section class="at-panel" aria-label="Sessions" data-i18n-aria="att.sessions">
+      <h2 data-i18n="att.sessions">Sessions</h2>
       <div class="at-list" id="at-list"></div>
-      <div class="at-savebar"><button class="at-btn ghost" id="at-extra" type="button">+ New session</button></div>
+      <div class="at-savebar"><button class="at-btn ghost" id="at-extra" type="button" data-i18n="att.newSession">+ New session</button></div>
     </section>
-    <section class="at-panel" aria-label="Athletes" id="at-right">
-      <div class="at-empty">Loading…</div>
+    <section class="at-panel" aria-label="Athletes" data-i18n-aria="att.athletesRegion" id="at-right">
+      <div class="at-empty" data-i18n="common.loading">Loading…</div>
     </section>
   </div>
 </main>
@@ -138,8 +145,9 @@ a.at-tab:hover{color:var(--ts-green)}
    Record: attendance/{orgId}/records/{date}_x_{base36}  (older plan-slot ids like {date}_strength1 still open and save).
    The category filter (All | one of HUB_TEAMS) decides which athletes are listed, which sessions are shown,
    and the teams[] of a NEW session. teams[] is not an editable field.
+   All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, team names, locations) never change.
 ═══════════════════════════════════════ */
-var STATUSES = [['P', 'Present'], ['L', 'Late'], ['E', 'Excused'], ['I', 'Injured'], ['A', 'Absent']];
+var CODES = ['P', 'L', 'E', 'I', 'A'];
 var CAT_KEY = 'ts:attendance:category';
 
 var user = null;
@@ -162,7 +170,7 @@ function el(tag, cls, text) {
 function initialsOf(name) {
   return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?';
 }
-function errText(e) { return (e && (e.message || e.code)) || 'unknown error'; }
+function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknownError'); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }   // local, never toISOString()
 function parseISO(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -174,7 +182,15 @@ function setMsg(text, kind) {
   m.textContent = text || '';
 }
 function confirmDiscard() {
-  return !(cur && cur.dirty) || window.confirm('You have unsaved changes for this session. Discard them?');
+  return !(cur && cur.dirty) || window.confirm(hubT('att.confirmDiscard'));
+}
+function markName(c) { return hubT('common.mark.' + c + '.name'); }
+function setSubtitle() {
+  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
+}
+function renderDateLabel() {
+  document.getElementById('at-datelabel').textContent = curDate ? hubFmtDate(curDate, 'long') : '';
 }
 
 /* ═══════════════════════════════════════
@@ -210,7 +226,7 @@ function renderChips() {
   var box = document.getElementById('at-cats');
   box.textContent = '';
   ['All'].concat(HUB_TEAMS).forEach(function (c) {
-    var b = el('button', 'at-chip' + (c === cat ? ' on' : ''), c); b.type = 'button';
+    var b = el('button', 'at-chip' + (c === cat ? ' on' : ''), c === 'All' ? hubT('common.all') : c); b.type = 'button';
     b.setAttribute('aria-pressed', c === cat ? 'true' : 'false');
     b.addEventListener('click', function () { setCat(c); });
     box.appendChild(b);
@@ -244,7 +260,7 @@ async function loadRoster(u) {
   }
   roster = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || 'Athlete', team: x.team || null };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
@@ -252,7 +268,7 @@ async function loadDay(keepRecordId) {
   var tok = ++loadTok;
   var list = document.getElementById('at-list');
   list.textContent = '';
-  list.appendChild(el('div', 'at-empty', 'Loading…'));
+  list.appendChild(el('div', 'at-empty', hubT('common.loading')));
   cur = null; renderRight();
   var snap;
   try {
@@ -261,7 +277,7 @@ async function loadDay(keepRecordId) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
     list.textContent = '';
-    list.appendChild(el('div', 'at-empty', 'Could not load: ' + errText(e)));
+    list.appendChild(el('div', 'at-empty', hubT('att.loadError', { err: errText(e) })));
     return;
   }
   if (tok !== loadTok) return;
@@ -315,7 +331,7 @@ function teamTags(teams) {
   var box = el('div', 'at-tags');
   var t = Array.isArray(teams) ? teams : [];
   if (t.length === HUB_TEAMS.length && HUB_TEAMS.every(function (x) { return t.indexOf(x) > -1; })) {
-    box.appendChild(el('span', 'at-tag', 'All teams'));
+    box.appendChild(el('span', 'at-tag', hubT('att.allTeams')));
   } else {
     t.forEach(function (x) { box.appendChild(el('span', 'at-tag', x)); });
   }
@@ -326,20 +342,20 @@ function renderList() {
   list.textContent = '';
   var items = shownItems();
   if (!items.length) {
-    list.appendChild(el('div', 'at-empty', 'No sessions recorded for ' + (cat === 'All' ? 'this date' : cat + ' on this date') + '. Use "+ New session".'));
+    list.appendChild(el('div', 'at-empty', cat === 'All' ? hubT('att.noSessionsAll') : hubT('att.noSessionsCat', { cat: cat })));
     return;
   }
   items.forEach(function (i) {
     var b = el('button', 'at-item' + (cur && cur.item === i ? ' on' : ''));
     b.type = 'button';
     var r = i.rec;
-    b.appendChild(el('span', 'at-item-t', r && r.title ? r.title : 'New session'));
-    var sub = (r ? (r.type === 'sc' ? 'S&C' : 'Fencing') : '');
+    b.appendChild(el('span', 'at-item-t', r && r.title ? r.title : hubT('att.newSessionH')));
+    var sub = (r ? (r.type === 'sc' ? hubT('common.sc') : hubT('common.fencing')) : '');
     if (r && r.time) sub = r.time + ' · ' + sub;
     if (sub) b.appendChild(el('span', 'at-item-s', sub));
     b.appendChild(teamTags(r ? r.teams : i.teams));
     var n = r && r.marks ? Object.keys(r.marks).length : 0;
-    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? 'Taken · ' + n + ' marked' : 'Unsaved'));
+    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? hubT('att.taken', { n: n }) : hubT('att.unsaved')));
     b.addEventListener('click', function () { selectItem(i, false); });
     list.appendChild(b);
   });
@@ -360,29 +376,29 @@ function renderRight() {
   var box = document.getElementById('at-right');
   box.textContent = '';
   if (!cur) {
-    box.appendChild(el('div', 'at-empty', 'Select a session, or add a new one.'));
+    box.appendChild(el('div', 'at-empty', hubT('att.selectOrNew')));
     return;
   }
-  box.appendChild(el('h2', null, cur.isNew ? 'New session' : 'Take attendance'));
+  box.appendChild(el('h2', null, cur.isNew ? hubT('att.newSessionH') : hubT('att.tabTake')));
 
   var grid = el('div', 'at-grid');
   var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = cur.title;
-  title.setAttribute('aria-label', 'Title'); title.setAttribute('aria-required', 'true');
+  title.setAttribute('aria-label', hubT('att.fTitleAria')); title.setAttribute('aria-required', 'true');
   title.addEventListener('input', function () { cur.title = title.value; touch(); });
-  grid.appendChild(field('Title (required)', title));
-  var time = el('input', 'at-in'); time.type = 'time'; time.value = cur.time; time.setAttribute('aria-label', 'Time');
+  grid.appendChild(field(hubT('att.fTitle'), title));
+  var time = el('input', 'at-in'); time.type = 'time'; time.value = cur.time; time.setAttribute('aria-label', hubT('att.fTime'));
   time.addEventListener('input', function () { cur.time = time.value; touch(); });
-  grid.appendChild(field('Time', time));
-  var loc = el('select', 'at-in'); loc.setAttribute('aria-label', 'Location');
+  grid.appendChild(field(hubT('att.fTime'), time));
+  var loc = el('select', 'at-in'); loc.setAttribute('aria-label', hubT('att.fLocation'));
   var opts = HUB_LOCATIONS.slice();
   if (cur.location && opts.indexOf(cur.location) < 0) opts.push(cur.location);   // keep a stored value that isn't in the list
   if (!cur.location) { var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0); }
-  opts.forEach(function (l) { var o = el('option', null, l); o.value = l; loc.appendChild(o); });
+  opts.forEach(function (l) { var o = el('option', null, hubOpt('common.loc', l)); o.value = l; loc.appendChild(o); });
   loc.value = cur.location;
   loc.addEventListener('change', function () { cur.location = loc.value; touch(); });
-  grid.appendChild(field('Location', loc));
-  var seg = el('div', 'at-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Session type');
-  [['fencing', 'Fencing'], ['sc', 'S&C']].forEach(function (t) {
+  grid.appendChild(field(hubT('att.fLocation'), loc));
+  var seg = el('div', 'at-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', hubT('att.sessionType'));
+  [['fencing', hubT('common.fencing')], ['sc', hubT('common.sc')]].forEach(function (t) {
     var b = el('button', cur.type === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur.type === t[0] ? 'true' : 'false');
     b.addEventListener('click', function () {
       cur.type = t[0]; touch();
@@ -390,15 +406,15 @@ function renderRight() {
     });
     seg.appendChild(b);
   });
-  grid.appendChild(field('Type', seg));
+  grid.appendChild(field(hubT('att.fType'), seg));
   box.appendChild(grid);
 
-  box.appendChild(el('div', 'at-legend', STATUSES.map(function (s) { return s[0] + ' = ' + s[1]; }).join('  ·  ')));
+  box.appendChild(el('div', 'at-legend', CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
   box.appendChild(ath);
 
   var sb = el('div', 'at-savebar');
-  var save = el('button', 'at-btn', 'Save'); save.type = 'button'; save.id = 'at-save';
+  var save = el('button', 'at-btn', hubT('att.save')); save.type = 'button'; save.id = 'at-save';
   save.addEventListener('click', doSave);
   sb.appendChild(save);
   var m = el('span', 'at-msg'); m.id = 'at-msg'; m.setAttribute('role', 'status');
@@ -413,17 +429,17 @@ function renderAthletes() {
   box.textContent = '';
   var vis = listedAthletes();
   if (!vis.length) {
-    box.appendChild(el('div', 'at-empty', roster.length ? 'No athletes in ' + cat + '.' : 'No athletes found.'));
+    box.appendChild(el('div', 'at-empty', roster.length ? hubT('att.noAthletesCat', { cat: cat === 'All' ? hubT('common.all') : cat }) : hubT('att.noAthletes')));
     return;
   }
   vis.forEach(function (a) {
     var row = el('div', 'at-ath');
     var nm = el('div', 'at-ath-n', a.name);
-    if (cat === 'All') nm.appendChild(el('span', 'at-ath-t', a.team || 'No team'));
+    if (cat === 'All') nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
     row.appendChild(nm);
-    var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', 'Status for ' + a.name);
-    var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = 'Note';
-    note.setAttribute('aria-label', 'Note for ' + a.name);
+    var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', hubT('att.statusFor', { name: a.name }));
+    var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = hubT('att.note');
+    note.setAttribute('aria-label', hubT('att.noteFor', { name: a.name }));
     var btns = [];
     var paint = function () {
       var m = cur.marks[a.id];
@@ -431,15 +447,16 @@ function renderAthletes() {
       note.disabled = !m;
       note.value = m ? m.note : '';
     };
-    STATUSES.forEach(function (s) {
-      var b = el('button', 'at-st ' + s[0], s[0]); b.type = 'button'; b.title = s[1]; b.setAttribute('aria-label', s[1] + ' — ' + a.name);
+    CODES.forEach(function (code) {
+      var b = el('button', 'at-st ' + code, hubT('common.mark.' + code + '.btn')); b.type = 'button'; b.title = markName(code);
+      b.setAttribute('aria-label', hubT('att.markAria', { mark: markName(code), name: a.name }));
       b.addEventListener('click', function () {
         var m = cur.marks[a.id];
-        if (m && m.s === s[0]) delete cur.marks[a.id];    // tap again to unmark
-        else cur.marks[a.id] = { s: s[0], note: m ? m.note : '' };
+        if (m && m.s === code) delete cur.marks[a.id];    // tap again to unmark
+        else cur.marks[a.id] = { s: code, note: m ? m.note : '' };   // the STORED value is always P/L/E/I/A
         touch(); paint();
       });
-      btns.push({ code: s[0], el: b });
+      btns.push({ code: code, el: b });
       sts.appendChild(b);
     });
     note.addEventListener('input', function () { if (cur.marks[a.id]) { cur.marks[a.id].note = note.value; touch(); } });
@@ -458,9 +475,9 @@ function renderAthletes() {
 async function doSave() {
   if (!cur) return;
   var title = cur.title.trim();
-  if (!title) { setMsg('Enter a title.', 'err'); return; }
+  if (!title) { setMsg(hubT('att.enterTitle'), 'err'); return; }
   var un = listedAthletes().filter(function (a) { return !cur.marks[a.id]; }).length;
-  if (un > 0 && !window.confirm(un + ' athlete' + (un === 1 ? ' is' : 's are') + ' unmarked. Save anyway?')) return;
+  if (un > 0 && !window.confirm(un === 1 ? hubT('att.unmarked1') : hubT('att.unmarkedN', { n: un }))) return;
   var item = cur.item;
   var FV = firebase.firestore.FieldValue;
   var marks = {};
@@ -473,28 +490,29 @@ async function doSave() {
   };
   if (cur.isNew) { data.takenBy = user.uid; data.sourceRef = null; }   // existing records keep whatever sourceRef they have
   var btn = document.getElementById('at-save');
-  btn.disabled = true; setMsg('Saving…');
+  btn.disabled = true; setMsg(hubT('att.saving'));
   try {
     await recordsCol().doc(item.recordId).set(data, { merge: true });
   } catch (e) {
     console.error('[hub] attendance save failed', e);
     btn.disabled = false;
-    setMsg('Save failed: ' + errText(e), 'err');
+    setMsg(hubT('att.saveFailed', { err: errText(e) }), 'err');
     return;
   }
   cur.dirty = false;
   await loadDay(item.recordId);
-  setMsg('Saved', 'ok');
+  setMsg(hubT('att.saved'), 'ok');
 }
 
 /* ═══════════════════════════════════════
-   DATE + NEW SESSION + BOOT
+   DATE + NEW SESSION + LANGUAGE + BOOT
 ═══════════════════════════════════════ */
 function setDate(iso) {
   if (!iso) return;
   if (iso !== curDate && !confirmDiscard()) { document.getElementById('at-date').value = curDate; return; }
   curDate = iso;
   document.getElementById('at-date').value = iso;
+  renderDateLabel();
   loadDay();
 }
 function shiftDate(n) {
@@ -515,37 +533,45 @@ document.getElementById('at-today').addEventListener('click', function () { setD
 document.getElementById('at-date').addEventListener('change', function (ev) { setDate(ev.target.value); });
 document.getElementById('at-extra').addEventListener('click', addNew);
 
+/* Language switch: re-render dynamic content from state. Unsaved marks live in `cur`, so nothing is lost. */
+window.addEventListener('hub:lang', function () {
+  setSubtitle(); renderDateLabel(); renderChips();
+  if (user) { renderList(); renderRight(); }
+});
+
 cat = loadCat();
 renderChips();
+setSubtitle();
 
 window.addEventListener('ada:ready', async function (e) {
   var u = e.detail || {};
   var err = document.getElementById('hub-error');
   if (u.error) {
-    err.textContent = 'Could not load your account. Please reload the page or sign in again.';
+    err.textContent = hubT('common.accountError');
     err.style.display = 'block';
     return;
   }
   user = u;
-  document.getElementById('hub-user-name').textContent = u.name || 'Coach';
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
-  document.getElementById('hub-subtitle').textContent = 'Epee Team · ' + (u.role === 'assistantCoach' ? 'Assistant Coach view' : 'Head Coach view');
+  setSubtitle();
   document.getElementById('hub-user').style.visibility = 'visible';
   if (u.role === 'assistantCoach') {                      // assistants take attendance only
     var rt = document.getElementById('at-tab-reports');
     if (rt) rt.style.display = 'none';
   }
-  if (!u.orgId) { document.getElementById('at-right').textContent = 'Your account has no organisation.'; return; }
+  if (!u.orgId) { document.getElementById('at-right').textContent = hubT('common.noOrg'); return; }
   try {
     await loadRoster(u);
   } catch (ex) {
     console.error('[hub] boot load failed', ex);
-    err.textContent = 'Could not load athletes: ' + errText(ex);
+    err.textContent = hubT('common.athletesError', { err: errText(ex) });
     err.style.display = 'block';
     return;
   }
   curDate = toISO(new Date());
   document.getElementById('at-date').value = curDate;
+  renderDateLabel();
   loadDay();
 });
 </script>

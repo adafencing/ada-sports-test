@@ -82,19 +82,26 @@
     }
   }
 
+  // Translated when the host page loaded fencing-hub/assets/hub-i18n.js (hubT); plain English otherwise.
+  function gateText(key, fallback, vars) {
+    if (typeof window.hubT === 'function') { var v = window.hubT(key, vars); if (v !== key) return v; }
+    return fallback;
+  }
+
   function showCoachesOnly(email) {
     overlay.style.cssText = 'position:fixed;inset:0;background:#14301F;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:14px;padding:24px;text-align:center;font-family:Inter,system-ui,sans-serif;color:#fff';
     overlay.innerHTML = '';
     var h = document.createElement('div');
     h.style.cssText = 'font-size:1.25rem;font-weight:700';
-    h.textContent = 'This app is for coaches';
+    h.textContent = gateText('common.coachesOnly', 'This app is for coaches');
     var p = document.createElement('div');
     p.style.cssText = 'font-size:.9rem;opacity:.85;max-width:360px';
-    p.textContent = (email ? 'Signed in as ' + email + '. ' : '') + 'Please sign in with a coach or assistant coach account.';
+    p.textContent = (email ? gateText('common.signedInAs', 'Signed in as ' + email + '.', { email: email }) + ' ' : '') +
+      gateText('common.useCoachAccount', 'Please sign in with a coach or assistant coach account.');
     var b = document.createElement('button');
     b.type = 'button';
     b.style.cssText = 'min-height:44px;padding:0 20px;border:0;border-radius:10px;background:#67C29A;color:#14301F;font-weight:700;font-size:.9rem;cursor:pointer';
-    b.textContent = 'Sign out';
+    b.textContent = gateText('common.signOut', 'Sign out');
     b.addEventListener('click', function () {
       auth.signOut().then(goLogin, goLogin);
     });
