@@ -14,7 +14,7 @@
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v2';
+const CACHE_VERSION = 'ada-sports-v3';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -72,8 +72,24 @@ const PRECACHE_URLS = [
   '/table-tennis/coach-mobile.html',
   '/team-sport/athlete.html',
   '/team-sport/coach-desktop.html',
-  '/team-sport/coach-mobile.html'
+  '/team-sport/coach-mobile.html',
+  '/fencing-hub/index.html',
+  '/fencing-hub/assets/hub.css',
+  '/fencing-hub/assets/hub-constants.js',
+  '/fencing-hub/athlete-profiles/groups/index.html',
+  '/fencing-hub/attendance/index.html',
+  '/fencing-hub/attendance/reports/index.html'
 ];
+
+// A response that followed a redirect (e.g. /x/index.html -> /x/) can't be
+// served to a navigation request — the browser rejects it. Re-wrap it as a
+// plain response before caching or returning it.
+function cleanRedirect(res) {
+  if (res && res.redirected === true) {
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  }
+  return res;
+}
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -82,7 +98,10 @@ self.addEventListener('install', function (event) {
       // that 404s in this environment) never aborts the whole precache.
       return Promise.allSettled(
         PRECACHE_URLS.map(function (url) {
-          return cache.add(url).catch(function (err) {
+          return fetch(url).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return cache.put(url, cleanRedirect(res));
+          }).catch(function (err) {
             console.warn('[sw] precache failed for', url, err);
           });
         })
@@ -123,6 +142,7 @@ function shouldBypass(url) {
 function networkFirstPage(request) {
   return fetch(request)
     .then(function (response) {
+      response = cleanRedirect(response);
       var copy = response.clone();
       caches.open(PAGES_CACHE).then(function (cache) { cache.put(request, copy); });
       return response;
