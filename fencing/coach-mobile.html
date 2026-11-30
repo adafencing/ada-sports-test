@@ -1117,8 +1117,12 @@ function seasonDocRef(db, target) {
 
 // Same chooser as coach-desktop.html (and the same localStorage key): last template used on this device -> isDefault ->
 // first by name. Returns null only when the org has zero templates. A saved id that no longer exists is ignored.
+function lastTemplateKey(orgId) { return 'ada:fencing:lastTemplate:' + orgId; }
 function readLastTemplate(orgId) {
-  try { return window.localStorage.getItem('ada:fencing:lastTemplate:' + orgId) || null; } catch (e) { return null; }
+  try { return window.localStorage.getItem(lastTemplateKey(orgId)) || null; } catch (e) { return null; }
+}
+function saveLastTemplate(orgId, templateId) {
+  try { window.localStorage.setItem(lastTemplateKey(orgId), templateId); } catch (e) {}
 }
 function pickBootTemplate(orgId, list) {
   if (!list || !list.length) return null;
@@ -1129,42 +1133,29 @@ function pickBootTemplate(orgId, list) {
   return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
 }
 
-async function loadWeekPlan(u) {
-  var db = window.db;
-  if (!db || !u.orgId) { enterApp(); return; }
+// The org's templates [{id, name, isDefault}], default first then by name. The ONE template query on this page: used by
+// the boot target resolution in loadWeekPlan() and by the Season tab switcher.
+var seasonTemplatesList = [];
+async function loadTemplateList(db, orgId) {
+  const snap = await db.collection('seasonTemplates').doc(orgId).collection('templates').get();
+  seasonTemplatesList = snap.docs.map(function(d){ var x = d.data(); return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault }; })
+    .sort(function(a,b){ return (b.isDefault?1:0) - (a.isDefault?1:0) || a.name.localeCompare(b.name); });
+  return seasonTemplatesList;
+}
 
-  // Resolve the read/write target before the season load below fires —
-  // mirrors coach-desktop's own boot-time resolution exactly (Season
-  // Templates Stage B): pickBootTemplate() above. The legacy seasons/{orgId}
-  // path is used ONLY for an org with zero templates — seasonDocRef() for a
-  // 'legacy' target resolves to that doc, so such an org's read+write behavior
-  // is completely unchanged. Resolved once and reused on any later
-  // loadWeekPlan() re-call. (Mobile has no template switcher, so it never saves a choice.)
-  if (!currentSeasonTarget) {
-    try {
-      const tplSnap = await db.collection('seasonTemplates').doc(u.orgId).collection('templates').get();
-      const tplList = tplSnap.docs.map(function(d){ var x = d.data(); return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault }; });
-      const tplPick = pickBootTemplate(u.orgId, tplList);
-      if (tplPick) {
-        currentSeasonTarget = { kind: 'template', orgId: u.orgId, templateId: tplPick };
-      } else {
-        console.warn('[ADA] No seasonTemplates for orgId:', u.orgId, '— using legacy seasons/{orgId}.');
-        currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
-      }
-    } catch (err) {
-      console.error('[ADA] seasonTemplates lookup failed, falling back to legacy seasons/{orgId}:', err);
-      currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
-    }
-  }
-
-  seasonDocRef(db, currentSeasonTarget).get().then(function(snap) {
+// Loads the CURRENT target's season doc + microcycles into the in-memory state (weekPhases, weekEvents, competitions,
+// camps, seasonStartDate, coach.seasonStart, sessions). Always resolves (errors are logged); never calls enterApp().
+// Shared by the boot (loadWeekPlan) and the Season tab switcher.
+function loadSeasonIntoState(db) {
+  var ref = seasonDocRef(db, currentSeasonTarget);      // captured now: a later switch can't redirect this load
+  return ref.get().then(function(snap) {
     if (snap.exists) {
       var d = snap.data();
       loadSeasonFromSnap(d);
       coach.seasonStart = d.startDate || null;
 
       if (d.startDate) {
-        seasonDocRef(db, currentSeasonTarget).collection('microcycles').get()
+        return ref.collection('microcycles').get()
           .then(function(mSnap) {
             var start    = parseLocalDate(d.startDate);
             var startDow = start.getDay();
@@ -1188,10 +1179,7 @@ async function loadWeekPlan(u) {
                 }
               });
             });
-            enterApp();
-          }).catch(function(err){ console.error('[ADA] microcycles read error:', err); enterApp(); });
-      } else {
-        enterApp();
+          }).catch(function(err){ console.error('[ADA] microcycles read error:', err); });
       }
     } else {
       // No season doc yet — coach hasn't set up a season on desktop.
@@ -1202,9 +1190,38 @@ async function loadWeekPlan(u) {
         defaultStart.setDate(defaultStart.getDate() + (dsDow === 0 ? -6 : 1 - dsDow)); // this Monday (local)
         coach.seasonStart = toISO(defaultStart);
       }
-      enterApp();
     }
-  }).catch(function(){ enterApp(); });
+  }).catch(function(){});
+}
+
+async function loadWeekPlan(u) {
+  var db = window.db;
+  if (!db || !u.orgId) { enterApp(); return; }
+
+  // Resolve the read/write target before the season load below fires —
+  // mirrors coach-desktop's own boot-time resolution exactly (Season
+  // Templates Stage B): pickBootTemplate() above. The legacy seasons/{orgId}
+  // path is used ONLY for an org with zero templates — seasonDocRef() for a
+  // 'legacy' target resolves to that doc, so such an org's read+write behavior
+  // is completely unchanged. Resolved once and reused on any later
+  // loadWeekPlan() re-call. The Season tab switcher (pickSeasonIdx) changes it later.
+  if (!currentSeasonTarget) {
+    try {
+      const tplList = await loadTemplateList(db, u.orgId);
+      const tplPick = pickBootTemplate(u.orgId, tplList);
+      if (tplPick) {
+        currentSeasonTarget = { kind: 'template', orgId: u.orgId, templateId: tplPick };
+      } else {
+        console.warn('[ADA] No seasonTemplates for orgId:', u.orgId, '— using legacy seasons/{orgId}.');
+        currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
+      }
+    } catch (err) {
+      console.error('[ADA] seasonTemplates lookup failed, falling back to legacy seasons/{orgId}:', err);
+      currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
+    }
+  }
+
+  loadSeasonIntoState(db).then(enterApp);
 }
 
 // Get week index from a date ISO string relative to season start
@@ -1229,6 +1246,19 @@ function getWeekIdxForDate(isoDate) {
   return Math.max(0, Math.floor(daysBetweenLocalDates(start, target) / 7));
 }
 
+// In-flight Firestore saves (session/week saves and season saves). Every one of them binds its doc ref when it is CALLED,
+// so a save started before a season switch always lands in the OLD template; the switcher awaits this set first.
+var _pendingSaves = new Set();
+function _trackSave(p) {
+  _pendingSaves.add(p);
+  var done = function() { _pendingSaves.delete(p); };
+  p.then(done, done);
+  return p;
+}
+async function flushPendingSaves() {
+  while (_pendingSaves.size) await Promise.all(Array.from(_pendingSaves));
+}
+
 // Convert mobile session type to desktop day plan format and save to Firestore
 function saveSessionToFirestore(iso, sessData, isNew) {
   var db = window.db;
@@ -1239,7 +1269,7 @@ function saveSessionToFirestore(iso, sessData, isNew) {
   var docRef  = seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_'+weekIdx);
 
   // Read existing plan first to avoid overwriting other days
-  docRef.get().then(function(snap) {
+  var savePromise = docRef.get().then(function(snap) {
     var plan = snap.exists ? (snap.data().plan || {}) : {};
     if (sessData === null) {
       // Delete — restore to rest
@@ -1271,9 +1301,10 @@ function saveSessionToFirestore(iso, sessData, isNew) {
       }];
       plan[dayKey] = updated.concat(others);
     }
-    docRef.set({ weekIdx: weekIdx, plan: plan, updatedAt: new Date().toISOString() }, { merge: true })
+    return docRef.set({ weekIdx: weekIdx, plan: plan, updatedAt: new Date().toISOString() }, { merge: true })
       .catch(function(e){ console.warn('saveSessionToFirestore:', e.message); });
   }).catch(function(e){ console.warn('saveSessionToFirestore read:', e.message); });
+  return _trackSave(savePromise);
 }
 
 function show(id){
@@ -2990,7 +3021,7 @@ function getCompetitionForWeek(w) {
 function saveSeasonToFirestore() {
   var db = window.db;
   if (!db || !coach.orgId) return;
-  seasonDocRef(db, currentSeasonTarget).set({
+  return _trackSave(seasonDocRef(db, currentSeasonTarget).set({
     startDate:    toISO(seasonStartDate),
     endDate:      toISO(seasonEndDate),
     weekPhases:   weekPhases,
@@ -2999,7 +3030,7 @@ function saveSeasonToFirestore() {
     camps:        camps,
     updatedAt:    new Date().toISOString(),
     updatedBy:    coach.uid || ''
-  }, { merge: true }).catch(function(e){ console.warn('saveSeasonToFirestore:', e.message); });
+  }, { merge: true }).catch(function(e){ console.warn('saveSeasonToFirestore:', e.message); }));
 }
 
 function loadSeasonFromSnap(d) {
@@ -3025,12 +3056,94 @@ function getAllWeeks() {
   });
 }
 
+/* ───────── Season label + switcher (Season tab) ─────────
+   Label = the current template's name ("Legacy season" only for an org with zero templates), same naming as desktop's
+   switcher button. The switcher shows only when the org has 2+ templates. No create/rename/delete/set-default here. */
+var seasonSwitcherOpen = false;
+var _seasonSwitching = false;
+var _switchingName = '';
+function swEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function seasonDisplayName() {
+  if (_seasonSwitching) return _switchingName;
+  if (currentSeasonTarget && currentSeasonTarget.kind === 'template') {
+    var t = seasonTemplatesList.filter(function(x){ return x.id === currentSeasonTarget.templateId; })[0];
+    return t ? t.name : 'Template';
+  }
+  if (currentSeasonTarget && currentSeasonTarget.kind === 'legacy') return 'Legacy season';
+  return 'Season';
+}
+function seasonHeaderHtml() {
+  var multi = seasonTemplatesList.length >= 2 && currentSeasonTarget && currentSeasonTarget.kind === 'template';
+  var h = '<div class="card" style="margin-bottom:8px"><div class="cb" style="padding:10px 12px">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
+    +'<div style="min-width:0"><div style="font-family:var(--mono);font-size:0.74rem;color:var(--tl);text-transform:uppercase;letter-spacing:0.08em">Season</div>'
+    +'<div id="season-name" style="font-size:1rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+swEsc(seasonDisplayName())+'</div></div>';
+  if (multi) {
+    h += '<button id="season-switch-btn" onclick="toggleSeasonSwitcher()" style="flex-shrink:0;min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--bdr2);border-radius:8px;background:var(--s1);color:var(--tx);font-family:var(--mono);font-size:0.8rem;font-weight:700;cursor:pointer"'
+      +(_seasonSwitching ? ' disabled' : '')+'>Switch &#9662;</button>';
+  }
+  h += '</div>';
+  if (multi && seasonSwitcherOpen) {
+    h += '<div id="season-switch-list" style="margin-top:8px;border-top:1px solid var(--bdr);padding-top:6px">';
+    seasonTemplatesList.forEach(function(t, i) {
+      var cur = currentSeasonTarget.templateId === t.id;
+      h += '<button onclick="pickSeasonIdx('+i+')" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 6px;border:0;border-bottom:1px solid var(--bdr);background:none;text-align:left;font-family:var(--sans);font-size:0.9rem;font-weight:'+(cur?'800':'600')+';color:var(--tx);cursor:pointer">'
+        +'<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+swEsc(t.name)+(t.isDefault?' (default)':'')+'</span>'
+        +(cur?'<span style="color:var(--teal)">&#10003;</span>':'')+'</button>';
+    });
+    h += '</div>';
+  }
+  if (multi) h += '<div style="font-family:var(--mono);font-size:0.72rem;color:var(--tl);margin-top:6px">Manage seasons on desktop</div>';
+  return h + '</div></div>';
+}
+function toggleSeasonSwitcher() {
+  if (_seasonSwitching) return;
+  seasonSwitcherOpen = !seasonSwitcherOpen;
+  renderSeason();
+  if (seasonSwitcherOpen && window.db && coach.orgId) {          // refresh the list (a template may have been added/removed on desktop)
+    loadTemplateList(window.db, coach.orgId).then(function(){ if (seasonSwitcherOpen) renderSeason(); }).catch(function(){});
+  }
+}
+// Everything that belongs to the previous season must be gone before the new one loads: loadSeasonFromSnap() only
+// overwrites fields the new doc actually has, so stale values would otherwise leak across.
+function resetSeasonState() {
+  weekPhases = Array(NUM_WEEKS).fill('none');
+  weekEvents = {};
+  competitions = [];
+  camps = [];
+  sessions = {};
+  seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
+  seasonEndDate   = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);
+  coach.seasonStart = null;
+  phaseEditMode = false;
+  selectedWeeks = new Set();
+  weekOffset = 0;
+}
+async function pickSeasonIdx(i) {
+  var t = seasonTemplatesList[i];
+  if (!t || _seasonSwitching || !window.db || !coach.orgId) return;
+  seasonSwitcherOpen = false;
+  if (currentSeasonTarget && currentSeasonTarget.kind === 'template' && currentSeasonTarget.templateId === t.id) { renderSeason(); return; }
+  _seasonSwitching = true; _switchingName = t.name;
+  renderSeason();
+  try {
+    await flushPendingSaves();                                    // (a) nothing typed is lost: saves in flight finish into the OLD template first
+    currentSeasonTarget = { kind: 'template', orgId: coach.orgId, templateId: t.id };   // (b) point at the chosen template ...
+    saveLastTemplate(coach.orgId, t.id);                          // (c) ... remember it (key shared with desktop)
+    resetSeasonState();
+    await loadSeasonIntoState(window.db);                         // ... and reload from it
+  } finally {
+    _seasonSwitching = false;
+  }
+  renderPregled(); renderNedeljni(); renderSeason();
+}
+
 function renderSeason() {
   computeCurrentSeasonWeek();
   var todayISO = today();
   var el = document.getElementById('sezona-content');
   var weeks = getAllWeeks();
-  var html = '';
+  var html = seasonHeaderHtml();
 
   // ── Season dates card ──
   html += '<div class="card" style="margin-bottom:8px"><div class="cb" style="padding:10px 12px">'
