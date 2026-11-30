@@ -1115,29 +1115,44 @@ function seasonDocRef(db, target) {
   return db.collection('seasons').doc(target.orgId); // legacy fallback
 }
 
+// Same chooser as coach-desktop.html (and the same localStorage key): last template used on this device -> isDefault ->
+// first by name. Returns null only when the org has zero templates. A saved id that no longer exists is ignored.
+function readLastTemplate(orgId) {
+  try { return window.localStorage.getItem('ada:fencing:lastTemplate:' + orgId) || null; } catch (e) { return null; }
+}
+function pickBootTemplate(orgId, list) {
+  if (!list || !list.length) return null;
+  var saved = readLastTemplate(orgId);
+  if (saved && list.some(function(t){ return t.id === saved; })) return saved;
+  var def = list.filter(function(t){ return t.isDefault; })[0];
+  if (def) return def.id;
+  return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
+}
+
 async function loadWeekPlan(u) {
   var db = window.db;
   if (!db || !u.orgId) { enterApp(); return; }
 
   // Resolve the read/write target before the season load below fires —
   // mirrors coach-desktop's own boot-time resolution exactly (Season
-  // Templates Stage B): an org migrated to seasonTemplates gets its
-  // isDefault template; an org not yet migrated falls back to the legacy
-  // seasons/{orgId} path — seasonDocRef() for a 'legacy' target resolves to
-  // that same doc, so an unmigrated org's read+write behavior is completely
-  // unchanged. Resolved once and reused on any later loadWeekPlan() re-call.
+  // Templates Stage B): pickBootTemplate() above. The legacy seasons/{orgId}
+  // path is used ONLY for an org with zero templates — seasonDocRef() for a
+  // 'legacy' target resolves to that doc, so such an org's read+write behavior
+  // is completely unchanged. Resolved once and reused on any later
+  // loadWeekPlan() re-call. (Mobile has no template switcher, so it never saves a choice.)
   if (!currentSeasonTarget) {
     try {
-      const defaultTplSnap = await db.collection('seasonTemplates').doc(u.orgId)
-        .collection('templates').where('isDefault', '==', true).limit(1).get();
-      if (!defaultTplSnap.empty) {
-        currentSeasonTarget = { kind: 'template', orgId: u.orgId, templateId: defaultTplSnap.docs[0].id };
+      const tplSnap = await db.collection('seasonTemplates').doc(u.orgId).collection('templates').get();
+      const tplList = tplSnap.docs.map(function(d){ var x = d.data(); return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault }; });
+      const tplPick = pickBootTemplate(u.orgId, tplList);
+      if (tplPick) {
+        currentSeasonTarget = { kind: 'template', orgId: u.orgId, templateId: tplPick };
       } else {
-        console.warn('[ADA] No isDefault seasonTemplates doc for orgId:', u.orgId, '— falling back to legacy seasons/{orgId}.');
+        console.warn('[ADA] No seasonTemplates for orgId:', u.orgId, '— using legacy seasons/{orgId}.');
         currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
       }
     } catch (err) {
-      console.error('[ADA] seasonTemplates default lookup failed, falling back to legacy seasons/{orgId}:', err);
+      console.error('[ADA] seasonTemplates lookup failed, falling back to legacy seasons/{orgId}:', err);
       currentSeasonTarget = { kind: 'legacy', orgId: u.orgId };
     }
   }

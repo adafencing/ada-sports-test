@@ -618,6 +618,10 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 
       <!-- ══════════ SEASON MODULE ══════════ -->
       <div class="module active" id="mod-season">
+        <div id="no-default-notice" role="status" style="display:none;align-items:flex-start;gap:10px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.78rem;line-height:1.5;color:#92400e;">
+          <span style="flex:1;">No default plan is set. Athletes without an assigned plan still see the old season. Set a default in Manage Templates, or assign plans by category in the Fencing Hub.</span>
+          <button type="button" class="nav-btn" style="font-size:0.72rem;padding:4px 9px;flex-shrink:0;" onclick="dismissNoDefaultNotice()">Dismiss</button>
+        </div>
         <div class="row sb-row mb-12">
           <div>
             <h2>Season Plan <span style="color:var(--muted);font-weight:500;" id="season-year-label">2025/26</span></h2>
@@ -3006,6 +3010,50 @@ async function loadTemplatesList() {
   return seasonTemplatesCache;
 }
 
+// Which template the editor opens on. ONE chooser, same order everywhere (boot, "deleted the active template",
+// coach-mobile.html has its own copy): last template used on this device -> isDefault -> first by name.
+// Returns null only when the org has zero templates (then, and only then, the legacy seasons/{orgId} target is used).
+// A saved id that no longer exists is ignored. The key is shared with coach-mobile.html.
+function lastTemplateKey(orgId) { return 'ada:fencing:lastTemplate:' + orgId; }
+function readLastTemplate(orgId) {
+  try { return window.localStorage.getItem(lastTemplateKey(orgId)) || null; } catch (e) { return null; }
+}
+function saveLastTemplate(orgId, templateId) {
+  try { window.localStorage.setItem(lastTemplateKey(orgId), templateId); } catch (e) {}
+}
+function pickBootTemplate(orgId, list) {
+  if (!list || !list.length) return null;
+  var saved = readLastTemplate(orgId);
+  if (saved && list.some(function(t){ return t.id === saved; })) return saved;
+  var def = list.filter(function(t){ return t.isDefault; })[0];
+  if (def) return def.id;
+  return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
+}
+// A coach sitting on the legacy target while templates exist (e.g. the org's first template was just created)
+// moves onto the chosen template through the normal flush-then-load switch, so no pending autosave is lost.
+function leaveLegacyIfTemplatesExist() {
+  if (!currentSeasonTarget || currentSeasonTarget.kind !== 'legacy' || !seasonTemplatesCache.length) return Promise.resolve();
+  var pick = pickBootTemplate(window.ADA_USER.orgId, seasonTemplatesCache);
+  return pick ? switchSeasonTarget(pick) : Promise.resolve();
+}
+
+// Season header notice: templates exist but none is marked default (athletes without an assigned plan then still
+// resolve to the legacy season). Dismissible for the browser session; hidden as soon as a default exists.
+var _noDefaultNoticeDismissed = false;
+function refreshNoDefaultNotice() {
+  var box = document.getElementById('no-default-notice');
+  if (!box) return;
+  var dismissed = _noDefaultNoticeDismissed;
+  try { if (window.sessionStorage.getItem('ada:fencing:noDefaultNoticeDismissed')) dismissed = true; } catch (e) {}
+  var show = seasonTemplatesCache.length > 0 && !seasonTemplatesCache.some(function(t){ return t.isDefault; }) && !dismissed;
+  box.style.display = show ? 'flex' : 'none';
+}
+function dismissNoDefaultNotice() {
+  _noDefaultNoticeDismissed = true;
+  try { window.sessionStorage.setItem('ada:fencing:noDefaultNoticeDismissed', '1'); } catch (e) {}
+  refreshNoDefaultNotice();
+}
+
 function openTemplatesModal() {
   loadTemplatesList().then(renderTemplatesList);
   document.getElementById('template-overlay').style.display = 'flex';
@@ -3063,6 +3111,8 @@ async function promptNewTemplate() {
     });
     await loadTemplatesList();
     renderTemplatesList();
+    await leaveLegacyIfTemplatesExist();
+    refreshNoDefaultNotice();
   } catch (err) {
     console.error('[ADA] promptNewTemplate failed:', err);
     alert('Could not create template: ' + (err.message || err.code || 'unknown error'));
@@ -3197,17 +3247,22 @@ async function deleteTemplate(templateId) {
   renderTemplatesList();
 
   if (wasActive) {
-    const def = seasonTemplatesCache.find(function(x){ return x.isDefault; });
-    if (def) {
-      currentSeasonTarget = { kind: 'template', orgId: orgId, templateId: def.id };
-      weekPhases = Array(NUM_WEEKS).fill('none');
-      weekEvents = {};
-      competitions = [];
-      camps = [];
-      microPlans = {};
-      microPlansLoaded = false;
-      loadSeasonForCurrentTarget();
+    // Deliberately NOT switchSeasonTarget(): its flush would write the in-memory season back into the template that
+    // was just deleted (re-creating a stray doc); the pending save was discarded above on purpose.
+    const pick = pickBootTemplate(orgId, seasonTemplatesCache);   // the deleted id is already gone from the list
+    if (pick) {
+      currentSeasonTarget = { kind: 'template', orgId: orgId, templateId: pick };
+      saveLastTemplate(orgId, pick);
+    } else {
+      currentSeasonTarget = { kind: 'legacy', orgId: orgId };     // zero templates left
     }
+    weekPhases = Array(NUM_WEEKS).fill('none');
+    weekEvents = {};
+    competitions = [];
+    camps = [];
+    microPlans = {};
+    microPlansLoaded = false;
+    loadSeasonForCurrentTarget();
   }
   refreshTemplateSwitcher();
 }
@@ -3254,7 +3309,7 @@ function refreshTemplateSwitcherLabel() {
   }
 }
 function refreshTemplateSwitcher() {
-  loadTemplatesList().then(refreshTemplateSwitcherLabel);
+  loadTemplatesList().then(function() { refreshTemplateSwitcherLabel(); refreshNoDefaultNotice(); });
 }
 
 // Shared by the boot handler and switchSeasonTarget() — loads whatever
@@ -3370,6 +3425,7 @@ function switchSeasonTarget(newTemplateId) {
   const orgId = window.ADA_USER.orgId;
   return flushPendingSeasonSaves(oldTarget).then(function() {
     currentSeasonTarget = { kind: 'template', orgId: orgId, templateId: newTemplateId };
+    saveLastTemplate(orgId, newTemplateId);
     resetInMemorySeasonState();
     loadSeasonForCurrentTarget();
     refreshTemplateSwitcher();
@@ -4919,23 +4975,23 @@ window.addEventListener('ada:ready', async (e) => {
   loadExerciseData(user.orgId);
 
   // Resolve the Season Plan editor's read/write target before the season
-  // load below fires (Season Templates Stage B, Slice 1). An org migrated
-  // to seasonTemplates gets its isDefault template; an org not yet migrated
-  // falls back read-only to the legacy seasons/{orgId} path — seasonDocRef()
-  // for a 'legacy' target resolves to that same doc, so an unmigrated org's
-  // read+write behavior is completely unchanged.
+  // load below fires (Season Templates Stage B, Slice 1). Order (pickBootTemplate):
+  // the template last used on this device, else the isDefault template, else the
+  // first template by name. The legacy seasons/{orgId} target is used ONLY for an
+  // org with zero templates (seasonDocRef() for 'legacy' resolves to that doc, so
+  // such an org's read+write behavior is completely unchanged).
   if (window.db && user.orgId) {
     try {
-      const defaultTplSnap = await window.db.collection('seasonTemplates').doc(user.orgId)
-        .collection('templates').where('isDefault', '==', true).limit(1).get();
-      if (!defaultTplSnap.empty) {
-        currentSeasonTarget = { kind: 'template', orgId: user.orgId, templateId: defaultTplSnap.docs[0].id };
+      const bootList = await loadTemplatesList();
+      const bootPick = pickBootTemplate(user.orgId, bootList);
+      if (bootPick) {
+        currentSeasonTarget = { kind: 'template', orgId: user.orgId, templateId: bootPick };
       } else {
-        console.warn('[ADA] No isDefault seasonTemplates doc for orgId:', user.orgId, '— falling back to legacy seasons/{orgId} (read-only).');
+        console.warn('[ADA] No seasonTemplates for orgId:', user.orgId, '— using legacy seasons/{orgId}.');
         currentSeasonTarget = { kind: 'legacy', orgId: user.orgId };
       }
     } catch (err) {
-      console.error('[ADA] seasonTemplates default lookup failed, falling back to legacy seasons/{orgId}:', err);
+      console.error('[ADA] seasonTemplates lookup failed, falling back to legacy seasons/{orgId}:', err);
       currentSeasonTarget = { kind: 'legacy', orgId: user.orgId };
     }
   }
