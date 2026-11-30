@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="per.docTitle">Category plans – Team Saudi Fencing</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+<script src="/fencing-hub/assets/hub-i18n.js"></script>
+<style>
+.pl-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
+.pl-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
+.pl-crumb a:hover,.pl-crumb a:focus-visible{text-decoration:underline;outline:none}
+.pl-crumb .cur{font-weight:600;color:#fff}
+.pl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ts-green);color:#fff;font:600 .9rem var(--ts-body);cursor:pointer;text-align:center}
+.pl-btn:disabled{opacity:.45;cursor:not-allowed}
+.pl-btn.ghost{background:#fff;color:var(--ts-green);border:1px solid var(--ts-border)}
+.pl-btn.ghost:hover{border-color:var(--ts-mint)}
+.pl-btn:focus-visible,.pl-in:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.pl-in{min-height:44px;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%;flex:1 1 200px;min-width:0}
+.pl-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px;margin-bottom:16px}
+.pl-top p{font-size:.9rem;color:var(--ts-ink);flex:1 1 280px}
+.pl-sub{font-size:.8rem;color:var(--ts-muted);margin-top:4px}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.pl-card{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:16px}
+.pl-card h2{font-size:1.4rem;color:var(--ts-green)}
+.pl-cur{font-size:.85rem;color:var(--ts-muted);margin-bottom:12px}
+.pl-cur b{color:var(--ts-ink)}
+.pl-lbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);margin:12px 0 6px}
+.pl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pl-list{display:flex;flex-direction:column}
+.pl-ath{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--ts-border)}
+.pl-ath:last-child{border-bottom:0}
+.pl-ath-n{font-weight:600;min-width:120px}
+.pl-st{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.75rem;font-weight:600}
+.pl-st.green{background:#E3F4EB;color:#204F35}
+.pl-st.orange{background:#FDEEE4;color:#C2410C}
+.pl-st.grey{background:#EEF1EF;color:#4F5F56}
+.pl-st.blue{background:#E0ECFF;color:#1D4ED8}
+.pl-st.red{background:#FDE2E2;color:#B91C1C}
+.pl-empty{padding:14px 4px;color:var(--ts-muted);font-size:.9rem}
+.pl-msg{margin-top:10px;font-size:.85rem;font-weight:600}
+.pl-msg.ok{color:var(--ts-green)}
+.pl-msg.err{color:var(--ts-warn)}
+.pl-warn{font-size:.8rem;color:var(--ts-warn);margin-top:6px}
+.pl-foot{margin-top:16px;font-size:.85rem;color:var(--ts-muted)}
+.pl-foot a{color:var(--ts-green);font-weight:600;text-decoration:underline}
+@media(max-width:560px){.pl-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="hub-header">
+  <div class="hub-header-inner">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
+    <div class="hub-titles">
+      <nav class="pl-crumb" aria-label="Breadcrumb" data-i18n-aria="att.breadcrumb">
+        <a href="/fencing-hub/"><span class="hub-arrow">&larr;</span> <span data-i18n="common.home">Home</span></a><span aria-hidden="true">·</span><span class="cur" aria-current="page" data-i18n="per.title">Periodization</span>
+      </nav>
+      <h1 class="hub-title" data-i18n="per.heading">Category plans</h1>
+      <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
+    </div>
+    <div class="hub-user" id="hub-user" style="visibility:hidden">
+      <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
+      <div class="hub-user-name" id="hub-user-name"></div>
+    </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
+  </div>
+</header>
+
+<div class="hub-error" id="hub-error" style="display:none"></div>
+
+<main class="hub-main">
+  <div class="pl-top">
+    <div>
+      <p data-i18n="per.note">Weekly plans are edited in ADA Sports. Plans follow each athlete's category.</p>
+      <div class="pl-sub" data-i18n="per.refreshNote">ADA Sports shows the change after a refresh.</div>
+      <div class="pl-sub" id="pl-viewonly" style="display:none" data-i18n="per.viewOnly">Assistant coaches can view plans. Only head coaches can assign or apply them.</div>
+    </div>
+    <a class="pl-btn ghost" href="/fencing/coach-desktop.html" data-i18n="per.openAda">Open in ADA Sports</a>
+  </div>
+
+  <div class="pl-empty" id="pl-status" data-i18n="common.loading">Loading…</div>
+  <div class="pl-grid" id="pl-grid"></div>
+  <div class="pl-foot" id="pl-foot"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
+<script>firebase.initializeApp(FIREBASE_CONFIG);</script>
+<script src="/assets/auth-gate.js"></script>
+<script src="/fencing-hub/assets/hub-constants.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   CATEGORY PLANS
+   A category (Senior / U20 / U17 / U14) has at most ONE plan: the seasonTemplates doc whose `team` equals it.
+   - Assign: update() of the `team` field only (set on the chosen template, removed from any other template with that team).
+   - Apply:  batch.update(users/{uid}, { templateId }) only — same pattern as ADA's confirmBulkAssign. Forked athletes
+             (athleteSeasonOverrides/{uid} exists) are never written.
+   Head coach (role 'coach') can assign/apply; assistants view only. Rules are unchanged.
+═══════════════════════════════════════ */
+var user = null;
+var canEdit = false;
+var templates = [];         // [{id, name, isDefault, team}]
+var athletes = [];          // [{id, name, team, templateId, fork}]   fork: true | false | null (could not check)
+var allRoster = [];         // every listed athlete (to count the ones without a category)
+var busy = {};              // category -> true while a write is in flight
+var msgs = {};              // category -> {key, vars, kind, skipped}
+var picks = {};             // category -> dropdown value picked but not saved yet (survives re-renders / language switches)
+var BATCH_MAX = 400;        // Firestore batch limit is 500 writes
+var loaded = false;
+
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function initialsOf(name) {
+  return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?';
+}
+function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknownError'); }
+function tplCol() { return window.db.collection('seasonTemplates').doc(user.orgId).collection('templates'); }
+function setSubtitle() {
+  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
+}
+
+/* ───────── model ───────── */
+function tplById(id) { for (var i = 0; i < templates.length; i++) if (templates[i].id === id) return templates[i]; return null; }
+function defaultTpl() { for (var i = 0; i < templates.length; i++) if (templates[i].isDefault) return templates[i]; return null; }
+function plansFor(cat) { return templates.filter(function (t) { return t.team === cat; }); }
+function planFor(cat) { var p = plansFor(cat); return p.length ? p[0] : null; }
+function athletesOf(cat) { return athletes.filter(function (a) { return a.team === cat; }); }
+/* Athletes Apply would write: not forked (and the fork check succeeded) and templateId differs (null and dangling ids included). */
+function applyTargets(cat, plan) {
+  return athletesOf(cat).filter(function (a) { return a.fork === false && a.templateId !== plan.id; });
+}
+function statusOf(a, plan) {
+  if (a.fork === true) return { cls: 'blue', text: hubT('per.sFork') };
+  if (a.fork === null) return { cls: 'grey', text: hubT('per.sUnknown') };
+  if (a.templateId) {
+    var t = tplById(a.templateId);
+    if (!t) return { cls: 'red', text: hubT('per.sMissing') };
+    if (!plan) return { cls: 'grey', text: hubT('per.sOwn', { name: t.name }) };
+    return a.templateId === plan.id ? { cls: 'green', text: hubT('per.sFollows', { name: t.name }) }
+                                    : { cls: 'orange', text: hubT('per.sDifferent', { name: t.name }) };
+  }
+  var d = defaultTpl();
+  return d ? { cls: 'orange', text: hubT('per.sFollowsDefault', { name: d.name }) } : { cls: 'grey', text: hubT('per.sNone') };
+}
+
+/* ───────── load ───────── */
+async function loadAll() {
+  var tsnap = await tplCol().get();
+  templates = tsnap.docs.map(function (d) {
+    var x = d.data();
+    return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, team: x.team || null };
+  }).sort(function (a, b) { return (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.name.localeCompare(b.name); });
+
+  var assigned = user.assignedAthletes;
+  try {                                                   // don't trust the boot snapshot
+    var fresh = await window.db.collection('users').doc(user.uid).get();
+    if (fresh.exists) { var fd = fresh.data(); assigned = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null; }
+  } catch (e) { console.warn('[hub] could not re-read coach doc, using boot value:', errText(e)); }
+  var usnap = await window.db.collection('users').where('orgId', '==', user.orgId).where('role', '==', 'athlete').get();
+  var rows = usnap.docs;
+  if (Array.isArray(assigned) && assigned.length === 0) {
+    rows = [];
+  } else if (Array.isArray(assigned)) {
+    var set = {}; assigned.forEach(function (x) { set[x] = true; });
+    rows = rows.filter(function (d) { return set[d.id] || set[d.data().uid]; });
+  }
+  allRoster = rows.map(function (d) {
+    var x = d.data();
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, templateId: x.templateId || null, fork: false };
+  }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  athletes = allRoster.filter(function (a) { return HUB_TEAMS.indexOf(a.team) > -1; });
+
+  // A fork (athleteSeasonOverrides/{uid} exists) is never overwritten. If the check fails we do NOT guess: the athlete is
+  // shown as "could not check" and is excluded from Apply.
+  await Promise.all(athletes.map(async function (a) {
+    try {
+      var s = await window.db.collection('athleteSeasonOverrides').doc(a.id).get();
+      a.fork = s.exists;
+    } catch (e) {
+      console.warn('[hub] override check failed for', a.id, errText(e));
+      a.fork = null;
+    }
+  }));
+  loaded = true;
+}
+
+/* ───────── render ───────── */
+function setMsg(cat, key, vars, kind, skipped) { msgs[cat] = key ? { key: key, vars: vars, kind: kind, skipped: skipped || 0 } : null; }
+
+function renderCard(cat) {
+  var plan = planFor(cat);
+  var card = el('section', 'pl-card');
+  card.appendChild(el('h2', null, cat));
+  var cur = el('div', 'pl-cur');
+  cur.appendChild(document.createTextNode(hubT('per.plan') + ': '));
+  cur.appendChild(el('b', null, plan ? plan.name : hubT('per.planNone')));
+  card.appendChild(cur);
+  if (plansFor(cat).length > 1) card.appendChild(el('div', 'pl-warn', hubT('per.dupWarn')));
+
+  var ownMsg = msgs[cat];
+  if (canEdit) {
+    var row = el('div', 'pl-row');
+    var sel = el('select', 'pl-in'); sel.setAttribute('aria-label', hubT('per.plan'));
+    var o0 = el('option', null, hubT('per.pickPlan')); o0.value = ''; sel.appendChild(o0);
+    templates.forEach(function (t) {
+      var o = el('option', null, t.name + (t.isDefault ? ' ' + hubT('per.defaultTag') : '')); o.value = t.id; sel.appendChild(o);
+    });
+    if (plan) { var on = el('option', null, hubT('per.optNone')); on.value = '__none__'; sel.appendChild(on); }
+    sel.value = picks[cat] !== undefined ? picks[cat] : (plan ? plan.id : '');
+    if (sel.value !== (picks[cat] !== undefined ? picks[cat] : (plan ? plan.id : ''))) sel.value = plan ? plan.id : '';   // picked option vanished
+    var save = el('button', 'pl-btn', hubT('per.assign')); save.type = 'button';
+    var canSave = function () { return !busy[cat] && sel.value !== '' && !(plan && sel.value === plan.id); };
+    save.disabled = !canSave();
+    sel.addEventListener('change', function () { picks[cat] = sel.value; save.disabled = !canSave(); });
+    save.addEventListener('click', function () { doAssign(cat, sel.value); });
+    row.appendChild(sel); row.appendChild(save);
+    card.appendChild(row);
+  }
+
+  card.appendChild(el('div', 'pl-lbl', hubT('per.athletes')));
+  var list = el('div', 'pl-list');
+  var aths = athletesOf(cat);
+  if (!aths.length) list.appendChild(el('div', 'pl-empty', hubT('per.noAthletes')));
+  aths.forEach(function (a) {
+    var r = el('div', 'pl-ath');
+    r.appendChild(el('span', 'pl-ath-n', a.name));
+    var st = statusOf(a, plan);
+    r.appendChild(el('span', 'pl-st ' + st.cls, st.text));
+    list.appendChild(r);
+  });
+  card.appendChild(list);
+
+  if (canEdit && plan) {
+    var targets = applyTargets(cat, plan);
+    var ap = el('button', 'pl-btn', hubT('per.apply')); ap.type = 'button';
+    ap.style.marginTop = '12px';
+    ap.disabled = !!busy[cat] || !targets.length;
+    ap.addEventListener('click', function () { doApply(cat); });
+    card.appendChild(ap);
+    if (aths.length && !targets.length) card.appendChild(el('div', 'pl-sub', hubT('per.upToDate')));
+  }
+  if (ownMsg) {
+    card.appendChild(el('div', 'pl-msg ' + (ownMsg.kind || ''), hubT(ownMsg.key, ownMsg.vars)));
+    if (ownMsg.skipped) card.appendChild(el('div', 'pl-sub', hubT('per.appliedSkipped', { n: ownMsg.skipped })));
+  }
+  return card;
+}
+
+function render() {
+  var status = document.getElementById('pl-status');
+  var grid = document.getElementById('pl-grid');
+  var foot = document.getElementById('pl-foot');
+  grid.textContent = ''; foot.textContent = '';
+  if (!loaded) return;
+  status.style.display = templates.length ? 'none' : 'block';
+  status.textContent = templates.length ? '' : hubT('per.noTemplates');
+  HUB_TEAMS.forEach(function (cat) { grid.appendChild(renderCard(cat)); });
+  var none = allRoster.filter(function (a) { return HUB_TEAMS.indexOf(a.team) < 0; }).length;
+  if (none) {
+    foot.appendChild(document.createTextNode((none === 1 ? hubT('per.noCategory1') : hubT('per.noCategory', { n: none })) + ' '));
+    var link = el('a', null, hubT('per.groupsLink')); link.href = '/fencing-hub/athlete-profiles/groups/';
+    foot.appendChild(link);
+  }
+}
+
+/* ───────── writes ───────── */
+async function doAssign(cat, value) {
+  if (!canEdit || busy[cat]) return;
+  var plan = planFor(cat);
+  var FV = firebase.firestore.FieldValue;
+  var batch = window.db.batch();
+  var doneKey, ops = 0;
+  if (value === '__none__') {
+    if (!plan) return;
+    if (!window.confirm(hubT('per.confirmClear', { cat: cat }))) return;
+    plansFor(cat).forEach(function (t) { batch.update(tplCol().doc(t.id), { team: FV.delete() }); ops++; });
+    doneKey = 'per.cleared';
+  } else {
+    var chosen = tplById(value);
+    if (!chosen || chosen.team === cat) return;
+    var q = chosen.team ? hubT('per.confirmAssignMove', { plan: chosen.name, other: chosen.team, cat: cat })
+                        : hubT('per.confirmAssign', { plan: chosen.name, cat: cat });
+    if (!window.confirm(q)) return;
+    batch.update(tplCol().doc(chosen.id), { team: cat }); ops++;
+    plansFor(cat).forEach(function (t) { if (t.id !== chosen.id) { batch.update(tplCol().doc(t.id), { team: FV.delete() }); ops++; } });   // one plan per category
+    doneKey = 'per.assigned';
+  }
+  busy[cat] = true; setMsg(cat, 'att.saving', null, ''); render();
+  try {
+    await batch.commit();
+  } catch (e) {
+    console.error('[hub] assign failed', e);
+    busy[cat] = false; setMsg(cat, 'per.failed', { err: errText(e) }, 'err'); render();
+    return;
+  }
+  if (value === '__none__') plansFor(cat).forEach(function (t) { t.team = null; });
+  else { plansFor(cat).forEach(function (t) { t.team = null; }); tplById(value).team = cat; }
+  busy[cat] = false; picks[cat] = undefined; setMsg(cat, doneKey, { cat: cat }, 'ok'); render();
+}
+
+async function doApply(cat) {
+  if (!canEdit || busy[cat]) return;
+  var plan = planFor(cat);
+  if (!plan) return;
+  var targets = applyTargets(cat, plan);
+  if (!targets.length) return;
+  var skipped = athletesOf(cat).filter(function (a) { return a.fork !== false; }).length;
+  var q = targets.length === 1 ? hubT('per.confirmApply1', { plan: plan.name, cat: cat })
+                               : hubT('per.confirmApplyN', { plan: plan.name, n: targets.length, cat: cat });
+  if (!window.confirm(q)) return;
+  busy[cat] = true; setMsg(cat, 'att.saving', null, ''); render();
+  var written = 0;
+  try {
+    for (var i = 0; i < targets.length; i += BATCH_MAX) {
+      var chunk = targets.slice(i, i + BATCH_MAX);
+      var batch = window.db.batch();
+      chunk.forEach(function (a) { batch.update(window.db.collection('users').doc(a.id), { templateId: plan.id }); });   // templateId only
+      await batch.commit();
+      chunk.forEach(function (a) { a.templateId = plan.id; });
+      written += chunk.length;
+    }
+  } catch (e) {
+    console.error('[hub] apply failed after', written, 'athletes', e);
+    busy[cat] = false; setMsg(cat, 'per.failed', { err: errText(e) }, 'err'); render();
+    return;
+  }
+  busy[cat] = false;
+  setMsg(cat, 'per.applied', { n: written }, 'ok', skipped);
+  render();
+}
+
+/* ───────── boot ───────── */
+window.addEventListener('hub:lang', function () { setSubtitle(); render(); });
+setSubtitle();
+
+window.addEventListener('ada:ready', async function (e) {
+  var u = e.detail || {};
+  var err = document.getElementById('hub-error');
+  if (u.error) {
+    err.textContent = hubT('common.accountError');
+    err.style.display = 'block';
+    return;
+  }
+  user = u;
+  canEdit = u.role === 'coach';                           // head coach only; assistants view
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
+  document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
+  document.getElementById('pl-viewonly').style.display = canEdit ? 'none' : 'block';
+  setSubtitle();
+  document.getElementById('hub-user').style.visibility = 'visible';
+  if (!u.orgId) { document.getElementById('pl-status').textContent = hubT('common.noOrg'); return; }
+  try {
+    await loadAll();
+  } catch (ex) {
+    console.error('[hub] periodization load failed', ex);
+    err.textContent = hubT('per.loadError', { err: errText(ex) });
+    err.style.display = 'block';
+    document.getElementById('pl-status').style.display = 'none';
+    return;
+  }
+  render();
+});
+</script>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>
