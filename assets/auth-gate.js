@@ -61,7 +61,8 @@
     var sportFolder = '/' + (discipline||'other') + '/';
     if (role === 'coach' || role === 'assistantCoach') {
       // Coaches may also use their discipline's hub (e.g. /fencing-hub/). Athletes may not.
-      return path.indexOf(sportFolder) === 0 || path.indexOf('/' + (discipline||'other') + '-hub/') === 0;
+      var hub = '/' + (discipline||'other') + '-hub';
+      return path.indexOf(sportFolder) === 0 || path === hub || path.indexOf(hub + '/') === 0;
     }
     if (role === 'athlete') return path.indexOf(sportFolder) === 0;
     return false;

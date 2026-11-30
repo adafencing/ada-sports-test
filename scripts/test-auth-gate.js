@@ -97,8 +97,8 @@ const PATHS = [
   '/fencing/coach-desktop.html', '/fencing/coach-mobile.html', '/fencing/athlete.html',
   '/handball/coach-desktop.html', '/squash/coach-desktop.html',
   '/fencing-hub/', '/fencing-hub/attendance/', '/fencing-hub/attendance/reports/',
-  '/fencing-hub',                 // no trailing slash
-  '/fencingX/a', '/fencing-hubX/', '/handball-hub/', '/admin/', '/superadmin/', '/login.html'
+  '/fencing-hub',                 // no trailing slash (allowed for fencing coaches since the hub-path change)
+  '/fencingX/a', '/fencing-hubX', '/fencing-hubX/', '/handball-hub/', '/admin/', '/superadmin/', '/login.html'
 ];
 
 /* Named expectations: [role, discipline, path, allowed?] */
@@ -128,7 +128,14 @@ const EXPECT = [
   ['superadmin', null, '/superadmin/', true],
   ['coach', 'fencing', '/fencingX/a', false],          // lookalike folder
   ['coach', 'fencing', '/fencing-hubX/', false],       // lookalike hub folder
-  ['coach', 'fencing', '/fencing-hub', false],         // CURRENT behaviour: no trailing slash is NOT allowed
+  ['coach', 'fencing', '/fencing-hub', true],          // exact hub path without a trailing slash is allowed
+  ['assistantCoach', 'fencing', '/fencing-hub', true],
+  ['coach', 'fencing', '/fencing-hubX', false],        // lookalikes stay rejected
+  ['assistantCoach', 'fencing', '/fencing-hubX', false],
+  ['assistantCoach', 'fencing', '/fencing-hubX/', false],
+  ['coach', 'handball', '/fencing-hub', false],        // other sports' coaches stay out
+  ['assistantCoach', 'handball', '/fencing-hub', false],
+  ['athlete', 'fencing', '/fencing-hub', false],       // athletes are still rejected
   ['coach', 'fencing', '/login.html', false],
   ['weird', 'fencing', '/fencing-hub/', false]
 ];
@@ -144,7 +151,11 @@ function check(name, ok, detail) {
   for (const [role, disc] of WHO) for (const p of PATHS) {
     const c = { role, discipline: disc, pathname: p, hasDoc: true };
     const a = await run(OLD_SRC, c), b = await run(NEW_SRC, c);
-    n1++; check('hook-off identical ' + role + '/' + disc + ' ' + p, sig(a) === sig(b), sig(a) + ' vs ' + sig(b));
+    n1++;
+    // The ONE intended difference from the frozen baseline: a coach/assistant on exactly '/<their discipline>-hub'.
+    const intended = (role === 'coach' || role === 'assistantCoach') && !!disc && p === '/' + disc + '-hub';
+    if (intended) check('hook-off: ' + role + '/' + disc + ' ' + p + ' now allowed (baseline redirected)', a.kind === 'redirect' && b.kind === 'ready' && !b.href, a.kind + ' -> ' + b.kind);
+    else check('hook-off identical ' + role + '/' + disc + ' ' + p, sig(a) === sig(b), sig(a) + ' vs ' + sig(b));
   }
   for (const c of [
     { noUser: true, pathname: '/fencing-hub/attendance/', search: '?x=1' },
