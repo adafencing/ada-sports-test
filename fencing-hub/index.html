@@ -3,27 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Team Saudi Fencing – Epee Team</title>
+<title data-i18n="home.docTitle">Team Saudi Fencing – Epee Team</title>
 <link rel="manifest" href="/site.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css">
+<script src="/fencing-hub/assets/hub-i18n.js"></script>
 </head>
 <body>
 
 <header class="hub-header">
   <div class="hub-header-inner">
-    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
     <div class="hub-titles">
-      <h1 class="hub-title">Team Saudi Fencing</h1>
-      <div class="hub-subtitle">Epee Team · Head Coach view</div>
+      <h1 class="hub-title" data-i18n="home.title">Team Saudi Fencing</h1>
+      <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
     </div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
+    </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
     </div>
   </div>
 </header>
@@ -32,14 +37,14 @@
 
 <main class="hub-main">
   <section class="hub-section">
-    <h2 class="hub-section-title">Modules</h2>
-    <div class="hub-section-sub">Team management and training tools</div>
+    <h2 class="hub-section-title" data-i18n="home.modules">Modules</h2>
+    <div class="hub-section-sub" data-i18n="home.modulesSub">Team management and training tools</div>
     <div class="hub-grid" id="hub-modules"></div>
   </section>
 
   <section class="hub-section">
-    <h2 class="hub-section-title">Competition Apps</h2>
-    <div class="hub-section-sub">Opens in a new tab</div>
+    <h2 class="hub-section-title" data-i18n="home.compApps">Competition Apps</h2>
+    <div class="hub-section-sub" data-i18n="home.compAppsSub">Opens in a new tab</div>
     <div class="hub-grid" id="hub-comp-apps"></div>
   </section>
 </main>
@@ -54,21 +59,21 @@
 <script>
 /* ═══════════════════════════════════════
    HUB CONFIG — edit links here only
-   href '#' = not built yet (card shows "Coming soon")
+   href '#' = not built yet (card shows "Coming soon"). Titles/descriptions live in hub-i18n.js under home.mod.<id>.* / home.app.<id>.*
 ═══════════════════════════════════════ */
 var HUB_CONFIG = {
   modules: [
-    { id: 'athletes',     title: 'Athlete Profiles',               desc: 'Roster, groups (team, programme, location), profiles', href: '/fencing-hub/athlete-profiles/groups/' },
-    { id: 'periodization',title: 'Periodization',                  desc: 'Season plan, microcycles and training load.', href: '/fencing-hub/periodization/' },
-    { id: 'sc',           title: 'Strength & Conditioning',        desc: 'Programs, testing and load monitoring.', href: '#' },
-    { id: 'attendance',   title: 'Attendance',                     desc: 'Session attendance for the squad.',    href: '/fencing-hub/attendance/' },
-    { id: 'physio',       title: 'Physiotherapy',                  desc: 'Injuries, treatment and return to play.', href: '#' },
-    { id: 'analysis',     title: 'Fencing Performance Analysis',   desc: 'Bout statistics and tactical analysis.', href: '#' }
+    { id: 'athletes',     href: '/fencing-hub/athlete-profiles/groups/' },
+    { id: 'periodization',href: '/fencing-hub/periodization/' },
+    { id: 'sc',           href: '#' },
+    { id: 'attendance',   href: '/fencing-hub/attendance/' },
+    { id: 'physio',       href: '#' },
+    { id: 'analysis',     href: '#' }
   ],
   competitionApps: [
-    { id: 'pool',   title: 'Digital Pool Sheet', desc: 'Pool scoring and results.', href: '#' },
-    { id: 'de',     title: 'DE Brackets',        desc: 'Direct elimination tableau.', href: '#' },
-    { id: 'relay',  title: 'Team Relay',         desc: 'Team match relay scoring.', href: '#' }
+    { id: 'pool',   href: '#' },
+    { id: 'de',     href: '#' },
+    { id: 'relay',  href: '#' }
   ]
 };
 
@@ -89,6 +94,7 @@ var HUB_EXT_SVG = '<svg class="hub-ext-mark" width="18" height="18" viewBox="0 0
 /* ═══════════════════════════════════════
    RENDER
 ═══════════════════════════════════════ */
+function homeKey(external, id, field) { return external ? 'home.app.' + id + '.' + field : 'home.mod.' + id + '.' + field; }
 function hubCard(item, external) {
   var ready = item.href && item.href !== '#';
   var a = document.createElement('a');
@@ -104,13 +110,13 @@ function hubCard(item, external) {
   icon.innerHTML = HUB_SVG_OPEN + (HUB_ICONS[item.id] || '') + '</svg>';  // static trusted markup, no user data
   var title = document.createElement('h3');
   title.className = 'hub-card-title';
-  title.textContent = item.title;
+  title.textContent = hubT(homeKey(external, item.id, 'title'));
   var desc = document.createElement('div');
   desc.className = 'hub-card-desc';
-  desc.textContent = item.desc || '';
+  desc.textContent = hubT(homeKey(external, item.id, 'desc'));
   var tag = document.createElement('span');
   tag.className = 'hub-card-tag' + (ready ? '' : ' soon');
-  tag.textContent = ready ? (external ? 'Opens in new tab' : 'Open') : 'Coming soon';
+  tag.textContent = ready ? (external ? hubT('home.openNewTab') : hubT('home.open')) : hubT('home.soon');
   a.appendChild(icon);
   if (external) a.insertAdjacentHTML('beforeend', HUB_EXT_SVG); a.appendChild(title); a.appendChild(desc); a.appendChild(tag);
   return a;
@@ -130,20 +136,36 @@ function initialsOf(name) {
 
 renderHub();
 
+var homeUser = null;
+function setSubtitle() {
+  var role = homeUser && homeUser.role === 'assistantCoach' ? hubT('common.roleAssistant') : (homeUser ? hubT('common.roleHead') : '');
+  document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
+}
+function homeTexts() {
+  setSubtitle();
+  if (homeUser && !homeUser.error) document.getElementById('hub-user-name').textContent = homeUser.name || hubT('common.coach');
+  var err = document.getElementById('hub-error');
+  if (homeUser && homeUser.error) err.textContent = hubT('common.accountError');
+}
+window.addEventListener('hub:lang', function () { renderHub(); homeTexts(); });
+homeTexts();
+
 /* ═══════════════════════════════════════
    BOOT — auth-gate.js has already checked sign-in, role and folder
    (coach / assistantCoach only) before it fires ada:ready.
 ═══════════════════════════════════════ */
 window.addEventListener('ada:ready', function (e) {
   var u = e.detail || {};
+  homeUser = u;
   if (u.error) {
     var err = document.getElementById('hub-error');
-    err.textContent = 'Could not load your account. Please reload the page or sign in again.';
+    err.textContent = hubT('common.accountError');
     err.style.display = 'block';
     return;
   }
-  document.getElementById('hub-user-name').textContent = u.name || 'Coach';
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
+  setSubtitle();
   document.getElementById('hub-user').style.visibility = 'visible';
 });
 </script>

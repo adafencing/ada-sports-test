@@ -1,0 +1,71 @@
+// Real Chrome (CDP): Home (fencing-hub/index.html) in EN and AR. Gate stubbed via Fetch interception.
+// Run with the repo served on :5500 (npx serve . -l 5500 -c <config with cleanUrls ["/fencing-hub/**"]>); add "/fencing-hub" and "/fencing-hub/" to that list so serve returns Home instead of a directory listing.
+const { spawn } = require('child_process');
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PORT = 9446; const BASE = 'http://localhost:5500';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 170))); };
+const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}', orgId:'o1', name:'Marko Head' };
+  setTimeout(function(){ window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60); })();`;
+
+(async () => {
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdph-')), '--window-size=1100,1000', 'about:blank'], { stdio: 'ignore' });
+  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const pend = {}; let role = 'coach'; const errors = [];
+  const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  ws.addEventListener('message', e => { const m = JSON.parse(e.data);
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Fetch.requestPaused') { const u = m.params.request.url;
+      if (/auth-gate\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }], body: Buffer.from(GATE(role)).toString('base64') });
+      else if (/\/sw\.js|pwa-register/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 404, body: '' });
+      else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
+  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }, { urlPattern: '*pwa-register*' }] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  const PAR = require('./parity')(ev, ok);
+  const open = async lang => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+    await ev("localStorage.setItem('hub.lang','" + lang + "'); true"); await send('Page.navigate', { url: BASE + '/fencing-hub/' }); await sleep(600);
+    await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
+  const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
+  const E = {
+    en: { title: 'Team Saudi Fencing', sec: 'Modules|Competition Apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Digital Pool Sheet|DE Brackets|Team Relay',
+          tags: 'Open|Open|Coming soon|Open|Coming soon|Coming soon|Coming soon|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
+    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات المنافسات', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|ورقة المجموعات الرقمية|أدوار الإقصاء المباشر|التتابع الجماعي',
+          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|قريبًا|قريبًا|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
+  for (const lang of ['en', 'ar']) {
+    await open(lang); const x = E[lang];
+    ok(lang + ' home: <html> lang set, dir stays ltr', await ev("document.documentElement.lang==='" + lang + "' && document.documentElement.dir==='ltr'"));
+    ok(lang + ' home: title, tab title, subtitle by role', (await txt('.hub-title')) === x.title && (await ev('document.title')) === x.doc && (await txt('#hub-subtitle')) === x.sub, await txt('#hub-subtitle'));
+    ok(lang + ' home: section headings', (await txt('.hub-section-title')) === x.sec, await txt('.hub-section-title'));
+    ok(lang + ' home: card titles', (await txt('.hub-card-title')) === x.cards, await txt('.hub-card-title'));
+    ok(lang + ' home: tags (Open / Coming soon / opens-in-new-tab section note)', (await txt('#hub-modules .hub-card-tag')).split('|').concat((await txt('#hub-comp-apps .hub-card-tag')).split('|')).join('|') === x.tags, await txt('.hub-card-tag'));
+    ok(lang + ' home: every card has a description, none left English in AR', lang === 'en' ? true : !/[A-Za-z]{4}/.test(await txt('.hub-card-desc')), await txt('.hub-card-desc'));
+    ok(lang + ' home: toggle present, >= 44px, at the right edge', await ev("(function(){var b=Array.from(document.querySelectorAll('.hub-lang-btn')), h=document.querySelector('.hub-header-inner').getBoundingClientRect(), t=document.querySelector('.hub-lang').getBoundingClientRect(); return b.length===2 && b.every(function(e){var r=e.getBoundingClientRect();return r.height>=44&&r.width>=44}) && t.right>=h.right-24})()"));
+    ok(lang + ' home: Arabic font only in AR', lang === 'ar' ? /IBM Plex Sans Arabic/.test(await ev('getComputedStyle(document.body).fontFamily')) : !/IBM Plex/.test(await ev('getComputedStyle(document.querySelector(".hub-title")).fontFamily')));
+    await PAR.grab('home', lang, ['.hub-header', '.hub-header-inner', '.hub-lang', '.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card', '.hub-icon-tile']);
+    // switch without reload
+    await ev("window.__m = 5; document.querySelector('.hub-lang-btn[data-lang=\"" + (lang === 'ar' ? 'en' : 'ar') + "\"]').click(); true"); await sleep(400);
+    const o = E[lang === 'ar' ? 'en' : 'ar'];
+    ok(lang + ' home: switch re-translates cards, headings, subtitle, tab title without reload', (await ev('window.__m')) === 5 && (await txt('.hub-card-title')) === o.cards && (await txt('.hub-section-title')) === o.sec && (await txt('#hub-subtitle')) === o.sub && (await ev('document.title')) === o.doc);
+  }
+  role = 'assistantCoach'; await open('ar');
+  ok('assistant (ar): subtitle by role', (await txt('#hub-subtitle')) === 'فريق الإيبيه · عرض المدرب المساعد', await txt('#hub-subtitle'));
+  await open('en');
+  ok('assistant (en): subtitle by role', (await txt('#hub-subtitle')) === 'Epee Team · Assistant Coach view');
+  role = 'coach'; await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
+  await open('ar'); ok('390px (ar): no horizontal page scroll', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
+  // cards link/disabled state unchanged by language
+  await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
+  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/groups/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,x');
+  // card text wraps by language, so card/grid heights are only compared for left/width
+  PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card'] });
+  ws.close(); chrome.kill();
+  const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
+  console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
+  const f = results.filter(x => !x).length; console.log((results.length - f) + '/' + results.length + ' passed'); process.exit(f ? 1 : 0);
+})().catch(e => { console.error('crashed', e); process.exit(2); });

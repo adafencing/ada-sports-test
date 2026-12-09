@@ -5,6 +5,7 @@ const TOL_Y = 10;       // top / height (Arabic and Latin fonts have different l
 module.exports = function (ev, ok) {
   const BOX = {};
   const grab = async (page, lang, sels) => {
+    await ev('document.fonts.ready.then(function(){return true})');   // web fonts finished loading before measuring
     const data = JSON.parse(await ev("JSON.stringify({boxes:" + JSON.stringify(sels) + ".reduce(function(o,s){var els=document.querySelectorAll(s);var e=els[0];" +
       "o[s]=e?[e.getBoundingClientRect().left,e.getBoundingClientRect().top+window.scrollY,e.getBoundingClientRect().width,e.getBoundingClientRect().height,els.length]:null;return o},{})," +
       "text:document.body.innerText.replace(/\\s+/g,' ').slice(0,4000),dir:document.documentElement.dir,lang:document.documentElement.lang,sw:document.documentElement.scrollWidth})"));

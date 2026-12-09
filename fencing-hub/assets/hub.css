@@ -64,7 +64,7 @@ a{color:inherit;text-decoration:none}
 
 /* Language toggle (EN | عربي) — see hub-i18n.js */
 .hub-lang{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:10px;overflow:hidden;flex-shrink:0}
-.hub-lang-btn{min-height:44px;min-width:44px;padding:0 12px;border:0;background:transparent;color:#fff;font:600 .85rem var(--ts-body);cursor:pointer}
+.hub-lang-btn{min-height:44px;min-width:44px;padding:0 12px;border:0;background:transparent;color:#fff;font:600 .85rem 'Inter','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer}   /* fixed stack: the toggle looks the same in both languages */
 .hub-lang-btn.on{background:var(--ts-mint);color:var(--ts-ink)}
 .hub-lang-btn:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 
