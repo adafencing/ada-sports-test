@@ -17,6 +17,12 @@
 .pl-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
 .pl-crumb a:hover,.pl-crumb a:focus-visible{text-decoration:underline;outline:none}
 .pl-crumb .cur{font-weight:600;color:#fff}
+.pl-subnav{background:#fff;border-bottom:1px solid var(--ts-border)}
+.pl-subnav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
+.pl-tab{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;font:600 .9rem var(--ts-body);color:var(--ts-muted);background:#fff}
+a.pl-tab:hover{color:var(--ts-green)}
+.pl-tab.active{background:var(--ts-green);color:#fff}
+@media(max-width:560px){.pl-subnav-inner{padding:0 14px}}
 .pl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ts-green);color:#fff;font:600 .9rem var(--ts-body);cursor:pointer;text-align:center}
 .pl-btn:disabled{opacity:.45;cursor:not-allowed}
 .pl-btn.ghost{background:#fff;color:var(--ts-green);border:1px solid var(--ts-border)}
@@ -75,6 +81,13 @@
     </div>
   </div>
 </header>
+
+<nav class="pl-subnav" aria-label="Periodization sections" data-i18n-aria="per.navLabel">
+  <div class="pl-subnav-inner">
+    <a class="pl-tab active" href="/fencing-hub/periodization/" aria-current="page" data-i18n="per.tabPlans">Category plans</a>
+    <a class="pl-tab" href="/fencing-hub/periodization/season/" data-i18n="per.tabSeason">Season</a>
+  </div>
+</nav>
 
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
