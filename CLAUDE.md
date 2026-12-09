@@ -1418,6 +1418,7 @@ Before proposing any change:
   count (expect exactly 1 per file); Cyrillic/non-ASCII character scan
   (expect 0 — a signal of encoding corruption); full diff review against
   the current file confirming only intended lines changed.
+- **Shared hub assets are cache-busted by content hash.** The Fencing Hub pages (and `apps/attendance/login.html`, the root `sw.js` and `apps/attendance/sw.js` precache lists) reference `hub-i18n.js`, `hub-constants.js` and `hub.css` as `...?v=<first 8 hex chars of the file's SHA-256>`. **After changing hub-i18n.js, hub-constants.js or hub.css, run `node scripts/stamp-assets.js`** (idempotent; `--check` exits 1 if any reference is stale; `apps/attendance/build.js` also runs it before copying).
 - **Dependency changes must be committed immediately** — this project is
   worked on from two different machines, and uncommitted dependency drift
   between them has caused real problems before.

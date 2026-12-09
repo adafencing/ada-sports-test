@@ -24,6 +24,10 @@ pre-hook gate in `scripts/fixtures/`).
 ## Netlify setup
 New site -> same repo -> **Base directory `apps/attendance`** (build command and publish dir come from `netlify.toml`).
 
+## Cache-busting
+
+The shared hub files (`hub-i18n.js`, `hub-constants.js`, `hub.css`) are referenced as `?v=<8-char content hash>` in the pages and in both `sw.js` precache lists. After changing hub-i18n.js, hub-constants.js or hub.css, run `node scripts/stamp-assets.js`. `build.js` runs it too (so a build never ships stale hashes); `node scripts/stamp-assets.js --check` fails if anything is stale.
+
 ## Build and test locally
 ```
 node apps/attendance/build.js

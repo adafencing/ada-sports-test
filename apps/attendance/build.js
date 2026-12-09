@@ -3,6 +3,9 @@
  * Build the standalone Team Saudi Attendance site into apps/attendance/dist/.
  * Node built-ins only — no npm install. Run from anywhere:  node apps/attendance/build.js
  *
+ * Before copying it runs scripts/stamp-assets.js (refreshes the ?v=<hash> cache-busting query on hub.css, hub-constants.js,
+ * hub-i18n.js in the pages and service workers).
+ *
  * Nothing is duplicated in git: the attendance pages, hub.css, hub-constants.js, auth-gate.js,
  * pwa-register.js and the logo are copied from the rest of this repo at build time, at the SAME
  * paths, so the pages work unchanged. The only edits are applied to the COPIES in dist/:
@@ -77,6 +80,11 @@ function patchHtml(destRel, opts) {
 }
 
 /* ───────── build ───────── */
+// cache-busting: refresh the ?v=<hash> on the shared hub assets in the SOURCE pages and both sw.js files before copying
+{
+  const r = require(path.join(ROOT, 'scripts', 'stamp-assets.js')).stamp();
+  if (r.changed.length) console.log('stamp-assets: updated ' + r.changed.join(', '));
+}
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 

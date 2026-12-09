@@ -10,11 +10,14 @@
  *    (enabled in assets/firebase-config.js) handles offline *data*; this service
  *    worker only ever handles offline *app shell*.
  *
+ * The /fencing-hub/assets/ entries below carry ?v=<hash> (node scripts/stamp-assets.js): the pages request exactly those
+ * URLs, so a changed asset is a new cache key and an old copy is never served for it.
+ *
  * Bump CACHE_VERSION on every deploy that changes cached files, so old caches are
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v3';
+const CACHE_VERSION = 'ada-sports-v4';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -74,8 +77,9 @@ const PRECACHE_URLS = [
   '/team-sport/coach-desktop.html',
   '/team-sport/coach-mobile.html',
   '/fencing-hub/index.html',
-  '/fencing-hub/assets/hub.css',
-  '/fencing-hub/assets/hub-constants.js',
+  '/fencing-hub/assets/hub.css?v=2a86c94f',
+  '/fencing-hub/assets/hub-constants.js?v=1716ad2c',
+  '/fencing-hub/assets/hub-i18n.js?v=9c311584',
   '/fencing-hub/athlete-profiles/groups/index.html',
   '/fencing-hub/attendance/index.html',
   '/fencing-hub/attendance/reports/index.html'

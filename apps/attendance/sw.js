@@ -3,9 +3,11 @@
  *  - Page navigations: network-first, cache fallback (offline shell).
  *  - Manifest: network-first.  Other GET assets (same-origin, fonts, Firebase SDK): stale-while-revalidate.
  *  - Firestore / Auth / Functions traffic is NEVER intercepted (Firestore has its own offline persistence).
+ * The /fencing-hub/assets/ entries carry ?v=<hash> (node scripts/stamp-assets.js); pages request exactly those URLs, so the
+ * cache key changes whenever an asset changes (cache.match uses the full URL, query included).
  * Bump CACHE_VERSION when this file's behaviour or the precache list changes.
  */
-const CACHE_VERSION = 'ts-attendance-v2';
+const CACHE_VERSION = 'ts-attendance-v3';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -16,7 +18,7 @@ const BYPASS_HOSTS = [
 // The Firebase config file name differs between test and production builds, so it is cached at runtime instead.
 const PRECACHE_URLS = [
   '/fencing-hub/attendance/', '/fencing-hub/attendance/reports/', '/login.html',
-  '/fencing-hub/assets/hub.css', '/fencing-hub/assets/hub-constants.js', '/fencing-hub/assets/hub-i18n.js',
+  '/fencing-hub/assets/hub.css?v=2a86c94f', '/fencing-hub/assets/hub-constants.js?v=1716ad2c', '/fencing-hub/assets/hub-i18n.js?v=9c311584',
   '/assets/auth-gate.js', '/assets/pwa-register.js', '/assets/team-saudi-logo.png',
   '/site.webmanifest', '/favicon.ico', '/apple-touch-icon.png',
   '/android-chrome-192x192.png', '/android-chrome-512x512.png',
