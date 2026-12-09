@@ -606,7 +606,7 @@ function hubStoredLang() {
 function hubApplyLang() {
   var root = document.documentElement;
   root.lang = HUB_LANG;
-  root.dir = HUB_LANG === 'ar' ? 'rtl' : 'ltr';
+  root.dir = 'ltr';                                          // Arabic = translated text only: the layout never mirrors
   var maps = [['data-i18n', 'textContent'], ['data-i18n-placeholder', 'placeholder'], ['data-i18n-title', 'title'],
               ['data-i18n-alt', 'alt'], ['data-i18n-aria', 'aria-label']];
   maps.forEach(function (m) {
@@ -634,8 +634,8 @@ function hubSetLang(l) {
 
 (function () {
   HUB_LANG = hubStoredLang();
-  document.documentElement.lang = HUB_LANG;                  // set early so the first paint already has the right direction
-  document.documentElement.dir = HUB_LANG === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.lang = HUB_LANG;                  // set early so the first paint already has the right font
+  document.documentElement.dir = 'ltr';
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
     if (b) hubSetLang(b.getAttribute('data-lang'));

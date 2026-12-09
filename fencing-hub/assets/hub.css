@@ -68,13 +68,15 @@ a{color:inherit;text-decoration:none}
 .hub-lang-btn.on{background:var(--ts-mint);color:var(--ts-ink)}
 .hub-lang-btn:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 
-/* Direction arrows (←/→) keep their meaning; they mirror visually in RTL */
 .hub-arrow{display:inline-block}
-[dir="rtl"] .hub-arrow{transform:scaleX(-1)}
 
-/* RTL: Arabic font for body and headings (Inter stays as the Latin fallback); no letter-spacing (it breaks Arabic joining) */
-[dir="rtl"]{--ts-body:'IBM Plex Sans Arabic','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--ts-head:'IBM Plex Sans Arabic','Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
-[dir="rtl"] *{letter-spacing:0 !important}
-[dir="rtl"] .hub-title{text-transform:none}
-/* numbers and percentages stay left-to-right inside RTL text */
+/* Arabic mode = translated text only. The page stays LTR (<html dir="ltr">); layout, column order, arrows and alignment do not change.
+   Arabic font (Inter stays as the Latin fallback); no letter-spacing (it breaks Arabic joining);
+   each text element takes its reading direction from its own content (mixed Arabic/English/numbers order correctly). */
+:lang(ar){--ts-body:'IBM Plex Sans Arabic','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--ts-head:'IBM Plex Sans Arabic','Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+:lang(ar) *{letter-spacing:0 !important}
+:lang(ar) .hub-title{text-transform:none}
+:lang(ar) :is(h1,h2,h3,h4,h5,h6,p,li,td,th,label,legend,button,a,summary,figcaption,input,textarea,select,option,[data-i18n],[role=tooltip],.hub-msg){unicode-bidi:plaintext}
+:lang(ar) input[type=email],:lang(ar) input[type=password]{unicode-bidi:normal}
+/* numbers and percentages stay left-to-right inside Arabic text */
 .hub-num{direction:ltr;unicode-bidi:isolate}
