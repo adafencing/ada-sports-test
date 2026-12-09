@@ -3029,6 +3029,21 @@ function pickBootTemplate(orgId, list) {
   if (def) return def.id;
   return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
 }
+// Fencing Hub deep link: ?template=<id>&week=<0-51>. Read ONCE at boot and never written back to the URL; anything
+// missing or invalid is ignored, so a page opened without the parameters behaves exactly as before.
+var _deepLinkWeek = null;
+function readDeepLink() {
+  var out = { templateId: null, week: null };
+  try {
+    var q = new URLSearchParams(window.location.search);
+    var t = q.get('template');
+    if (t) out.templateId = t;
+    var w = q.get('week');
+    if (w !== null && /^\d{1,2}$/.test(w) && +w >= 0 && +w <= NUM_WEEKS - 1) out.week = +w;
+  } catch (e) {}
+  return out;
+}
+
 // A coach sitting on the legacy target while templates exist (e.g. the org's first template was just created)
 // moves onto the chosen template through the normal flush-then-load switch, so no pending autosave is lost.
 function leaveLegacyIfTemplatesExist() {
@@ -3358,6 +3373,10 @@ function loadSeasonForCurrentTarget() {
           });
           microPlansLoaded = true;
           currentMicroWeek = CURRENT_WEEK; // anchor to actual current week, not always week 0
+          if (_deepLinkWeek !== null) {                    // ?week=N from the Fencing Hub: open the Weekly Plan on it (once)
+            currentMicroWeek = _deepLinkWeek; _deepLinkWeek = null;
+            switchModule('micro', document.getElementById('nav-micro'));
+          }
           console.log('[ADA] Microcycles loaded:', microSnap.size);
           // If coach already navigated to micro tab before load finished, re-render now
           var microMod = document.getElementById('mod-micro');
@@ -4980,10 +4999,16 @@ window.addEventListener('ada:ready', async (e) => {
   // first template by name. The legacy seasons/{orgId} target is used ONLY for an
   // org with zero templates (seasonDocRef() for 'legacy' resolves to that doc, so
   // such an org's read+write behavior is completely unchanged).
+  const deepLink = readDeepLink();
+  _deepLinkWeek = deepLink.week;
   if (window.db && user.orgId) {
     try {
       const bootList = await loadTemplatesList();
-      const bootPick = pickBootTemplate(user.orgId, bootList);
+      let bootPick = pickBootTemplate(user.orgId, bootList);
+      if (deepLink.templateId && bootList.some(function(t){ return t.id === deepLink.templateId; })) {
+        bootPick = deepLink.templateId;                       // ?template=<id>: wins over last-used/default; unknown ids are ignored
+        saveLastTemplate(user.orgId, bootPick);
+      }
       if (bootPick) {
         currentSeasonTarget = { kind: 'template', orgId: user.orgId, templateId: bootPick };
       } else {
