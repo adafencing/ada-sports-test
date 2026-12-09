@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
-<script src="/fencing-hub/assets/hub-i18n.js?v=9c311584"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=22689a88"></script>
 <style>
 .sx-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .sx-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -77,6 +77,42 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 .sx-table th{text-align:start;font:700 .72rem var(--ts-body);text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);padding:8px 10px;background:var(--ts-bg);border-bottom:1px solid var(--ts-border)}
 .sx-table td{padding:8px 10px;border-bottom:1px solid var(--ts-border);vertical-align:top}
 .sx-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+.sx-tools{margin-bottom:10px}
+.sx-hint{font-size:.85rem;color:var(--ts-muted);margin-bottom:8px}
+.sx-pals{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.sx-paintlbl{font-size:.8rem;font-weight:700;color:var(--ts-muted)}
+.sx-pal{font-size:.8rem;padding:0 10px}
+.sx-pal.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
+.sx-toolrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sx-changed{font-size:.85rem;color:var(--ts-muted);margin-inline-end:6px}
+.sx-primary{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
+.sx-primary:hover{border-color:var(--ts-mint)}
+.sx-sm{min-height:44px;font-size:.78rem;padding:0 10px}
+.sx-danger{color:#B91C1C}
+.sx-pw{border-top:4px solid #94a3b8;min-height:44px;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:.7rem;color:var(--ts-ink);cursor:crosshair}
+.sx-pw.chg{outline:2px dashed var(--ts-ink);outline-offset:-3px}
+.sx-pw:focus-visible{outline:2px solid var(--ts-mint);outline-offset:-2px}
+.sx-msg{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:.9rem;font-weight:600}
+.sx-msg.ok{background:var(--ts-tint);color:var(--ts-green)}
+.sx-msg.info{background:#EEF1EF;color:var(--ts-muted)}
+.sx-msg.err{background:#FDEEE4;color:#C2410C}
+.sx-acts{display:flex;flex-wrap:wrap;gap:8px}
+.sx-actcell{white-space:nowrap}
+.sx-actcell .sx-btn{margin-inline-end:6px;margin-bottom:4px}
+.sx-over{color:#C2410C;font-weight:700}
+.sx-campwarn{display:none;margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#FDEEE4;color:#C2410C;font-weight:700;font-size:.88rem}
+.sx-legend{font-size:.8rem;color:var(--ts-muted);margin:8px 0 0}
+.sx-modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 12px}
+.sx-dlg{background:#fff;border-radius:var(--ts-radius);padding:18px;width:100%;max-width:520px}
+.sx-dlg h2{font-size:1.15rem;color:var(--ts-green);margin-bottom:12px}
+.sx-dbody{display:flex;flex-direction:column;gap:10px}
+.sx-f{display:flex;flex-direction:column;gap:4px}
+.sx-f label{font-size:.78rem;font-weight:700;color:var(--ts-muted)}
+.sx-in{min-height:44px;padding:8px 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body);max-width:100%;width:100%}
+.sx-rank{display:flex;flex-direction:column;gap:6px}
+.sx-warnline{color:#C2410C;font-weight:700;font-size:.85rem;min-height:1em}
+.sx-derr{color:#B91C1C;font-weight:600;font-size:.88rem;margin-top:10px;min-height:1em}
+.sx-dacts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -112,22 +148,30 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
+  <div class="sx-msg" id="sx-msg"></div>
   <div class="sx-chips" id="sx-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
   <div class="sx-empty" id="sx-status" data-i18n="common.loading">Loading…</div>
   <div id="sx-body" style="display:none">
     <section class="sx-panel" id="sx-header"></section>
     <div class="sx-cards" id="sx-summary"></div>
     <section class="sx-panel">
+      <div class="sx-tools" id="sx-tools"></div>
       <div class="sx-scroll"><div class="sx-grid" id="sx-grid"></div></div>
       <div class="sx-note" data-i18n="per.season.clickWeek">Click a week to open it in ADA Sports.</div>
     </section>
     <section class="sx-panel">
-      <h2 data-i18n="per.season.mesos">Mesocycles</h2>
+      <div class="sx-head"><h2 data-i18n="per.season.mesos">Mesocycles</h2><div class="sx-acts" id="sx-mesoacts"></div></div>
       <div class="sx-tablewrap"><table class="sx-table" id="sx-mesotable"></table></div>
     </section>
     <section class="sx-panel">
-      <h2 data-i18n="per.season.comps">Competitions</h2>
+      <div class="sx-head"><h2 data-i18n="per.season.comps">Competitions</h2><div class="sx-acts" id="sx-compacts"></div></div>
       <div class="sx-tablewrap" id="sx-comps"></div>
+      <div class="sx-legend" id="sx-legend"><b data-i18n="per.season.legend.title">Priority legend</b>: <span data-i18n="per.season.legend.A">A – primary performance target</span> · <span data-i18n="per.season.legend.B">B – preparation / assessment</span> · <span data-i18n="per.season.legend.C">C – development exposure</span></div>
+    </section>
+    <section class="sx-panel">
+      <div class="sx-head"><h2 data-i18n="per.season.camps">Camps</h2><div class="sx-acts" id="sx-campacts"></div></div>
+      <div class="sx-campwarn" id="sx-campwarn" role="status"></div>
+      <div class="sx-tablewrap" id="sx-camps"></div>
     </section>
   </div>
 </main>
@@ -142,8 +186,10 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 <script src="/fencing-hub/assets/hub-constants.js?v=1716ad2c"></script>
 <script>
 /* ═══════════════════════════════════════
-   SEASON TIMELINE (view only)
-   Reads the template whose team == the chosen category. Nothing is written on this page.
+   SEASON TIMELINE
+   Reads the template whose team == the chosen category. Head coaches can edit phases, competitions, camps and mesocycles
+   (each save re-reads the template, refuses if updatedAt moved, and update()s only its own field + updatedAt/updatedBy;
+   weekEvents is never written). Assistant coaches see the same page read-only.
    Dates/weeks follow ADA exactly: week w starts on the Monday on/before startDate + 7w days; a competition or camp
    covers every week whose Mon-Sun span overlaps its date range; planned load = sum(duration x rpe) per microcycle.
 ═══════════════════════════════════════ */
@@ -231,6 +277,108 @@ function currentWeek(startISO, todayISO) {   // null when today is outside the 5
 function impKey(c) { var n = parseInt(c.importance, 10); return n >= 1 && n <= 5 ? n : 1; }
 function prioOf(c) { return c.priority === 'A' || c.priority === 'B' || c.priority === 'C' ? c.priority : null; }
 
+/* ───────── editing logic (pure / persistence; also run by scripts/test-periodization.js) ───────── */
+var SAVE_FIELDS = ['weekPhases', 'competitions', 'camps', 'mesocycles'];   // the ONLY template fields this page writes (never weekEvents)
+var RANKS = ['Final', 'Top 4', 'Top 8', 'Round 16', 'Round 32', 'Round 64', 'Round 96', 'Round 128', 'Round 256'];   // ADA's result vocabulary
+var PHASE_ORDER = ['none', 'off', 'prep', 'phys', 'precomp', 'comp', 'trans'];
+var MAX_CAMPS = 3, MAX_CAMP_DAYS = 7;
+var idSeq = 0;
+function newId(prefix) { idSeq++; return prefix + '_' + Date.now().toString(36) + idSeq; }
+
+function paintRange(phases, from, to, phase) {     // returns a new 52-array with weeks from..to (either order) set to phase
+  var out = phases.slice();
+  if (PHASES[phase] === undefined) return out;
+  var lo = Math.max(0, Math.min(from, to)), hi = Math.min(NUM_WEEKS - 1, Math.max(from, to));
+  for (var w = lo; w <= hi; w++) out[w] = phase;
+  return out;
+}
+function campDays(c) {                              // inclusive number of days, 0 when the dates are unusable
+  if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(c.startDate || '')) return 0;
+  var end = /^\d{4}-\d{2}-\d{2}$/.test(c.endDate || '') ? c.endDate : c.startDate;
+  return daysBetween(parseISO(c.startDate), parseISO(end)) + 1;
+}
+function campLimitExceeded(camps) {                 // non-blocking warning: more than 3 camps, or any camp longer than 7 days
+  camps = camps || [];
+  return camps.length > MAX_CAMPS || camps.some(function (c) { return campDays(c) > MAX_CAMP_DAYS; });
+}
+function isISODate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && toISO(parseISO(s)) === s; }
+function validateCompetition(f) {                   // -> list of i18n keys (per.season.v.*); empty = valid
+  var e = [];
+  if (!String(f.title || '').trim()) e.push('title');
+  if (!isISODate(f.startDate)) e.push('start');
+  else if (f.endDate && (!isISODate(f.endDate) || f.endDate < f.startDate)) e.push('endBefore');
+  return e;
+}
+function validateCamp(f, requireType) {
+  var e = [];
+  if (!String(f.title || '').trim()) e.push('title');
+  if (!isISODate(f.startDate)) e.push('start');
+  if (!isISODate(f.endDate)) e.push('end');
+  else if (isISODate(f.startDate) && f.endDate < f.startDate) e.push('endBefore');
+  if (requireType && f.type !== 'national' && f.type !== 'international') e.push('type');
+  return e;
+}
+function setOptional(obj, key, val) { if (val === '' || val == null) delete obj[key]; else obj[key] = val; }
+
+function renumberMesos(blocks) {                    // same numbering as deriveMesocycles; keeps every other field
+  var s = blocks.slice().sort(function (a, b) { return a.startWeek - b.startWeek; });
+  var off = s.filter(function (b) { return b.phase === 'off'; }).length, cnt = {};
+  return s.map(function (b) {
+    cnt[b.phase] = (cnt[b.phase] || 0) + 1;
+    var code = b.phase === 'off' ? (off === 1 ? 'OFF' : 'OFF-' + cnt[b.phase]) : PHASE_CODE[b.phase] + '-' + cnt[b.phase];
+    return Object.assign({}, b, { code: code });
+  });
+}
+function mesosFromSuggestion(phases) {              // blocks ready to store: ids, empty objective/notes
+  return deriveMesocycles(phases).map(function (b) { return { id: newId('meso'), code: b.code, phase: b.phase, startWeek: b.startWeek, endWeek: b.endWeek, objective: '', notes: '' }; });
+}
+function splitMeso(blocks, id, atWeek, secondId) {  // block [s..e] -> [s..atWeek-1] + [atWeek..e]; atWeek is 0-based, s < atWeek <= e
+  var i = -1; blocks.forEach(function (b, k) { if (b.id === id) i = k; });
+  if (i < 0) return { ok: false, error: 'missing' };
+  var b = blocks[i];
+  if (!Number.isInteger(atWeek) || atWeek <= b.startWeek || atWeek > b.endWeek) return { ok: false, error: 'range' };
+  var first = Object.assign({}, b, { endWeek: atWeek - 1 });
+  var second = { id: secondId || newId('meso'), code: '', phase: b.phase, startWeek: atWeek, endWeek: b.endWeek, objective: '', notes: '' };
+  var out = blocks.slice(); out.splice(i, 1, first, second);
+  return { ok: true, blocks: renumberMesos(out) };
+}
+function mergeMesos(blocks, idA, idB) {             // A and B must be neighbours of the same phase (B starts right after A ends)
+  var a = null, b = null; blocks.forEach(function (x) { if (x.id === idA) a = x; if (x.id === idB) b = x; });
+  if (!a || !b) return { ok: false, error: 'missing' };
+  if (a.phase !== b.phase || a.endWeek + 1 !== b.startWeek) return { ok: false, error: 'notAdjacent' };
+  var notes = [a.notes, b.notes].filter(Boolean).join(' / '), obj = [a.objective, b.objective].filter(Boolean).join(' / ');
+  var merged = Object.assign({}, a, { endWeek: b.endWeek, objective: obj, notes: notes });
+  var out = blocks.filter(function (x) { return x.id !== idA && x.id !== idB; }); out.push(merged);
+  return { ok: true, blocks: renumberMesos(out) };
+}
+function nextMergeable(blocks, b) {                 // the block that directly follows b in the same phase, or null
+  var n = null; blocks.forEach(function (x) { if (x.phase === b.phase && x.startWeek === b.endWeek + 1) n = x; });
+  return n;
+}
+
+/* persistence: re-read the template first; refuse when updatedAt moved since this page loaded it; then update() ONLY the
+   one field plus updatedAt/updatedBy (ISO string, as ADA writes it). Depends on globals tplCol(), model, user. */
+function isStale(loadedUpdatedAt, snap) {
+  if (!snap || !snap.exists) return true;
+  var d = snap.data(), cur = d && d.updatedAt != null ? d.updatedAt : null;
+  return cur !== (loadedUpdatedAt == null ? null : loadedUpdatedAt);
+}
+function buildUpdate(field, value, uid, nowISO) {
+  var u = {}; u[field] = JSON.parse(JSON.stringify(value)); u.updatedAt = nowISO; u.updatedBy = uid;   // JSON round trip: no undefined for Firestore
+  return u;
+}
+async function saveField(field, value) {
+  if (SAVE_FIELDS.indexOf(field) < 0) return { ok: false, reason: 'field' };
+  var ref = tplCol().doc(model.tpl.id), snap;
+  try { snap = await ref.get(); } catch (e) { return { ok: false, reason: 'error', err: e }; }
+  if (!snap.exists) return { ok: false, reason: 'missing' };
+  if (isStale(model.loadedUpdatedAt, snap)) return { ok: false, reason: 'conflict' };
+  var upd = buildUpdate(field, value, user.uid, new Date().toISOString());
+  try { await ref.update(upd); } catch (e) { return { ok: false, reason: 'error', err: e }; }
+  model.loadedUpdatedAt = upd.updatedAt;
+  return { ok: true, update: upd };
+}
+
 /* ───────── state ───────── */
 var user = null;
 var templates = [];         // [{id, name, isDefault, team, data}]
@@ -272,7 +420,7 @@ async function loadTemplates() {
 async function loadCategory() {
   var tok = ++loadTok;
   var status = document.getElementById('sx-status'), body = document.getElementById('sx-body');
-  previewSuggested = false;
+  previewSuggested = false; editing = false; editPhases = null; closeDialog();
   var tpl = planOf(cat);
   if (!tpl) { model = null; body.style.display = 'none'; renderNoPlan(); return; }
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
@@ -294,8 +442,8 @@ async function loadCategory() {
   var phases = normalizePhases(x.weekPhases);
   var start = /^\d{4}-\d{2}-\d{2}$/.test(x.startDate || '') ? x.startDate : null;
   model = { tpl: tpl, start: start, end: x.endDate || null, phases: phases,
-            competitions: (Array.isArray(x.competitions) ? x.competitions : []).slice().sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)); }),
-            camps: Array.isArray(x.camps) ? x.camps : [], micro: micro,
+            compsRaw: Array.isArray(x.competitions) ? x.competitions : [], competitions: sortComps(x.competitions),
+            camps: Array.isArray(x.camps) ? x.camps : [], micro: micro, loadedUpdatedAt: x.updatedAt != null ? x.updatedAt : null,
             saved: Array.isArray(x.mesocycles) && x.mesocycles.length ? x.mesocycles : null };
   status.style.display = 'none'; body.style.display = 'block';
   render();
@@ -356,6 +504,7 @@ function renderHeader(cw, blocks) {
     meta.appendChild(el('span', null, hubT('per.season.weeks', { n: NUM_WEEKS })));
   }
   box.appendChild(meta);
+  if (canEdit()) box.appendChild(el('div', 'sx-note', hubT('per.season.e.sameTime')));
 }
 
 function summaryCard(label, value, sub) {
@@ -411,8 +560,14 @@ function renderGrid(cw, disp) {
   });
   lane(4, 'per.season.laneWeek'); lane(5, 'per.season.laneEvents'); lane(6, 'per.season.laneLoad'); lane(7, 'per.season.laneResult');
 
-  // phase lane: spans of equal phase (ADA colour as tint + 4px top bar, dark text)
-  derivePhaseRuns(model.phases).forEach(function (r) {
+  // phase lane: spans of equal phase (ADA colour as tint + 4px top bar, dark text); while editing, one paintable cell per week
+  if (editing) {
+    for (var pw = 0; pw < NUM_WEEKS; pw++) {
+      var pc = el('div', 'sx-c sx-pw'); pc.dataset.pw = String(pw); pc.tabIndex = 0; pc.setAttribute('role', 'button');
+      styleWeekCell(pc, pw); put(pc, 2, pw + 2);
+    }
+  }
+  if (!editing) derivePhaseRuns(model.phases).forEach(function (r) {
     var n = r.end - r.start + 1, c = PHASES[r.phase];
     var cell = el('div', 'sx-c sx-phase');
     cell.style.background = c + '22'; cell.style.borderTopColor = c;
@@ -478,14 +633,17 @@ function renderGrid(cw, disp) {
 }
 
 function renderMesoTable(disp) {
-  var t = document.getElementById('sx-mesotable');
-  t.textContent = '';
+  var t = $('sx-mesotable'), acts = $('sx-mesoacts');
+  t.textContent = ''; acts.textContent = '';
+  var editable = canEdit() && disp.mode === 'saved' && !disp.mismatch;
+  var heads = ['per.season.colCode', 'per.season.lanePhase', 'per.season.colWeeks', 'per.season.colDates', 'per.season.colObjective', 'per.season.laneEvents'];
+  if (editable) heads.push('per.season.colActions');
   var thead = el('thead'), hr = el('tr');
-  ['per.season.colCode', 'per.season.lanePhase', 'per.season.colWeeks', 'per.season.colDates', 'per.season.laneEvents'].forEach(function (k) { hr.appendChild(el('th', null, hubT(k))); });
+  heads.forEach(function (k) { hr.appendChild(el('th', null, hubT(k))); });
   thead.appendChild(hr); t.appendChild(thead);
   var tb = el('tbody');
   if (!disp.blocks.length) {
-    var tr0 = el('tr'), td0 = el('td', 'sx-empty', hubT('per.season.noMesos')); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0);
+    var tr0 = el('tr'), td0 = el('td', 'sx-empty', hubT('per.season.noMesos')); td0.colSpan = heads.length; tr0.appendChild(td0); tb.appendChild(tr0);
   }
   var ev = eventsByWeek();
   disp.blocks.forEach(function (b) {
@@ -494,33 +652,85 @@ function renderMesoTable(disp) {
     var tp = el('td'); var dot = el('span', 'sx-dot'); dot.style.background = PHASES[b.phase]; tp.appendChild(dot); tp.appendChild(document.createTextNode(phaseName(b.phase))); tr.appendChild(tp);
     tr.appendChild(el('td', null, hubT('per.season.wk', { n: b.startWeek + 1 }) + '–' + hubT('per.season.wk', { n: b.endWeek + 1 })));
     tr.appendChild(el('td', null, rangeLabel(toISO(weekStartDate(model.start, b.startWeek)), toISO(weekEndDate(model.start, b.endWeek)))));
+    var to = el('td'); if (b.objective) to.appendChild(el('div', null, b.objective)); if (b.notes) to.appendChild(el('div', 'sx-card-s', b.notes)); tr.appendChild(to);
     var names = [], seen = {};
     for (var w = b.startWeek; w <= b.endWeek; w++) (ev[w] || []).forEach(function (x) { if (!seen[x.c.id || x.c.title]) { seen[x.c.id || x.c.title] = 1; names.push(x.c.title); } });
     tr.appendChild(el('td', null, names.join(', ')));
+    if (editable) {
+      var ta = el('td', 'sx-actcell');
+      ta.appendChild(actBtn('per.season.e.edit', function () { openMesoForm(b); }));
+      if (b.endWeek > b.startWeek) ta.appendChild(actBtn('per.season.split', function () { openSplitForm(b); }));
+      var nx = nextMergeable(disp.blocks, b);
+      if (nx) ta.appendChild(actBtn('per.season.mergeNext', function () { doMerge(b, nx); }));
+      tr.appendChild(ta);
+    }
     tb.appendChild(tr);
   });
   t.appendChild(tb);
-  var note = disp.mode === 'suggested' ? hubT('per.season.suggested') : hubT('per.season.savedBlocks');
-  t.setAttribute('aria-label', note);
+  t.setAttribute('aria-label', disp.mode === 'suggested' ? hubT('per.season.suggested') : hubT('per.season.savedBlocks'));
+  if (canEdit() && disp.mode === 'suggested' && disp.blocks.length) {
+    var sb = el('button', 'sx-btn sx-primary', hubT('per.season.saveSuggested')); sb.type = 'button'; sb.id = 'sx-save-suggested'; sb.addEventListener('click', doSaveSuggested); acts.appendChild(sb);
+  }
 }
 
 function renderComps() {
-  var box = document.getElementById('sx-comps');
-  box.textContent = '';
+  var box = $('sx-comps'), acts = $('sx-compacts');
+  box.textContent = ''; acts.textContent = '';
+  var ed = canEdit();
+  if (ed) { var ab = el('button', 'sx-btn', hubT('per.season.e.addComp')); ab.type = 'button'; ab.id = 'sx-add-comp'; ab.addEventListener('click', function () { openCompForm(null); }); acts.appendChild(ab); }
   if (!model.competitions.length) { box.appendChild(el('div', 'sx-empty', hubT('per.season.noComps'))); return; }
   var t = el('table', 'sx-table');
   var thead = el('thead'), hr = el('tr');
   ['colDate', 'colTitle', 'colImp', 'colPrio', 'colTarget', 'colResult'].forEach(function (k) { hr.appendChild(el('th', null, hubT('per.season.' + k))); });
+  if (ed) hr.appendChild(el('th', null, hubT('per.season.colActions')));
   thead.appendChild(hr); t.appendChild(thead);
   var tb = el('tbody');
   model.competitions.forEach(function (c) {
     var tr = el('tr');
     tr.appendChild(el('td', null, rangeLabel(c.startDate, c.endDate || c.startDate)));
-    tr.appendChild(el('td', null, c.title));
+    var tt = el('td'); tt.appendChild(el('div', null, c.title)); if (c.location) tt.appendChild(el('div', 'sx-card-s', c.location)); tr.appendChild(tt);
     var ti = el('td'); var n = impKey(c); var b = el('span', 'sx-imp', String(n)); b.style.background = IMP_COLOR[n]; ti.appendChild(b); tr.appendChild(ti);
     tr.appendChild(el('td', null, prioOf(c) || '—'));
-    tr.appendChild(el('td', null, c.target || '—'));
-    tr.appendChild(el('td', null, c.result || '—'));
+    tr.appendChild(el('td', null, c.target ? rankLabel(c.target) : '—'));
+    tr.appendChild(el('td', null, c.result ? rankLabel(c.result) : '—'));
+    if (ed) {
+      var ta = el('td', 'sx-actcell');
+      ta.appendChild(actBtn('per.season.e.edit', function () { openCompForm(c); }));
+      ta.appendChild(actBtn('per.season.e.delete', function () { doDelete('comp', c); }, 'sx-danger'));
+      tr.appendChild(ta);
+    }
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); box.appendChild(t);
+}
+
+function renderCamps() {
+  var box = $('sx-camps'), acts = $('sx-campacts'), warn = $('sx-campwarn');
+  box.textContent = ''; acts.textContent = '';
+  var ed = canEdit();
+  warn.textContent = campLimitExceeded(model.camps) ? hubT('per.season.sotcWarn') : '';
+  warn.style.display = warn.textContent ? 'block' : 'none';
+  if (ed) { var ab = el('button', 'sx-btn', hubT('per.season.e.addCamp')); ab.type = 'button'; ab.id = 'sx-add-camp'; ab.addEventListener('click', function () { openCampForm(null); }); acts.appendChild(ab); }
+  if (!model.camps.length) { box.appendChild(el('div', 'sx-empty', hubT('per.season.noCamps'))); return; }
+  var t = el('table', 'sx-table');
+  var thead = el('thead'), hr = el('tr');
+  ['colDate', 'colTitle', 'colLocation', 'colCampType', 'colDays'].forEach(function (k) { hr.appendChild(el('th', null, hubT('per.season.' + k))); });
+  if (ed) hr.appendChild(el('th', null, hubT('per.season.colActions')));
+  thead.appendChild(hr); t.appendChild(thead);
+  var tb = el('tbody');
+  model.camps.slice().sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)); }).forEach(function (c) {
+    var tr = el('tr');
+    tr.appendChild(el('td', null, c.startDate ? rangeLabel(c.startDate, c.endDate || c.startDate) : '—'));
+    tr.appendChild(el('td', null, c.title));
+    tr.appendChild(el('td', null, c.location || '—'));
+    tr.appendChild(el('td', null, typeLabel(c.type)));
+    var days = campDays(c), td = el('td', null, String(days)); if (days > MAX_CAMP_DAYS) td.className = 'sx-over'; tr.appendChild(td);
+    if (ed) {
+      var ta = el('td', 'sx-actcell');
+      ta.appendChild(actBtn('per.season.e.edit', function () { openCampForm(c); }));
+      ta.appendChild(actBtn('per.season.e.delete', function () { doDelete('camp', c); }, 'sx-danger'));
+      tr.appendChild(ta);
+    }
     tb.appendChild(tr);
   });
   t.appendChild(tb); box.appendChild(t);
@@ -537,18 +747,277 @@ function render() {
   renderHeader(cw, disp.blocks);
   renderSummary(cw, disp.blocks);
   renderGrid(cw, disp);
+  renderTools();
   renderMesoTable(disp);
   renderComps();
+  renderCamps();
 }
+
+/* ───────── editing UI (head coach only; assistants stay view-only) ───────── */
+function $(id) { return document.getElementById(id); }
+function canEdit() { return !!(user && user.role === 'coach'); }
+function sortComps(list) { return (Array.isArray(list) ? list : []).slice().sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)); }); }
+function opt(value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; return o; }
+function rankLabel(v) { return RANKS.indexOf(v) > -1 ? hubT('per.season.rank.' + v) : v; }
+function typeLabel(t) { return t === 'national' ? hubT('per.season.f.national') : t === 'international' ? hubT('per.season.f.international') : '—'; }
+function actBtn(textKey, fn, extra) {
+  var b = el('button', 'sx-btn sx-sm' + (extra ? ' ' + extra : ''), hubT(textKey)); b.type = 'button';
+  b.addEventListener('click', function (e) { e.stopPropagation(); fn(); });
+  return b;
+}
+
+/* status banner (kept as key + params so a language switch re-translates it) */
+var lastMsg = null;
+function showMsg(kind, key, params, withReload) { lastMsg = { kind: kind, key: key, params: params, reload: !!withReload }; paintMsg(); }
+function clearMsg() { lastMsg = null; paintMsg(); }
+function paintMsg() {
+  var box = $('sx-msg'); box.textContent = '';
+  if (!lastMsg) { box.style.display = 'none'; return; }
+  box.className = 'sx-msg ' + lastMsg.kind; box.style.display = 'flex';
+  box.setAttribute('role', lastMsg.kind === 'err' ? 'alert' : 'status');
+  box.appendChild(el('span', null, hubT(lastMsg.key, lastMsg.params)));
+  if (lastMsg.reload) { var b = el('button', 'sx-btn sx-sm', hubT('per.season.e.reload')); b.type = 'button'; b.addEventListener('click', reloadSeason); box.appendChild(b); }
+}
+async function reloadSeason() {
+  clearMsg(); editing = false; editPhases = null; closeDialog();
+  try { await loadTemplates(); } catch (e) { showMsg('err', 'per.season.e.saveFailed', { err: errText(e) }); return; }
+  loadCategory();
+}
+
+function applyLocal(field, value, upd) {
+  var d = model.tpl.data;
+  d[field] = JSON.parse(JSON.stringify(value)); d.updatedAt = upd.updatedAt; d.updatedBy = upd.updatedBy;
+  if (field === 'weekPhases') model.phases = normalizePhases(d.weekPhases);
+  else if (field === 'competitions') { model.compsRaw = d.competitions; model.competitions = sortComps(d.competitions); }
+  else if (field === 'camps') model.camps = d.camps;
+  else if (field === 'mesocycles') model.saved = d.mesocycles.length ? d.mesocycles : null;
+}
+var busy = false;
+async function commit(field, value, okKey) {        // -> {ok, reason, text}
+  if (busy) return { ok: false, reason: 'busy' };
+  busy = true; showMsg('info', 'per.season.e.saving');
+  var r = await saveField(field, value);
+  busy = false;
+  if (!r.ok) {
+    if (r.reason === 'conflict') { showMsg('err', 'per.season.e.conflict', null, true); r.text = hubT('per.season.e.conflict'); }
+    else if (r.reason === 'missing') { showMsg('err', 'per.season.e.missing', null, true); r.text = hubT('per.season.e.missing'); }
+    else { console.error('[hub] season save failed', r.err); showMsg('err', 'per.season.e.saveFailed', { err: errText(r.err) }); r.text = hubT('per.season.e.saveFailed', { err: errText(r.err) }); }
+    return r;
+  }
+  applyLocal(field, value, r.update);
+  showMsg('ok', okKey || 'per.season.e.saved');
+  render();
+  return r;
+}
+
+/* dialog */
+var dialogEl = null;
+function closeDialog() { if (dialogEl && dialogEl.parentNode) dialogEl.parentNode.removeChild(dialogEl); dialogEl = null; }
+function openDialog(title, onSubmit) {                // onSubmit() -> {errors:[text]} | {done:true} | Promise of either
+  closeDialog();
+  var back = el('div', 'sx-modal'), box = el('form', 'sx-dlg'), body = el('div', 'sx-dbody'), err = el('div', 'sx-derr'), acts = el('div', 'sx-dacts');
+  box.noValidate = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
+  err.setAttribute('role', 'alert');
+  var cancel = el('button', 'sx-btn', hubT('per.season.e.cancel')); cancel.type = 'button'; cancel.addEventListener('click', closeDialog);
+  var save = el('button', 'sx-btn sx-primary', hubT('per.season.e.save')); save.type = 'submit';
+  acts.appendChild(cancel); acts.appendChild(save);
+  box.appendChild(el('h2', null, title)); box.appendChild(body); box.appendChild(err); box.appendChild(acts);
+  box.addEventListener('submit', async function (e) {
+    e.preventDefault(); err.textContent = ''; save.disabled = true;
+    var r = await onSubmit(); save.disabled = false;
+    if (r && r.errors && r.errors.length) { err.textContent = r.errors.join(' '); return; }
+    closeDialog();
+  });
+  back.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDialog(); });
+  back.appendChild(box); document.body.appendChild(back); dialogEl = back;
+  return { body: body, box: box };
+}
+function fld(labelKey, control, id) {
+  var d = el('div', 'sx-f'), l = el('label', null, hubT(labelKey)); if (id) { l.htmlFor = id; control.id = id; }
+  d.appendChild(l); d.appendChild(control); return d;
+}
+function textIn(val, max) { var i = el('input', 'sx-in'); i.type = 'text'; i.maxLength = max || 120; i.value = val || ''; return i; }
+function dateIn(val) { var i = el('input', 'sx-in'); i.type = 'date'; i.value = val || ''; return i; }
+function rankField(val) {
+  var wrap = el('div', 'sx-rank'), sel = el('select', 'sx-in'), other = textIn(RANKS.indexOf(val) > -1 ? '' : val, 60);
+  sel.appendChild(opt('', hubT('per.season.f.noneOpt')));
+  RANKS.forEach(function (r) { sel.appendChild(opt(r, rankLabel(r))); });
+  sel.appendChild(opt('__other', hubT('per.season.f.other')));
+  other.placeholder = hubT('per.season.f.otherText'); other.setAttribute('aria-label', hubT('per.season.f.otherText'));
+  if (val && RANKS.indexOf(val) > -1) sel.value = val; else if (val) sel.value = '__other';
+  function sync() { other.style.display = sel.value === '__other' ? '' : 'none'; }
+  sel.addEventListener('change', sync); sync();
+  wrap.appendChild(sel); wrap.appendChild(other);
+  return { wrap: wrap, sel: sel, other: other, get: function () { return sel.value === '__other' ? other.value.trim() : sel.value; } };
+}
+function errTexts(keys) { return keys.map(function (k) { return hubT('per.season.v.' + k); }); }
+async function finish(r) { return r.ok || r.reason === 'conflict' || r.reason === 'missing' ? { done: true } : { errors: [r.text || ''] }; }
+
+function openCompForm(c) {
+  var isNew = !c, cur = c || {};
+  var title = textIn(cur.title), loc = textIn(cur.location), s = dateIn(cur.startDate), e = dateIn(cur.endDate);
+  var imp = el('select', 'sx-in'); for (var n = 1; n <= 5; n++) imp.appendChild(opt(String(n), n + ' – ' + hubT('per.season.impL.' + n)));
+  imp.value = String(impKey(cur));
+  var pr = el('select', 'sx-in'); pr.appendChild(opt('', hubT('per.season.f.noneOpt'))); ['A', 'B', 'C'].forEach(function (p) { pr.appendChild(opt(p, hubT('per.season.legend.' + p))); });
+  pr.value = prioOf(cur) || '';
+  var tg = rankField(cur.target || ''), rs = rankField(cur.result || '');
+  var notes = el('textarea', 'sx-in'); notes.rows = 3; notes.maxLength = 1000; notes.value = cur.notes || '';
+  var d = openDialog(hubT(isNew ? 'per.season.e.addComp' : 'per.season.e.editComp'), async function () {
+    var f = { title: title.value.trim(), location: loc.value.trim(), startDate: s.value, endDate: e.value || s.value };
+    var bad = validateCompetition({ title: f.title, startDate: f.startDate, endDate: e.value });
+    if (bad.length) return { errors: errTexts(bad) };
+    var o = Object.assign({}, cur);                       // keeps unknown fields of an existing competition
+    if (!o.id) o.id = newId('comp');
+    o.title = f.title; o.location = f.location; o.startDate = f.startDate; o.endDate = f.endDate;
+    o.importance = parseInt(imp.value, 10); o.target = tg.get();
+    setOptional(o, 'priority', pr.value); setOptional(o, 'result', rs.get()); setOptional(o, 'notes', notes.value.trim());
+    var list = model.compsRaw.slice(), at = -1; list.forEach(function (x, i) { if (c && x.id === c.id) at = i; });
+    if (at >= 0) list[at] = o; else list.push(o);
+    return finish(await commit('competitions', list));
+  });
+  d.body.appendChild(fld('per.season.f.title', title, 'sx-f-title')); d.body.appendChild(fld('per.season.f.location', loc, 'sx-f-loc'));
+  d.body.appendChild(fld('per.season.f.start', s, 'sx-f-start')); d.body.appendChild(fld('per.season.f.end', e, 'sx-f-end'));
+  d.body.appendChild(fld('per.season.f.importance', imp, 'sx-f-imp')); d.body.appendChild(fld('per.season.f.priority', pr, 'sx-f-prio'));
+  d.body.appendChild(legendNode());
+  d.body.appendChild(fld('per.season.f.target', tg.wrap)); tg.sel.id = 'sx-f-target'; d.body.lastChild.firstChild.htmlFor = 'sx-f-target';
+  d.body.appendChild(fld('per.season.f.result', rs.wrap)); rs.sel.id = 'sx-f-result'; d.body.lastChild.firstChild.htmlFor = 'sx-f-result';
+  d.body.appendChild(fld('per.season.f.notes', notes, 'sx-f-notes'));
+  title.focus();
+}
+function legendNode() {
+  var l = el('div', 'sx-legend'); l.appendChild(el('b', null, hubT('per.season.legend.title') + ': '));
+  ['A', 'B', 'C'].forEach(function (p, i) { l.appendChild(el('span', null, (i ? ' · ' : '') + hubT('per.season.legend.' + p))); });
+  return l;
+}
+function openCampForm(c) {
+  var isNew = !c, cur = c || {};
+  var title = textIn(cur.title), loc = textIn(cur.location), s = dateIn(cur.startDate), e = dateIn(cur.endDate);
+  var ty = el('select', 'sx-in'); ty.appendChild(opt('', hubT('per.season.f.noneOpt'))); ty.appendChild(opt('national', hubT('per.season.f.national'))); ty.appendChild(opt('international', hubT('per.season.f.international')));
+  ty.value = cur.type === 'national' || cur.type === 'international' ? cur.type : '';
+  var warn = el('div', 'sx-warnline');
+  function candidate() { var o = Object.assign({}, cur, { startDate: s.value, endDate: e.value }); var rest = model.camps.filter(function (x) { return !c || x.id !== c.id; }); return rest.concat([o]); }
+  function sync() { warn.textContent = campLimitExceeded(candidate()) ? hubT('per.season.sotcWarn') : ''; }
+  [s, e].forEach(function (i) { i.addEventListener('input', sync); i.addEventListener('change', sync); });
+  var d = openDialog(hubT(isNew ? 'per.season.e.addCamp' : 'per.season.e.editCamp'), async function () {
+    var f = { title: title.value.trim(), location: loc.value.trim(), startDate: s.value, endDate: e.value, type: ty.value };
+    var bad = validateCamp(f, isNew || !!cur.type);
+    if (bad.length) return { errors: errTexts(bad) };
+    var o = Object.assign({}, cur);
+    if (!o.id) o.id = newId('camp');
+    o.title = f.title; o.location = f.location; o.startDate = f.startDate; o.endDate = f.endDate; setOptional(o, 'type', f.type);
+    var list = model.camps.slice(), at = -1; list.forEach(function (x, i) { if (c && x.id === c.id) at = i; });
+    if (at >= 0) list[at] = o; else list.push(o);
+    return finish(await commit('camps', list));      // the limit is a warning only; it never blocks
+  });
+  d.body.appendChild(fld('per.season.f.title', title, 'sx-f-title')); d.body.appendChild(fld('per.season.f.location', loc, 'sx-f-loc'));
+  d.body.appendChild(fld('per.season.f.start', s, 'sx-f-start')); d.body.appendChild(fld('per.season.f.end', e, 'sx-f-end'));
+  d.body.appendChild(fld('per.season.f.type', ty, 'sx-f-type')); d.body.appendChild(warn);
+  sync(); title.focus();
+}
+function openMesoForm(b) {
+  var obj = textIn(b.objective, 200), notes = el('textarea', 'sx-in'); notes.rows = 3; notes.maxLength = 1000; notes.value = b.notes || '';
+  var d = openDialog(hubT('per.season.e.editMeso', { code: b.code }), async function () {
+    var list = model.saved.map(function (x) { return x.id === b.id ? Object.assign({}, x, { objective: obj.value.trim(), notes: notes.value.trim() }) : x; });
+    return finish(await commit('mesocycles', list, 'per.season.mesoSaved'));
+  });
+  d.body.appendChild(fld('per.season.f.objective', obj, 'sx-f-obj')); d.body.appendChild(fld('per.season.f.notes', notes, 'sx-f-notes')); obj.focus();
+}
+function openSplitForm(b) {
+  var at = el('input', 'sx-in'); at.type = 'number'; at.min = String(b.startWeek + 2); at.max = String(b.endWeek + 1); at.value = String(Math.floor((b.startWeek + b.endWeek) / 2) + 2 > b.endWeek + 1 ? b.endWeek + 1 : Math.floor((b.startWeek + b.endWeek) / 2) + 2);
+  var d = openDialog(hubT('per.season.e.splitMeso', { code: b.code }), async function () {
+    var n = parseInt(at.value, 10);
+    var r = splitMeso(model.saved, b.id, n - 1);
+    if (!r.ok) return { errors: [hubT('per.season.v.splitRange')] };
+    return finish(await commit('mesocycles', r.blocks, 'per.season.mesoSaved'));
+  });
+  d.body.appendChild(fld('per.season.f.splitAt', at, 'sx-f-splitat')); at.focus();
+}
+async function doMerge(a, b) { var r = mergeMesos(model.saved, a.id, b.id); if (r.ok) await commit('mesocycles', r.blocks, 'per.season.mesoSaved'); }
+async function doSaveSuggested() {
+  if (model.saved && !window.confirm(hubT('per.season.e.confirmReplaceMesos'))) return;
+  var r = await commit('mesocycles', mesosFromSuggestion(model.phases), 'per.season.mesoSaved');
+  if (r.ok) previewSuggested = false;
+}
+async function doDelete(kind, c) {
+  if (!window.confirm(hubT(kind === 'comp' ? 'per.season.e.confirmDelComp' : 'per.season.e.confirmDelCamp', { t: c.title }))) return;
+  if (kind === 'comp') await commit('competitions', model.compsRaw.filter(function (x) { return x.id !== c.id; }));
+  else await commit('camps', model.camps.filter(function (x) { return x.id !== c.id; }));
+}
+
+/* phase editing: pick a phase, click or drag across weeks; nothing is written until Save phases */
+var editing = false, editPhases = null, paintPhase = 'prep', painting = false, lastW = null;
+function changedCount() { if (!editing) return 0; var n = 0; for (var w = 0; w < NUM_WEEKS; w++) if (editPhases[w] !== model.phases[w]) n++; return n; }
+function startEdit() { editing = true; editPhases = model.phases.slice(); clearMsg(); render(); }
+function cancelEdit() { editing = false; editPhases = null; render(); }
+async function saveEdit() {
+  if (!changedCount()) { cancelEdit(); return; }
+  var r = await commit('weekPhases', editPhases);
+  if (r.ok) { editing = false; editPhases = null; render(); }
+}
+function styleWeekCell(cell, w) {
+  var p = editPhases[w], c = PHASES[p];
+  cell.style.background = c + '44'; cell.style.borderTopColor = c;
+  cell.textContent = PHASE_CODE[p] || '·';
+  cell.classList.toggle('chg', p !== model.phases[w]);
+  cell.setAttribute('aria-label', hubT('per.season.e.phaseWeek', { n: w + 1, phase: phaseName(p) }));
+}
+function applyPaint(a, b) {
+  editPhases = paintRange(editPhases, a, b, paintPhase);
+  for (var w = Math.min(a, b); w <= Math.max(a, b); w++) { var cell = document.querySelector('#sx-grid [data-pw="' + w + '"]'); if (cell) styleWeekCell(cell, w); }
+  var cnt = $('sx-changed'); if (cnt) cnt.textContent = hubT('per.season.e.changedWeeks', { n: changedCount() });
+}
+function renderTools() {
+  var box = $('sx-tools'); box.textContent = '';
+  if (!canEdit() || !model || !model.start) return;
+  if (!editing) { var b = el('button', 'sx-btn', hubT('per.season.e.editPhases')); b.type = 'button'; b.id = 'sx-edit-phases'; b.addEventListener('click', startEdit); box.appendChild(b); return; }
+  box.appendChild(el('div', 'sx-hint', hubT('per.season.e.editHint')));
+  var pal = el('div', 'sx-pals'); pal.setAttribute('role', 'group'); pal.setAttribute('aria-label', hubT('per.season.e.paintWith'));
+  pal.appendChild(el('span', 'sx-paintlbl', hubT('per.season.e.paintWith')));
+  PHASE_ORDER.forEach(function (p) {
+    var pb = el('button', 'sx-btn sx-pal' + (p === paintPhase ? ' on' : ''), ''); pb.type = 'button'; pb.dataset.phase = p;
+    var dot = el('span', 'sx-dot'); dot.style.background = PHASES[p]; pb.appendChild(dot); pb.appendChild(document.createTextNode(phaseName(p)));
+    pb.setAttribute('aria-pressed', p === paintPhase ? 'true' : 'false');
+    pb.addEventListener('click', function () { paintPhase = p; renderTools(); });
+    pal.appendChild(pb);
+  });
+  box.appendChild(pal);
+  var row = el('div', 'sx-toolrow');
+  var cnt = el('span', 'sx-changed', hubT('per.season.e.changedWeeks', { n: changedCount() })); cnt.id = 'sx-changed'; row.appendChild(cnt);
+  var sv = el('button', 'sx-btn sx-primary', hubT('per.season.e.savePhases')); sv.type = 'button'; sv.id = 'sx-save-phases'; sv.addEventListener('click', saveEdit);
+  var cn = el('button', 'sx-btn', hubT('per.season.e.cancel')); cn.type = 'button'; cn.id = 'sx-cancel-phases'; cn.addEventListener('click', cancelEdit);
+  row.appendChild(sv); row.appendChild(cn); box.appendChild(row);
+}
+(function () {
+  var grid = document.getElementById('sx-grid');
+  grid.addEventListener('pointerdown', function (e) {
+    if (!editing) return;
+    var c = e.target.closest('[data-pw]'); if (!c) return;
+    e.preventDefault(); painting = true; lastW = +c.dataset.pw; applyPaint(lastW, lastW);
+  });
+  grid.addEventListener('pointermove', function (e) {
+    if (!painting) return;
+    var t = document.elementFromPoint(e.clientX, e.clientY), c = t && t.closest ? t.closest('[data-pw]') : null;
+    if (!c) return;
+    var w = +c.dataset.pw; if (w !== lastW) { applyPaint(lastW, w); lastW = w; }
+  });
+  grid.addEventListener('keydown', function (e) {
+    if (!editing || (e.key !== 'Enter' && e.key !== ' ')) return;
+    var c = e.target.closest ? e.target.closest('[data-pw]') : null; if (!c) return;
+    e.preventDefault(); applyPaint(+c.dataset.pw, +c.dataset.pw);
+  });
+  function stop() { painting = false; lastW = null; }
+  window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+  window.addEventListener('beforeunload', function (e) { if (editing && changedCount() > 0) { e.preventDefault(); e.returnValue = ''; } });
+})();
 
 /* click anywhere on a week column (outside the week-number links, which navigate natively) opens ADA on that week */
 document.getElementById('sx-grid').addEventListener('click', function (ev) {
-  if (!model || ev.target.closest('a')) return;
+  if (!model || editing || ev.target.closest('a')) return;
   var c = ev.target.closest('[data-w]');
   if (c) window.location.href = adaUrl(+c.dataset.w);
 });
 
-window.addEventListener('hub:lang', function () { setSubtitle(); if (model) render(); else if (user && !planOf(cat)) renderNoPlan(); });
+window.addEventListener('hub:lang', function () { setSubtitle(); paintMsg(); if (model) render(); else if (user && !planOf(cat)) renderNoPlan(); });
 setSubtitle();
 
 window.addEventListener('ada:ready', async function (e) {

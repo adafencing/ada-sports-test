@@ -11,7 +11,8 @@
  *   - weeksForRange vs ADA's own overlap rule (getWeeksForDateRange in fencing/coach-desktop.html)
  *   - mesoMatches (valid / gap / overlap / wrong phase / out of range / season reset)
  *   - planned load = sum(duration x rpe) over Mon..Sun, rest and missing fields count as 0
- * Further sections (the updatedAt conflict check, per-save field isolation) are added with the editing code.
+ * Editing: the updatedAt conflict check, each save writing only its own field (+updatedAt/updatedBy, never weekEvents),
+ *   split/merge validity (incl. 400 random operations), the SOTC camp warning, validation and phase painting.
  */
 'use strict';
 const fs = require('fs');
@@ -141,5 +142,126 @@ const plan = { Mon: [{ duration: 60, rpe: 5 }, { duration: 30, rpe: 4 }], Tue: [
 check('plannedLoad = sum(duration x rpe) over Mon..Sun; rest/missing = 0; other keys ignored', F.plannedLoad(plan) === 60 * 5 + 30 * 4 + 90 * 8, F.plannedLoad(plan));
 check('plannedLoad of nothing is 0', F.plannedLoad(null) === 0 && F.plannedLoad({}) === 0);
 
-console.log('test-periodization [' + tz + ']: ' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+/* ───────── editing: conflict check, per-save field isolation, split/merge validity, camp warning ───────── */
+const snapOf = (data) => ({ exists: data !== null, data: () => data });
+check('isStale: same updatedAt -> not stale', F.isStale('2026-01-01T00:00:00.000Z', snapOf({ updatedAt: '2026-01-01T00:00:00.000Z' })) === false);
+check('isStale: updatedAt moved -> stale', F.isStale('2026-01-01T00:00:00.000Z', snapOf({ updatedAt: '2026-01-02T00:00:00.000Z' })) === true);
+check('isStale: doc deleted -> stale', F.isStale('2026-01-01T00:00:00.000Z', snapOf(null)) === true);
+check('isStale: neither side has updatedAt -> not stale', F.isStale(null, snapOf({})) === false && F.isStale(undefined, snapOf({ name: 'x' })) === false);
+check('isStale: loaded without updatedAt but ADA has since stamped one -> stale', F.isStale(null, snapOf({ updatedAt: '2026-01-02T00:00:00.000Z' })) === true);
+check('isStale: loaded with updatedAt but the doc has none now -> stale', F.isStale('2026-01-01T00:00:00.000Z', snapOf({})) === true);
+
+function fakeStore(initial) {
+  const st = { doc: JSON.parse(JSON.stringify(initial)), calls: [], failUpdate: false, exists: true };
+  const ref = {
+    get: async () => { st.calls.push(['get']); return { exists: st.exists, data: () => JSON.parse(JSON.stringify(st.doc)) }; },
+    update: async (u) => { st.calls.push(['update', JSON.parse(JSON.stringify(u))]); if (st.failUpdate) throw new Error('boom'); Object.assign(st.doc, JSON.parse(JSON.stringify(u))); },
+    set: async () => { st.calls.push(['set']); }
+  };
+  ctx.tplCol = () => ({ doc: (id) => { st.calls.push(['doc', id]); return ref; } });
+  return st;
+}
+const T0 = '2026-01-01T00:00:00.000Z';
+const baseDoc = { name: 'Senior Plan', team: 'Senior', isDefault: false, startDate: '2026-03-02', endDate: '2027-03-01', weekPhases: phasesWith([['prep', 5]]), weekEvents: { 3: { type: 'competition', competitionId: 'c1' } },
+  competitions: [{ id: 'c1', title: 'Open', startDate: '2026-04-01', endDate: '2026-04-02', importance: 3, mystery: 'keep' }], camps: [], mesocycles: [], updatedAt: T0, updatedBy: 'ada-user', createdAt: '2025-12-01T00:00:00.000Z' };
+const isoRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const FIELD_VALUES = {
+  weekPhases: phasesWith([['comp', 7]]),
+  competitions: [{ id: 'c1', title: 'Open 2', startDate: '2026-04-01', endDate: '2026-04-02', importance: 4, priority: 'A', mystery: 'keep' }],
+  camps: [{ id: 'k1', title: 'Camp', startDate: '2026-05-04', endDate: '2026-05-08', type: 'national' }],
+  mesocycles: F.mesosFromSuggestion(phasesWith([['prep', 5]]))
+};
+(async () => {
+  for (const field of ['weekPhases', 'competitions', 'camps', 'mesocycles']) {
+    const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'coach-1' };
+    const r = await F.saveField(field, FIELD_VALUES[field]);
+    const ups = st.calls.filter(c => c[0] === 'update');
+    check('save ' + field + ': ok, exactly one update() and no set()', r.ok === true && ups.length === 1 && !st.calls.some(c => c[0] === 'set'), st.calls.map(c => c[0]));
+    check('save ' + field + ': re-read the doc BEFORE updating', st.calls.map(c => c[0]).join() === 'doc,get,update', st.calls.map(c => c[0]));
+    const keys = Object.keys(ups[0][1]).sort().join();
+    check('save ' + field + ': update() keys are exactly [' + field + ', updatedAt, updatedBy]', keys === [field, 'updatedAt', 'updatedBy'].sort().join(), keys);
+    check('save ' + field + ': updatedAt is an ISO string, updatedBy is the uid', isoRe.test(ups[0][1].updatedAt) && ups[0][1].updatedBy === 'coach-1' && ups[0][1].updatedAt !== T0);
+    const others = Object.keys(baseDoc).filter(k => k !== field && k !== 'updatedAt' && k !== 'updatedBy');
+    check('save ' + field + ': every other field of the document is untouched (weekEvents included)', others.every(k => JSON.stringify(st.doc[k]) === JSON.stringify(baseDoc[k])));
+    check('save ' + field + ': model remembers the new updatedAt', ctx.model.loadedUpdatedAt === ups[0][1].updatedAt);
+  }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    st.doc.updatedAt = '2026-02-02T00:00:00.000Z';             // ADA saved after this page loaded
+    const r = await F.saveField('camps', FIELD_VALUES.camps);
+    check('conflict: updatedAt moved -> not saved, reason "conflict", no update() at all', r.ok === false && r.reason === 'conflict' && !st.calls.some(c => c[0] === 'update'), r);
+    check('conflict: the model keeps its old updatedAt (so a retry also conflicts)', ctx.model.loadedUpdatedAt === T0); }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    st.exists = false; const r = await F.saveField('camps', []);
+    check('missing doc -> not saved, reason "missing"', r.ok === false && r.reason === 'missing' && !st.calls.some(c => c[0] === 'update')); }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    const r = await F.saveField('weekEvents', { 3: null });
+    check('weekEvents (and any field outside the four) is refused before touching Firestore', r.ok === false && r.reason === 'field' && st.calls.length === 0);
+    const r2 = await F.saveField('isDefault', true); check('isDefault refused too', r2.reason === 'field' && st.calls.length === 0); }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    st.failUpdate = true; const r = await F.saveField('camps', []);
+    check('a failing update() -> reason "error", model updatedAt unchanged', r.ok === false && r.reason === 'error' && ctx.model.loadedUpdatedAt === T0); }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    const r1 = await F.saveField('camps', FIELD_VALUES.camps);
+    const r2 = await F.saveField('competitions', FIELD_VALUES.competitions);
+    check('two saves in a row from one page both succeed (updatedAt chained)', r1.ok && r2.ok);
+    st.doc.updatedAt = '2030-01-01T00:00:00.000Z';
+    const r3 = await F.saveField('camps', []);
+    check('a change by someone else between two saves is caught', r3.ok === false && r3.reason === 'conflict'); }
+  { const u = F.buildUpdate('competitions', [{ id: 'a', result: undefined, title: 'x' }], 'u', T0);
+    check('buildUpdate drops undefined values (Firestore rejects them)', !('result' in u.competitions[0]) && u.competitions[0].title === 'x'); }
+
+  /* split / merge validity */
+  const PH = phasesWith([['off', 2], ['prep', 9], ['phys', 5], ['comp', 4]]);
+  const base = F.mesosFromSuggestion(PH);
+  check('mesosFromSuggestion: {id, code, phase, startWeek, endWeek, objective, notes}, unique ids, matches the phases', base.every(b => ['id', 'code', 'phase', 'startWeek', 'endWeek', 'objective', 'notes'].every(k => k in b)) && new Set(base.map(b => b.id)).size === base.length && F.mesoMatches(base, PH));
+  const prep = base.filter(b => b.phase === 'prep');
+  let sp = F.splitMeso(base, prep[0].id, prep[0].startWeek + 2);
+  check('split: ok, still valid (no overlap, no gap, same phase), one more block', sp.ok && sp.blocks.length === base.length + 1 && F.mesoMatches(sp.blocks, PH), sp);
+  check('split: codes renumbered in week order (GP-1, GP-2, GP-3)', JSON.stringify(sp.blocks.filter(b => b.phase === 'prep').map(b => b.code)) === '["GP-1","GP-2","GP-3"]');
+  const bad = (blocks, id, at) => F.splitMeso(blocks, id, at).ok === false;
+  check('split refused: at the first week of the block', bad(base, prep[0].id, prep[0].startWeek));
+  check('split refused: before the block / after its end / non-integer / unknown id', bad(base, prep[0].id, prep[0].startWeek - 1) && bad(base, prep[0].id, prep[0].endWeek + 1) && bad(base, prep[0].id, 3.5) && bad(base, 'nope', 5));
+  check('split allowed at the last week (second block of one week)', F.splitMeso(base, prep[0].id, prep[0].endWeek).ok === true);
+  check('split: a 1-week block cannot be split', (() => { const one = F.mesosFromSuggestion(phasesWith([['prep', 1]])); return bad(one, one[0].id, 0) && bad(one, one[0].id, 1); })());
+  const gp = sp.blocks.filter(b => b.phase === 'prep');
+  let mg = F.mergeMesos(sp.blocks, gp[0].id, gp[1].id);
+  check('merge: neighbours of the same phase -> valid again, one block less', mg.ok && mg.blocks.length === base.length && F.mesoMatches(mg.blocks, PH));
+  check('merge: objective and notes of both are kept (joined)', (() => { const a = sp.blocks.map(b => b.id === gp[0].id ? Object.assign({}, b, { objective: 'A', notes: 'n1' }) : b.id === gp[1].id ? Object.assign({}, b, { objective: 'B', notes: 'n2' }) : b); const m = F.mergeMesos(a, gp[0].id, gp[1].id); const b0 = m.blocks.filter(b => b.id === gp[0].id)[0]; return b0.objective === 'A / B' && b0.notes === 'n1 / n2'; })());
+  check('merge refused: not adjacent (gp-1 + gp-3)', F.mergeMesos(sp.blocks, gp[0].id, gp[2].id).ok === false);
+  check('merge refused: different phases (last prep + first phys)', F.mergeMesos(base, prep[prep.length - 1].id, base.filter(b => b.phase === 'phys')[0].id).ok === false);
+  check('merge refused: wrong order (B before A) and unknown ids', F.mergeMesos(sp.blocks, gp[1].id, gp[0].id).ok === false && F.mergeMesos(sp.blocks, 'x', gp[0].id).ok === false);
+  check('nextMergeable finds the following same-phase block only', F.nextMergeable(sp.blocks, gp[0]).id === gp[1].id && F.nextMergeable(base, prep[prep.length - 1]) === null);
+  { let seed = 2463534242; const rnd = n => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed % n; };
+    let cur = base, okAll = true, ops = 0;
+    for (let i = 0; i < 400 && okAll; i++) {
+      if (rnd(2)) { const b = cur[rnd(cur.length)]; const r = F.splitMeso(cur, b.id, b.startWeek + 1 + rnd(Math.max(1, b.endWeek - b.startWeek + 1))); if (r.ok) { cur = r.blocks; ops++; } }
+      else { const b = cur[rnd(cur.length)]; const n = F.nextMergeable(cur, b); if (n) { const r = F.mergeMesos(cur, b.id, n.id); if (r.ok) { cur = r.blocks; ops++; } } }
+      okAll = F.mesoMatches(cur, PH);
+    }
+    check('random splits/merges (' + ops + ' applied) always keep the blocks valid: inside 0..51, no overlap, no gap, phase-correct', okAll && ops > 100); }
+  check('mesoMatches rejects a gap inside a phase run and an overlap (what split/merge must never produce)', !F.mesoMatches(base.filter((b, i) => i !== 1), PH) && !F.mesoMatches(base.map((b, i) => i === 1 ? Object.assign({}, b, { startWeek: b.startWeek - 1 }) : b), PH));
+
+  /* camp warning */
+  const camp = (s, e) => ({ startDate: s, endDate: e });
+  check('campDays is inclusive (1 day, 7 days, 8 days)', F.campDays(camp('2026-05-04', '2026-05-04')) === 1 && F.campDays(camp('2026-05-04', '2026-05-10')) === 7 && F.campDays(camp('2026-05-04', '2026-05-11')) === 8);
+  check('campDays across a DST change in this zone stays exact', F.campDays(camp('2026-03-25', '2026-04-01')) === 8 && F.campDays(camp('2026-10-20', '2026-10-27')) === 8);
+  check('camp warning: no camps / 3 short camps -> no warning', !F.campLimitExceeded([]) && !F.campLimitExceeded([camp('2026-05-04', '2026-05-10'), camp('2026-06-01', '2026-06-03'), camp('2026-07-06', '2026-07-06')]));
+  check('camp warning: exactly 3 camps of exactly 7 days -> still no warning', !F.campLimitExceeded([camp('2026-05-04', '2026-05-10'), camp('2026-06-01', '2026-06-07'), camp('2026-07-06', '2026-07-12')]));
+  check('camp warning: 4 camps -> warning', F.campLimitExceeded([1, 2, 3, 4].map(i => camp('2026-0' + (i + 3) + '-01', '2026-0' + (i + 3) + '-02'))) === true);
+  check('camp warning: one camp of 8 days -> warning', F.campLimitExceeded([camp('2026-05-04', '2026-05-11')]) === true);
+  check('camp warning: missing end date counts as 1 day; broken dates count as 0', !F.campLimitExceeded([{ startDate: '2026-05-04' }, { startDate: 'bad', endDate: 'x' }]));
+  check('camp with a type: validateCamp requires national/international only for new camps', F.validateCamp({ title: 't', startDate: '2026-05-04', endDate: '2026-05-05', type: '' }, true).join() === 'type' && F.validateCamp({ title: 't', startDate: '2026-05-04', endDate: '2026-05-05', type: 'national' }, true).length === 0 && F.validateCamp({ title: 't', startDate: '2026-05-04', endDate: '2026-05-05' }, false).length === 0);
+  check('validateCamp: title, dates, end before start', F.validateCamp({ title: ' ', startDate: '', endDate: '' }, false).join() === 'title,start,end' && F.validateCamp({ title: 'x', startDate: '2026-05-05', endDate: '2026-05-04' }, false).join() === 'endBefore');
+  check('validateCompetition: title, start, end before start; end optional', F.validateCompetition({ title: '', startDate: '' }).join() === 'title,start' && F.validateCompetition({ title: 'x', startDate: '2026-05-05', endDate: '2026-05-01' }).join() === 'endBefore' && F.validateCompetition({ title: 'x', startDate: '2026-05-05' }).length === 0 && F.validateCompetition({ title: 'x', startDate: '2026-02-31' }).join() === 'start');
+
+  /* phase painting */
+  const p0 = phasesWith([['prep', 10]]);
+  const p1 = F.paintRange(p0, 3, 6, 'comp');
+  check('paintRange paints weeks 3..6 only, returns a copy', p1.slice(3, 7).every(x => x === 'comp') && p1[2] === 'prep' && p1[7] === 'prep' && p0[3] === 'prep');
+  check('paintRange: reversed drag, clamping to 0..51, unknown phase ignored', JSON.stringify(F.paintRange(p0, 6, 3, 'comp')) === JSON.stringify(p1) && F.paintRange(p0, -5, 2, 'off').slice(0, 3).every(x => x === 'off') && F.paintRange(p0, 50, 99, 'trans').slice(50).every(x => x === 'trans') && F.paintRange(p0, 0, 51, 'bogus').every((x, i) => x === p0[i]) && F.paintRange(p0, 0, 51, 'none').every(x => x === 'none'));
+  check('saveField weekPhases value is always 52 entries of known phases', F.paintRange(p0, 0, 51, 'phys').length === 52);
+  const nr = F.renumberMesos([{ id: 'b', phase: 'comp', startWeek: 9, endWeek: 10 }, { id: 'a', phase: 'off', startWeek: 0, endWeek: 1 }, { id: 'c', phase: 'off', startWeek: 3, endWeek: 4 }, { id: 'd', phase: 'comp', startWeek: 20, endWeek: 21 }]);
+  check('renumberMesos: week order, OFF-1/OFF-2 when two off blocks, C-1/C-2', nr.map(b => b.code).join() === 'OFF-1,OFF-2,C-1,C-2');
+  console.log('test-periodization [' + tz + ']: ' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})();
