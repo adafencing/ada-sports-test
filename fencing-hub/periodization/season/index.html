@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
-<script src="/fencing-hub/assets/hub-i18n.js?v=22689a88"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=a61c408e"></script>
 <style>
 .sx-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .sx-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -60,8 +60,11 @@ a.sx-wk{display:flex;align-items:center;justify-content:center;width:100%;min-he
 a.sx-wk:hover{background:var(--ts-tint)}
 a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--ts-green)}
 .sx-ev{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0;min-height:44px;justify-content:center}
-.sx-imp{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;color:#fff;font-weight:700;font-size:.72rem;padding:0 6px}
-.sx-prio{display:inline-block;padding:0 6px;border-radius:5px;background:var(--ts-ink);color:#fff;font-weight:700;font-size:.68rem;margin-inline-start:3px}
+.sx-pri{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:.74rem;padding:0 7px}
+.sx-pri.A{background:#C2410C}
+.sx-pri.B{background:#204F35}
+.sx-pri.C{background:#6B7A72}
+.sx-fromimp{font-size:.7rem;font-weight:500;color:var(--ts-muted);margin-inline-start:6px;white-space:nowrap}
 .sx-camp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.66rem}
 .sx-load{flex-direction:column;justify-content:flex-end;height:78px;padding:3px 6px 0}
 .sx-load .v{font-size:.66rem;color:var(--ts-muted);height:14px;line-height:14px}
@@ -198,7 +201,6 @@ var DAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 var PHASES = { none: '#94a3b8', off: '#64748b', prep: '#3b82f6', phys: '#8b5cf6', precomp: '#f59e0b', comp: '#FF6F61', trans: '#10b981' };   // ADA phaseConfig colours
 var PHASE_CODE = { prep: 'GP', phys: 'SP', precomp: 'PC', comp: 'C', trans: 'T', off: 'OFF' };
 var PHASE_LOAD = { off: '< 300', prep: '2800–3400', phys: '2600–3200', precomp: '1500–2200', comp: '1000–1800', trans: '800–1400' };   // ADA PHASE_LOAD_TARGETS (weekly load)
-var IMP_COLOR = { 1: '#94a3b8', 2: '#3b82f6', 3: '#f59e0b', 4: '#8b5cf6', 5: '#FF6F61' };   // ADA COMPETITION_IMPORTANCE
 var CAT_KEY = 'ts:periodization:seasonCategory';
 
 /* ───────── pure logic (no DOM, no Firestore) ───────── */
@@ -274,8 +276,16 @@ function currentWeek(startISO, todayISO) {   // null when today is outside the 5
   var w = weekIndexForDate(startISO, todayISO);
   return w >= 0 && w < NUM_WEEKS ? w : null;
 }
-function impKey(c) { var n = parseInt(c.importance, 10); return n >= 1 && n <= 5 ? n : 1; }
-function prioOf(c) { return c.priority === 'A' || c.priority === 'B' || c.priority === 'C' ? c.priority : null; }
+/* Priority A/B/C is the only classification shown in the hub. ADA still reads `importance` (1-5), so every hub save sets it from the priority. */
+var IMPORTANCE_FOR = { A: 5, B: 3, C: 1 };
+function derivePriority(importance) {        // competitions created in ADA have no priority: importance 5-4 -> A, 3-2 -> B, 1 or missing -> C
+  var n = parseInt(importance, 10);
+  return n >= 4 ? 'A' : n >= 2 ? 'B' : 'C';
+}
+function effPrio(c) {                        // {p, derived}: the stored priority, else the one derived from importance (never written until saved in the hub)
+  if (c && (c.priority === 'A' || c.priority === 'B' || c.priority === 'C')) return { p: c.priority, derived: false };
+  return { p: derivePriority(c && c.importance), derived: true };
+}
 
 /* ───────── editing logic (pure / persistence; also run by scripts/test-periodization.js) ───────── */
 var SAVE_FIELDS = ['weekPhases', 'competitions', 'camps', 'mesocycles'];   // the ONLY template fields this page writes (never weekEvents)
@@ -307,6 +317,7 @@ function validateCompetition(f) {                   // -> list of i18n keys (per
   if (!String(f.title || '').trim()) e.push('title');
   if (!isISODate(f.startDate)) e.push('start');
   else if (f.endDate && (!isISODate(f.endDate) || f.endDate < f.startDate)) e.push('endBefore');
+  if (f.priority !== 'A' && f.priority !== 'B' && f.priority !== 'C') e.push('prio');
   return e;
 }
 function validateCamp(f, requireType) {
@@ -527,7 +538,7 @@ function renderSummary(cw, blocks) {
   box.appendChild(summaryCard(hubT('per.season.sumComps'), String(model.competitions.length)));
   box.appendChild(summaryCard(hubT('per.season.sumCamps'), String(model.camps.length)));
   var pc = { A: 0, B: 0, C: 0 };
-  model.competitions.forEach(function (c) { var p = prioOf(c); if (p) pc[p]++; });
+  model.competitions.forEach(function (c) { pc[effPrio(c).p]++; });
   box.appendChild(summaryCard(hubT('per.season.sumPrio'), 'A ' + pc.A + ' · B ' + pc.B + ' · C ' + pc.C));
 }
 
@@ -606,11 +617,9 @@ function renderGrid(cw, disp) {
       var stack = el('div', 'sx-ev');
       (ev[w] || []).forEach(function (x) {
         if (x.kind === 'comp') {
-          var row = el('div'); var n = impKey(x.c);
-          var b = el('span', 'sx-imp', String(n)); b.style.background = IMP_COLOR[n]; b.title = x.c.title + ' · ' + hubT('per.season.imp', { n: n });
-          row.appendChild(b);
-          var p = prioOf(x.c); if (p) { var pt = el('span', 'sx-prio', p); pt.title = hubT('per.season.prio', { p: p }); row.appendChild(pt); }
-          stack.appendChild(row);
+          var ep = effPrio(x.c), row = el('div');
+          var pt = el('span', 'sx-pri ' + ep.p, ep.p); pt.title = x.c.title + ' · ' + hubT('per.season.prio', { p: ep.p }) + (ep.derived ? ' ' + hubT('per.season.fromImp') : '');
+          row.appendChild(pt); stack.appendChild(row);
         } else {
           var cp = el('span', 'sx-camp', hubT('per.season.camp')); cp.title = x.c.title + (x.c.type ? ' · ' + x.c.type : ''); stack.appendChild(cp);
         }
@@ -681,7 +690,7 @@ function renderComps() {
   if (!model.competitions.length) { box.appendChild(el('div', 'sx-empty', hubT('per.season.noComps'))); return; }
   var t = el('table', 'sx-table');
   var thead = el('thead'), hr = el('tr');
-  ['colDate', 'colTitle', 'colImp', 'colPrio', 'colTarget', 'colResult'].forEach(function (k) { hr.appendChild(el('th', null, hubT('per.season.' + k))); });
+  ['colDate', 'colTitle', 'colPrio', 'colTarget', 'colResult'].forEach(function (k) { hr.appendChild(el('th', null, hubT('per.season.' + k))); });
   if (ed) hr.appendChild(el('th', null, hubT('per.season.colActions')));
   thead.appendChild(hr); t.appendChild(thead);
   var tb = el('tbody');
@@ -689,8 +698,9 @@ function renderComps() {
     var tr = el('tr');
     tr.appendChild(el('td', null, rangeLabel(c.startDate, c.endDate || c.startDate)));
     var tt = el('td'); tt.appendChild(el('div', null, c.title)); if (c.location) tt.appendChild(el('div', 'sx-card-s', c.location)); tr.appendChild(tt);
-    var ti = el('td'); var n = impKey(c); var b = el('span', 'sx-imp', String(n)); b.style.background = IMP_COLOR[n]; ti.appendChild(b); tr.appendChild(ti);
-    tr.appendChild(el('td', null, prioOf(c) || '—'));
+    var ep = effPrio(c), tpri = el('td'); tpri.appendChild(el('span', 'sx-pri ' + ep.p, ep.p));
+    if (ep.derived) tpri.appendChild(el('span', 'sx-fromimp', hubT('per.season.fromImp')));
+    tr.appendChild(tpri);
     tr.appendChild(el('td', null, c.target ? rankLabel(c.target) : '—'));
     tr.appendChild(el('td', null, c.result ? rankLabel(c.result) : '—'));
     if (ed) {
@@ -856,28 +866,29 @@ async function finish(r) { return r.ok || r.reason === 'conflict' || r.reason ==
 function openCompForm(c) {
   var isNew = !c, cur = c || {};
   var title = textIn(cur.title), loc = textIn(cur.location), s = dateIn(cur.startDate), e = dateIn(cur.endDate);
-  var imp = el('select', 'sx-in'); for (var n = 1; n <= 5; n++) imp.appendChild(opt(String(n), n + ' – ' + hubT('per.season.impL.' + n)));
-  imp.value = String(impKey(cur));
   var pr = el('select', 'sx-in'); pr.appendChild(opt('', hubT('per.season.f.noneOpt'))); ['A', 'B', 'C'].forEach(function (p) { pr.appendChild(opt(p, hubT('per.season.legend.' + p))); });
-  pr.value = prioOf(cur) || '';
+  var ep = isNew ? null : effPrio(cur);
+  pr.value = ep ? ep.p : '';                              // an ADA-created competition opens with the priority derived from its importance
   var tg = rankField(cur.target || ''), rs = rankField(cur.result || '');
   var notes = el('textarea', 'sx-in'); notes.rows = 3; notes.maxLength = 1000; notes.value = cur.notes || '';
   var d = openDialog(hubT(isNew ? 'per.season.e.addComp' : 'per.season.e.editComp'), async function () {
     var f = { title: title.value.trim(), location: loc.value.trim(), startDate: s.value, endDate: e.value || s.value };
-    var bad = validateCompetition({ title: f.title, startDate: f.startDate, endDate: e.value });
+    var bad = validateCompetition({ title: f.title, startDate: f.startDate, endDate: e.value, priority: pr.value });
     if (bad.length) return { errors: errTexts(bad) };
     var o = Object.assign({}, cur);                       // keeps unknown fields of an existing competition
     if (!o.id) o.id = newId('comp');
     o.title = f.title; o.location = f.location; o.startDate = f.startDate; o.endDate = f.endDate;
-    o.importance = parseInt(imp.value, 10); o.target = tg.get();
-    setOptional(o, 'priority', pr.value); setOptional(o, 'result', rs.get()); setOptional(o, 'notes', notes.value.trim());
+    o.priority = pr.value; o.importance = IMPORTANCE_FOR[pr.value];          // ADA keeps reading importance
+    o.target = tg.get();
+    setOptional(o, 'result', rs.get()); setOptional(o, 'notes', notes.value.trim());
     var list = model.compsRaw.slice(), at = -1; list.forEach(function (x, i) { if (c && x.id === c.id) at = i; });
     if (at >= 0) list[at] = o; else list.push(o);
     return finish(await commit('competitions', list));
   });
   d.body.appendChild(fld('per.season.f.title', title, 'sx-f-title')); d.body.appendChild(fld('per.season.f.location', loc, 'sx-f-loc'));
   d.body.appendChild(fld('per.season.f.start', s, 'sx-f-start')); d.body.appendChild(fld('per.season.f.end', e, 'sx-f-end'));
-  d.body.appendChild(fld('per.season.f.importance', imp, 'sx-f-imp')); d.body.appendChild(fld('per.season.f.priority', pr, 'sx-f-prio'));
+  d.body.appendChild(fld('per.season.f.priority', pr, 'sx-f-prio'));
+  if (ep && ep.derived) d.body.lastChild.appendChild(el('div', 'sx-fromimp', hubT('per.season.fromImp')));
   d.body.appendChild(legendNode());
   d.body.appendChild(fld('per.season.f.target', tg.wrap)); tg.sel.id = 'sx-f-target'; d.body.lastChild.firstChild.htmlFor = 'sx-f-target';
   d.body.appendChild(fld('per.season.f.result', rs.wrap)); rs.sel.id = 'sx-f-result'; d.body.lastChild.firstChild.htmlFor = 'sx-f-result';

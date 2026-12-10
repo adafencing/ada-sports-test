@@ -19,7 +19,8 @@ function buildFixture() {
     updatedAt: '2026-01-01T00:00:00.000Z', updatedBy: 'ada-user',
     competitions: [
       { id: 'c1', title: 'Gulf Open', location: 'Doha', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A', target: 'Top 8', result: 'Top 4', notes: 'n', mystery: 'keep-me' },
-      { id: 'c2', title: 'Riyadh Cup', location: 'Riyadh', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3, target: 'Gold dream', result: 'Silver' }],
+      { id: 'c2', title: 'Riyadh Cup', location: 'Riyadh', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3, target: 'Gold dream', result: 'Silver' },
+      { id: 'c3', title: 'Legacy Meet', location: 'Dammam', startDate: wk(25, 1), endDate: wk(25, 1), importance: 5 }],
     camps: [{ id: 'k1', title: 'Camp One', location: 'A', startDate: wk(6, 0), endDate: wk(6, 4) }, { id: 'k2', title: 'Camp Two', location: 'B', startDate: wk(9, 1), endDate: wk(10, 3), type: 'international' }] };
 }
 const FAKE_GATE = (role) => `
@@ -96,7 +97,7 @@ const FAKE_GATE = (role) => `
 
   // ===================== assistant: view only =====================
   role = 'assistantCoach'; await open('en');
-  ok('assistant: sees the timeline, tables and camps panel', (await ev("document.querySelectorAll('a.sx-wk').length")) === 52 && (await ev("document.querySelectorAll('#sx-comps tbody tr').length")) === 2 && (await ev("document.querySelectorAll('#sx-camps tbody tr').length")) === 2);
+  ok('assistant: sees the timeline, tables and camps panel', (await ev("document.querySelectorAll('a.sx-wk').length")) === 52 && (await ev("document.querySelectorAll('#sx-comps tbody tr').length")) === 3 && (await ev("document.querySelectorAll('#sx-camps tbody tr').length")) === 2);
   ok('assistant: no edit controls anywhere (phases, add, edit, delete, save blocks, actions column, same-time note)', (await ev("document.querySelectorAll('#sx-edit-phases,#sx-add-comp,#sx-add-camp,#sx-save-suggested,.sx-actcell,.sx-danger').length")) === 0 && !/Don't edit the same season/.test(await ev('document.body.textContent')));
   ok('assistant: the priority legend and the SOTC camp warning are visible (read-only information)', /A – primary performance target/.test(await txt('#sx-legend')) && /SOTC limit: max 3 camps of 1 week\./.test(await txt('#sx-campwarn')), await txt('#sx-campwarn'));
   ok('assistant: nothing was written', (await nWrites()) === 0);
@@ -130,7 +131,7 @@ const FAKE_GATE = (role) => `
   await waitFor("document.querySelectorAll('#sx-grid .sx-pw').length===0");
   ok('after saving: edit mode closed, "Saved." shown, the phase lane shows the new runs', /Saved\./.test(await txt('#sx-msg')) && /Competitive@20 \/ span 2\|Specific Prep@22 \/ span 5/.test(await phaseLane()), await phaseLane());
   let T = await tpl();
-  ok('the stored document: updatedAt moved to a new ISO string, weekEvents untouched', isoRe.test(T.updatedAt) && T.updatedAt !== '2026-01-01T00:00:00.000Z' && JSON.stringify(T.weekEvents) === JSON.stringify(buildFixture().weekEvents) && T.competitions.length === 2);
+  ok('the stored document: updatedAt moved to a new ISO string, weekEvents untouched', isoRe.test(T.updatedAt) && T.updatedAt !== '2026-01-01T00:00:00.000Z' && JSON.stringify(T.weekEvents) === JSON.stringify(buildFixture().weekEvents) && T.competitions.length === 3);
 
   // ---------- conflict ----------
   await ev("window.__tpls.T1.updatedAt='2030-05-05T00:00:00.000Z'; true");     // "ADA saved in the meantime"
@@ -178,36 +179,47 @@ const FAKE_GATE = (role) => `
   ok('editing a legacy camp without a type keeps it type-less (nothing fabricated); only that camp changes', k1.location === 'A2' && !('type' in k1) && campsNow.length === 4);
 
   // ---------- competitions ----------
+  const nc0 = await nWrites();
   await click('#sx-add-comp'); await submit(); await sleep(200);
-  ok('competition form validation: title + start date required', /Title is required\./.test(await txt('.sx-derr')) && /Start date is required\./.test(await txt('.sx-derr')));
-  ok('form has importance 1-5 with names, priority A/B/C with the legend, rank lists + Other', (await ev("document.querySelectorAll('#sx-f-imp option').length")) === 5 && /2 – Preparatory/.test(await txt('#sx-f-imp')) && /A – primary performance target/.test(await txt('.sx-dlg .sx-legend')) && /B – preparation \/ assessment/.test(await txt('.sx-dlg .sx-legend')) && /C – development exposure/.test(await txt('.sx-dlg .sx-legend')) && (await ev("document.querySelectorAll('#sx-f-target option').length")) === 11 && /Other…/.test(await txt('#sx-f-target')));
+  ok('competition form validation: title + start date + priority required', /Title is required\./.test(await txt('.sx-derr')) && /Start date is required\./.test(await txt('.sx-derr')) && /Choose a priority/.test(await txt('.sx-derr')));
+  ok('form: NO importance field; a required priority A/B/C with the legend; rank lists + Other', (await ev("document.querySelectorAll('#sx-f-imp').length")) === 0 && !/importance/i.test(await txt('.sx-dlg')) && (await ev("Array.from(document.querySelectorAll('#sx-f-prio option')).map(function(o){return o.value}).join()")) === ',A,B,C' && /A – primary performance target/.test(await txt('.sx-dlg .sx-legend')) && /B – preparation \/ assessment/.test(await txt('.sx-dlg .sx-legend')) && /C – development exposure/.test(await txt('.sx-dlg .sx-legend')) && (await ev("document.querySelectorAll('#sx-f-target option').length")) === 11 && /Other…/.test(await txt('#sx-f-target')));
+  await setVal('#sx-f-title', 'No Prio'); await setVal('#sx-f-start', '2027-05-10'); await submit(); await sleep(200);
+  ok('priority is required: saving without one shows "Choose a priority: A, B or C." and writes nothing', /Choose a priority: A, B or C\./.test(await txt('.sx-derr')) && (await nWrites()) === nc0);
   await setVal('#sx-f-title', 'New Cup'); await setVal('#sx-f-loc', 'Jeddah'); await setVal('#sx-f-start', '2027-05-10'); await setVal('#sx-f-end', '2027-05-12');
-  await setVal('#sx-f-imp', '4'); await setVal('#sx-f-prio', 'B'); await setVal('#sx-f-target', 'Top 8'); await setVal('#sx-f-result', '__other');
+  await setVal('#sx-f-prio', 'B'); await setVal('#sx-f-target', 'Top 8'); await setVal('#sx-f-result', '__other');
   ok('choosing Other shows a free-text box', await ev("getComputedStyle(document.querySelector('#sx-f-result').parentNode.querySelector('input')).display!=='none'"));
   await setVal('#sx-f-result ~ input', 'Bronze medal'); await setVal('#sx-f-notes', 'bring blades');
   const nc = await nWrites(); await submit(); await waitFor('window.__writes.length===' + (nc + 1));
   w = await writes(); const wc = w[w.length - 1];
   const created = wc.data.competitions.filter(c => c.title === 'New Cup')[0];
   ok('Add competition: only competitions + updatedAt + updatedBy written', onlyField(wc, 'competitions'));
-  ok('new competition has every field, importance as a number, priority B, target Top 8, result = the free text, notes', created && created.importance === 4 && created.priority === 'B' && created.target === 'Top 8' && created.result === 'Bronze medal' && created.notes === 'bring blades' && created.location === 'Jeddah' && created.startDate === '2027-05-10' && created.endDate === '2027-05-12' && /^comp_/.test(created.id), JSON.stringify(created));
+  ok('new competition: priority B AND importance 3 (mapped for ADA), target Top 8, result = the free text, notes, dates', created && created.priority === 'B' && created.importance === 3 && created.target === 'Top 8' && created.result === 'Bronze medal' && created.notes === 'bring blades' && created.location === 'Jeddah' && created.startDate === '2027-05-10' && created.endDate === '2027-05-12' && /^comp_/.test(created.id), JSON.stringify(created));
   const c1w = wc.data.competitions.filter(c => c.id === 'c1')[0];
-  ok('the existing competitions are written back unchanged (unknown field "mystery" preserved)', wc.data.competitions.length === 3 && c1w.mystery === 'keep-me' && c1w.priority === 'A' && c1w.result === 'Top 4');
+  ok('the existing competitions are written back unchanged (unknown field "mystery" preserved)', wc.data.competitions.length === 4 && c1w.mystery === 'keep-me' && c1w.priority === 'A' && c1w.importance === 5 && c1w.result === 'Top 4');
+  const c2w = wc.data.competitions.filter(c => c.id === 'c2')[0], c3w = wc.data.competitions.filter(c => c.id === 'c3')[0];
+  ok('ADA-created competitions (no priority) are written back UNCHANGED: no priority is invented until a coach saves them', !('priority' in c2w) && c2w.importance === 3 && !('priority' in c3w) && c3w.importance === 5);
   ok('table shows the new row with its rank labels', /New Cup/.test(await txt('#sx-comps')) && /T8 – Top 8/.test(await txt('#sx-comps')));
+  ok('table: ADA-created rows show the derived badge + "(from importance)" (Riyadh Cup 3 -> B, Legacy Meet 5 -> A); explicit rows do not', await ev("(function(){var r=function(t){return Array.from(document.querySelectorAll('#sx-comps tbody tr')).filter(function(x){return x.textContent.indexOf(t)>-1})[0]};var b=function(t){return r(t).querySelector('.sx-pri').textContent+(r(t).querySelector('.sx-fromimp')?'*':'')};return b('Riyadh Cup')==='B*' && b('Legacy Meet')==='A*' && b('Gulf Open')==='A' && b('New Cup')==='B'})()"));
   await rowBtn('#sx-comps', 'Gulf Open', 0);
   ok('Edit competition: pre-filled; Top 8 / Top 4 / A pre-selected', (await ev("document.getElementById('sx-f-title').value")) === 'Gulf Open' && (await ev("document.getElementById('sx-f-target').value")) === 'Top 8' && (await ev("document.getElementById('sx-f-result').value")) === 'Top 4' && (await ev("document.getElementById('sx-f-prio').value")) === 'A');
-  await setVal('#sx-f-prio', ''); await setVal('#sx-f-imp', '2'); const ne = await nWrites(); await submit(); await waitFor('window.__writes.length===' + (ne + 1));
+  await setVal('#sx-f-prio', 'C'); const ne = await nWrites(); await submit(); await waitFor('window.__writes.length===' + (ne + 1));
   const e1 = (await writes()).pop(); const c1e = e1.data.competitions.filter(c => c.id === 'c1')[0];
-  ok('edit: priority removed (no empty string stored), importance 2, mystery kept; only competitions written', onlyField(e1, 'competitions') && !('priority' in c1e) && c1e.importance === 2 && c1e.mystery === 'keep-me');
+  ok('edit: priority C saved with importance 1 (ADA mapping); mystery kept; target/result untouched; only competitions written', onlyField(e1, 'competitions') && c1e.priority === 'C' && c1e.importance === 1 && c1e.mystery === 'keep-me' && c1e.target === 'Top 8' && c1e.result === 'Top 4' && c1e.notes === 'n');
   await rowBtn('#sx-comps', 'Riyadh Cup', 0);
+  ok('editing an ADA-created competition opens with the DERIVED priority (importance 3 -> B) and the tag; nothing written yet', (await ev("document.getElementById('sx-f-prio').value")) === 'B' && /\(from importance\)/.test(await txt('.sx-dlg')) && (await nWrites()) === ne + 1);
   ok('legacy target/result values outside the list open as Other + their text (not lost)', (await ev("document.getElementById('sx-f-target').value")) === '__other' && (await ev("document.querySelector('#sx-f-target').parentNode.querySelector('input').value")) === 'Gold dream' && (await ev("document.querySelector('#sx-f-result').parentNode.querySelector('input').value")) === 'Silver');
-  await cancelDlg();
+  await submit(); await waitFor('window.__writes.length===' + (ne + 2));
+  const c2s = (await writes()).pop().data.competitions.filter(c => c.id === 'c2')[0];
+  ok('saving it in the hub now writes priority B and importance 3 (and keeps its legacy target/result text)', c2s.priority === 'B' && c2s.importance === 3 && c2s.target === 'Gold dream' && c2s.result === 'Silver');
+  await rowBtn('#sx-comps', 'Legacy Meet', 0); await setVal('#sx-f-prio', 'C'); await submit(); await waitFor('window.__writes.length===' + (ne + 3));
+  ok('priority C -> importance 1 on a competition that had importance 5', (await writes()).pop().data.competitions.filter(c => c.id === 'c3')[0].importance === 1);
   await ev('window.__ans=false; true');
   const nd = await nWrites();
   await rowBtn('#sx-comps', 'New Cup', 1); await sleep(300);
   ok('Delete competition: declined confirm -> nothing written', (await nWrites()) === nd && /Delete the competition "New Cup"\?/.test(await ev('window.__confirms[window.__confirms.length-1]')));
   await ev('window.__ans=true; true'); await rowBtn('#sx-comps', 'New Cup', 1); await waitFor('window.__writes.length===' + (nd + 1));
   const dw = (await writes()).pop();
-  ok('Delete competition: only competitions written, New Cup gone, the others intact', onlyField(dw, 'competitions') && dw.data.competitions.length === 2 && !dw.data.competitions.some(c => c.title === 'New Cup'));
+  ok('Delete competition: only competitions written, New Cup gone, the others intact', onlyField(dw, 'competitions') && dw.data.competitions.length === 3 && !dw.data.competitions.some(c => c.title === 'New Cup'));
 
   // ---------- mesocycles ----------
   ok('suggested blocks are shown with a "Save suggested blocks" button (head coach only)', await ev("!!document.getElementById('sx-save-suggested')") && /Suggested — not saved/.test(await txt('.sx-lbl')));
@@ -243,7 +255,7 @@ const FAKE_GATE = (role) => `
   ok('Save suggested over saved blocks asks first (objectives/notes would be lost); declined -> no write', /Replace the saved blocks/.test(await ev('window.__confirms[window.__confirms.length-1]')) && (await nWrites()) === nr);
   await ev('window.__ans=true; true'); await click('#sx-save-suggested'); await waitFor('window.__writes.length===' + (nr + 1));
   ok('confirmed -> blocks replaced, match the phases again, only mesocycles written', onlyField((await writes()).pop(), 'mesocycles') && (await ev('mesoMatches(model.saved, model.phases)')));
-  await ev('window.__failNext=true; true'); const nf = await nWrites(); await click('#sx-add-comp'); await setVal('#sx-f-title', 'Will fail'); await setVal('#sx-f-start', '2027-06-01');
+  await ev('window.__failNext=true; true'); const nf = await nWrites(); await click('#sx-add-comp'); await setVal('#sx-f-title', 'Will fail'); await setVal('#sx-f-start', '2027-06-01'); await setVal('#sx-f-prio', 'A');
   await submit(); await waitFor('window.__writes.length===' + (nf + 1)); await sleep(300);
   ok('a failed write shows "Could not save: …" (banner + dialog stays open), local data unchanged', /Could not save: network down/.test(await txt('#sx-msg')) && /Could not save: network down/.test(await txt('.sx-derr')) && !(await ev("model.compsRaw.some(function(c){return c.title==='Will fail'})")));
   await cancelDlg();
@@ -265,7 +277,7 @@ const FAKE_GATE = (role) => `
     ok(lang + ': palette in the language, 7 phases', (await ev("document.querySelectorAll('.sx-pal').length")) === 7 && (lang === 'ar' ? /الإعداد العام/.test(await txt('.sx-pals')) : /General Prep/.test(await txt('.sx-pals'))));
     await PAR.grab('season-edit', lang, editBoxes);
     await click('#sx-cancel-phases'); await click('#sx-add-comp');
-    ok(lang + ': competition dialog fully translated (labels, importance names, rank labels, legend)', lang === 'ar' ? /العنوان/.test(await txt('.sx-dlg')) && /تحضيرية/.test(await txt('#sx-f-imp')) && /أفضل 8/.test(await txt('#sx-f-target')) && /الهدف الرئيسي للأداء/.test(await txt('.sx-dlg .sx-legend')) : /Title/.test(await txt('.sx-dlg')) && /Preparatory/.test(await txt('#sx-f-imp')));
+    ok(lang + ': competition dialog fully translated (labels, importance names, rank labels, legend)', lang === 'ar' ? /العنوان/.test(await txt('.sx-dlg')) && /أفضل 8/.test(await txt('#sx-f-target')) && /الهدف الرئيسي للأداء/.test(await txt('.sx-dlg .sx-legend')) : /Title/.test(await txt('.sx-dlg')) && !/importance/i.test(await txt('.sx-dlg')));
     await PAR.grab('season-edit-dialog', lang, ['.sx-modal', '.sx-dlg', '.sx-dlg .sx-f', '.sx-dlg .sx-in', '.sx-dacts']);
     await cancelDlg();
     await ev("window.__tpls.T1.updatedAt='x'; true");
