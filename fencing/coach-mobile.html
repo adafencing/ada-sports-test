@@ -635,9 +635,10 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
           <div class="sf-row" style="flex:1"><div class="sf-lbl">End date</div><input class="sf-input" id="comp-end" type="date" onchange="checkCompDatesMob()"></div>
         </div>
         <div id="comp-date-warn" style="display:none;font-family:var(--mono);font-size:0.65rem;color:var(--red);margin:-4px 0 8px">⚠ Outside season dates</div>
-        <div class="sf-row"><div class="sf-lbl">Importance</div>
+        <div class="sf-row"><div class="sf-lbl">Priority <span style="color:var(--red)">*</span></div>
           <div id="comp-imp-pills-add" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px"></div>
-          <input type="hidden" id="comp-importance" value="1">
+          <input type="hidden" id="comp-priority" value="">
+          <div style="font-family:var(--mono);font-size:0.62rem;color:var(--tl);margin-top:5px">A – primary performance target · B – preparation / assessment · C – development exposure</div>
         </div>
         <div class="sf-row"><div class="sf-lbl">Targeted result</div><select class="sf-input" id="comp-target">
           <option value="">— Select —</option>
@@ -1574,7 +1575,7 @@ function renderCompBanner() {
     return;
   }
 
-  var imp    = COMPETITION_IMPORTANCE[comp.importance] || { label:'Competition', color:'#f59e0b' };
+  var imp    = compPrioInfo(comp);
   var color  = imp.color;
   banner.style.background   = color + '12';
   banner.style.borderColor  = color + '55';
@@ -1612,7 +1613,7 @@ function openCompResultSheet() {
   if (!comp) return;
 
   document.getElementById('cr-sheet-title').textContent = comp.title;
-  var imp = COMPETITION_IMPORTANCE[comp.importance] || { label:'Competition' };
+  var imp = compPrioInfo(comp);
   document.getElementById('cr-sheet-sub').textContent = imp.label +
     (comp.location ? ' · ' + comp.location : '');
 
@@ -2880,7 +2881,7 @@ var seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
 var seasonEndDate   = new Date(new Date(new Date().getFullYear(), 5, 1).getTime() + 52*7*24*3600*1000);
 var weekPhases   = Array(NUM_WEEKS).fill('none'); // index → 'off'|'prep'|'phys'|'precomp'|'comp'|'trans'|'none'
 var weekEvents   = {};   // weekIdx → { type, label, competitionId? | campId? }
-var competitions = [];   // { id, title, location, startDate, endDate, importance, target, result?, notes? }
+var competitions = [];   // { id, title, location, startDate, endDate, priority ('A'|'B'|'C'), importance (1-5, derived from priority), target, result?, notes? }
 var camps        = [];   // { id, title, location, startDate, endDate }
 var SEASON_CURRENT_WEEK = 0;
 
@@ -2891,6 +2892,20 @@ var COMPETITION_IMPORTANCE = {
   4: { label:'National Championship',color:'#8b5cf6' },
   5: { label:'Major International',  color:'#FF6F61' },
 };
+/* Fencing only: competitions are classified by priority A/B/C. `importance` (1-5) stays filled in (A=5, B=3, C=1) because ADA's own logic
+   (recommended plans, A-event picking) still reads it. COMPETITION_IMPORTANCE above is untouched. A competition without a priority shows
+   the letter derived from its importance (5-4 -> A, 3-2 -> B, 1 or missing -> C). */
+var COMP_PRIORITY = {
+  A: { color:'#C2410C', desc:'primary performance target', imp:5 },
+  B: { color:'#204F35', desc:'preparation / assessment',   imp:3 },
+  C: { color:'#6B7A72', desc:'development exposure',       imp:1 }
+};
+function compPrioInfo(c) {
+  var p = c && (c.priority === 'A' || c.priority === 'B' || c.priority === 'C') ? c.priority : null, derived = !p;
+  if (!p) { var n = parseInt(c && c.importance, 10); p = n >= 4 ? 'A' : n >= 2 ? 'B' : 'C'; }
+  var k = COMP_PRIORITY[p];
+  return { p: p, derived: derived, color: k.color, desc: k.desc, label: 'Priority ' + p, title: p + ' – ' + k.desc + (derived ? ' (from importance)' : '') };
+}
 var CAMP_COLOR = '#22c55e';
 
 var phaseConfig = {
@@ -3203,8 +3218,8 @@ function renderSeason() {
     var compForWeek = getCompetitionForWeek(w.idx);
     var impBadge = '';
     if (compForWeek) {
-      var imp = COMPETITION_IMPORTANCE[compForWeek.importance] || COMPETITION_IMPORTANCE[1];
-      impBadge = '<div style="font-family:var(--mono);font-size:0.6rem;color:'+imp.color+';font-weight:700;margin-top:1px">'+imp.label.split(' ')[0]+'</div>';
+      var imp = compPrioInfo(compForWeek);
+      impBadge = '<div title="'+imp.title+'" style="font-family:var(--mono);font-size:0.62rem;color:#fff;background:'+imp.color+';font-weight:700;margin-top:1px;border-radius:4px;padding:0 5px;display:inline-block">'+imp.p+'</div>';
     }
 
     var onclick = phaseEditMode
@@ -3327,19 +3342,19 @@ function renderCompetitionsList() {
   } else {
     var sorted = [...competitions].sort(function(a,b){ return new Date(a.startDate)-new Date(b.startDate); });
     list.innerHTML = sorted.map(function(c) {
-      var imp = COMPETITION_IMPORTANCE[c.importance] || COMPETITION_IMPORTANCE[1];
+      var imp = compPrioInfo(c);
       var d1 = new Date(c.startDate).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
       var d2 = new Date(c.endDate).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
       var dateLabel = c.startDate===c.endDate ? new Date(c.startDate).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : d1+' – '+d2;
-      var editPills = Object.entries(COMPETITION_IMPORTANCE).map(function(e){
+      var editPills = Object.entries(COMP_PRIORITY).map(function(e){
         var k=e[0],v=e[1];
-        return '<span onclick="event.stopPropagation();editCompImpMob(\x27'+c.id+'\x27,'+k+')" title="'+v.label+'" style="font-family:var(--mono);font-size:0.65rem;font-weight:700;padding:4px 8px;border-radius:5px;cursor:pointer;color:'+v.color+';background:'+v.color+'18;border:2px solid '+(parseInt(k)===c.importance?v.color:'transparent')+';opacity:'+(parseInt(k)===c.importance?'1':'0.5')+'">'+k+'</span>';
+        return '<span onclick="event.stopPropagation();editCompPrioMob(\x27'+c.id+'\x27,\x27'+k+'\x27)" title="'+k+' – '+v.desc+'" style="font-family:var(--mono);font-size:0.72rem;font-weight:700;padding:6px 12px;border-radius:5px;cursor:pointer;color:'+v.color+';background:'+v.color+'18;border:2px solid '+(k===imp.p?v.color:'transparent')+';opacity:'+(k===imp.p?'1':'0.55')+'">'+k+'</span>';
       }).join('');
       return '<div style="border:1px solid var(--bdr);border-radius:9px;margin-bottom:6px;overflow:hidden">'
         +'<div onclick="toggleCompEditMob(\x27'+c.id+'\x27)" style="display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer">'
         +'<div style="flex:1"><div style="font-size:0.78rem;font-weight:700">'+c.title+'</div>'
         +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-top:2px">'+dateLabel+(c.location?' · '+c.location:'')+(c.target?' · '+c.target:'')+'</div></div>'
-        +'<span style="font-family:var(--mono);font-size:0.65rem;font-weight:700;color:'+imp.color+';background:'+imp.color+'18;padding:3px 7px;border-radius:20px;white-space:nowrap">'+imp.label+'</span>'
+        +'<span title="'+imp.title+'" style="font-family:var(--mono);font-size:0.72rem;font-weight:700;color:#fff;background:'+imp.color+';padding:3px 9px;border-radius:6px;white-space:nowrap">'+imp.p+'</span>'
         +'<button id="comp-del-'+c.id+'" onclick="event.stopPropagation();confirmDeleteCompMob(this,\x27'+c.id+'\x27)" style="background:none;border:none;color:var(--tl);cursor:pointer;font-size:0.8rem;padding:3px 6px;border-radius:4px;flex-shrink:0">✕</button>'
         +'</div>'
         +'<div id="comp-edit-mob-'+c.id+'" style="display:none;padding:10px 11px 12px;border-top:1px solid var(--bdr);background:var(--s1)">'
@@ -3349,18 +3364,19 @@ function renderCompetitionsList() {
         +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">START</div><input class="sf-input" style="padding:7px 9px;font-size:0.8rem" type="date" value="'+c.startDate+'" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27startDate\x27,this.value)"></div>'
         +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">END</div><input class="sf-input" style="padding:7px 9px;font-size:0.8rem" type="date" value="'+c.endDate+'" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27endDate\x27,this.value)"></div>'
         +'</div>'
-        +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:5px">IMPORTANCE</div>'
-        +'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">'+editPills+'</div>'
+        +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:5px">PRIORITY'+(imp.derived?' <span style="text-transform:none">(from importance — saved when you pick one)</span>':'')+'</div>'
+        +'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">'+editPills+'</div>'
+        +'<div style="font-family:var(--mono);font-size:0.6rem;color:var(--tl);margin-bottom:8px">A – primary performance target · B – preparation / assessment · C – development exposure</div>'
         +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">TARGET</div><select class="sf-input" style="padding:7px 9px;font-size:0.8rem" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27target\x27,this.value)">'+targetOptionsHtml(c.target||'')+'</select></div>'
         +'</div></div>';
     }).join('');
   }
   var addPills = document.getElementById('comp-imp-pills-add');
   if (addPills) {
-    var cur = parseInt(document.getElementById('comp-importance')?.value||1);
-    addPills.innerHTML = Object.entries(COMPETITION_IMPORTANCE).map(function(e){
+    var cur = (document.getElementById('comp-priority') || {}).value || '';
+    addPills.innerHTML = Object.entries(COMP_PRIORITY).map(function(e){
       var k=e[0],v=e[1];
-      return '<span onclick="selectCompImpMob('+k+')" style="font-family:var(--mono);font-size:0.65rem;font-weight:700;padding:5px 9px;border-radius:5px;cursor:pointer;color:'+v.color+';background:'+v.color+'18;border:2px solid '+(parseInt(k)===cur?v.color:'transparent')+';opacity:'+(parseInt(k)===cur?'1':'0.5')+'">'+k+' — '+v.label+'</span>';
+      return '<span onclick="selectCompPrioMob(\x27'+k+'\x27)" title="'+k+' – '+v.desc+'" style="font-family:var(--mono);font-size:0.72rem;font-weight:700;padding:7px 14px;border-radius:5px;cursor:pointer;color:'+v.color+';background:'+v.color+'18;border:2px solid '+(k===cur?v.color:'transparent')+';opacity:'+(k===cur?'1':'0.55')+'">'+k+'</span>';
     }).join('');
   }
 }
@@ -3379,8 +3395,8 @@ function toggleCompAddForm() {
   if (open) renderCompetitionsList();
 }
 
-function selectCompImpMob(val) {
-  document.getElementById('comp-importance').value = val;
+function selectCompPrioMob(val) {
+  document.getElementById('comp-priority').value = val;
   renderCompetitionsList();
 }
 
@@ -3393,9 +3409,10 @@ function editCompFieldMob(id, field, value) {
   if (el) el.style.display = 'block';
 }
 
-function editCompImpMob(id, val) {
+function editCompPrioMob(id, val) {
   var c = competitions.find(function(x){ return x.id===id; }); if (!c) return;
-  c.importance = val;
+  c.priority = val;
+  c.importance = COMP_PRIORITY[val].imp;          // ADA's own logic still reads importance
   syncCompetitionEvents(); saveSeasonToFirestore(); renderSeason();
   renderCompetitionsList();
   var el = document.getElementById('comp-edit-mob-'+id);
@@ -3439,11 +3456,12 @@ function addCompetition() {
   var location = document.getElementById('comp-location').value.trim();
   var start    = document.getElementById('comp-start').value;
   var end      = document.getElementById('comp-end').value || start;
-  var importance = parseInt(document.getElementById('comp-importance').value, 10);
+  var priority = document.getElementById('comp-priority').value;
   var target   = document.getElementById('comp-target').value.trim();
   if (!title||!start) { alert('Please enter at least a title and start date.'); return; }
   if (new Date(end) < new Date(start)) { alert('End date cannot be before start date.'); return; }
-  competitions.push({ id:'comp_'+Date.now(), title:title, location:location, startDate:start, endDate:end, importance:importance, target:target });
+  if (!COMP_PRIORITY[priority]) { alert('Please choose a priority (A, B or C).'); return; }
+  competitions.push({ id:'comp_'+Date.now(), title:title, location:location, startDate:start, endDate:end, priority:priority, importance:COMP_PRIORITY[priority].imp, target:target });
   syncCompetitionEvents();
   saveSeasonToFirestore();
   renderSeason();
@@ -3452,6 +3470,7 @@ function addCompetition() {
   document.getElementById('comp-start').value = '';
   document.getElementById('comp-end').value = '';
   document.getElementById('comp-target').value = '';
+  document.getElementById('comp-priority').value = '';
   document.getElementById('comp-date-warn').style.display = 'none';
   document.getElementById('comp-add-form').style.display = 'none';
   document.getElementById('comp-add-toggle').textContent = '+ Add Competition';

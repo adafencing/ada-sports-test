@@ -1,0 +1,144 @@
+// Real Chrome (CDP): fencing ADA coach pages (desktop + mobile) — the "← Fencing Hub" button and the A/B/C competition priority.
+// Stubbed gate + fake Firestore that records writes. Run with the repo served on :5500 (cleanUrls for /fencing/** and /fencing-hub/**).
+const { spawn } = require('child_process');
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PORT = 9448; const BASE = 'http://localhost:5500';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 220))); };
+
+function buildFixture() {
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 14);
+  var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - (dow === 0 ? 6 : dow - 1));
+  function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
+  var phases = []; for (var i = 0; i < 52; i++) phases.push(i < 20 ? 'prep' : 'comp');
+  return { name: 'Senior Plan', isDefault: true, team: 'Senior', startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {},
+    competitions: [
+      { id: 'c1', title: 'Alpha Open', location: 'Doha', startDate: wk(3, 1), endDate: wk(3, 2), importance: 5, priority: 'A', target: 'Top 8' },
+      { id: 'c2', title: 'Beta Cup', location: 'Riyadh', startDate: wk(6, 1), endDate: wk(6, 2), importance: 3, priority: 'B' },
+      { id: 'c3', title: 'Gamma ADA-made', location: 'Dammam', startDate: wk(9, 1), endDate: wk(9, 2), importance: 5, mystery: 'keep' },
+      { id: 'c4', title: 'Delta unrated', location: 'Jeddah', startDate: wk(12, 1), endDate: wk(12, 2) },
+      { id: 'c5', title: 'Epsilon legacy 2', location: 'Abha', startDate: wk(15, 1), endDate: wk(15, 2), importance: 2 }],
+    camps: [], updatedAt: '2026-01-01T00:00:00.000Z' };
+}
+const FAKE_GATE = (role) => `
+(function () {
+  var buildFixture = ${buildFixture.toString()};
+  window.__tpls = { T1: buildFixture() }; window.__writes = [];
+  function snapOf(docs) { return { docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }; }
+  function dsnap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
+  function tplId(p) { var m = /^seasonTemplates\\/o1\\/templates\\/([^/]+)$/.exec(p); return m ? m[1] : null; }
+  function mkref(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
+    get: function () { var id = tplId(p); if (id) return Promise.resolve(dsnap(p, window.__tpls[id] || null));
+      if (p === 'users/u1') return Promise.resolve(dsnap(p, { name: 'Coach', role: '${role}', orgId: 'o1' })); return Promise.resolve(dsnap(p, null)); },
+    set: function (d, o) { window.__writes.push({ op: 'set', path: p, merge: !!(o && o.merge), data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); },
+    update: function (d) { window.__writes.push({ op: 'update', path: p, data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); } }; }
+  function mkcol(p) { var q = { path: p, doc: function (id) { return mkref(p + '/' + id); },
+    get: function () { if (p === 'seasonTemplates/o1/templates') return Promise.resolve(snapOf(Object.keys(window.__tpls).map(function (id) { return dsnap(p + '/' + id, window.__tpls[id]); }))); return Promise.resolve(snapOf([])); } };
+    ['where', 'orderBy', 'limit'].forEach(function (m) { q[m] = function () { return q; }; }); return q; }
+  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
+  setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
+})();`;
+
+(async () => {
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpf-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const pend = {}; let role = 'coach'; const errors = [];
+  const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  ws.addEventListener('message', e => { const m = JSON.parse(e.data);
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Fetch.requestPaused') { const u = m.params.request.url;
+      if (/auth-gate\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }], body: Buffer.from(FAKE_GATE(role)).toString('base64') });
+      else if (/pwa-register|\/sw\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 404, body: '' });
+      else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
+  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 20000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  const open = async (url, ready) => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.clear(); true"); await send('Page.navigate', { url: BASE + url }); await sleep(600); const r = await waitFor(ready, 30000); await sleep(400); return r; };
+  const A = 'rgb(194, 65, 12)', B = 'rgb(32, 79, 53)', C = 'rgb(107, 122, 114)', W = 'rgb(255, 255, 255)';
+  const FIX = buildFixture();
+
+  for (const r of ['coach', 'assistantCoach']) {
+    role = r;
+    // ================= DESKTOP =================
+    await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
+    ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
+    ok('desktop (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, visible in the top bar', await ev("(function(){var a=document.querySelector('.topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>0 && getComputedStyle(a).display!=='none'})()"));
+    if (r === 'coach') {
+      const cells = await ev("JSON.stringify(Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){var s=getComputedStyle(c);return [c.textContent,s.backgroundColor,s.color]}))").then(JSON.parse);
+      ok('desktop season grid: priority row shows letters A, B, A (derived from importance 5), C (derived: missing), B (derived from importance 2)', cells.map(x => x[0]).join('') === 'ABACB', cells.map(x => x[0]).join(''));
+      ok('desktop badge colours: A #C2410C, B #204F35, C #6B7A72, white text', cells.every(x => x[2] === W) && cells[0][1] === A && cells[1][1] === B && cells[3][1] === C, JSON.stringify(cells));
+      ok('desktop: no importance numbers 1-5 in the season grid priority row', cells.every(x => /^[ABC]$/.test(x[0])));
+      await ev("toggleCompAddForm(); true");
+      const form = await ev("document.getElementById('comp-add-form').innerText");
+      ok('desktop add form: required priority A/B/C pills + legend; no Importance field', (await ev("document.querySelectorAll('#comp-imp-pills-add .comp-imp-pill').length")) === 3 && /Priority \*/.test(form) && /A – primary performance target · B – preparation \/ assessment · C – development exposure/.test(form) && !/importance/i.test(form) && (await ev("!document.getElementById('comp-importance')")), form.replace(/\s+/g, ' '));
+      const list = await ev("document.getElementById('comp-list').innerText");
+      ok('desktop competitions list: letter badges, no importance names (Friendly/Preparatory/…)', !/Friendly|Preparatory|Qualification|National Championship|Major International|IMPORTANCE/i.test(list.replace(/\(from importance[^)]*\)/g, '')) && (await ev("Array.from(document.querySelectorAll('#comp-list .comp-imp-badge')).map(function(b){return b.textContent}).join('')")) === 'ABACB', (function(){var list2=list.replace(/(from importance[^)]*)/g,''); var i=list2.search(/Friendly|Preparatory|Qualification|National Championship|Major International|IMPORTANCE/i);return i<0?'none':list2.slice(Math.max(0,i-30),i+40)})() + ' | ' + list.replace(/\s+/g, ' ').slice(0, 100));
+      ok('desktop list badges use the A/B/C colours with white text', await ev("(function(){var b=document.querySelectorAll('#comp-list .comp-imp-badge');var s=function(i){var c=getComputedStyle(b[i]);return c.backgroundColor+'|'+c.color};return s(0)==='" + A + "|" + W + "' && s(1)==='" + B + "|" + W + "' && s(3)==='" + C + "|" + W + "'})()"));
+      // add flow
+      await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(m)}; document.getElementById('comp-title').value='Zeta New'; document.getElementById('comp-start').value='" + FIX.competitions[0].startDate + "'; document.getElementById('comp-end').value=''; addCompetition(); true");
+      ok('desktop add: no priority -> alert "Please choose a priority (A, B or C)." and nothing added', (await ev('window.__alerts.join()')) === 'Please choose a priority (A, B or C).' && (await ev('competitions.length')) === 5);
+      await ev("document.querySelectorAll('#comp-imp-pills-add .comp-imp-pill')[1].click(); true");
+      ok('desktop add: choosing B highlights it', (await ev("document.getElementById('comp-priority').value")) === 'B' && (await ev("document.querySelectorAll('#comp-imp-pills-add .comp-imp-pill.on').length")) === 1);
+      await ev("addCompetition(); true");
+      const added = await ev("JSON.stringify(competitions[competitions.length-1])").then(JSON.parse);
+      ok('desktop add: new competition stored with priority B AND importance 3 (A5 / B3 / C1)', competitions_ok(added, 'B', 3) && added.title === 'Zeta New', JSON.stringify(added));
+      ok('desktop add: the form resets the priority', (await ev("document.getElementById('comp-priority').value")) === '');
+      for (const [p, n] of [['A', 5], ['C', 1]]) {
+        await ev("document.getElementById('comp-title').value='T" + p + "'; document.getElementById('comp-start').value='" + FIX.competitions[0].startDate + "'; selectCompPrio('" + p + "'); addCompetition(); true");
+        const x = await ev("JSON.stringify(competitions[competitions.length-1])").then(JSON.parse);
+        ok('desktop add: priority ' + p + ' -> importance ' + n, competitions_ok(x, p, n), JSON.stringify(x));
+      }
+      // edit an ADA-created competition: nothing is written until a priority is picked
+      const w0 = await ev('window.__writes.length');
+      const c3before = await ev("JSON.stringify(competitions.find(function(c){return c.id==='c3'}))").then(JSON.parse);
+      ok('desktop: an ADA-created competition (no priority) is NOT modified by merely showing it', !('priority' in c3before) && c3before.importance === 5 && c3before.mystery === 'keep');
+      await ev("editCompPrio('c3','C'); true");
+      const c3 = await ev("JSON.stringify(competitions.find(function(c){return c.id==='c3'}))").then(JSON.parse);
+      ok('desktop: picking C on it sets priority C and importance 1; every other field kept', c3.priority === 'C' && c3.importance === 1 && c3.mystery === 'keep' && c3.title === 'Gamma ADA-made' && c3.location === 'Dammam' && c3.startDate === c3before.startDate);
+      await waitFor('window.__writes.some(function(w){return w.data && w.data.competitions && w.data.competitions.some(function(c){return c.id==="c3" && c.priority==="C"})})', 6000);
+      const lastW = await ev("JSON.stringify(window.__writes.filter(function(w){return w.data && w.data.competitions}).pop())").then(JSON.parse);
+      const savedC3 = lastW.data.competitions.filter(c => c.id === 'c3')[0], savedC1 = lastW.data.competitions.filter(c => c.id === 'c1')[0], savedC4 = lastW.data.competitions.filter(c => c.id === 'c4')[0];
+      ok('desktop save (ADA autosave) writes priority + importance for the edited one; untouched ADA-created ones keep no priority', savedC3.priority === 'C' && savedC3.importance === 1 && savedC1.priority === 'A' && savedC1.importance === 5 && !('priority' in savedC4) && !('importance' in savedC4));
+      ok('desktop: the edited competition now shows C in the season grid and the list', /C/.test(await ev("Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){return c.textContent}).join('')")) && (await ev("Array.from(document.querySelectorAll('#comp-list .comp-imp-badge')).map(function(b){return b.textContent}).join('')")).indexOf('C') > -1);
+      { const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'fencing', 'coach-desktop.html'), 'utf8'); ok('desktop: recommended-plan / A-event logic still reads the importance numbers (unchanged lines)', /sorted\.filter\(c => c\.importance >= 4\)/.test(src) && /sorted\.filter\(c => c\.importance >= 3\)/.test(src)); }
+      ok('desktop: COMPETITION_IMPORTANCE (shared mapping) is unchanged: 5 entries with the original labels', (await ev("Object.keys(COMPETITION_IMPORTANCE).length")) === 5 && (await ev("COMPETITION_IMPORTANCE[5].label")) === 'Major International' && (await ev("COMPETITION_IMPORTANCE[5].color")) === '#FF6F61');
+      ok('desktop: the page shows no "Importance" word in the visible season/competition UI', !/importance/i.test(await ev("document.getElementById('mod-season').innerText")));
+    }
+    // ================= MOBILE =================
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
+    ok('mobile (' + r + ') loaded', await open('/fencing/coach-mobile', "typeof competitions !== 'undefined' && competitions.length===5"));
+    await sleep(800);
+    ok('mobile (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, in the top bar', await ev("(function(){var a=document.querySelector('#layer-app .topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>=44 && r.right<=window.innerWidth})()"));
+    ok('mobile (' + r + '): the top bar still fits the screen (no horizontal page scroll)', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
+    if (r === 'coach') {
+      await ev("renderCompetitionsList(); true");
+      const mlist = await ev("document.getElementById('comp-list').innerText");
+      ok('mobile list: letter badges A,B,A,C,B (derived where needed); no importance names', (await ev("Array.from(document.querySelectorAll('#comp-list > div > div:first-child > span')).map(function(s){return s.textContent}).filter(function(t){return /^[ABC]$/.test(t)}).join('')")) === 'ABACB' && !/Friendly|Preparatory|Qualification|National Championship|Major International|IMPORTANCE/i.test(mlist.replace(/\(from importance[^)]*\)/g, '')), mlist.replace(/\s+/g, ' ').slice(0, 140));
+      ok('mobile add form: required priority pills A/B/C + legend; no Importance', (await ev("document.querySelectorAll('#comp-imp-pills-add span').length")) === 3 && /A – primary performance target · B – preparation \/ assessment · C – development exposure/.test(await ev("document.getElementById('comp-add-form').textContent")) && !/importance/i.test(await ev("document.getElementById('comp-add-form').innerText")));
+      await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(m)}; document.getElementById('comp-title').value='Mob New'; document.getElementById('comp-start').value='" + FIX.competitions[0].startDate + "'; addCompetition(); true");
+      ok('mobile add: no priority -> alert, nothing added', (await ev('window.__alerts.join()')) === 'Please choose a priority (A, B or C).' && (await ev('competitions.length')) === 5);
+      await ev("selectCompPrioMob('A'); addCompetition(); true");
+      const mn = await ev("JSON.stringify(competitions[competitions.length-1])").then(JSON.parse);
+      ok('mobile add: priority A -> importance 5 stored', competitions_ok(mn, 'A', 5) && mn.title === 'Mob New', JSON.stringify(mn));
+      await ev("editCompPrioMob('c4','B'); true");
+      const m4 = await ev("JSON.stringify(competitions.find(function(c){return c.id==='c4'}))").then(JSON.parse);
+      ok('mobile edit: B on an ADA-created competition -> priority B + importance 3, other fields kept', m4.priority === 'B' && m4.importance === 3 && m4.title === 'Delta unrated' && m4.location === 'Jeddah');
+      ok('mobile: COMPETITION_IMPORTANCE unchanged', (await ev("Object.keys(COMPETITION_IMPORTANCE).length")) === 5 && (await ev("COMPETITION_IMPORTANCE[3].label")) === 'Qualification');
+      await waitFor('window.__writes.some(function(w){return w.data && w.data.competitions && w.data.competitions.some(function(c){return c.id==="c4" && c.priority==="B"})})', 6000);
+      const mw = await ev("JSON.stringify(window.__writes.filter(function(w){return w.data && w.data.competitions}).pop())").then(JSON.parse);
+      ok('mobile save writes the priority and the mapped importance (and keeps unknown fields)', mw && mw.data.competitions.some(c => c.id === 'c4' && c.priority === 'B' && c.importance === 3) && mw.data.competitions.some(c => c.id === 'c3' && c.mystery === 'keep' && !('priority' in c)));
+    }
+  }
+  function competitions_ok(c, p, imp) { return c && c.priority === p && c.importance === imp && typeof c.importance === 'number'; }
+  ws.close(); chrome.kill();
+  const real = errors.filter(e => e && !/ERR_|favicon|firebase|serviceWorker|Failed to fetch/i.test(e));
+  console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
+  const f = results.filter(x => !x).length; console.log((results.length - f) + '/' + results.length + ' passed'); process.exit(f ? 1 : 0);
+})().catch(e => { console.error('crashed', e); process.exit(2); });
