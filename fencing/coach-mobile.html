@@ -74,6 +74,8 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 /* ── APP TOPBAR ── */
 .topbar{flex-shrink:0;padding:10px 14px 9px;background:var(--s1);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between}
 .tb-left{display:flex;align-items:center;gap:10px}
+.hub-back{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 12px;border-radius:9px;border:1px solid var(--bdr2);background:var(--bg);color:var(--teal);font-family:var(--sans);font-size:0.78rem;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.hub-back:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .tb-avatar{width:32px;height:32px;border-radius:50%;background:rgba(22,101,52,0.12);border:1.5px solid rgba(22,101,52,0.25);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.72rem;font-weight:600;color:var(--teal);flex-shrink:0}
 .tb-title{font-size:0.86rem;font-weight:800;letter-spacing:-0.01em}
 .tb-sub{font-family:var(--mono);font-size:0.78rem;color:var(--tl);margin-top:1px}
@@ -410,6 +412,7 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 
   <div class="topbar">
     <div class="tb-left">
+      <a class="hub-back" href="/fencing-hub/">&larr; Fencing Hub</a>
       <div>
         <div class="tb-title" id="app-screen-title">Overview</div>
         <div class="tb-sub" id="app-sub"></div>

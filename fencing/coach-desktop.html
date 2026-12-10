@@ -51,6 +51,9 @@ body{font-family:'Epilogue',sans-serif;background:var(--bg);color:var(--text);he
 .topbar-title{font-size:1.05rem;font-weight:800;color:var(--text);}
 .topbar-sub{font-size:0.75rem;color:var(--muted);}
 .topbar-spacer{flex:1;}
+.hub-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--kgreen);font-family:'Epilogue',sans-serif;font-size:0.8rem;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0;}
+.hub-back:hover{border-color:var(--kgreen);background:var(--surface2);}
+.hub-back:focus-visible{outline:2px solid var(--kgreen);outline-offset:2px;}
 .module-label{font-family:var(--mono);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);padding:4px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;}
 
 /* ── CONTENT ── */
@@ -605,6 +608,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 <!-- ══ MAIN ══ -->
 <div class="main">
   <div class="topbar">
+    <a class="hub-back" href="/fencing-hub/">&larr; Fencing Hub</a>
     <div>
       <div class="topbar-title" id="topbar-title">Season Plan</div>
       <div class="topbar-sub" id="topbar-sub">ADA Sports</div>
