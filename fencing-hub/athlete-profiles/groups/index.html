@@ -20,8 +20,7 @@
 .ag-subnav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
 .ag-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;font:600 .9rem var(--ts-body);color:var(--ts-muted);background:#fff}
 .ag-tab.active{background:var(--ts-green);color:#fff}
-.ag-tab[aria-disabled="true"]{opacity:.6;cursor:not-allowed}
-.ag-tab-tag{padding:2px 8px;border-radius:20px;font-size:.68rem;font-weight:600;background:#FDEEE4;color:var(--ts-warn)}
+a.ag-tab:hover{color:var(--ts-green)}
 @media(max-width:560px){.ag-subnav-inner{padding:0 14px}}
 .ag-notice{background:#fff;border:1px solid var(--ts-warn);border-radius:var(--ts-radius);padding:12px 16px;margin-bottom:16px;color:var(--ts-warn);font-size:.9rem}
 .ag-notice summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
@@ -59,7 +58,7 @@
     <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
     <div class="hub-titles">
       <nav class="ag-crumb" aria-label="Breadcrumb">
-        <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><span>Athlete Profiles</span><span aria-hidden="true">·</span><span class="cur" aria-current="page">Groups</span>
+        <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><a href="/fencing-hub/athlete-profiles/">Athlete Profiles</a><span aria-hidden="true">·</span><span class="cur" aria-current="page">Groups</span>
       </nav>
       <h1 class="hub-title">Athlete Profiles</h1>
       <div class="hub-subtitle">Team Saudi Fencing · Epee Team · Head Coach view</div>
@@ -73,7 +72,7 @@
 
 <nav class="ag-subnav" aria-label="Athlete Profiles sections">
   <div class="ag-subnav-inner">
-    <span class="ag-tab" aria-disabled="true">Roster <span class="ag-tab-tag">Coming soon</span></span>
+    <a class="ag-tab" href="/fencing-hub/athlete-profiles/">Roster</a>
     <a class="ag-tab active" href="/fencing-hub/athlete-profiles/groups/" aria-current="page">Groups</a>
   </div>
 </nav>

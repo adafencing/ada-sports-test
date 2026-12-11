@@ -61,7 +61,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   await open('ar'); ok('390px (ar): no horizontal page scroll', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
   // cards link/disabled state unchanged by language
   await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
-  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/groups/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,x');
+  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,x');
   // card text wraps by language, so card/grid heights are only compared for left/width
   PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card'] });
   ws.close(); chrome.kill();

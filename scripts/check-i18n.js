@@ -18,7 +18,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['fencing-hub/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'apps/attendance/login.html'];
+const PAGES = ['fencing-hub/index.html', 'fencing-hub/athlete-profiles/index.html', 'fencing-hub/athlete-profiles/athlete/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'apps/attendance/login.html'];
 const EXTRA_JS = ['assets/auth-gate.js'];   // gateText('common.*', ...) keys
 
 // ---- load dictionaries
@@ -48,7 +48,7 @@ const used = new Set();            // exact keys referenced
 const prefixes = new Set();        // 'common.mark.' style dynamic prefixes (key built by concatenation) or hubOpt prefixes
 const attrKeys = [];               // keys that MUST exist exactly (data-i18n*)
 const literalKeys = [];            // quoted literals that look like keys
-const KEYRE = "((?:common|att|rep|csv|login|per|home)\\.[A-Za-z0-9_.]+)";
+const KEYRE = "((?:common|att|rep|csv|login|per|home|athl)\\.[A-Za-z0-9_.]+)";
 const sources = {};
 for (const f of PAGES.concat(EXTRA_JS)) sources[f] = fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -60,7 +60,7 @@ for (const f of Object.keys(sources)) {
   const reLit = new RegExp("['\"]" + KEYRE + "['\"]", 'g');
   while ((m = reLit.exec(t))) literalKeys.push([f, m[1]]);
   const rePre = new RegExp("['\"]" + KEYRE + "\\.['\"]\\s*\\+|['\"]" + KEYRE + "\\.['\"]\\s*,", 'g');
-  const reConcat = new RegExp("['\"]((?:common|att|rep|csv|login|per|home)\\.[A-Za-z0-9_.]*\\.)['\"]\\s*\\+", 'g');
+  const reConcat = new RegExp("['\"]((?:common|att|rep|csv|login|per|home|athl)\\.[A-Za-z0-9_.]*\\.)['\"]\\s*\\+", 'g');
   while ((m = reConcat.exec(t))) prefixes.add(m[1]);
   const reOpt = new RegExp("hubOpt\\(\\s*['\"]" + KEYRE + "['\"]", 'g');
   while ((m = reOpt.exec(t))) prefixes.add(m[1] + '.');

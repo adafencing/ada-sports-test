@@ -1,0 +1,229 @@
+// Real Chrome (CDP): Athlete Profiles - Roster (fencing-hub/athlete-profiles/) and Athlete Profile (.../athlete/?uid=) with a stubbed gate and a
+// fake Firestore that records every read and write. Run with the repo served on :5500 (see home.js header).
+const { spawn } = require('child_process');
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PORT = 9453; const BASE = 'http://localhost:5500';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 230))); };
+
+function buildFixture() {
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
+  var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - t0.getDay());   // the SUNDAY on or before
+  function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
+  function ago(n) { return iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)); }
+  var y = mon.getFullYear(), key = y + '-' + String((y + 1) % 100).padStart(2, '0');
+  var phases = []; function run(p, n) { for (var i = 0; i < n; i++) phases.push(p); }
+  run('off', 2); run('prep', 8); run('phys', 5); run('precomp', 3); run('comp', 5); run('trans', 2); while (phases.length < 52) phases.push('none');
+  var docs = {};
+  docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
+  docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC', location: 'Riyadh', templateId: 'T1', dob: '2005-03-04', hand: 'R', nationality: 'KSA', club: 'Riyadh FC', fieLicence: 'FIE-1', rankWorld: 120, rankNational: 3, heightCm: 181, reachCm: 185 };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'C', location: 'Dammam', templateId: 'T1' };
+  docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC', location: 'Riyadh', templateId: 'T1' };
+  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', programme: 'Academy', location: 'Dammam', templateId: null };
+  docs['users/a5'] = { name: 'Eman Nogroup', role: 'athlete', orgId: 'o1', team: null, programme: null, location: null, templateId: 'GONE' };
+  docs['users/a6'] = { name: 'Faisal Academy', role: 'athlete', orgId: 'o1', team: 'U17', programme: 'Academy', location: 'Riyadh', templateId: null };
+  docs['seasonTemplates/o1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {},
+    competitions: [{ id: 'c1', title: 'Gulf Open', location: 'Doha', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A' }, { id: 'c2', title: 'Riyadh Cup', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3 }], camps: [] };
+  docs['seasonTemplates/o1/templates/T2'] = { name: 'Default Plan', team: 'U20', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'prep'; }), competitions: [], camps: [] };
+  docs['athleteSeasonOverrides/a3'] = { name: 'Cesar fork', startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'comp'; }), competitions: [], camps: [] };
+  var base = 'athletePlans/o1/athletes/';
+  docs[base + 'a1/seasons/' + key] = { orgId: 'o1', athleteUid: 'a1', seasonKey: key, status: 'approved', approvedAt: { seconds: 1767225600 }, updatedAt: { seconds: 1767225600 }, updatedBy: 'u1',
+    competitionObjectives: [{ text: 'Medal at the Gulf Open', competitionId: 'c1' }, { text: 'Top 16 at a World Cup', competitionId: null }],
+    devPriorities: [{ pillar: 'physical', text: 'Leg power', target: 'CMJ +3 cm', reviewDate: wk(14, 1), status: 'on_track' }, { pillar: 'tactical', text: 'Counter-attack', target: 'Win 60% of priority bouts', reviewDate: '', status: 'at_risk' }] };
+  docs[base + 'a2/seasons/' + key] = { orgId: 'o1', athleteUid: 'a2', seasonKey: key, status: 'draft', updatedAt: { seconds: 1767312000 }, updatedBy: 'u1', competitionObjectives: [{ text: 'Reach the final', competitionId: null }] };
+  function rec(id, back, type, marks) { docs['attendance/o1/records/' + id] = { date: ago(back), time: '09:00', type: type, title: 'S ' + id, marks: marks }; }
+  rec('f1', 2, 'fencing', { a1: { s: 'P' }, a2: { s: 'P' }, a3: { s: 'L' }, a4: { s: 'A' }, a5: { s: 'E' } });
+  rec('f2', 4, 'fencing', { a1: { s: 'A' }, a2: { s: 'P' }, a3: { s: 'I' }, a4: { s: 'P' } });
+  rec('s1', 3, 'sc', { a1: { s: 'P' }, a2: { s: 'E' }, a3: { s: 'A' } });
+  rec('s2', 6, 'sc', { a1: { s: 'L' } });
+  rec('old', 40, 'fencing', { a1: { s: 'A' }, a2: { s: 'A' } });
+  return { docs: docs, key: key, wk: wk, ago: ago };
+}
+const FAKE_GATE = (role, uid) => `
+(function () {
+  var buildFixture = ${buildFixture.toString()};
+  var FX = buildFixture();
+  window.__docs = JSON.parse(JSON.stringify(FX.docs));
+  window.__writes = []; window.__reads = []; window.__failNext = false;
+  function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
+  function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
+  function mkdoc(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
+    get: function () { window.__reads.push(p); return Promise.resolve(snap(p, window.__docs[p] || null)); },
+    set: function () { window.__writes.push({ op: 'set', path: p }); return Promise.resolve(); },
+    update: function (d) { window.__writes.push({ op: 'update', path: p, data: JSON.parse(JSON.stringify(d)) });
+      if (window.__failNext) { window.__failNext = false; return Promise.reject(new Error('network down')); }
+      window.__docs[p] = Object.assign({}, window.__docs[p] || {}, JSON.parse(JSON.stringify(d))); return Promise.resolve(); },
+    delete: function () { window.__writes.push({ op: 'delete', path: p }); return Promise.resolve(); } }; }
+  function mkcol(p, wheres) { wheres = wheres || [];
+    var q = { path: p, doc: function (id) { return mkdoc(p + '/' + id); }, add: function () { window.__writes.push({ op: 'add', path: p }); return Promise.resolve(); },
+      where: function (f, op, v) { return mkcol(p, wheres.concat([[f, op, v]])); }, orderBy: function () { return q; }, limit: function () { return q; },
+      get: function () { window.__reads.push(p + '?' + JSON.stringify(wheres));
+        var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
+        var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
+    return q; }
+  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { window.__writes.push({ op: 'batch' }); return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: '${role === 'coach' ? 'Head Coach' : 'Assist Coach'}', email: 'c@x', discipline: 'fencing', assignedAthletes: null, coachId: ${role === 'coach' ? 'null' : "'u1'"} };
+  setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
+})();`;
+
+const FX = buildFixture(), KEY = FX.key, AGO = FX.ago;
+const todayISO = AGO(0);
+const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d)) a--; return a; };
+
+(async () => {
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpa-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const pend = {}; let role = 'coach'; const errors = [];
+  const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  ws.addEventListener('message', e => { const m = JSON.parse(e.data);
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Fetch.requestPaused') { const u = m.params.request.url;
+      if (/auth-gate\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }], body: Buffer.from(FAKE_GATE(role, role === 'coach' ? 'u1' : 'as1')).toString('base64') });
+      else if (/pwa-register|\/sw\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 404, body: '' });
+      else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
+  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(150); } return false; };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  const PAR = require('./parity')(ev, ok);
+  const ROSTER = BASE + '/fencing-hub/athlete-profiles/', PROFILE = BASE + '/fencing-hub/athlete-profiles/athlete/';
+  const prep = async (lang, cat) => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "');" + (cat === undefined ? "localStorage.setItem('ts:periodization:seasonCategory','Senior');" : cat ? "localStorage.setItem('ts:periodization:seasonCategory','" + cat + "');" : '') + " true"); };
+  const openRoster = async (lang, cat) => { await prep(lang, cat); await send('Page.navigate', { url: ROSTER }); await sleep(500); await waitFor("document.querySelectorAll('.rs-card').length>0 && !/…/.test(document.getElementById('rs-grid').textContent)", 20000); await sleep(200); };
+  const openProfile = async (uid, lang, keep) => { if (!keep) await prep(lang); await send('Page.navigate', { url: PROFILE + '?uid=' + uid }); await sleep(500); await waitFor("document.getElementById('ap-body').style.display==='block' || /not found/i.test(document.getElementById('ap-status').textContent)", 20000); await sleep(200); };
+  const txt = s => ev("(document.querySelector('" + s + "')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()");
+  const writes = () => ev('JSON.stringify(window.__writes)').then(JSON.parse);
+  const cards = () => ev("Array.from(document.querySelectorAll('.rs-card')).map(function(c){return c.querySelector('.rs-name').textContent}).join()");
+  const setF = (id, v) => ev("(function(){var e=document.getElementById('" + id + "');e.value=" + JSON.stringify(v) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+  const fld = name => "document.querySelector('#ap-form [name=\"" + name + "\"]')";
+  const setFld = (name, v) => ev("(function(){var e=" + fld(name) + ";e.value=" + JSON.stringify(v) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+
+  // ===================== Roster, head coach =====================
+  role = 'coach'; await openRoster('en');
+  ok('sub-nav "Roster | Groups": Roster is active and enabled (a link), Groups is a link; no "Coming soon" anywhere', (await ev("Array.from(document.querySelectorAll('.rs-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')+'@'+a.getAttribute('href')}).join('|')")) === 'Roster*@/fencing-hub/athlete-profiles/|Groups@/fencing-hub/athlete-profiles/groups/' && !/Coming soon/i.test(await txt('body')));
+  ok('header: title "Athlete Profiles" + counts line: 6 athletes · by programme (SOTC 2 · C athlete 1 · Academy 2 · No programme 1)', (await txt('.hub-title')) === 'Athlete Profiles' && (await txt('#rs-counts')) === '6 athletes · By programme: SOTC 2 · C athlete 1 · Academy 2 · No programme 1', await txt('#rs-counts'));
+  ok('filter bar: Team (All + Senior/U20/U17/U14 + No team), Programme, Location, name search, Reset; Team defaults to the shared remembered category (Senior)', (await ev("Array.from(document.querySelectorAll('#rs-team option')).map(function(o){return o.textContent}).join()")) === 'All,Senior,U20,U17,U14,No team' && (await ev("document.getElementById('rs-team').value")) === 'Senior' && (await ev("Array.from(document.querySelectorAll('#rs-prog option')).map(function(o){return o.textContent}).join()")) === 'All,SOTC,C athlete,Academy,No programme' && (await ev("Array.from(document.querySelectorAll('#rs-loc option')).map(function(o){return o.textContent}).join()")) === 'All,Dammam,Riyadh,No location' && await ev("!!document.getElementById('rs-q') && !!document.getElementById('rs-reset')"));
+  ok('Team = Senior: the 3 Senior athletes, sorted by name; "Showing 3 of 6"', (await cards()) === 'Ali Senior,Bader Senior,Cesar Forked' && (await txt('#rs-shown')) === 'Showing 3 of 6');
+  ok('card data: initials avatar, name, "team · location", programme tag', await ev("(function(){var c=document.querySelector('.rs-card[data-uid=a1]');return c.querySelector('.rs-av').textContent==='AS'&&c.querySelector('.rs-name').textContent==='Ali Senior'&&c.querySelector('.rs-sub').textContent==='Senior · Riyadh'&&c.querySelector('.rs-tag').textContent==='SOTC'})()"));
+  const att = uid => ev("document.querySelector('.rs-card[data-uid=" + uid + "] .rs-att').textContent + '|' + document.querySelector('.rs-card[data-uid=" + uid + "] .rs-att').className");
+  ok('attendance % (last 30 days, the Reports rule): Ali 75% (P,A,P,L), Bader 67% (P,P,E), Cesar 67% (L,I,A); the 40-day-old record is ignored; below 80% is highlighted', (await att('a1')) === '75%|rs-att low' && (await att('a2')) === '67%|rs-att low' && (await att('a3')) === '67%|rs-att low', [await att('a1'), await att('a2'), await att('a3')]);
+  ok('plan status from athletePlans of the current season: Ali Approved (date), Bader Draft (date), Cesar Not started (no date)', await ev("(function(){var s=function(u){return document.querySelector('.rs-card[data-uid='+u+'] .rs-chipst')};return s('a1').dataset.status==='approved'&&/Approved/.test(s('a1').textContent)&&/\\d/.test(s('a1').textContent)&&s('a2').dataset.status==='draft'&&/Draft/.test(s('a2').textContent)&&/\\d/.test(s('a2').textContent)&&s('a3').dataset.status==='none'&&s('a3').textContent==='Not started'})()"));
+  ok('"Open profile" -> athlete/?uid=<uid>, >= 44px', await ev("Array.from(document.querySelectorAll('a.rs-open')).every(function(a,i){var r=a.getBoundingClientRect();return a.textContent==='Open profile'&&a.getAttribute('href')==='/fencing-hub/athlete-profiles/athlete/?uid='+['a1','a2','a3'][i]&&r.height>=43.5})"));
+  const reads = await ev('JSON.stringify(window.__reads)').then(JSON.parse);
+  ok('efficient loading: ONE users query, ONE attendance query for the 30 days (date >= and <=), one athletePlans doc read per athlete', reads.filter(r => /^users\?/.test(r)).length === 1 && reads.filter(r => /^attendance\/o1\/records\?/.test(r)).length === 1 && reads.filter(r => /^athletePlans\/o1\/athletes\/a\d\/seasons\/\d{4}-\d{2}$/.test(r)).length >= 5 && reads.filter(r => /^athletePlans/.test(r)).length <= 6 && /"date",">=","/.test(reads.filter(r => /^attendance/.test(r))[0]), reads.filter(r => /^attendance|^users\?/.test(r)).join(' | '));
+  await setF('rs-team', ''); await sleep(100);
+  ok('Team = All: all 6 athletes; no-group athlete shows "No team · No location", no programme tag text "No programme", attendance "–" when nothing counted', (await cards()) === 'Ali Senior,Bader Senior,Cesar Forked,Dina Junior,Eman Nogroup,Faisal Academy' && (await txt('.rs-card[data-uid=a5] .rs-sub')) === 'No team · No location' && (await txt('.rs-card[data-uid=a5] .rs-tag')) === 'No programme' && (await att('a6')) === '–|rs-att' && (await att('a5')) === '0%|rs-att low');
+  ok('an athlete without any plan (deleted template) shows "Not started"; a U20 athlete follows the default plan and is "Not started" as well', (await txt('.rs-card[data-uid=a5] .rs-chipst')) === 'Not started' && (await txt('.rs-card[data-uid=a4] .rs-chipst')) === 'Not started');
+  await setF('rs-prog', 'Academy'); ok('Programme = Academy: Dina and Faisal', (await cards()) === 'Dina Junior,Faisal Academy' && (await txt('#rs-shown')) === 'Showing 2 of 6');
+  await setF('rs-loc', 'Riyadh'); ok('+ Location = Riyadh: Faisal only (filters combine)', (await cards()) === 'Faisal Academy');
+  await setF('rs-prog', ''); await setF('rs-loc', ''); await setF('rs-q', '  ESAR '); ok('name search is case-insensitive and trimmed: "ESAR" -> Cesar', (await cards()) === 'Cesar Forked');
+  await setF('rs-q', 'zzz'); ok('no match: a message and no cards', (await cards()) === '' && /No athletes match/.test(await txt('#rs-status')));
+  await ev("document.getElementById('rs-reset').click(); true"); await sleep(100);
+  ok('Reset: all filters cleared (all 6 athletes)', (await cards()).split(',').length === 6 && (await ev("document.getElementById('rs-q').value+document.getElementById('rs-team').value")) === '');
+  await setF('rs-team', '__none__'); ok('Team = No team: Eman', (await cards()) === 'Eman Nogroup');
+  await setF('rs-team', 'U17'); ok('picking a team remembers it as the shared category (the Season / Weekly plan pages open on it)', (await ev("localStorage.getItem('ts:periodization:seasonCategory')")) === 'U17');
+  ok('the roster page wrote nothing', (await writes()).length === 0);
+
+  // ===================== Groups page sub-nav =====================
+  await prep('en'); await send('Page.navigate', { url: BASE + '/fencing-hub/athlete-profiles/groups/' }); await sleep(900);
+  ok('Groups page: sub-nav is "Roster | Groups", Roster is a working link to the roster, Groups is active; no "Coming soon" tag anywhere on the page', (await ev("Array.from(document.querySelectorAll('.ag-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')+'@'+(a.getAttribute('href')||'')+(a.getAttribute('aria-disabled')||'')}).join('|')")) === 'Roster@/fencing-hub/athlete-profiles/|Groups*@/fencing-hub/athlete-profiles/groups/' && !/Coming soon/i.test(await txt('body')) && (await ev("document.querySelectorAll('.ag-tab-tag').length")) === 0);
+  ok('Home: the "Athlete Profiles" card opens the roster', await ev("fetch('/fencing-hub/').then(function(r){return r.text()}).then(function(t){return t.indexOf(\"href: '/fencing-hub/athlete-profiles/'\")>-1 && t.indexOf(\"id: 'athletes',     href: '/fencing-hub/athlete-profiles/groups/'\")<0})"));
+
+  // ===================== Profile: Ali (approved plan, full info) =====================
+  await openProfile('a1', 'en');
+  ok('back link "← Roster"; sub-nav Roster active', (await ev("document.querySelector('a.ap-back').getAttribute('href')")) === '/fencing-hub/athlete-profiles/' && /Roster/.test(await txt('a.ap-back')));
+  const info = await txt('#ap-info');
+  ok('information card: avatar, name, team, programme, location, weapon Épée, date of birth with the computed age, hand, nationality, club, FIE licence, rankings, height, reach', await ev("document.querySelector('#ap-info .ap-av').textContent==='AS'") && /Ali Senior/.test(info) && /Team Senior/.test(info) && /Programme SOTC/.test(info) && /Location Riyadh/.test(info) && /Weapon Épée/.test(info) && new RegExp('Date of birth 4 Mar 2005 · ' + ageOf('2005-03-04') + ' years old').test(info) && /Hand Right/.test(info) && /Nationality KSA/.test(info) && /Club Riyadh FC/.test(info) && /FIE licence FIE-1/.test(info) && /World ranking 120/.test(info) && /National ranking 3/.test(info) && /Height 181 cm/.test(info) && /Reach 185 cm/.test(info), info.slice(0, 300));
+  ok('team / programme / location are not editable here: a hint links to Groups', /edited in Groups/.test(info) && (await ev("document.querySelector('#ap-info .ap-hint a').getAttribute('href')")) === '/fencing-hub/athlete-profiles/groups/');
+  // edit
+  await ev("document.getElementById('ap-edit').click(); true"); await sleep(150);
+  ok('"Edit information" opens an inline form with the 9 fields prefilled; inputs >= 44px', (await ev("document.querySelectorAll('#ap-form input,#ap-form select').length")) === 9 && (await ev(fld('club') + '.value')) === 'Riyadh FC' && (await ev(fld('rankWorld') + '.value')) === '120' && (await ev(fld('hand') + '.value')) === 'R' && await ev("Array.from(document.querySelectorAll('#ap-form input,#ap-form select')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+  await setFld('heightCm', '99'); await ev("document.getElementById('ap-save').click(); true"); await sleep(250);
+  ok('invalid height (99): an error "Height: Enter a whole number from 100 to 250." and NO write', /Height: Enter a whole number from 100 to 250\./.test(await txt('#ap-info-errs')) && (await writes()).length === 0, await txt('#ap-info-errs'));
+  await setFld('heightCm', '181'); await setFld('hand', 'X');
+  await setFld('club', 'New Club'); await setFld('reachCm', '190'); await setFld('rankWorld', ''); await setFld('fieLicence', ' FIE-1 ');
+  await ev(fld('hand') + ".value='R'; " + fld('hand') + ".dispatchEvent(new Event('change',{bubbles:true})); true");
+  await ev("document.getElementById('ap-save').click(); true"); await waitFor('window.__writes.length===1'); await sleep(200);
+  let w = await writes();
+  ok('save: ONE update() on users/a1 with ONLY the changed fields: club, reachCm (number 190), rankWorld cleared -> null; the untouched ones (hand, heightCm, FIE licence trimmed-equal) are not written', w.length === 1 && w[0].op === 'update' && w[0].path === 'users/a1' && JSON.stringify(Object.keys(w[0].data).sort()) === JSON.stringify(['club', 'rankWorld', 'reachCm']) && w[0].data.club === 'New Club' && w[0].data.reachCm === 190 && w[0].data.rankWorld === null && typeof w[0].data.reachCm === 'number', JSON.stringify(w));
+  ok('the card shows the saved values (club New Club, reach 190 cm, world ranking –) and a Saved note; the form is closed', (await ev("!document.getElementById('ap-form')")) && /Club New Club/.test(await txt('#ap-info')) && /Reach 190 cm/.test(await txt('#ap-info')) && /World ranking –/.test(await txt('#ap-info')) && /Saved/.test(await txt('#ap-info')));
+  await ev("document.getElementById('ap-edit').click(); true"); await sleep(100); await setFld('club', 'Another'); await ev("window.__failNext=true; document.getElementById('ap-save').click(); true"); await sleep(300);
+  ok('a failed save shows "Not saved: ..." and keeps the form open with the typed value; Cancel closes without a write', /Not saved/.test(await txt('#ap-info-st')) && (await ev(fld('club') + '.value')) === 'Another' && (await ev("document.getElementById('ap-cancel').click(); !document.getElementById('ap-form')")));
+  w = await writes(); ok('no other write (the failed attempt is the only extra update call)', w.length === 2 && w.every(x => x.op === 'update' && x.path === 'users/a1'));
+  // attendance card
+  const aTxt = await txt('#ap-att');
+  ok('attendance card: Fencing 50% / S&C 100% / Total 75% (same rule as Reports), the Total below 80% highlighted', /Fencing 50%/.test(aTxt) && /S&C 100%/.test(aTxt) && /Total % 75%/.test(aTxt) && (await ev("document.querySelectorAll('#ap-att .ap-pct b.low').length")) === 2, aTxt.slice(0, 200));
+  ok('last sessions as coloured cells: 4 sessions in date order L, A, P, P with the Reports colours; the old record is not shown; the legend lists the 5 marks', (await ev("Array.from(document.querySelectorAll('#ap-cells .ap-cell')).map(function(c){return c.className.replace('ap-cell ','')}).join('')")) === 'LAPP' && (await ev("getComputedStyle(document.querySelector('#ap-cells .ap-cell.P')).backgroundColor")) === 'rgb(32, 79, 53)' && (await ev("getComputedStyle(document.querySelector('#ap-cells .ap-cell.A')).backgroundColor")) === 'rgb(194, 65, 12)' && (await ev("document.querySelectorAll('#ap-att .ap-legend .ap-cell').length")) === 5);
+  ok('"View in Reports" is there for the head coach -> /fencing-hub/attendance/reports/', (await ev("document.getElementById('ap-reports').getAttribute('href')")) === '/fencing-hub/attendance/reports/');
+  // plan card
+  const pTxt = await txt('#ap-plan');
+  ok('season plan card: status Approved with a date, the competition objectives (linked competition with A and its date), the development priorities table (pillar, priority, target, review date, status)', (await ev("document.getElementById('ap-plan-status').dataset.status")) === 'approved' && /Season plan · /.test(pTxt) && /Medal at the Gulf Open/.test(pTxt) && /Gulf Open · /.test(pTxt) && (await ev("document.querySelectorAll('#ap-objs .ap-pri.A').length")) === 1 && /Top 16 at a World Cup/.test(pTxt) && (await ev("document.querySelectorAll('#ap-prios tbody tr').length")) === 2 && /Physical/.test(pTxt) && /Leg power/.test(pTxt) && /CMJ \+3 cm/.test(pTxt) && /On track/.test(pTxt) && /At risk/.test(pTxt), pTxt.slice(0, 250));
+  ok('buttons: "Open plan" -> individual/?uid=a1&season=' + KEY + ' and "Print PDF" -> individual/print/?uid=a1&season=' + KEY, (await ev("document.getElementById('ap-open-plan').getAttribute('href')")) === '/fencing-hub/periodization/individual/?uid=a1&season=' + KEY && (await ev("document.getElementById('ap-print-plan').getAttribute('href')")) === '/fencing-hub/periodization/individual/print/?uid=a1&season=' + KEY && (await txt('#ap-print-plan')) === 'Print PDF');
+  const fTxt = await txt('#ap-follow');
+  ok('plan & category line: follows Senior Plan (assigned plan); category plan Senior Plan; link to the Season page', /Follows Senior Plan \(assigned plan\)/.test(fTxt) && /Category plan Senior Plan/.test(fTxt) && (await ev("document.getElementById('ap-season-link').getAttribute('href')")) === '/fencing-hub/periodization/season/');
+  // ---------- other athletes ----------
+  await openProfile('a3', 'en', true);
+  ok('forked athlete Cesar with no individual plan yet: "No individual plan yet", status Not started, "Create plan" -> the editor (head coach); follows "Cesar fork (individual plan)"; no Open plan / Print buttons', /No individual plan yet/.test(await txt('#ap-plan')) && (await ev("document.getElementById('ap-plan-status').dataset.status")) === 'none' && (await ev("document.getElementById('ap-create').getAttribute('href')")) === '/fencing-hub/periodization/individual/?uid=a3&season=' + KEY && (await ev("!document.getElementById('ap-open-plan') && !document.getElementById('ap-print-plan')")) && /Follows Cesar fork \(individual plan\)/.test(await txt('#ap-follow')));
+  await openProfile('a2', 'en', true);
+  ok('draft plan (Bader): status Draft; empty information fields show a dash; no height/reach text', (await ev("document.getElementById('ap-plan-status').dataset.status")) === 'draft' && /Date of birth –/.test(await txt('#ap-info')) && /Height –/.test(await txt('#ap-info')) && /Reach –/.test(await txt('#ap-info')));
+  await openProfile('a5', 'en', true);
+  ok('athlete with no plan at all (Eman): "No plan is assigned", no buttons; attendance with one excused mark = 0%', /No plan is assigned/.test(await txt('#ap-plan')) && (await ev("document.querySelectorAll('#ap-plan a.ap-btn').length")) === 0 && /Total % 0%/.test(await txt('#ap-att')));
+  await openProfile('a6', 'en', true);
+  ok('athlete with no sessions: dashes and "No sessions marked"', /Total % –/.test(await txt('#ap-att')) && /No sessions marked/.test(await txt('#ap-att')));
+  await openProfile('zzz', 'en', true);
+  ok('unknown athlete: "Athlete not found."', /Athlete not found/.test(await txt('#ap-status')));
+  ok('the profile page wrote nothing beyond the users/a1 edits', (await ev('window.__writes.length')) === 0);
+
+  // ===================== assistant =====================
+  role = 'assistantCoach'; await openRoster('en');
+  ok('assistant: roster shows the same cards, attendance and plan status', (await cards()) === 'Ali Senior,Bader Senior,Cesar Forked' && (await att('a1')) === '75%|rs-att low' && (await txt('.rs-card[data-uid=a1] .rs-chipst')).indexOf('Approved') === 0);
+  await openProfile('a3', 'en', true);
+  ok('assistant profile: sees everything; NO "Create plan" and NO "View in Reports"; Edit information is available', (await ev("!document.getElementById('ap-create') && !document.getElementById('ap-reports')")) && await ev("!!document.getElementById('ap-edit')") && /No individual plan yet/.test(await txt('#ap-plan')) && /Total %/.test(await txt('#ap-att')));
+  await ev("document.getElementById('ap-edit').click(); true"); await sleep(100); await setFld('nationality', 'KSA'); await setFld('rankNational', '7');
+  await ev("document.getElementById('ap-save').click(); true"); await waitFor('window.__writes.length===1'); w = await writes();
+  ok('assistant can edit the information: update() users/a3 with only nationality and rankNational (a number)', w.length === 1 && w[0].path === 'users/a3' && JSON.stringify(Object.keys(w[0].data).sort()) === JSON.stringify(['nationality', 'rankNational']) && w[0].data.nationality === 'KSA' && w[0].data.rankNational === 7);
+  await openProfile('a1', 'en', true);
+  ok('assistant sees the plan summary of an approved plan with Open plan and Print PDF (no Create)', await ev("!!document.getElementById('ap-open-plan') && !!document.getElementById('ap-print-plan')"));
+
+  // ===================== Arabic: words change, layout does not =====================
+  role = 'coach';
+  const rBoxes = ['.rs-counts', '.rs-panel', '#rs-team', '#rs-q', '#rs-grid', '.rs-card[data-uid=a1]', '.rs-card[data-uid=a1] .rs-av', '.rs-card[data-uid=a1] a.rs-open', '.rs-card[data-uid=a2]'];
+  const pBoxes = ['#ap-info', '#ap-info .ap-head', '#ap-info .ap-grid', '#ap-att', '#ap-att .ap-pct', '#ap-cells', '#ap-plan', '#ap-plan .ap-actions', '#ap-follow', '#ap-follow .ap-grid2'];
+  for (const lang of ['en', 'ar']) {
+    await openRoster(lang);
+    ok(lang + ' roster: <html dir="ltr">; ' + (lang === 'ar' ? 'Arabic words; names, team names and numbers stay Latin / Western' : 'English words'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /ملفات اللاعبين/.test(await txt('.hub-title')) && /القائمة/.test(await txt('.rs-tab.active')) && /Ali Senior/.test(await cards()) && !/[٠-٩]/.test(await txt('#rs-grid')) && /فتح الملف/.test(await txt('a.rs-open')) : (await txt('.hub-title')) === 'Athlete Profiles'));
+    await PAR.grab('roster', lang, rBoxes);
+    await openProfile('a1', lang);
+    ok(lang + ' profile: ' + (lang === 'ar' ? 'Arabic labels, Latin name, Western digits' : 'English labels'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /المعلومات الفردية/.test(await txt('#ap-info')) && /Ali Senior/.test(await txt('#ap-info')) && !/[٠-٩]/.test(await txt('#ap-body')) : /Individual information/.test(await txt('#ap-info'))));
+    await PAR.grab('profile', lang, pBoxes);
+  }
+  await openProfile('a1', 'ar'); await ev("document.getElementById('ap-edit').click(); true"); await sleep(150);
+  ok('ar: the edit form keeps its layout and stays usable (9 fields, Save / Cancel)', (await ev("document.querySelectorAll('#ap-form input,#ap-form select').length")) === 9 && /حفظ/.test(await txt('#ap-save')));
+  await setFld('heightCm', '99'); await ev("document.getElementById('ap-save').click(); true"); await sleep(200);
+  ok('ar: validation messages are Arabic too', /الطول/.test(await txt('#ap-info-errs')) && /100/.test(await txt('#ap-info-errs')));
+  // ===================== 390px =====================
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  for (const lang of ['en', 'ar']) {
+    await openRoster(lang, '');
+    ok('390px ' + lang + ' roster: no horizontal page scroll; cards stack in one column; filters, search and buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && (function(){var c=document.querySelectorAll('.rs-card');return c.length>=2&&Math.abs(c[0].getBoundingClientRect().left-c[1].getBoundingClientRect().left)<2})() && Array.from(document.querySelectorAll('.rs-in,.rs-reset,a.rs-open')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+    await PAR.grab('roster-390', lang, ['.rs-counts', '.rs-panel', '#rs-grid', '.rs-card[data-uid=a1]']);
+    await openProfile('a1', lang);
+    ok('390px ' + lang + ' profile: no horizontal page scroll; cards stack (information grid 2 columns, plan table scrolls inside its card); buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('#ap-body a.ap-btn,#ap-body button.ap-btn')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+    await ev("document.getElementById('ap-edit').click(); true"); await sleep(150);
+    ok('390px ' + lang + ' edit form: no horizontal scroll; every input / select >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('#ap-form input,#ap-form select')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+    await ev("document.getElementById('ap-cancel').click(); true");
+    await PAR.grab('profile-390', lang, ['#ap-info', '#ap-info .ap-head', '#ap-att', '#ap-att .ap-pct']);
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+  PAR.compare({ roster: rBoxes, profile: pBoxes, 'roster-390': ['.rs-counts', '.rs-panel', '#rs-grid', '.rs-card[data-uid=a1]'], 'profile-390': ['#ap-info', '#ap-info .ap-head', '#ap-att', '#ap-att .ap-pct'] });   // heights follow text wrap; left/width stay strict
+  ws.close(); chrome.kill();
+  const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
+  console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
+  ok('no script errors on the pages', real.length === 0);
+  const f = results.filter(x => !x).length; console.log((results.length - f) + '/' + results.length + ' passed'); process.exit(f ? 1 : 0);
+})().catch(e => { console.error('crashed', e); process.exit(2); });

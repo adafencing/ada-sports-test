@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="athl.profile.docTitle">Athlete profile – Team Saudi Fencing</title>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ADA Sports">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
+<script src="/fencing-hub/assets/hub-i18n.js?v=cb196376"></script>
+<style>
+.ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
+.ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
+.ap-crumb a:hover,.ap-crumb a:focus-visible{text-decoration:underline;outline:none}
+.ap-crumb .cur{font-weight:600;color:#fff}
+.ap-subnav{background:#fff;border-bottom:1px solid var(--ts-border)}
+.ap-subnav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
+.ap-tab{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;font:600 .9rem var(--ts-body);color:var(--ts-muted);background:#fff}
+a.ap-tab:hover{color:var(--ts-green)}
+.ap-tab.active{background:var(--ts-green);color:#fff}
+@media(max-width:560px){.ap-subnav-inner{padding:0 14px}}
+.ap-back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--ts-green);margin-bottom:6px}
+.ap-empty{padding:26px 8px;text-align:center;color:var(--ts-muted)}
+.ap-card{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:16px;margin-bottom:16px}
+.ap-card h2{font-size:1.1rem;color:var(--ts-green);margin:0 0 10px}
+.ap-head{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.ap-av{flex:none;width:64px;height:64px;border-radius:50%;background:var(--ts-green);color:#fff;display:flex;align-items:center;justify-content:center;font:700 1.4rem var(--ts-head)}
+.ap-name{font:700 1.35rem var(--ts-head);color:var(--ts-ink);overflow-wrap:anywhere}
+.ap-sub{font-size:.88rem;color:var(--ts-muted)}
+.ap-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px}
+.ap-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.ap-k{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
+.ap-v{display:block;font-weight:600;color:var(--ts-ink);overflow-wrap:anywhere;min-height:1.3em}
+.ap-v a{color:var(--ts-green);text-decoration:underline;font-weight:600}
+.ap-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 16px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-green);font:600 .88rem var(--ts-body);cursor:pointer;text-decoration:none}
+.ap-btn.primary{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
+.ap-btn:focus-visible,.ap-in:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.ap-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ap-in{min-height:44px;width:100%;box-sizing:border-box;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body);text-align:start}
+.ap-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ap-st{font-size:.82rem;font-weight:600}
+.ap-st.saved{color:#166534}.ap-st.err{color:#B91C1C}.ap-st.busy{color:var(--ts-muted)}
+.ap-errs{margin-top:8px;color:#B91C1C;font-size:.85rem;font-weight:600}
+.ap-hint{font-size:.8rem;color:var(--ts-muted);margin-top:8px}
+.ap-pct{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.ap-pct>div{border:1px solid var(--ts-border);border-radius:10px;padding:8px 12px}
+.ap-pct b{display:block;font:700 1.5rem var(--ts-head);color:var(--ts-ink)}
+.ap-pct b.low{color:#C2410C}
+.ap-cells{display:flex;flex-wrap:wrap;gap:4px}
+.ap-cell{display:inline-block;width:26px;height:26px;border-radius:6px;line-height:26px;text-align:center;font-size:.7rem;font-weight:700}
+.ap-cell.P{background:#204F35;color:#fff}.ap-cell.L{background:#67C29A;color:#14301F}.ap-cell.E{background:#B9C9BF;color:#14301F}.ap-cell.I{background:#f59e0b;color:#14301F}.ap-cell.A{background:#C2410C;color:#fff}.ap-cell.U{background:#EEF1EF;color:#9AA7A0}
+.ap-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--ts-muted);margin-top:8px}
+.ap-chipst{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.ap-chipst.none{background:#EEF1EF;color:#5B6B63}.ap-chipst.draft{background:#FDEEE4;color:#C2410C}.ap-chipst.approved{background:#E4F5EA;color:#166534}
+.ap-chipst small{font-weight:500;font-size:.72rem}
+.ap-pri{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;border-radius:6px;color:#fff;font-weight:700;font-size:.72rem;padding:0 6px;margin-inline-end:6px}
+.ap-pri.A{background:#C2410C}.ap-pri.B{background:#204F35}.ap-pri.C{background:#6B7A72}
+.ap-list{list-style:none;margin:0 0 10px;padding:0}
+.ap-list li{padding:8px 0;border-bottom:1px solid var(--ts-border);overflow-wrap:anywhere}
+.ap-list li:last-child{border-bottom:0}
+.ap-tblwrap{overflow-x:auto}
+.ap-tbl{width:100%;border-collapse:collapse;min-width:560px;font-size:.88rem}
+.ap-tbl th{text-align:start;font:700 .72rem var(--ts-body);text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);padding:8px 10px;background:var(--ts-bg);border-bottom:1px solid var(--ts-border)}
+.ap-tbl td{padding:8px 10px;border-bottom:1px solid var(--ts-border);vertical-align:top;overflow-wrap:anywhere}
+.ap-h3{font-size:.9rem;font-weight:700;margin:12px 0 6px;color:var(--ts-ink)}
+@media(max-width:760px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-grid2{grid-template-columns:minmax(0,1fr)}.ap-pct{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="hub-header">
+  <div class="hub-header-inner">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
+    <div class="hub-titles">
+      <nav class="ap-crumb" aria-label="Breadcrumb" data-i18n-aria="att.breadcrumb">
+        <a href="/fencing-hub/"><span class="hub-arrow">&larr;</span> <span data-i18n="common.home">Home</span></a><span aria-hidden="true">·</span><a href="/fencing-hub/athlete-profiles/" data-i18n="athl.heading">Athlete Profiles</a><span aria-hidden="true">·</span><span class="cur" aria-current="page" data-i18n="athl.profile.crumb">Profile</span>
+      </nav>
+      <h1 class="hub-title" data-i18n="athl.heading">Athlete Profiles</h1>
+      <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
+    </div>
+    <div class="hub-user" id="hub-user" style="visibility:hidden">
+      <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
+      <div class="hub-user-name" id="hub-user-name"></div>
+    </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
+  </div>
+</header>
+
+<nav class="ap-subnav" aria-label="Athlete Profiles sections" data-i18n-aria="athl.navLabel">
+  <div class="ap-subnav-inner">
+    <a class="ap-tab active" href="/fencing-hub/athlete-profiles/" aria-current="page" data-i18n="athl.roster">Roster</a>
+    <a class="ap-tab" href="/fencing-hub/athlete-profiles/groups/" data-i18n="athl.groups">Groups</a>
+  </div>
+</nav>
+
+<div class="hub-error" id="hub-error" style="display:none"></div>
+
+<main class="hub-main">
+  <a class="ap-back" href="/fencing-hub/athlete-profiles/" data-i18n="athl.profile.back">&larr; Roster</a>
+  <div class="ap-empty" id="ap-status" data-i18n="common.loading">Loading…</div>
+  <div id="ap-body" style="display:none"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
+<script>firebase.initializeApp(FIREBASE_CONFIG);</script>
+<script src="/assets/auth-gate.js"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=1716ad2c"></script>
+<script>
+/* ═══════════════════════════════════════
+   ATHLETE PROFILE  (?uid=<uid>)
+   Reads: users/{uid}, seasonTemplates (+ athleteSeasonOverrides) for the plan the athlete follows, attendance/{org}/records for the last 30
+   days (ONE query), athletePlans/{org}/athletes/{uid}/seasons/{seasonKey} for the current season.
+   Writes: ONLY users/{uid}.update(<changed fields among dob, hand, fieLicence, club, nationality, rankWorld, rankNational, heightCm, reachCm>).
+   Head coach and assistants may edit the information (the rules allow both); only the head coach gets "Create plan" and the Reports link.
+   Team / programme / location are edited on the Groups page.
+═══════════════════════════════════════ */
+var CODES = ['P', 'L', 'I', 'E', 'A'];          // same constants as Attendance Reports
+var ATTENDED = { P: true, L: true, I: true };
+var THRESHOLD = 0.8;
+var MAX_CELLS = 24;
+var PILLARS = ['physical', 'technical', 'tactical'];
+var PRIORITY_STATUSES = ['not_started', 'on_track', 'at_risk', 'achieved'];
+var INFO_FIELDS = ['dob', 'hand', 'fieLicence', 'club', 'nationality', 'rankWorld', 'rankNational', 'heightCm', 'reachCm'];   // the ONLY fields this page writes
+var INFO_LIMITS = { fieLicence: 30, club: 100, nationality: 60, rank: [1, 9999], height: [100, 250], reach: [100, 260] };
+
+/* ───────── pure logic (no DOM, no Firestore; also run by scripts/test-athlete-profile.js) ───────── */
+function pad(n) { return String(n).padStart(2, '0'); }
+function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }   // local, never toISOString()
+function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
+function last30(todayISO) { var t = parseISO(todayISO); return [toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 29)), todayISO]; }
+function rateOf(att, cnt, e, excl) { var den = cnt - (excl ? e : 0); return den > 0 ? att / den : null; }   // verbatim from Attendance Reports
+function computeReport(recs, athletes, opts) {       // verbatim from Attendance Reports (rows + the session list)
+  var ids = {};
+  athletes.forEach(function (a) { ids[a.id] = true; });
+  var list = recs.filter(function (r) {
+    if (r.type !== 'fencing' && r.type !== 'sc') return false;
+    if (opts.session && r.type !== opts.session) return false;
+    if (opts.filtersActive) {
+      var m = r.marks || {};
+      return Object.keys(m).some(function (k) { return ids[k] && m[k] && CODES.indexOf(m[k].s) > -1; });
+    }
+    return true;
+  }).sort(function (a, b) {
+    return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+           ((a.time || '') < (b.time || '') ? -1 : (a.time || '') > (b.time || '') ? 1 : 0) ||
+           (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  });
+  var rows = athletes.map(function (a) {
+    var st = { a: a, f: { att: 0, cnt: 0, e: 0 }, s: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
+    list.forEach(function (r) {
+      var m = r.marks && r.marks[a.id];
+      if (!m || CODES.indexOf(m.s) < 0) return;
+      var b = r.type === 'sc' ? st.s : st.f;
+      b.cnt++;
+      if (ATTENDED[m.s]) b.att++;
+      if (m.s === 'E') b.e++;
+      st.n[m.s]++;
+    });
+    var tAtt = st.f.att + st.s.att, tCnt = st.f.cnt + st.s.cnt, tE = st.f.e + st.s.e;
+    st.t = { att: tAtt, cnt: tCnt, e: tE };
+    st.rateF = rateOf(st.f.att, st.f.cnt, st.f.e, opts.excl);
+    st.rateS = rateOf(st.s.att, st.s.cnt, st.s.e, opts.excl);
+    st.rateT = rateOf(tAtt, tCnt, tE, opts.excl);
+    return st;
+  });
+  return { recs: list, rows: rows };
+}
+/* One athlete's attendance, as the Reports page shows it with that athlete selected: the sessions where they are marked (last 24 as cells)
+   and their Fencing / S&C / Total rates. */
+function athleteAttendance(recs, athlete) {
+  var rep = computeReport(recs, [athlete], { excl: false, filtersActive: true }), row = rep.rows[0];
+  var cells = rep.recs.slice(-MAX_CELLS).map(function (r) { var m = r.marks && r.marks[athlete.id]; return { date: r.date, title: r.title || '', type: r.type, code: m && CODES.indexOf(m.s) > -1 ? m.s : 'U', note: m && m.note ? m.note : '' }; });
+  return { rateF: row.rateF, rateS: row.rateS, rateT: row.rateT, counts: row.n, cells: cells, sessions: rep.recs.length };
+}
+function ageOf(dobISO, todayISO) {                    // completed years; null for a missing / impossible / future date
+  if (!isISODate(dobISO) || !isISODate(todayISO) || dobISO > todayISO) return null;
+  var b = parseISO(dobISO), t = parseISO(todayISO), age = t.getFullYear() - b.getFullYear();
+  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) age--;
+  return age;
+}
+function athletePlanSource(hasFork, templateId, templates) {   // own fork -> templateId (if that template exists) -> org default
+  if (hasFork) return { kind: 'fork', id: null };
+  var byId = null, def = null;
+  (templates || []).forEach(function (t) { if (templateId && t.id === templateId) byId = t; if (t.isDefault && !def) def = t; });
+  if (byId) return { kind: 'template', id: byId.id };
+  if (!templateId && def) return { kind: 'default', id: def.id };
+  return null;
+}
+function seasonKeyFor(startISO) { if (!isISODate(startISO)) return null; var y = +startISO.slice(0, 4); return y + '-' + pad((y + 1) % 100); }
+function tsToISO(v) {
+  if (!v) return '';
+  var d = null;
+  if (typeof v.toDate === 'function') d = v.toDate();
+  else if (typeof v.seconds === 'number') d = new Date(v.seconds * 1000);
+  else if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+  return d && !isNaN(d.getTime()) ? toISO(d) : '';
+}
+function statusOf(doc) { if (!doc) return 'none'; return doc.status === 'approved' ? 'approved' : 'draft'; }
+function derivePriority(importance) { var n = parseInt(importance, 10); return n >= 4 ? 'A' : n >= 2 ? 'B' : 'C'; }
+function effPrio(c) {
+  if (c && (c.priority === 'A' || c.priority === 'B' || c.priority === 'C')) return { p: c.priority, derived: false };
+  return { p: derivePriority(c && c.importance), derived: true };
+}
+function str(v) { return typeof v === 'string' ? v : ''; }
+function oneOf(v, list, dflt) { return list.indexOf(v) > -1 ? v : dflt; }
+function initialsOf(name) { return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?'; }
+/* Individual information: stored values -> normalised values (text trimmed, '' -> null, numbers as numbers). */
+function infoOf(u) {
+  u = u || {};
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function txt(v) { var s = typeof v === 'string' ? v.trim() : ''; return s === '' ? null : s; }
+  return { dob: isISODate(u.dob) ? u.dob : null, hand: u.hand === 'R' || u.hand === 'L' ? u.hand : null, fieLicence: txt(u.fieLicence), club: txt(u.club), nationality: txt(u.nationality),
+           rankWorld: num(u.rankWorld), rankNational: num(u.rankNational), heightCm: num(u.heightCm), reachCm: num(u.reachCm) };
+}
+function formOf(u) {                                  // the edit form's string values
+  var i = infoOf(u), o = {};
+  INFO_FIELDS.forEach(function (f) { o[f] = i[f] == null ? '' : String(i[f]); });
+  return o;
+}
+function parseInfo(form) {                            // form strings -> normalised values; unparsable numbers become NaN (reported by validateInfo)
+  function txt(v) { var s = String(v == null ? '' : v).trim(); return s === '' ? null : s; }
+  function num(v) { var s = String(v == null ? '' : v).trim(); return s === '' ? null : (/^\d+$/.test(s) ? Number(s) : NaN); }
+  return { dob: txt(form.dob), hand: txt(form.hand), fieLicence: txt(form.fieLicence), club: txt(form.club), nationality: txt(form.nationality),
+           rankWorld: num(form.rankWorld), rankNational: num(form.rankNational), heightCm: num(form.heightCm), reachCm: num(form.reachCm) };
+}
+function validateInfo(vals, todayISO) {               // -> [{field, k, n?, lo?, hi?}]; the same limits as the published rules
+  var e = [];
+  if (vals.dob !== null && (!isISODate(vals.dob) || vals.dob > todayISO || vals.dob < '1900-01-01')) e.push({ field: 'dob', k: 'badDate' });
+  if (vals.hand !== null && vals.hand !== 'R' && vals.hand !== 'L') e.push({ field: 'hand', k: 'badHand' });
+  [['fieLicence', INFO_LIMITS.fieLicence], ['club', INFO_LIMITS.club], ['nationality', INFO_LIMITS.nationality]].forEach(function (p) { if (vals[p[0]] !== null && vals[p[0]].length > p[1]) e.push({ field: p[0], k: 'tooLong', n: p[1] }); });
+  [['rankWorld', INFO_LIMITS.rank], ['rankNational', INFO_LIMITS.rank], ['heightCm', INFO_LIMITS.height], ['reachCm', INFO_LIMITS.reach]].forEach(function (p) {
+    var v = vals[p[0]]; if (v !== null && !(Number.isInteger(v) && v >= p[1][0] && v <= p[1][1])) e.push({ field: p[0], k: 'range', lo: p[1][0], hi: p[1][1] });
+  });
+  return e;
+}
+function infoPatch(saved, vals) {                     // ONLY the changed fields (allowed ones), empty -> null
+  var p = {};
+  INFO_FIELDS.forEach(function (f) { if (vals[f] !== saved[f]) p[f] = vals[f]; });
+  return p;
+}
+async function saveInfo(db, uid, user, form, todayISO) {
+  var vals = parseInfo(form), errs = validateInfo(vals, todayISO);
+  if (errs.length) return { ok: false, reason: 'invalid', errors: errs };
+  var patch = infoPatch(infoOf(user), vals);
+  if (!Object.keys(patch).length) return { ok: true, none: true, patch: patch };
+  try { await db.collection('users').doc(uid).update(patch); } catch (e) { return { ok: false, reason: 'error', err: e }; }
+  return { ok: true, patch: patch };
+}
+
+/* ───────── state ───────── */
+var user = null, a = null, templates = [], plan = null, planDoc = null, att = null, attErr = null, edit = null, saveState = null, loadTok = 0;
+var qUid = new URLSearchParams(window.location.search).get('uid') || '';
+
+function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknownError'); }
+function canCreate() { return !!(user && user.role === 'coach'); }
+function today() { return toISO(new Date()); }
+function pct(r) { return r == null ? '–' : Math.round(r * 100) + '%'; }
+function fmtD(iso) { return iso ? hubFmtDate(iso, 'short') : ''; }
+function rangeLabel(x, y) { return !x ? '' : (!y || x === y) ? fmtD(x) : fmtD(x) + ' – ' + fmtD(y); }
+function programmeLabel(id) { var p = HUB_PROGRAMMES.filter(function (x) { return x.id === id; })[0]; return p ? p.label : (id || ''); }
+function setSubtitle() {
+  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
+}
+function setStatus(text, err) { var s = document.getElementById('ap-status'); s.style.display = text === null ? 'none' : 'block'; if (text) s.textContent = text; }
+function tplCol() { return window.db.collection('seasonTemplates').doc(user.orgId).collection('templates'); }
+function planLink(base) { return '/fencing-hub/periodization/individual/' + base + '?uid=' + encodeURIComponent(a.id) + '&season=' + encodeURIComponent(plan.key); }
+
+/* ───────── load ───────── */
+async function load() {
+  var tok = ++loadTok;
+  if (!qUid) { setStatus(hubT('athl.profile.notFound')); return; }
+  var assigned = user.assignedAthletes;
+  try { var fresh = await window.db.collection('users').doc(user.uid).get(); if (fresh.exists) { var fd = fresh.data(); assigned = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null; } }
+  catch (e) { console.warn('[hub] could not re-read coach doc, using boot value:', errText(e)); }
+  var snap;
+  try { snap = await window.db.collection('users').doc(qUid).get(); }
+  catch (e) { console.error('[hub] profile load failed', e); setStatus(hubT('athl.profile.loadError', { err: errText(e) })); return; }
+  var x = snap.exists ? snap.data() : null;
+  if (!x || x.role !== 'athlete' || x.orgId !== user.orgId || (Array.isArray(assigned) && assigned.indexOf(qUid) < 0 && assigned.indexOf(x.uid) < 0)) { setStatus(hubT('athl.profile.notFound')); return; }
+  a = { id: snap.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: x.programme || null, location: x.location || null, templateId: x.templateId || null, raw: x };
+  try {
+    var ts = await tplCol().get();
+    templates = ts.docs.map(function (d) { var t = d.data(); return { id: d.id, name: t.name || '(untitled)', isDefault: !!t.isDefault, team: t.team || null, data: t }; });
+    var ov = await window.db.collection('athleteSeasonOverrides').doc(a.id).get();
+    var src = athletePlanSource(ov.exists, a.templateId, templates);
+    plan = null;
+    if (src) {
+      var data = src.kind === 'fork' ? ov.data() : templates.filter(function (t) { return t.id === src.id; })[0].data;
+      var name = src.kind === 'fork' ? (data.name || a.name) : templates.filter(function (t) { return t.id === src.id; })[0].name;
+      if (isISODate(data.startDate)) plan = { kind: src.kind, name: name, tplId: src.id, data: data, start: data.startDate, key: seasonKeyFor(data.startDate) };
+    }
+    planDoc = null;
+    if (plan) { var ps = await planDocRef().get(); planDoc = ps.exists ? ps.data() : null; }
+  } catch (e) { if (tok !== loadTok) return; console.error('[hub] profile plan load failed', e); setStatus(hubT('athl.profile.loadError', { err: errText(e) })); return; }
+  try {
+    var r = last30(today());
+    var rs = await window.db.collection('attendance').doc(user.orgId).collection('records').where('date', '>=', r[0]).where('date', '<=', r[1]).orderBy('date').get();
+    att = athleteAttendance(rs.docs.map(function (d) { var y = d.data(); y.id = d.id; return y; }), { id: a.id });
+    attErr = null;
+  } catch (e) { console.warn('[hub] attendance load failed', errText(e)); att = null; attErr = e; }
+  if (tok !== loadTok) return;
+  setStatus(null); document.getElementById('ap-body').style.display = 'block';
+  render();
+}
+function planDocRef() { return window.db.collection('athletePlans').doc(user.orgId).collection('athletes').doc(a.id).collection('seasons').doc(plan.key); }
+
+/* ───────── render ───────── */
+function kv(label, value, cls) { var d = el('div'); d.appendChild(el('span', 'ap-k', label)); d.appendChild(document.createTextNode(' ')); var v = el('span', 'ap-v' + (cls ? ' ' + cls : '')); if (value && value.nodeType) v.appendChild(value); else v.textContent = value == null || value === '' ? '–' : value; d.appendChild(v); return d; }
+function renderInfo(root) {
+  var c = el('section', 'ap-card'); c.id = 'ap-info';
+  c.appendChild(el('h2', null, hubT('athl.profile.info')));
+  var head = el('div', 'ap-head'); head.appendChild(el('div', 'ap-av', initialsOf(a.name)));
+  var t = el('div'); t.appendChild(el('div', 'ap-name', a.name)); t.appendChild(el('div', 'ap-sub', (a.team || hubT('athl.noTeam')) + ' · ' + (a.programme ? programmeLabel(a.programme) : hubT('athl.noProgramme')) + ' · ' + (a.location ? hubOpt('common.loc', a.location) : hubT('athl.noLocation')))); head.appendChild(t); c.appendChild(head);
+  var i = infoOf(a.raw), g = el('div', 'ap-grid');
+  var gl = el('a'); gl.href = '/fencing-hub/athlete-profiles/groups/'; gl.textContent = hubT('athl.profile.editInGroups');
+  g.appendChild(kv(hubT('rep.team'), a.team || '')); g.appendChild(kv(hubT('rep.programme'), a.programme ? programmeLabel(a.programme) : '')); g.appendChild(kv(hubT('att.fLocation'), a.location ? hubOpt('common.loc', a.location) : ''));
+  g.appendChild(kv(hubT('athl.profile.weapon'), hubT('athl.profile.epee')));
+  var age = ageOf(i.dob, today());
+  g.appendChild(kv(hubT('athl.profile.dob'), i.dob ? fmtD(i.dob) + (age != null ? ' · ' + hubT('athl.profile.age', { n: age }) : '') : ''));
+  g.appendChild(kv(hubT('athl.profile.hand'), i.hand ? hubT('athl.profile.hand.' + i.hand) : ''));
+  g.appendChild(kv(hubT('athl.profile.nationality'), i.nationality || '')); g.appendChild(kv(hubT('athl.profile.club'), i.club || ''));
+  g.appendChild(kv(hubT('athl.profile.fie'), i.fieLicence || '')); g.appendChild(kv(hubT('athl.profile.rankWorld'), i.rankWorld == null ? '' : String(i.rankWorld))); g.appendChild(kv(hubT('athl.profile.rankNational'), i.rankNational == null ? '' : String(i.rankNational)));
+  g.appendChild(kv(hubT('athl.profile.height'), i.heightCm == null ? '' : i.heightCm + ' cm')); g.appendChild(kv(hubT('athl.profile.reach'), i.reachCm == null ? '' : i.reachCm + ' cm'));
+  c.appendChild(g);
+  c.appendChild(el('div', 'ap-hint', ''));
+  c.lastChild.appendChild(document.createTextNode(hubT('athl.profile.groupsHint') + ' ')); c.lastChild.appendChild(gl);
+  if (edit) { c.appendChild(renderForm()); } else {
+    var act = el('div', 'ap-actions'), b = el('button', 'ap-btn', hubT('athl.profile.edit')); b.type = 'button'; b.id = 'ap-edit'; b.addEventListener('click', function () { edit = { form: formOf(a.raw), errors: [] }; saveState = null; render(); }); act.appendChild(b);
+    if (saveState && saveState.kind === 'saved') act.appendChild(el('span', 'ap-st saved', hubT('athl.profile.saved')));
+    c.appendChild(act);
+  }
+  root.appendChild(c);
+}
+function renderForm() {
+  var f = edit.form, wrap = el('form'); wrap.id = 'ap-form'; wrap.noValidate = true;
+  var g = el('div', 'ap-grid');
+  function field(name, label, node) { var d = el('div', 'ap-f'); d.appendChild(el('label', 'ap-k', label)); node.setAttribute('aria-label', label); node.name = name; d.appendChild(node); g.appendChild(d); }
+  function input(name, type, extra) { var n = el('input', 'ap-in'); n.type = type; n.value = f[name]; if (extra) Object.keys(extra).forEach(function (k) { n[k] = extra[k]; }); n.addEventListener('input', function () { f[name] = n.value; }); return n; }
+  var dob = input('dob', 'date', { max: today() });
+  field('dob', hubT('athl.profile.dob'), dob);
+  var hs = el('select', 'ap-in'); [['', '–'], ['R', hubT('athl.profile.hand.R')], ['L', hubT('athl.profile.hand.L')]].forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; hs.appendChild(op); }); hs.value = f.hand; hs.addEventListener('change', function () { f.hand = hs.value; });
+  field('hand', hubT('athl.profile.hand'), hs);
+  field('nationality', hubT('athl.profile.nationality'), input('nationality', 'text', { maxLength: INFO_LIMITS.nationality }));
+  field('club', hubT('athl.profile.club'), input('club', 'text', { maxLength: INFO_LIMITS.club }));
+  field('fieLicence', hubT('athl.profile.fie'), input('fieLicence', 'text', { maxLength: INFO_LIMITS.fieLicence }));
+  field('rankWorld', hubT('athl.profile.rankWorld'), input('rankWorld', 'number', { min: '1', max: '9999', step: '1', inputMode: 'numeric' }));
+  field('rankNational', hubT('athl.profile.rankNational'), input('rankNational', 'number', { min: '1', max: '9999', step: '1', inputMode: 'numeric' }));
+  field('heightCm', hubT('athl.profile.height') + ' (cm)', input('heightCm', 'number', { min: '100', max: '250', step: '1', inputMode: 'numeric' }));
+  field('reachCm', hubT('athl.profile.reach') + ' (cm)', input('reachCm', 'number', { min: '100', max: '260', step: '1', inputMode: 'numeric' }));
+  wrap.appendChild(g);
+  var act = el('div', 'ap-actions'), s = el('button', 'ap-btn primary', hubT('athl.profile.save')); s.type = 'submit'; s.id = 'ap-save';
+  var c = el('button', 'ap-btn', hubT('athl.profile.cancel')); c.type = 'button'; c.id = 'ap-cancel'; c.addEventListener('click', function () { edit = null; saveState = null; render(); });
+  act.appendChild(s); act.appendChild(c); var st = el('span', 'ap-st'); st.id = 'ap-info-st'; act.appendChild(st); wrap.appendChild(act);
+  var er = el('div', 'ap-errs'); er.id = 'ap-info-errs'; wrap.appendChild(er);
+  paintInfoState(st, er);
+  wrap.addEventListener('submit', function (ev) { ev.preventDefault(); commitInfo(); });
+  return wrap;
+}
+function paintInfoState(st, er) {
+  st = st || document.getElementById('ap-info-st'); er = er || document.getElementById('ap-info-errs'); if (!st || !er) return;
+  st.className = 'ap-st'; st.textContent = ''; er.textContent = '';
+  if (edit && edit.errors && edit.errors.length) er.textContent = edit.errors.map(function (e) { return hubT('athl.profile.field.' + e.field) + ': ' + hubT('athl.v.' + e.k, { n: e.n, lo: e.lo, hi: e.hi }); }).join(' · ');
+  if (!saveState) return;
+  if (saveState.kind === 'busy') { st.className = 'ap-st busy'; st.textContent = hubT('athl.profile.saving'); }
+  else if (saveState.kind === 'err') { st.className = 'ap-st err'; st.textContent = hubT('athl.profile.saveError', { err: errText(saveState.err) }); }
+}
+async function commitInfo() {
+  saveState = { kind: 'busy' }; edit.errors = []; paintInfoState();
+  var r = await saveInfo(window.db, a.id, a.raw, edit.form, today());
+  if (r.ok) { Object.keys(r.patch).forEach(function (k) { a.raw[k] = r.patch[k]; }); edit = null; saveState = { kind: 'saved' }; render(); }
+  else if (r.reason === 'invalid') { edit.errors = r.errors; saveState = null; paintInfoState(); }
+  else { saveState = { kind: 'err', err: r.err }; paintInfoState(); }
+}
+function renderAttendance(root) {
+  var c = el('section', 'ap-card'); c.id = 'ap-att'; c.appendChild(el('h2', null, hubT('athl.profile.attendance')));
+  c.appendChild(el('div', 'ap-sub', hubT('athl.profile.last30')));
+  if (!att) { c.appendChild(el('div', 'ap-empty', attErr ? hubT('athl.profile.attError', { err: errText(attErr) }) : '–')); root.appendChild(c); return; }
+  var p = el('div', 'ap-pct');
+  [[hubT('common.fencing'), att.rateF], [hubT('common.sc'), att.rateS], [hubT('rep.hTotal'), att.rateT]].forEach(function (x) {
+    var d = el('div'); d.appendChild(el('span', 'ap-k', x[0])); d.appendChild(document.createTextNode(' ')); var b = el('b', x[1] != null && x[1] < THRESHOLD ? 'low' : '', pct(x[1])); b.dataset.rate = x[1] == null ? '' : String(Math.round(x[1] * 100)); d.appendChild(b); p.appendChild(d); });
+  c.appendChild(p);
+  c.appendChild(el('div', 'ap-k', hubT('athl.profile.lastSessions', { n: att.cells.length })));
+  var cells = el('div', 'ap-cells'); cells.id = 'ap-cells';
+  att.cells.forEach(function (x) { var s = el('span', 'ap-cell ' + x.code, x.code === 'U' ? '' : hubT('common.mark.' + x.code + '.cell')); s.title = fmtD(x.date) + ' · ' + x.title + ' · ' + (x.type === 'sc' ? hubT('common.sc') : hubT('common.fencing')) + ' · ' + (x.code === 'U' ? hubT('common.unmarked') : hubT('common.mark.' + x.code + '.name')) + (x.note ? ' · ' + x.note : ''); cells.appendChild(s); });
+  if (!att.cells.length) cells.appendChild(el('span', 'ap-sub', hubT('athl.profile.noSessions')));
+  c.appendChild(cells);
+  var lg = el('div', 'ap-legend'); CODES.forEach(function (k) { var i = el('span'); var s = el('span', 'ap-cell ' + k, hubT('common.mark.' + k + '.cell')); s.style.width = '18px'; s.style.height = '18px'; s.style.lineHeight = '18px'; s.style.marginInlineEnd = '4px'; i.appendChild(s); i.appendChild(document.createTextNode(hubT('common.mark.' + k + '.name'))); lg.appendChild(i); }); c.appendChild(lg);
+  if (user.role === 'coach') { var act = el('div', 'ap-actions'), l = el('a', 'ap-btn', hubT('athl.profile.viewReports')); l.id = 'ap-reports'; l.href = '/fencing-hub/attendance/reports/'; act.appendChild(l); c.appendChild(act); }
+  root.appendChild(c);
+}
+function renderPlan(root) {
+  var c = el('section', 'ap-card'); c.id = 'ap-plan'; c.appendChild(el('h2', null, hubT('athl.profile.seasonPlan') + (plan ? ' · ' + plan.key : '')));
+  if (!plan) { c.appendChild(el('div', 'ap-empty', hubT('athl.profile.noPlanAssigned'))); root.appendChild(c); return; }
+  var st = statusOf(planDoc), chip = el('span', 'ap-chipst ' + st, hubT('per.ind.status.' + st)); chip.id = 'ap-plan-status'; chip.dataset.status = st;
+  if (st !== 'none') { var iso = tsToISO(st === 'approved' ? planDoc.approvedAt : planDoc.updatedAt); if (iso) chip.appendChild(el('small', null, fmtD(iso))); }
+  c.appendChild(chip);
+  if (!planDoc) {
+    c.appendChild(el('div', 'ap-sub', hubT('athl.profile.noIndPlan'))); c.lastChild.style.margin = '10px 0 0';
+    if (canCreate()) { var act0 = el('div', 'ap-actions'), cr = el('a', 'ap-btn primary', hubT('athl.profile.createPlan')); cr.id = 'ap-create'; cr.href = planLink(''); act0.appendChild(cr); c.appendChild(act0); }
+    root.appendChild(c); return;
+  }
+  var comps = Array.isArray(plan.data.competitions) ? plan.data.competitions : [];
+  c.appendChild(el('div', 'ap-h3', hubT('per.ind.objectives')));
+  var objs = Array.isArray(planDoc.competitionObjectives) ? planDoc.competitionObjectives : [], ul = el('ul', 'ap-list'); ul.id = 'ap-objs';
+  objs.forEach(function (o) {
+    var li = el('li'); li.appendChild(el('div', null, str(o && o.text)));
+    var cp = o && o.competitionId ? comps.filter(function (x) { return x.id === o.competitionId; })[0] : null;
+    if (cp) { var sub = el('div', 'ap-sub'); sub.appendChild(el('span', 'ap-pri ' + effPrio(cp).p, effPrio(cp).p)); sub.appendChild(document.createTextNode(cp.title + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); li.appendChild(sub); }
+    ul.appendChild(li); });
+  if (!objs.length) ul.appendChild(el('li', 'ap-sub', hubT('per.ind.none')));
+  c.appendChild(ul);
+  c.appendChild(el('div', 'ap-h3', hubT('per.ind.priorities')));
+  var pr = Array.isArray(planDoc.devPriorities) ? planDoc.devPriorities : [];
+  if (!pr.length) c.appendChild(el('div', 'ap-sub', hubT('per.ind.none')));
+  else {
+    var wrap = el('div', 'ap-tblwrap'), t = el('table', 'ap-tbl'); t.id = 'ap-prios'; var thd = el('thead'), hr = el('tr');
+    [hubT('per.ind.pillar'), hubT('per.ind.priority'), hubT('per.season.colTarget'), hubT('per.ind.prReview'), hubT('per.ind.pstatus')].forEach(function (h) { hr.appendChild(el('th', null, h)); }); thd.appendChild(hr); t.appendChild(thd);
+    var tb = el('tbody'); pr.forEach(function (p) { var tr = el('tr'); [hubT('per.ind.pillar.' + oneOf(p.pillar, PILLARS, 'physical')), str(p.text), str(p.target), p.reviewDate ? fmtD(p.reviewDate) : '–', hubT('per.ind.pstatus.' + oneOf(p.status, PRIORITY_STATUSES, 'not_started'))].forEach(function (v) { tr.appendChild(el('td', null, v || '–')); }); tb.appendChild(tr); });
+    t.appendChild(tb); wrap.appendChild(t); c.appendChild(wrap);
+  }
+  var act = el('div', 'ap-actions'), o = el('a', 'ap-btn primary', hubT('athl.profile.openPlan')); o.id = 'ap-open-plan'; o.href = planLink(''); act.appendChild(o);
+  var pp = el('a', 'ap-btn', hubT('athl.profile.printPdf')); pp.id = 'ap-print-plan'; pp.href = planLink('print/'); act.appendChild(pp); c.appendChild(act);
+  root.appendChild(c);
+}
+function renderFollow(root) {
+  var c = el('section', 'ap-card'); c.id = 'ap-follow'; c.appendChild(el('h2', null, hubT('athl.profile.planCategory')));
+  var catPlan = templates.filter(function (t) { return t.team && t.team === a.team; }).sort(function (x, y) { return x.name.localeCompare(y.name); })[0] || null, g = el('div', 'ap-grid2');
+  g.appendChild(kv(hubT('athl.profile.follows'), plan ? plan.name + ' (' + hubT('athl.profile.kind.' + (plan.kind === 'default' || plan.kind === 'template' ? plan.kind : 'fork')) + ')' : hubT('athl.profile.noPlanAssigned')));
+  g.appendChild(kv(hubT('athl.profile.categoryPlan'), catPlan ? catPlan.name : hubT('athl.profile.noCategoryPlan')));
+  c.appendChild(g);
+  var act = el('div', 'ap-actions'), l = el('a', 'ap-btn', hubT('athl.profile.openSeason')); l.id = 'ap-season-link'; l.href = '/fencing-hub/periodization/season/'; act.appendChild(l); c.appendChild(act);
+  root.appendChild(c);
+}
+function render() {
+  var root = document.getElementById('ap-body'); root.textContent = '';
+  renderInfo(root); renderAttendance(root); renderPlan(root); renderFollow(root);
+}
+
+/* ───────── boot ───────── */
+window.addEventListener('hub:lang', function () { setSubtitle(); if (a) render(); });
+setSubtitle();
+window.addEventListener('ada:ready', function (e) {
+  var u = e.detail || {};
+  var err = document.getElementById('hub-error');
+  if (u.error) { err.textContent = hubT('common.accountError'); err.style.display = 'block'; return; }
+  user = u;
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
+  document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
+  setSubtitle(); document.getElementById('hub-user').style.visibility = 'visible';
+  if (!u.orgId) { setStatus(hubT('common.noOrg')); return; }
+  load();
+});
+</script>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>
