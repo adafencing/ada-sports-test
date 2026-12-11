@@ -60,7 +60,7 @@ const dayISO = (w, i) => iso(addDays(wk(w), i));
 const gen = (phase, w, comps) => build(PAT, phase, wk(w), comps || [], c => c.priority);
 
 /* ───────── a normal week per phase: the agreed table ───────── */
-const EXPECT = { prep: 3390, phys: 3165, precomp: 2090, comp: 1580, trans: 925, off: 0 };
+const EXPECT = { prep: 3390, phys: 3165, precomp: 2090, comp: 1580, trans: 950, off: 0 };
 Object.keys(EXPECT).forEach(ph => {
   const p = gen(ph, 3);
   check(ph + ': weekly AU = ' + EXPECT[ph], weekAU(p) === EXPECT[ph], weekAU(p));
@@ -68,7 +68,7 @@ Object.keys(EXPECT).forEach(ph => {
   check(ph + ': Sat = ' + (ph === 'off' ? 'rest' : 'recovery 40/2'), ph === 'off' ? p.Sat[0].type === 'rest' : (p.Sat.length === 1 && p.Sat[0].type === 'recovery' && p.Sat[0].duration === 40 && p.Sat[0].rpe === 2));
   if (ph !== 'off') {
     const others = DAYS.filter(d => d !== 'Mon' && d !== 'Thu').map(d => dayAU(p, d));
-    check(ph + ': Mon and Thu are the heaviest days (ties allowed)', Math.min(dayAU(p, 'Mon'), dayAU(p, 'Thu')) >= Math.max.apply(null, others), DAYS.map(d => dayAU(p, d)));
+    check(ph + ': Mon and Thu are strictly the heaviest days (no ties)', Math.min(dayAU(p, 'Mon'), dayAU(p, 'Thu')) > Math.max.apply(null, others), DAYS.map(d => dayAU(p, d)));
   }
   check(ph + ': every generated session is recommended:true with an id (rest placeholders aside)', DAYS.every(d => p[d].every(s => s.recommended === true && s.id)));
 });
@@ -76,7 +76,7 @@ check('prep exact sessions', summary(gen('prep', 3)) === 'technical:AM Speed:40/
 check('phys exact sessions', summary(gen('phys', 3)) === 'technical:AM Speed:40/8+technical:PM Technical:45/6 | strength:AM Strength:50/8+tactical:PM Tactical:60/7 | technical:Technical:40/5 | conditioning:AM Conditioning:40/7+technical:PM Technical:45/6 | strength:AM Strength:50/8+tactical:PM Tactical / bouting:75/7 | rest | recovery:Recovery:40/2', summary(gen('phys', 3)));
 check('precomp exact sessions', summary(gen('precomp', 3)) === 'technical:Technical / speed:45/7 | technical:AM Speed / power:30/8+tactical:PM Tactical:60/8 | technical:Technical:45/5 | tactical:Tactical:45/6 | tactical:Tactical / bouting:60/8 | rest | recovery:Recovery:40/2', summary(gen('precomp', 3)));
 check('comp (quiet week) exact sessions; no competition baked in', summary(gen('comp', 3)) === 'technical:Technical / speed:45/6 | tactical:Tactical:60/7 | technical:Technical:45/5 | tactical:Tactical:45/6 | match:Bouting:45/7 | rest | recovery:Recovery:40/2' && !JSON.stringify(gen('comp', 3)).includes('competition'), summary(gen('comp', 3)));
-check('trans exact sessions', summary(gen('trans', 3)) === 'technical:Technical:50/4 | conditioning:Conditioning:40/5 | recovery:Recovery:40/2 | conditioning:Conditioning:35/4 | technical:Technical / games:45/5 | rest | recovery:Recovery:40/2', summary(gen('trans', 3)));
+check('trans exact sessions', summary(gen('trans', 3)) === 'technical:Technical:50/4 | conditioning:Conditioning:45/5 | recovery:Recovery:40/2 | conditioning:Conditioning:35/4 | technical:Technical / games:45/5 | rest | recovery:Recovery:40/2', summary(gen('trans', 3)));
 check('pattern is data: only rhythm "5+1" for now, every phase has all 7 day keys', Object.keys(P).join() === '5+1' && ['prep', 'phys', 'precomp', 'comp', 'trans', 'off'].every(ph => DAYS.every(d => Array.isArray(PAT[ph][d]) && PAT[ph][d].length > 0)));
 check('phase none / missing: all-rest placeholder (as before)', DAYS.every(d => gen('none', 3)[d].length === 1 && gen('none', 3)[d][0].type === 'rest' && gen('none', 3)[d][0].id === 'rest' && gen('none', 3)[d][0].recommended === false) && weekAU(gen(undefined, 3)) === 0);
 check('generator output is independent per call (editing one plan never edits the pattern)', (() => { const a = gen('prep', 3); a.Mon[0].duration = 999; return PAT.prep.Mon[0].duration === 60 && gen('prep', 3).Mon[0].duration === 60; })());
