@@ -122,12 +122,13 @@ const FAKE_GATE = (role) => `
   const w3 = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.team&&o.data.team.isEqual&&o.data.team.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
   ok('clear: team deleted on the category plan only', w3.length === 1 && w3[0].path.endsWith('/T4') && w3[0].keys.join() === 'team' && w3[0].del, JSON.stringify(w3));
   ok('clear: card shows no plan', /No plan assigned/.test(await ev(card('U20') + ".querySelector('.pl-cur').textContent")));
+  await PAR.subnavAt(send, 'category plans page sub-nav');
 
   // ---- Arabic (translated text only: same layout as English)
   await load('en');
-  await PAR.grab('plans', 'en', ['.hub-header', '.pl-subnav', '#pl-grid', '.pl-card', '.pl-card .pl-ath']);
+  await PAR.grab('plans', 'en', ['.hub-header', '.hub-subnav', '#pl-grid', '.pl-card', '.pl-card .pl-ath']);
   await load('ar');
-  await PAR.grab('plans', 'ar', ['.hub-header', '.pl-subnav', '#pl-grid', '.pl-card', '.pl-card .pl-ath']);
+  await PAR.grab('plans', 'ar', ['.hub-header', '.hub-subnav', '#pl-grid', '.pl-card', '.pl-card .pl-ath']);
   ok('ar: dir stays ltr + Arabic heading', (await ev("document.documentElement.dir")) === 'ltr' && /خطط الفئات/.test(await ev("document.querySelector('.hub-title').textContent")));
   const sAr = await stat('Senior'); const byA = n => sAr.filter(r => r[0] === n)[0];
   ok('ar: statuses translated', byA('Sam Follows')[2] === 'يتبع Senior Plan' && byA('Mia Missing')[2] === 'الخطة مفقودة' && byA('Fay Fork')[2] === 'خطة شخصية (نسخة مستقلة)' && byA('Dan Default')[2] === 'يتبع الخطة الافتراضية (General)', JSON.stringify(sAr.map(r => r[2])));

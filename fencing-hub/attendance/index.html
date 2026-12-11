@@ -10,19 +10,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
 <script src="/fencing-hub/assets/hub-i18n.js?v=38eedf52"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
 .at-crumb a:hover,.at-crumb a:focus-visible{text-decoration:underline;outline:none}
 .at-crumb .cur{font-weight:600;color:#fff}
-.at-subnav{background:#fff;border-bottom:1px solid var(--ts-border)}
-.at-subnav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
-.at-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;font:600 .9rem var(--ts-body);color:var(--ts-muted);background:#fff}
-a.at-tab:hover{color:var(--ts-green)}
-.at-tab.active{background:var(--ts-green);color:#fff}
-@media(max-width:560px){.at-subnav-inner{padding:0 14px}}
 .at-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
 .at-btn{min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ts-green);color:#fff;font:600 .9rem var(--ts-body);cursor:pointer}
 .at-btn:disabled{opacity:.45;cursor:not-allowed}
@@ -101,10 +95,10 @@ a.at-tab:hover{color:var(--ts-green)}
   </div>
 </header>
 
-<nav class="at-subnav" aria-label="Attendance sections" data-i18n-aria="att.navLabel">
-  <div class="at-subnav-inner">
-    <a class="at-tab active" href="/fencing-hub/attendance/" aria-current="page" data-i18n="att.tabTake">Take attendance</a>
-    <a class="at-tab" id="at-tab-reports" href="/fencing-hub/attendance/reports/" data-i18n="att.tabReports">Reports</a>
+<nav class="hub-subnav" aria-label="Attendance sections" data-i18n-aria="att.navLabel">
+  <div class="hub-subnav-inner">
+    <a class="hub-tab active" href="/fencing-hub/attendance/" aria-current="page" data-i18n="att.tabTake">Take attendance</a>
+    <a class="hub-tab" id="at-tab-reports" href="/fencing-hub/attendance/reports/" data-i18n="att.tabReports">Reports</a>
   </div>
 </nav>
 

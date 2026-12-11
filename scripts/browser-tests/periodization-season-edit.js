@@ -268,7 +268,7 @@ const FAKE_GATE = (role) => `
   ok('the stored weekEvents never changed', JSON.stringify(T.weekEvents) === JSON.stringify(buildFixture().weekEvents));
 
   // ===================== Arabic: words only, same layout =====================
-  const editBoxes = ['.hub-header', '.sx-subnav', '#sx-tools', '.sx-scroll', '#sx-grid', '#sx-grid .sx-pw', '#sx-mesotable', '#sx-comps', '#sx-camps'];
+  const editBoxes = ['.hub-header', '.hub-subnav', '#sx-tools', '.sx-scroll', '#sx-grid', '#sx-grid .sx-pw', '#sx-mesotable', '#sx-comps', '#sx-camps'];
   for (const lang of ['en', 'ar']) {
     await open(lang);
     ok(lang + ': dir stays ltr; edit buttons translated', await ev("document.documentElement.dir==='ltr'") && (await txt('#sx-edit-phases')) === (lang === 'ar' ? 'تعديل المراحل' : 'Edit phases') && (await txt('#sx-add-comp')) === (lang === 'ar' ? 'إضافة منافسة' : 'Add competition'));

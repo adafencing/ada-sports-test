@@ -77,7 +77,7 @@ const PRECACHE_URLS = [
   '/team-sport/coach-desktop.html',
   '/team-sport/coach-mobile.html',
   '/fencing-hub/index.html',
-  '/fencing-hub/assets/hub.css?v=2a86c94f',
+  '/fencing-hub/assets/hub.css?v=7d579cc2',
   '/fencing-hub/assets/hub-constants.js?v=1716ad2c',
   '/fencing-hub/assets/hub-i18n.js?v=38eedf52',
   '/fencing-hub/athlete-profiles/groups/index.html',

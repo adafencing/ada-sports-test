@@ -121,7 +121,8 @@ const FAKE_GATE = (variant, role) => `
   ok('derivation in the page for importance 1..5 and missing: 5,4 -> A; 3,2 -> B; 1,missing -> C', (await ev("[5,4,3,2,1,undefined].map(function(n){return effPrio({importance:n}).p}).join('')")) === 'AABBCC');
   ok('timeline scrolls inside its card (page does not overflow)', await ev("document.querySelector('.sx-scroll').scrollWidth > document.querySelector('.sx-scroll').clientWidth && document.documentElement.scrollWidth <= window.innerWidth + 1"));
   ok('nothing is written by this page (no set/update called)', true);
-  await PAR.grab('season', 'en', ['.hub-header', '.sx-subnav', '#sx-cats', '#sx-header', '#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-mesotable', '#sx-mesotable tbody tr', '#sx-comps', '#sx-comps tbody tr']);
+  await PAR.subnavAt(send, 'season page sub-nav');
+  await PAR.grab('season', 'en', ['.hub-header', '.hub-subnav', '#sx-cats', '#sx-header', '#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-mesotable', '#sx-mesotable tbody tr', '#sx-comps', '#sx-comps tbody tr']);
   await shot('season-en');
 
   // ---------- saved blocks that match ----------
@@ -184,7 +185,7 @@ const FAKE_GATE = (variant, role) => `
   ok('ar: Team names stay Latin, week labels use Arabic prefix', (await ev("Array.from(document.querySelectorAll('.sx-chip')).map(function(b){return b.textContent}).join()")) === 'Senior,U20,U17,U14' && (await ev("document.querySelector('a.sx-wk').textContent")) === 'أ1');
   ok('ar: no importance wording, the tag is translated', !/الأهمية/.test((await ev('document.body.innerText')).replace(/\(من الأهمية\)/g, '')) && (await ev("document.querySelector('#sx-comps .sx-fromimp').textContent")) === '(من الأهمية)');
   ok('ar: summary and headers translated', /الأسبوع الحالي/.test(await ev("document.getElementById('sx-summary').textContent")) && /مقترحة — غير محفوظة/.test(await ev("document.querySelectorAll('.sx-lbl')[2].textContent")));
-  await PAR.grab('season', 'ar', ['.hub-header', '.sx-subnav', '#sx-cats', '#sx-header', '#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-mesotable', '#sx-mesotable tbody tr', '#sx-comps', '#sx-comps tbody tr']);
+  await PAR.grab('season', 'ar', ['.hub-header', '.hub-subnav', '#sx-cats', '#sx-header', '#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-mesotable', '#sx-mesotable tbody tr', '#sx-comps', '#sx-comps tbody tr']);
   await shot('season-ar');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
   await open(SEASON, 'ar'); await waitFor("document.querySelectorAll('.sx-wk').length===52");
@@ -196,7 +197,7 @@ const FAKE_GATE = (variant, role) => `
   ok('assistant can view the timeline', (await ev("document.querySelectorAll('a.sx-wk').length")) === 52 && /Assistant Coach view/.test(await ev("document.getElementById('hub-subtitle').textContent")));
   role = 'coach';
   await open(BASE + '/fencing-hub/periodization/', 'en'); await waitFor("document.querySelectorAll('.pl-card').length===4");
-  ok('Category plans page has the sub-nav (Season link, Category plans active)', (await ev("document.querySelector('.pl-tab.active').textContent")) === 'Category plans' && (await ev("document.querySelector('.pl-subnav a:not(.active)').getAttribute('href')")) === '/fencing-hub/periodization/season/');
+  ok('Category plans page has the sub-nav (Season link, Category plans active)', (await ev("document.querySelector('.hub-tab.active').textContent")) === 'Category plans' && (await ev("document.querySelector('.hub-subnav a:not(.active)').getAttribute('href')")) === '/fencing-hub/periodization/season/');
 
   // vertical extents below the summary cards depend on how many lines the translated texts wrap to; left/width stay strict
   PAR.compare({ season: ['#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '#sx-comps', '#sx-comps tbody tr', '#sx-mesotable', '#sx-mesotable tbody tr'] });

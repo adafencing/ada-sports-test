@@ -114,7 +114,8 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
 
   // ===================== head coach: list =====================
   role = 'coach'; await openList('en');
-  ok('4 sub-nav tabs: Category plans | Season | Weekly plan | Individual plans (active)', (await ev("Array.from(document.querySelectorAll('.ip-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Weekly plan|Individual plans*');
+  ok('4 sub-nav tabs: Category plans | Season | Weekly plan | Individual plans (active)', (await ev("Array.from(document.querySelectorAll('.hub-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Weekly plan|Individual plans*');
+  await PAR.subnavAt(send, 'individual plans page sub-nav');
   ok('the three other Periodization pages link to the new page', await ev("Promise.all(['/fencing-hub/periodization/','/fencing-hub/periodization/season/','/fencing-hub/periodization/weeks/'].map(function(u){return fetch(u).then(function(r){return r.text()})})).then(function(a){return a.every(function(t){return t.indexOf('/fencing-hub/periodization/individual/')>-1})})"));
   ok('category chips with the remembered category (Senior) on', (await ev("Array.from(document.querySelectorAll('#ip-cats .ip-chip')).map(function(b){return b.textContent+(b.classList.contains('on')?'*':'')}).join('|')")) === 'Senior*|U20|U17|U14');
   ok('summary line: Approved 1 / Draft 1 / Not started 1', (await txt('#ip-summary')) === 'Approved 1 / Draft 1 / Not started 1', await txt('#ip-summary'));
@@ -258,7 +259,7 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   for (const lang of ['en', 'ar']) {
     await openList(lang);
     ok('390px ' + lang + ' list: no horizontal page scroll; rows stack (name/plan/status/Open); tap targets >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('.ip-chip,#ip-rows a.ip-open')).every(function(e){var r=e.getBoundingClientRect();return r.height>=43.5&&r.width>=43.5})"));
-    ok('390px ' + lang + ' list: the sub-nav scrolls sideways instead of wrapping (one line, all four tabs reachable)', await ev("(function(){var n=document.querySelector('.ip-subnav'),t=document.querySelectorAll('.ip-tab');var top=t[0].getBoundingClientRect().top;return Array.from(t).every(function(x){return Math.abs(x.getBoundingClientRect().top-top)<2})&&n.scrollWidth>=n.clientWidth})()"));
+    ok('390px ' + lang + ' list: the sub-nav scrolls sideways instead of wrapping (one line, all four tabs reachable)', await ev("(function(){var n=document.querySelector('.hub-subnav'),t=document.querySelectorAll('.hub-tab');var top=t[0].getBoundingClientRect().top;return Array.from(t).every(function(x){return Math.abs(x.getBoundingClientRect().top-top)<2})&&n.scrollWidth>=n.clientWidth})()"));
     await PAR.grab('ind-list-390', lang, ['#ip-cats', '#ip-summary', '#ip-rows .ip-row']);
     await openEditor('a1', KEY, lang);
     ok('390px ' + lang + ' editor: no horizontal page scroll; cards stack to one column; inputs, selects and buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && (function(){var g=document.querySelector('#ip-editor section[data-sec=priorities] .ip-grid2');var k=g.children;return Math.abs(k[0].getBoundingClientRect().left-k[1].getBoundingClientRect().left)<2})() && Array.from(document.querySelectorAll('#ip-editor input:not([type=checkbox]),#ip-editor select,#ip-editor textarea,#ip-editor .ip-btn')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));

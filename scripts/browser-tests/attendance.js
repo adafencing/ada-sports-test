@@ -100,7 +100,8 @@ const FAKE_GATE = (role) => `
     // arrows are never mirrored
     const flip = await ev("getComputedStyle(document.querySelector('#at-prev .hub-arrow')).transform");
     ok(lang + ' take: day arrow not mirrored', flip === 'none' || /matrix\(1,/.test(flip), flip);
-    await PAR.grab('take', lang, ['.hub-header', '.at-subnav', '#at-cats', '#at-list', '#at-ath', '#at-ath .at-ath']);
+    await PAR.grab('take', lang, ['.hub-header', '.hub-subnav', '#at-cats', '#at-list', '#at-ath', '#at-ath .at-ath']);
+    if (lang === 'en') await PAR.subnavAt(send, 'take attendance page sub-nav');
     await shot('take-' + lang);
 
     // switch language WITHOUT reload and WITHOUT losing unsaved marks
@@ -127,7 +128,8 @@ const FAKE_GATE = (role) => `
     ok(lang + ' reports: cell labels', (await ev("document.querySelector('.rp-cell.P') ? document.querySelector('.rp-cell.P').textContent : ''")) === (lang === 'ar' ? 'ح' : 'P'));
     const grp = await ev("Array.from(document.querySelectorAll('#rp-groups .rp-bar-h span:first-child')).map(s=>s.textContent).join('|')");
     ok(lang + ' reports: group labels (team Latin, location translated)', lang === 'ar' ? /U17 الدمام/.test(grp) || /U17 الرياض/.test(grp) : /U17 Dammam|U17 Riyadh/.test(grp), grp);
-    await PAR.grab('reports', lang, ['.hub-header', '.rp-subnav', '#rp-filters', '#rp-cards', '.rp-scroll', '#rp-grid', '#rp-grid tbody tr', '#rp-groups']);
+    await PAR.grab('reports', lang, ['.hub-header', '.hub-subnav', '#rp-filters', '#rp-cards', '.rp-scroll', '#rp-grid', '#rp-grid tbody tr', '#rp-groups']);
+    if (lang === 'en') await PAR.subnavAt(send, 'reports page sub-nav');
     await shot('reports-' + lang);
     // switch language on reports: filter selection kept, no reload
     await ev("window.__marker = 7; F.team = 'Senior'; renderControls(); render(); true");

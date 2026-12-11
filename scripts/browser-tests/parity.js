@@ -30,5 +30,22 @@ module.exports = function (ev, ok) {
       });
     });
   };
-  return { grab, compare };
+  // Sub-nav alignment: the first tab's left edge equals the header logo's and the content's left edge (+-2px) at 1440px and 390px; the bar is full width; tabs >= 44px;
+  // the active tab is #204F35 with white text; the page does not scroll sideways. send = the test's CDP send().
+  const subnavAligned = async (label) => {
+    const d = JSON.parse(await ev("(function(){var tabs=Array.from(document.querySelectorAll('.hub-subnav .hub-tab')),tab=tabs[0],logo=document.querySelector('.hub-header-inner .hub-logo'),main=document.querySelector('.hub-main'),act=document.querySelector('.hub-subnav .hub-tab.active'),bar=document.querySelector('.hub-subnav').getBoundingClientRect(),cs=getComputedStyle(act);return JSON.stringify({tab:tab.getBoundingClientRect().left,logo:logo.getBoundingClientRect().left,content:main.getBoundingClientRect().left+parseFloat(getComputedStyle(main).paddingLeft),minH:Math.min.apply(null,tabs.map(function(a){return a.getBoundingClientRect().height})),n:tabs.length,bg:cs.backgroundColor,fg:cs.color,barL:bar.left,barW:bar.width,vw:innerWidth,sw:document.documentElement.scrollWidth})})()"));
+    ok(label + ': first tab left ' + d.tab + ' = logo left ' + d.logo + ' = content left ' + d.content + ' (+-2px); bar full width; tabs >= 44px; active tab #204F35 / white; no page scroll',
+      Math.abs(d.tab - d.logo) <= 2 && Math.abs(d.tab - d.content) <= 2 && d.barL <= 1 && d.barW >= d.vw - 20 && d.minH >= 43.5 && d.bg === 'rgb(32, 79, 53)' && d.fg === 'rgb(255, 255, 255)' && d.sw <= d.vw + 1 && d.n >= 2, JSON.stringify(d));
+  };
+  const subnavAt = async (send, label) => {
+    const keep = JSON.parse(await ev('JSON.stringify([innerWidth, innerHeight])'));   // put the test's own viewport back afterwards (clearing the override would change it)
+    for (const w of [1440, 390]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 });
+      await new Promise(r => setTimeout(r, 250));
+      await subnavAligned(label + ' @' + w + 'px');
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: keep[0], height: keep[1], deviceScaleFactor: 1, mobile: false });
+    await new Promise(r => setTimeout(r, 250));
+  };
+  return { grab, compare, subnavAligned, subnavAt };
 };
