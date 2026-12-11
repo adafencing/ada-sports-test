@@ -47,7 +47,7 @@
 .wk-table th.sticky{z-index:4}
 a.wk-num{display:inline-flex;align-items:center;min-height:44px;min-width:44px;font-weight:700;color:var(--ts-green);border-radius:6px}
 a.wk-num:hover{text-decoration:underline}
-.wk-dates{display:block;font-size:.72rem;color:var(--ts-muted);margin-top:-6px;margin-bottom:4px;white-space:nowrap}
+.wk-dates{direction:ltr;unicode-bidi:isolate;display:block;font-size:.72rem;color:var(--ts-muted);margin-top:-6px;margin-bottom:4px;overflow-wrap:anywhere}
 .wk-cur{display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:8px;background:var(--ts-green);color:#fff;font-size:.62rem;font-weight:700;text-transform:none;letter-spacing:0}
 .wk-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
 .wk-pri{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:.74rem;padding:0 7px;margin:0 3px 3px 0}
@@ -287,6 +287,13 @@ function buildRows(v) {
   return rows;
 }
 
+/* The short week range for the narrow Week column: "6–12 Dec" inside one month, "29 Nov–5 Dec" across months (the year is in the page header
+   and in the tooltip). Returns the parts; the month NAMES come from the current language when it is painted. */
+function weekRangeParts(startISO, endISO) {
+  var a = parseISO(startISO), b = parseISO(endISO);
+  return { d1: a.getDate(), d2: b.getDate(), m1: a.getMonth(), m2: b.getMonth(), same: a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() };
+}
+
 /* ───────── state ───────── */
 var user = null;
 var templates = [];         // [{id, name, isDefault, team, data}]
@@ -321,6 +328,15 @@ function setSubtitle() {
 }
 function phaseName(p) { return hubT('per.season.phase.' + (PHASES[p] !== undefined ? p : 'none')); }
 function rangeLabel(a, b) { return hubFmtDate(a, 'short') + ' – ' + hubFmtDate(b, 'short'); }
+/* Each number and each month name is its own isolate inside an LTR container: the order on screen is always start -> end, in English and in Arabic. */
+function weekDatesNode(a, b) {
+  var p = weekRangeParts(a, b), box = el('span', 'wk-dates');
+  function num(t) { var n = el('bdi', null, t); n.dir = 'ltr'; box.appendChild(n); }
+  function month(iso) { box.appendChild(document.createTextNode(' ')); box.appendChild(el('bdi', null, hubFmtDate(iso, 'month'))); }
+  if (p.same) { num(p.d1 + '–' + p.d2); month(b); }
+  else { num(String(p.d1)); month(a); box.appendChild(document.createTextNode('–')); num(String(p.d2)); month(b); }
+  return box;
+}
 function planOf(c) { var list = templates.filter(function (t) { return t.team === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); return list[0] || null; }
 function athletesOf(c) { return athletes.filter(function (a) { return a.team === c; }); }
 function athleteById(id) { for (var i = 0; i < athletes.length; i++) if (athletes[i].id === id) return athletes[i]; return null; }
@@ -526,7 +542,7 @@ function renderTable(rows) {
     var a = el('a', 'wk-num', hubT('per.season.wk', { n: r.w + 1 })); a.href = adaUrl(r.w); a.title = hubT('per.weeks.openAda');
     var a1 = el('div'); a1.appendChild(a);
     if (r.current) a1.appendChild(el('span', 'wk-cur', hubT('per.weeks.thisWeek')));
-    c0.appendChild(a1); c0.appendChild(el('span', 'wk-dates', rangeLabel(r.start, r.end)));
+    c0.appendChild(a1); var wd = weekDatesNode(r.start, r.end); wd.title = rangeLabel(r.start, r.end); c0.appendChild(wd);
     tr.appendChild(c0);
     var c1 = el('td'); var dot = el('span', 'wk-dot'); dot.style.background = PHASES[r.phase] || PHASES.none; c1.appendChild(dot); c1.appendChild(document.createTextNode(phaseName(r.phase))); tr.appendChild(c1);
     tr.appendChild(el('td', null, r.meso || '–'));

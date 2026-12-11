@@ -204,6 +204,23 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
 
   // ===================== Arabic: words change, layout does not =====================
   role = 'coach';
+  // The Week column: no text overflows its cell (right border) and the dates are the short form ("6-12 Dec", "29 Nov-5 Dec"), with the full range as a tooltip
+  const weekColCheck = async (label) => {
+    const d = JSON.parse(await ev(`(function () {
+      var bad = [], badFmt = [], rows = Array.from(document.querySelectorAll('#wk-table tbody tr'));
+      var one = /^[0-9]{1,2}–[0-9]{1,2} [^ ]+$/, two = /^[0-9]{1,2} [^ ]+–[0-9]{1,2} [^ ]+$/, year = /[0-9]{4}/;
+      rows.forEach(function (tr) {
+        var td = tr.children[0], r = td.getBoundingClientRect(), pr = parseFloat(getComputedStyle(td).paddingRight);
+        if (td.scrollWidth > td.clientWidth + 1) bad.push(tr.dataset.w + ':cell');
+        Array.from(td.querySelectorAll('*')).forEach(function (e) { var b = e.getBoundingClientRect(); if (b.right > r.right - pr + 1 || b.left < r.left - 1) bad.push(tr.dataset.w + ':' + e.className); });
+        var dt = td.querySelector('.wk-dates'), t = dt ? dt.textContent : '';
+        if (!dt || !(one.test(t) || two.test(t)) || !year.test(dt.title)) badFmt.push(tr.dataset.w + ':' + t);
+      });
+      var th = document.querySelector('#wk-table thead th.sticky');
+      return JSON.stringify({ rows: rows.length, bad: bad.slice(0, 4), n: bad.length, fmt: badFmt.slice(0, 4), thOver: th.scrollWidth > th.clientWidth + 1, sample: rows[10].children[0].querySelector('.wk-dates').textContent });
+    })()`));
+    ok(label + ': no text in the Week column overflows its cell (52 rows + header); dates in the short form ("6–12 Dec", "29 Nov–5 Dec") with the full range as a tooltip', d.rows === 52 && d.n === 0 && d.fmt.length === 0 && !d.thOver, JSON.stringify(d));
+  };
   const boxes = ['#wk-cats', '#wk-cats .wk-chip', '.wk-pick', '#wk-ath', '#wk-header', '.wk-scroll', '#wk-table', '#wk-table thead th', '#wk-table tbody tr', '#wk-table tbody tr td.sticky', '#wk-table tbody tr[data-w="4"] textarea[data-f=weekPriority]', '#wk-table tbody tr[data-w="4"] textarea[data-f=monitoringNote]', '#wk-table tbody tr[data-w="1"] td:nth-child(6)', '#wk-table tbody tr[data-w="1"] td:nth-child(8)', '#wk-legend'];
   for (const lang of ['en', 'ar']) {
     await open(lang);
@@ -211,6 +228,7 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
     if (lang === 'ar') ok('ar: Latin team names and athlete names stay Latin; numbers stay Western digits', (await ev("document.querySelector('#wk-cats .wk-chip').textContent")) === 'Senior' && /\d/.test(await cellText(1, 5)) && !/[٠-٩]/.test(await ev("document.getElementById('wk-table').textContent")));
     await ev("document.getElementById('wk-scroll').scrollTop=0; document.getElementById('wk-scroll').scrollLeft=0; true");
     await PAR.grab('weeks', lang, boxes);
+    { const keep = JSON.parse(await ev('JSON.stringify([innerWidth, innerHeight])')); await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); await weekColCheck('1440px ' + lang); await send('Emulation.setDeviceMetricsOverride', { width: keep[0], height: keep[1], deviceScaleFactor: 1, mobile: false }); await sleep(250); }
   }
   // ===================== 390px =====================
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -219,6 +237,7 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
     ok('390px ' + lang + ': no horizontal page scroll; the table scrolls horizontally inside its card', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && document.getElementById('wk-scroll').scrollWidth > document.getElementById('wk-scroll').clientWidth + 200"));
     ok('390px ' + lang + ': the Week column stays sticky on the left while scrolling sideways', await ev("(function(){var s=document.getElementById('wk-scroll');var th=document.querySelector('#wk-table thead th.sticky');var td=document.querySelector('#wk-table tbody tr[data-w=\"4\"] td.sticky');var l0=s.getBoundingClientRect().left;s.scrollLeft=400;var a=th.getBoundingClientRect().left,b=td.getBoundingClientRect().left;var ok2=s.scrollLeft>0&&Math.abs(a-l0)<=2&&Math.abs(b-l0)<=2;s.scrollLeft=0;return ok2})()"));
     ok('390px ' + lang + ': tap targets >= 44px (category chips, athlete dropdown, week links, text fields)', await ev("Array.from(document.querySelectorAll('.wk-chip,.wk-sel,a.wk-num,#wk-table textarea')).slice(0,40).every(function(e){var r=e.getBoundingClientRect();return r.height>=43.5&&r.width>=43.5})"));
+    await weekColCheck('390px ' + lang);
     await PAR.grab('weeks-390', lang, ['#wk-cats', '.wk-scroll', '#wk-table thead th', '#wk-table tbody tr td.sticky', '#wk-header']);
   }
   await send('Emulation.clearDeviceMetricsOverride');

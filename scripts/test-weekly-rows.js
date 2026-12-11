@@ -151,6 +151,16 @@ const sugg = S.deriveMesocycles(phases);
 check('suggested mesocycle codes equal the Season page\'s derivation for sample phase arrays', [phases, Array(52).fill('prep'), Array(52).fill('none'), phases.map((p, i) => i % 7 < 3 ? 'comp' : 'off')].every(ph => { const a = W.mesoCodes(null, ph), b = S.deriveMesocycles(ph), want = Array(52).fill(''); b.forEach(x => { for (let w = x.startWeek; w <= x.endWeek; w++) want[w] = x.code; }); return JSON.stringify(a) === JSON.stringify(want); }) && sugg.length > 0);
 check('before the season starts no week is current; after it no week is current', W.buildRows({ start: START, phases: phases, competitions: [], camps: [], saved: null, micro: {}, today: '2026-01-01' }).every(r => !r.current && r.future) && W.buildRows({ start: START, phases: phases, competitions: [], camps: [], saved: null, micro: {}, today: '2028-01-01' }).every(r => !r.current && !r.future));
 
+/* ───────── the short week range of the narrow Week column ───────── */
+const wrp = (a, b) => j(W.weekRangeParts(a, b));
+check('week range parts: inside one month (6-12 Dec), across months (29 Nov - 5 Dec), across a year end (28 Dec - 3 Jan), across Feb / leap day, DST weeks',
+  wrp('2026-12-06', '2026-12-12') === j({ d1: 6, d2: 12, m1: 11, m2: 11, same: true }) && wrp('2026-11-29', '2026-12-05') === j({ d1: 29, d2: 5, m1: 10, m2: 11, same: false }) &&
+  wrp('2026-12-27', '2027-01-02') === j({ d1: 27, d2: 2, m1: 11, m2: 0, same: false }) && wrp('2027-12-05', '2028-12-11').includes('"same":false') && W.weekRangeParts('2028-02-27', '2028-03-04').same === false &&
+  W.weekRangeParts('2026-03-29', '2026-04-04').same === false && W.weekRangeParts('2026-10-18', '2026-10-24').same === true && W.weekRangeParts('2026-10-25', '2026-10-31').same === true);
+let allOk = true;
+['2026-03-04', '2026-10-25', '2026-12-30'].forEach(st => { for (let w = 0; w < 52; w++) { const a = W.toISO(W.weekStartDate(st, w)), b = W.toISO(W.weekEndDate(st, w)), p = W.weekRangeParts(a, b); if (!(p.d1 >= 1 && p.d2 >= 1 && (p.same ? p.m1 === p.m2 && p.d1 < p.d2 : p.m1 !== p.m2)) ) allOk = false; } });
+check('every one of the 52 weeks of three season shapes gives consistent parts (same month: first day before last day; otherwise two different months)', allOk);
+
 /* ───────── saves: only weekNotes, only the allowed fields ───────── */
 function fakeDb(failWith) {
   const calls = [];
