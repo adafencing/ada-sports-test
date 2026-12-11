@@ -11,7 +11,7 @@ const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '
 function buildFixture() {
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
-  var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - (dow === 0 ? 6 : dow - 1));   // Monday ~10 weeks ago
+  var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - dow);   // the SUNDAY on or before (fencing weeks start on Sunday)   // Sunday ~10 weeks ago
   function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
   var phases = []; function run(p, n) { for (var i = 0; i < n; i++) phases.push(p); }
   run('off', 2); run('prep', 8); run('phys', 5); run('precomp', 3); run('comp', 5); run('trans', 2); while (phases.length < 52) phases.push('none');
@@ -20,11 +20,11 @@ function buildFixture() {
       { id: 'c1', title: 'Gulf Open', location: 'Doha', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A', target: 'Top 8', result: 'Top 4', notes: 'n' },
       { id: 'c2', title: 'Riyadh Cup', location: 'Riyadh', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3, priority: 'B', target: 'Round 16' },
       { id: 'c3', title: 'Club Meet', location: 'Dammam', startDate: wk(4, 5), endDate: wk(4, 5), importance: 2 },
-      { id: 'c4', title: 'Straddle', location: 'X', startDate: wk(15, 6), endDate: wk(16, 1), importance: 4, priority: 'C' }   // Sun -> Mon: two weeks
+      { id: 'c4', title: 'Straddle', location: 'X', startDate: wk(15, 6), endDate: wk(16, 1), importance: 4, priority: 'C' }   // Sat -> Mon: two weeks
     ],
     camps: [{ id: 'k1', title: 'Camp One', location: 'A', startDate: wk(6, 0), endDate: wk(6, 4), type: 'national' }, { id: 'k2', title: 'Camp Two', location: 'B', startDate: wk(9, 1), endDate: wk(10, 3), type: 'international' }] };
   var weeks = {}; for (var w = 0; w <= 14; w++) { if (w === 5 || w === 6) continue; weeks[w] = { Mon: [{ id: 'a', type: 'technical', duration: 60, rpe: 5 }], Tue: [{ id: 'r', type: 'rest', duration: 0, rpe: 0 }], Thu: [{ id: 'b', type: 'strength', duration: 45 + w, rpe: 7 }] }; }
-  return { season: season, weeks: weeks, monday: wk(0), curWeek: Math.floor(70 / 7 + ((now.getDay() === 0 ? 6 : now.getDay() - 1) - (dow === 0 ? 6 : dow - 1)) / 7) };
+  return { season: season, weeks: weeks, monday: wk(0), curWeek: Math.floor(70 / 7 + (now.getDay() - dow) / 7) };
 }
 const FX = buildFixture();
 const curWeek = (() => { const n = new Date(); const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()); const m = new Date(FX.monday.slice(0, 4), FX.monday.slice(5, 7) - 1, FX.monday.slice(8, 10)); return Math.floor(Math.round((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(m.getFullYear(), m.getMonth(), m.getDate())) / 86400000) / 7); })();

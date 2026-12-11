@@ -314,6 +314,7 @@ h2{font-size:1.3rem;font-weight:900;letter-spacing:-0.025em}
 .week-strip{display:flex;gap:4px;padding:4px 0 10px;margin-bottom:10px}
 .week-strip::-webkit-scrollbar{display:none}
 .dc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 0;border-radius:10px;border:1.5px solid var(--bdr);cursor:pointer;transition:all 0.18s;background:var(--s1)}
+.dc.wkend{background:rgba(28,28,26,0.045)}
 .dc.today{border-color:var(--coral);background:rgba(79,70,229,0.07)}
 .dc.sel{border-color:var(--coral2);background:rgba(255,154,142,0.1)}
 .dc-day{font-family:var(--mono);font-size:0.7rem;text-transform:uppercase;color:var(--tl)}
@@ -570,7 +571,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
       </div>
     </div>
 
-    <!-- Weekly summary — shown only on Mondays -->
+    <!-- Weekly summary — shown only on the first day of the week (Sunday) -->
     <div id="weekly-summary" style="display:none;background:rgba(22,101,52,0.06);border:1.5px solid rgba(22,101,52,0.18);border-radius:12px;padding:12px 14px;margin-bottom:12px">
       <div style="font-family:var(--mono);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--teal);margin-bottom:6px">Last Week</div>
       <div id="weekly-summary-text" style="font-size:0.82rem;font-weight:700;color:var(--tx);line-height:1.5"></div>
@@ -1216,8 +1217,14 @@ function addWater(i){waterCount=i<waterCount?i:i+1;renderFuel();}
 function logMacro(i){showSuccess('ok','Macros Updated','Progress saved.');}
 
 /* ═══ TRAIN ═══ */
-const dayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const dayKeys=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];// matches coach DAYS keys
+// FENCING: weeks run Sunday -> Saturday (Fri + Sat are the weekend). WEEK_START is a getDay() value; the stored plan keys
+// (Sun..Sat) are unchanged - only their order and the dates they map to follow the week start.
+const WEEK_START=0;
+const WEEKEND_DAYS={Fri:true,Sat:true};
+function weekAnchorOf(d){var a=new Date(d.getFullYear(),d.getMonth(),d.getDate());a.setDate(a.getDate()-((a.getDay()-WEEK_START+7)%7));return a;}
+function weekDayIdx(d){return (d.getDay()-WEEK_START+7)%7;}// 0 = first day of the week
+const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dayKeys=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];// matches coach DAYS keys
 const rpeData=[{n:1,c:'#4ade80',d:'Very easy'},{n:2,c:'#86efac',d:'Easy'},{n:3,c:'#bef264',d:'Fairly easy'},{n:4,c:'#fde68a',d:'Moderate'},{n:5,c:'#fbbf24',d:'Somewhat hard'},{n:6,c:'#f97316',d:'Hard'},{n:7,c:'#fb923c',d:'Hard+'},{n:8,c:'#f87171',d:'Very hard'},{n:9,c:'#ef4444',d:'Near max'},{n:10,c:'#dc2626',d:'Maximum'}];
 
 // Session type → icon + color (mirrors coach-desktop sessionTypes)
@@ -1234,13 +1241,13 @@ const SESS_TYPES={
 
 // Live data — populated from Firestore after ada:ready
 var sessions=[];   // current week plan from coach microcycle
-var dayDates=[];   // real dates for this week Mon–Sun
+var dayDates=[];   // real dates for this week Sun–Sat
 var weekOffset=0;  // 0=current week, -1=last week etc
 var currentOrgId=null; // cached for week navigation
 var seasonMinOffset=null; // earliest allowed weekOffset (set when season loads)
 var seasonMaxOffset=null; // latest allowed weekOffset
-var _seasonMonAnchor=null; // Monday of the season's first week (Date), set once season loads
-var _seasonBaseWeekIdx=0;  // weekIdx of "today" relative to _seasonMonAnchor (clamped >=0)
+var _seasonWeekAnchor=null; // Sunday of the season's first week (Date), set once season loads
+var _seasonBaseWeekIdx=0;  // weekIdx of "today" relative to _seasonWeekAnchor (clamped >=0)
 var _allMicrocycles={};    // weekIdx -> plan object; whole season preloaded once so week nav is instant (no per-click Firestore read)
 var _allCheckins={};       // ISO date -> checkin doc data; whole season preloaded once alongside microcycles
 var _seasonWeekEvents={};  // cached weekEvents map from season doc (competitions/camps overlay)
@@ -1280,14 +1287,14 @@ var _weekLoggedSessions={}; // day index -> full sessions[] array from Firestore
 // Legacy compat vars
 var todayLogged=false,_loggedSessions=[],_loggingDate=null,_editingSessionId=null,todaySessionType='training',todaySessionName='Training';
 
-// Compute Mon–Sun dates for a given week offset (0=current, -1=last, etc)
-// Derives dates from the season's Monday anchor + weekIdx (same index used to fetch the
+// Compute Sun–Sat dates for a given week offset (0=current, -1=last, etc)
+// Derives dates from the season's Sunday anchor + weekIdx (same index used to fetch the
 // Firestore microcycle doc) so the calendar labels always match the fetched document —
 // even when "today" falls before the season start and weekIdx gets clamped to 0.
 function buildWeekDatesOffset(offset){
-  if(_seasonMonAnchor){
+  if(_seasonWeekAnchor){
     var wIdx=Math.max(0,_seasonBaseWeekIdx+(offset||0));
-    var mon=new Date(_seasonMonAnchor.getTime());
+    var mon=new Date(_seasonWeekAnchor.getTime());
     mon.setDate(mon.getDate()+wIdx*7);
     var dates=[];
     for(var i=0;i<7;i++){
@@ -1298,10 +1305,8 @@ function buildWeekDatesOffset(offset){
     return dates;
   }
   // Fallback (season not loaded yet): today-relative calendar week
-  var now=new Date();
-  var dow=now.getDay();
-  var mon=new Date(now);
-  mon.setDate(now.getDate()-(dow===0?6:dow-1)+(offset||0)*7);
+  var mon=weekAnchorOf(new Date());
+  mon.setDate(mon.getDate()+(offset||0)*7);
   var dates=[];
   for(var i=0;i<7;i++){
     var d=new Date(mon);
@@ -1311,10 +1316,7 @@ function buildWeekDatesOffset(offset){
   return dates;
 }
 function buildWeekDates(){
-  const now=new Date();
-  const dow=now.getDay();// 0=Sun
-  const mon=new Date(now);
-  mon.setDate(now.getDate()-(dow===0?6:dow-1));
+  const mon=weekAnchorOf(new Date());
   const dates=[];
   for(var i=0;i<7;i++){
     const d=new Date(mon);
@@ -1393,14 +1395,12 @@ async function loadWeekPlan(orgId,offset){
     if(seasonDoc.exists&&seasonDoc.data().startDate){
       const start=parseLocalDate(seasonDoc.data().startDate);
       const end=seasonDoc.data().endDate?parseLocalDate(seasonDoc.data().endDate):null;
-      // Snap to Monday of season start week — matches desktop getSeasonMondayAnchor()
-      var startDow=start.getDay();
-      var mondayAnchor=new Date(start);
-      mondayAnchor.setDate(start.getDate()-(startDow===0?6:startDow-1));
+      // Snap to the Sunday on or before the season start — matches desktop getSeasonWeekAnchor()
+      var weekAnchor=weekAnchorOf(start);
       // Use today's local midnight as anchor (not Date.now()) to avoid sub-day drift
       var todayMidnight=new Date(); todayMidnight.setHours(0,0,0,0);
-      baseWeekIdx=Math.max(0,Math.floor(daysBetweenLocalDates(mondayAnchor, todayMidnight)/7));
-      _seasonMonAnchor=mondayAnchor;
+      baseWeekIdx=Math.max(0,Math.floor(daysBetweenLocalDates(weekAnchor, todayMidnight)/7));
+      _seasonWeekAnchor=weekAnchor;
       _seasonBaseWeekIdx=baseWeekIdx;
       // Compute and store season offset bounds for shiftWeek clamping
       seasonMinOffset=-baseWeekIdx; // can't go before season start
@@ -1413,11 +1413,11 @@ async function loadWeekPlan(orgId,offset){
       _seasonWeekEvents=seasonDoc.data().weekEvents||{};
       window._competitions=seasonDoc.data().competitions||[];
       window._camps=seasonDoc.data().camps||[];
-      checkinsStartISO=toISO(mondayAnchor);
+      checkinsStartISO=toISO(weekAnchor);
       checkinsEndISO=toISO(end||new Date(Date.now()+120*24*3600*1000));
     } else {
       // No season configured — fall back to a wide window around today so nav still works
-      _seasonMonAnchor=null; _seasonBaseWeekIdx=0;
+      _seasonWeekAnchor=null; _seasonBaseWeekIdx=0;
       var wideStart=new Date(); wideStart.setDate(wideStart.getDate()-90);
       var wideEnd=new Date(); wideEnd.setDate(wideEnd.getDate()+90);
       checkinsStartISO=toISO(wideStart); checkinsEndISO=toISO(wideEnd);
@@ -1496,7 +1496,7 @@ function renderWeek(offset){
   }
   // Update Today screen hero card
   if(weekOffset===0){
-    var tIdx=(new Date().getDay()===0?6:new Date().getDay()-1);
+    var tIdx=weekDayIdx(new Date());
     var tS=sessions.find(function(s){return s.day===tIdx;})||null;
     var ea=document.getElementById('hero-sess-icon'),eb=document.getElementById('hero-sess-name'),ec=document.getElementById('hero-sess-meta'),ed=document.getElementById('hero-sess-badge');
     if(eb){
@@ -1693,8 +1693,8 @@ async function loadLastCheckin(uid){
           }
         }
 
-        // ── WEEKLY SUMMARY (Mondays only) ──────────────────────
-        var isMonday = new Date().getDay()===1;
+        // ── WEEKLY SUMMARY (first day of the week only) ──────────────────────
+        var isMonday = new Date().getDay()===WEEK_START;   // (name kept; true on the first day of the week = Sunday)
         var ws=document.getElementById('weekly-summary');
         var wt=document.getElementById('weekly-summary-text');
         if(ws && wt && isMonday && scores.length>0){
@@ -1864,7 +1864,7 @@ function renderPlan(){
     if (ttPlanEl) ttPlanEl.style.display = (!currentOrgId && !localStorage.getItem('ada:tt:ath-plan')) ? 'flex' : 'none';
     strip.innerHTML='<div style="font-family:var(--mono);font-size:0.75rem;color:var(--tl);padding:8px 0;">Loading plan...</div>';return;
   }
-  const todayIdx=(new Date().getDay()+6)%7;
+  const todayIdx=weekDayIdx(new Date());
   strip.innerHTML=dayNames.map((d,i)=>{
     const s=sessions.find(x=>x.day===i);
     const iso=toISO(buildWeekDatesOffset(weekOffset)[i]);
@@ -1877,7 +1877,7 @@ function renderPlan(){
     const evBorder=evColor?`border-bottom:2px solid ${evColor};`:'';
     const dotColor=s?s.col:evColor?evColor:'transparent';
     const dotOpacity=(!s&&evColor)?'opacity:0.5':'';
-    return`<div class="dc${i===todayIdx?' today':''}${i===activePlanDay&&i!==todayIdx?' sel':''}" onclick="selectDay(${i})" style="${evBg}${evBorder}">
+    return`<div class="dc${WEEKEND_DAYS[d]?' wkend':''}${i===todayIdx?' today':''}${i===activePlanDay&&i!==todayIdx?' sel':''}" onclick="selectDay(${i})" style="${evBg}${evBorder}">
       <div class="dc-day" style="${evColor?`color:${evColor};font-weight:700`:''}">${d}</div><div class="dc-num">${dayDates[i]||''}</div>
       <div class="dc-dot" style="background:${dotColor};${dotOpacity}"></div>
     </div>`;
@@ -1885,7 +1885,7 @@ function renderPlan(){
   const s=sessions.find(x=>x.day===activePlanDay);
   const dd=document.getElementById('plan-day-detail');
   if(!s||s.type==='rest'){
-    var detTodayIdxR=(new Date().getDay()+6)%7;
+    var detTodayIdxR=weekDayIdx(new Date());
     var canLogR=(weekOffset<0)||(weekOffset===0&&activePlanDay<=detTodayIdxR);
     var showFormR=(_planFormDay===activePlanDay);
     var inlineFormR=showFormR?(buildPlanInlineForm(activePlanDay)):'';
@@ -1904,7 +1904,7 @@ function renderPlan(){
       var inCamp=iso&&!inComp&&campArr.find(function(c){return iso>=c.startDate&&iso<=c.endDate;});
       var evPill=inComp?'&nbsp;<span style="font-family:var(--mono);font-size:0.65rem;background:#f59e0b20;color:#d97706;border:1px solid #f59e0b40;border-radius:4px;padding:1px 5px">Competition</span>'
         :inCamp?'&nbsp;<span style="font-family:var(--mono);font-size:0.65rem;background:#22c55e20;color:#15803d;border:1px solid #22c55e40;border-radius:4px;padding:1px 5px">Camp</span>':'';
-      var tIdx2=(new Date().getDay()+6)%7;
+      var tIdx2=weekDayIdx(new Date());
       var rowToday=(weekOffset===0&&s.day===tIdx2);
       var rowStyle=rowToday?'style="background:rgba(79,70,229,0.04);border-left:3px solid var(--coral)"':'';
       return '<div class="prev-day'+(s.done?' done':'')+(s.day===activePlanDay?' sel':'')+'\" '+rowStyle+' onclick="selectPlanDay('+s.day+')" style="cursor:pointer">'
@@ -1918,7 +1918,7 @@ function renderPlan(){
     }).join('');
     return;
   }
-  var detTodayIdx=(new Date().getDay()+6)%7;
+  var detTodayIdx=weekDayIdx(new Date());
   var isToday=(weekOffset===0&&activePlanDay===detTodayIdx);
   var isPast=(weekOffset<0)||(weekOffset===0&&activePlanDay<detTodayIdx);
   var canLog=isToday||isPast;
@@ -1998,7 +1998,7 @@ function renderPlan(){
     var inCamp=iso&&!inComp&&campArr.find(function(c){return iso>=c.startDate&&iso<=c.endDate;});
     var evPill=inComp?'&nbsp;<span style="font-family:var(--mono);font-size:0.65rem;background:#f59e0b20;color:#d97706;border:1px solid #f59e0b40;border-radius:4px;padding:1px 5px">Competition</span>'
       :inCamp?'&nbsp;<span style="font-family:var(--mono);font-size:0.65rem;background:#22c55e20;color:#15803d;border:1px solid #22c55e40;border-radius:4px;padding:1px 5px">Camp</span>':'';
-    var tIdx2=(new Date().getDay()+6)%7;
+    var tIdx2=weekDayIdx(new Date());
     var rowToday=(weekOffset===0&&s.day===tIdx2);
     var rowStyle=rowToday?'style="background:rgba(79,70,229,0.04);border-left:3px solid var(--coral)"':'';
     return '<div class="prev-day'+(s.done?' done':'')+(s.day===activePlanDay?' sel':'')+'" '+rowStyle+' onclick="selectPlanDay('+s.day+')" style="cursor:pointer">'
@@ -2300,7 +2300,7 @@ function syncWeekSelect(phaseMap){
   var sel=document.getElementById('plan-week-select');
   var row=document.getElementById('plan-week-jump');
   if(!sel||!row)return;
-  if(!_seasonMonAnchor||seasonMinOffset===null){row.style.display='none';return;}
+  if(!_seasonWeekAnchor||seasonMinOffset===null){row.style.display='none';return;}
   var lo=seasonMinOffset,hi=seasonMaxOffset;
   var capOff=51-_seasonBaseWeekIdx;
   if(hi===null||hi>capOff)hi=capOff;

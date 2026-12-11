@@ -193,11 +193,13 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
    Reads the template whose team == the chosen category. Head coaches can edit phases, competitions, camps and mesocycles
    (each save re-reads the template, refuses if updatedAt moved, and update()s only its own field + updatedAt/updatedBy;
    weekEvents is never written). Assistant coaches see the same page read-only.
-   Dates/weeks follow ADA exactly: week w starts on the Monday on/before startDate + 7w days; a competition or camp
-   covers every week whose Mon-Sun span overlaps its date range; planned load = sum(duration x rpe) per microcycle.
+   Dates/weeks follow ADA exactly: fencing weeks start on Sunday (WEEK_START = 0), so week w starts on the Sunday on/before
+   startDate + 7w days; a competition or camp covers every week whose Sun-Sat span overlaps its date range; planned load =
+   sum(duration x rpe) per microcycle.
 ═══════════════════════════════════════ */
 var NUM_WEEKS = 52;
-var DAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+var WEEK_START = 0;   // getDay() value of the first day of the week: 0 = Sunday (same constant as the ADA fencing pages)
+var DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];   // plan keys in week order (the stored keys are unchanged)
 var PHASES = { none: '#94a3b8', off: '#64748b', prep: '#3b82f6', phys: '#8b5cf6', precomp: '#f59e0b', comp: '#FF6F61', trans: '#10b981' };   // ADA phaseConfig colours
 var PHASE_CODE = { prep: 'GP', phys: 'SP', precomp: 'PC', comp: 'C', trans: 'T', off: 'OFF' };
 var PHASE_LOAD = { off: '< 300', prep: '2800–3400', phys: '2600–3200', precomp: '1500–2200', comp: '1000–1800', trans: '800–1400' };   // ADA PHASE_LOAD_TARGETS (weekly load)
@@ -210,16 +212,16 @@ function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1
 function daysBetween(a, b) {   // DST-safe: only Y/M/D count
   return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
 }
-function seasonAnchor(startISO) {            // the Monday on or before the season start
-  var d = parseISO(startISO), dow = d.getDay();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (dow === 0 ? 6 : dow - 1));
+function seasonAnchor(startISO) {            // the Sunday (WEEK_START) on or before the season start
+  var d = parseISO(startISO);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - WEEK_START + 7) % 7));
 }
 function weekStartDate(startISO, w) { var a = seasonAnchor(startISO); return new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7); }
 function weekEndDate(startISO, w) { var a = weekStartDate(startISO, w); return new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6); }
 function weekIndexForDate(startISO, iso) {   // unclamped: < 0 before the season, > 51 after it
   return Math.floor(daysBetween(seasonAnchor(startISO), parseISO(iso)) / 7);
 }
-function weeksForRange(startISO, fromISO, toISO_) {   // every week 0..51 whose Mon-Sun span overlaps [from, to]
+function weeksForRange(startISO, fromISO, toISO_) {   // every week 0..51 whose Sun-Sat span overlaps [from, to]
   var a = seasonAnchor(startISO), lo = Math.floor(daysBetween(a, parseISO(fromISO)) / 7), hi = Math.floor(daysBetween(a, parseISO(toISO_ || fromISO)) / 7), out = [];
   for (var w = Math.max(0, lo); w <= Math.min(NUM_WEEKS - 1, hi); w++) out.push(w);
   return out;
@@ -267,7 +269,7 @@ function mesoMatches(blocks, phases) {
   for (w = 0; w < NUM_WEEKS; w++) if (phases[w] !== 'none' && !covered[w]) return false;
   return true;
 }
-function plannedLoad(plan) {                 // same as ADA renderMicro: sum over Mon..Sun of duration x rpe (rest = 0)
+function plannedLoad(plan) {                 // same as ADA renderMicro: sum over Sun..Sat of duration x rpe (rest = 0)
   var total = 0;
   DAY_KEYS.forEach(function (d) { (plan && plan[d] || []).forEach(function (s) { total += (s.duration || 0) * (s.rpe || 0); }); });
   return total;

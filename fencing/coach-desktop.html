@@ -305,6 +305,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 /* ── MICROCYCLE ── */
 .mc-phase-band{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px;}
 .mc-day-col{background:var(--surface2);border:1.5px solid var(--border2);border-radius:10px;padding:10px;min-height:120px;}
+.mc-day-col.mc-wkend{background:rgba(26,41,24,0.06);}
 .mc-day-col.mc-day-comp{border:2px solid #FF6F61;box-shadow:0 0 0 1px rgba(255,111,97,0.25) inset;}
 .mc-day-comp-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;background:#FF6F61;color:#fff;flex-shrink:0;}
 .mc-day-col.mc-day-camp{border:2px solid #22c55e;box-shadow:0 0 0 1px rgba(34,197,94,0.25) inset;}
@@ -1484,6 +1485,10 @@ const PHASE_GUIDANCE = {
    SEASON STATE
 ════════════════════════════════════════════════ */
 const NUM_WEEKS = 52;
+// FENCING: weeks start on Sunday. WEEK_START is a getDay() value (0 = Sunday); the stored plan keys (Sun..Sat) are
+// unchanged — only their order and the dates they map to follow the week start. Fri + Sat are the weekend.
+const WEEK_START = 0;
+const WEEKEND_DAYS = { Fri: true, Sat: true };
 let seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
 let seasonEndDate   = new Date(new Date(new Date().getFullYear(), 5, 1).getTime() + 52*7*24*3600*1000);
 let weekPhases   = Array(NUM_WEEKS).fill('none');
@@ -1546,7 +1551,7 @@ function compPrioInfo(c) {
 const CAMP_COLOR = '#22c55e'; // green — distinct from competition coral
 
 function computeCurrentWeek() {
-  var anchor = getSeasonMondayAnchor();
+  var anchor = getSeasonWeekAnchor();
   var todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
   CURRENT_WEEK = Math.max(0, Math.min(NUM_WEEKS - 1, Math.floor(daysBetweenLocalDates(anchor, todayMidnight) / 7)));
 }
@@ -1577,7 +1582,7 @@ function parseLocalDate(s) {
 function updateSeasonDates() {
   const sv = document.getElementById('season-start-input').value;
   if (!sv) return;
-  seasonStartDate = parseLocalDate(sv); _seasonMondayAnchor = null;
+  seasonStartDate = parseLocalDate(sv); _seasonWeekAnchor = null;
   seasonEndDate   = new Date(seasonStartDate.getTime() + 52 * 7 * 24 * 3600 * 1000);
   updateWeekCountLabel();
   computeCurrentWeek();
@@ -1593,17 +1598,16 @@ function updateWeekCountLabel() {
   document.getElementById('season-weeks-label').textContent = '52 weeks';
 }
 
-// Cached Monday anchor — recalculated whenever seasonStartDate changes
-var _seasonMondayAnchor = null;
-function getSeasonMondayAnchor() {
-  if (!_seasonMondayAnchor || _seasonMondayAnchor._src !== seasonStartDate.getTime()) {
-    var d = new Date(seasonStartDate);
-    var dow = d.getDay(); // 0=Sun,1=Mon,...,6=Sat
-    d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1)); // back to Monday
+// Cached week anchor (the Sunday on or before the season start) — recalculated whenever seasonStartDate changes
+var _seasonWeekAnchor = null;
+function getSeasonWeekAnchor() {
+  if (!_seasonWeekAnchor || _seasonWeekAnchor._src !== seasonStartDate.getTime()) {
+    var d = new Date(seasonStartDate.getFullYear(), seasonStartDate.getMonth(), seasonStartDate.getDate());
+    d.setDate(d.getDate() - ((d.getDay() - WEEK_START + 7) % 7)); // back to the week start (Sunday)
     d._src = seasonStartDate.getTime();
-    _seasonMondayAnchor = d;
+    _seasonWeekAnchor = d;
   }
-  return _seasonMondayAnchor;
+  return _seasonWeekAnchor;
 }
 
 // DST-safe day count between two local-midnight Dates, using only their
@@ -1619,7 +1623,7 @@ function daysBetweenLocalDates(a, b) {
 }
 
 function getWeekStartDate(w) {
-  const d = new Date(getSeasonMondayAnchor());
+  const d = new Date(getSeasonWeekAnchor());
   d.setDate(d.getDate() + w * 7);
   return d;
 }
@@ -2722,10 +2726,10 @@ function wizComputePlan() {
   var totalWeeks = Math.max(4, Math.round((seasonEndDate - seasonStartDate) / (7*24*3600*1000)));
   var plan = Array(totalWeeks).fill('none');
 
-  // Convert dates to week indices using Monday anchor — matches the season grid display
-  var mondayAnchor = getSeasonMondayAnchor();
+  // Convert dates to week indices using the Sunday week anchor — matches the season grid display (DST-safe day count)
+  var weekAnchor = getSeasonWeekAnchor();
   function dateToWeek(iso) {
-    return Math.max(0, Math.min(totalWeeks-1, Math.floor((parseLocalDate(iso)-mondayAnchor)/(7*24*3600*1000))));
+    return Math.max(0, Math.min(totalWeeks-1, Math.floor(daysBetweenLocalDates(weekAnchor, parseLocalDate(iso)) / 7)));
   }
 
   var aWeeks = wizAEvents.map(function(id) {
@@ -2955,7 +2959,7 @@ function confirmResetSeason() {
   microPlans = {};
   microPlansLoaded = false;
   const now = new Date();
-  seasonStartDate = new Date(now.getFullYear(), now.getMonth(), 1); _seasonMondayAnchor = null;
+  seasonStartDate = new Date(now.getFullYear(), now.getMonth(), 1); _seasonWeekAnchor = null;
   seasonEndDate   = new Date(now.getTime() + 52*7*24*3600*1000);
   updateSeasonDates();
   renderSeason();
@@ -3365,7 +3369,7 @@ function loadSeasonForCurrentTarget() {
     .then(function(snap) {
       if (snap.exists) {
         const d = snap.data();
-        if (d.startDate)    { seasonStartDate = parseLocalDate(d.startDate); _seasonMondayAnchor = null; }
+        if (d.startDate)    { seasonStartDate = parseLocalDate(d.startDate); _seasonWeekAnchor = null; }
         if (d.endDate)      seasonEndDate   = parseLocalDate(d.endDate);
         if (d.weekPhases) {
           // Firestore may return weekPhases as a plain object {0:'none',1:'prep',...}
@@ -3669,7 +3673,7 @@ const sessionTypes = [
 ];
 
 const RPE_LABELS = ['','Very easy','Easy','Moderate','Moderate-easy','Moderate','Somewhat hard','Hard','Very hard','Extremely hard','Maximum'];
-const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];   // week order (WEEK_START = 0); keys match the stored plan objects
 
 const PHASE_LOAD_TARGETS = {
   off:     {volume:'Rest',      intensity:'None',     wtl:'< 300',     sessions:'0–2'},
@@ -3913,7 +3917,7 @@ function renderMicro() {
       : dayCamp
       ? `<span class="mc-day-camp-badge" title="${dayCamp.title}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></span>`
       : '';
-    return `<div class="mc-day-col${compClass}">
+    return `<div class="mc-day-col${compClass}${WEEKEND_DAYS[day] ? ' mc-wkend' : ''}">
       <div class="mc-day-header">
         <span style="display:flex;align-items:center;gap:5px;">${day}${compBadge}</span>
         <span style="font-size:0.75rem;color:var(--muted);">${dateStr}</span>

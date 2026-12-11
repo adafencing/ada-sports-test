@@ -243,10 +243,10 @@ function setSubtitle() {
 function periodRange(kind) {
   var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   if (kind === 'week') {
-    var dow = t.getDay();
-    var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (dow === 0 ? 6 : dow - 1));
-    var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
-    return [toISO(mon), toISO(sun)];
+    var WEEK_START = 0;   // fencing weeks run Sunday -> Saturday (same constant as ADA and the Season page)
+    var first = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() - WEEK_START + 7) % 7));
+    var last = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 6);
+    return [toISO(first), toISO(last)];
   }
   if (kind === 'month') {
     return [toISO(new Date(t.getFullYear(), t.getMonth(), 1)), toISO(new Date(t.getFullYear(), t.getMonth() + 1, 0))];

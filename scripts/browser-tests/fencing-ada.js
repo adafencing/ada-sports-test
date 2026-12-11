@@ -11,7 +11,7 @@ const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '
 function buildFixture() {
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 14);
-  var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - (dow === 0 ? 6 : dow - 1));
+  var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - dow);   // the SUNDAY on or before (fencing weeks start on Sunday)
   function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
   var phases = []; for (var i = 0; i < 52; i++) phases.push(i < 20 ? 'prep' : 'comp');
   return { name: 'Senior Plan', isDefault: true, team: 'Senior', startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {},
@@ -70,6 +70,17 @@ const FAKE_GATE = (role) => `
     await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
     ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
     ok('desktop (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, visible in the top bar', await ev("(function(){var a=document.querySelector('.topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>0 && getComputedStyle(a).display!=='none'})()"));
+    // ---- Sunday weeks (fencing): the week starts on the Sunday on/before the season start; Fri + Sat are the weekend ----
+    ok('desktop (' + r + '): season week 0 starts on the Sunday on/before the start date; week 3 = Sunday + 21 days',
+      await ev("(function(){var s=getWeekStartDate(0),t=getWeekStartDate(3);return s.getDay()===0&&toISO(s)==='" + FIX.startDate + "'&&t.getDay()===0&&daysBetweenLocalDates(s,t)===21})()"));
+    ok('desktop (' + r + '): a Sunday-only competition lands in the week that STARTS that Sunday; the Saturday before is in the previous week; Sun..Sat = one week',
+      await ev("(function(){var w=getWeekStartDate(3),s=toISO(w),before=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1)),sat=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(before,before))==='[2]'&&JSON.stringify(getWeeksForDateRange(s,sat))==='[3]'})()"));
+    await ev("navigateToMicro(8); true");
+    ok('desktop (' + r + '): weekly view shows Sun, Mon, Tue, Wed, Thu, Fri, Sat; Fri + Sat are shaded as the weekend (only those two)',
+      await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && (await ev("Array.from(document.querySelectorAll('#mc-week-grid .mc-day-col')).map(function(c){return c.querySelector('.mc-day-header span').textContent.trim()+(c.classList.contains('mc-wkend')?'*':'')}).join()")) === 'Sun,Mon,Tue,Wed,Thu,Fri*,Sat*');
+    ok('desktop (' + r + '): the weekly view dates run Sunday -> Saturday (first date is the week start, 7 consecutive days)',
+      await ev("(function(){var h=Array.from(document.querySelectorAll('#mc-week-grid .mc-day-header span:last-child')).map(function(s){return s.textContent.trim()});return h.length===7&&h[0]===getWeekDateLabel(8)})()"));
+    await ev("switchModule('season', document.getElementById('nav-season')); true");
     if (r === 'coach') {
       const cells = await ev("JSON.stringify(Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){var s=getComputedStyle(c);return [c.textContent,s.backgroundColor,s.color]}))").then(JSON.parse);
       ok('desktop season grid: priority row shows letters A, B, A (derived from importance 5), C (derived: missing), B (derived from importance 2)', cells.map(x => x[0]).join('') === 'ABACB', cells.map(x => x[0]).join(''));
@@ -117,6 +128,11 @@ const FAKE_GATE = (role) => `
     await sleep(800);
     ok('mobile (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, in the top bar', await ev("(function(){var a=document.querySelector('#layer-app .topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>=44 && r.right<=window.innerWidth})()"));
     ok('mobile (' + r + '): the top bar still fits the screen (no horizontal page scroll)', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
+    ok('mobile (' + r + '): weekly strip shows Sun..Sat; Fri + Sat are shaded as the weekend (only those two); the first day is a Sunday',
+      (await ev("renderNedeljni(); Array.from(document.querySelectorAll('#week-strip .day-cell')).map(function(c){return c.querySelector('.dc-dow').textContent.trim()+(c.classList.contains('wkend')?'*':'')}).join()")) === 'Sun,Mon,Tue,Wed,Thu,Fri*,Sat*'
+      && await ev("(function(){var d=getWeekDates(0);return d.length===7&&parseLocalDate(d[0]).getDay()===0&&parseLocalDate(d[6]).getDay()===6})()"));
+    ok('mobile (' + r + '): a Sunday competition lands in the week that starts that Sunday; the session dayKey of a Sunday is "Sun", of a Saturday "Sat"',
+      await ev("(function(){var a=getSeasonWeekAnchor(),w=new Date(a.getFullYear(),a.getMonth(),a.getDate()+21),s=toISO(w),b=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(b,b))==='[2]'&&dayKeyOf(w)==='Sun'&&dayKeyOf(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6))==='Sat'&&getWeekIdxForDate(s)===3})()"));
     if (r === 'coach') {
       await ev("renderCompetitionsList(); true");
       const mlist = await ev("document.getElementById('comp-list').innerText");

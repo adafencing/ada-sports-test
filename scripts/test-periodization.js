@@ -7,10 +7,10 @@
  * Runs the REAL pure functions extracted from the page (not a reimplementation), once under TZ=UTC and once under
  * TZ=Europe/Budapest (a DST zone), and checks them against independent references:
  *   - mesocycle derivation (runs of 1..52 weeks; 2, 5, 9 and 25 spelled out), codes and numbering
- *   - week <-> date mapping (every day of three season shapes, +-14 days), week starts are Mondays, DST-safe
+ *   - week <-> date mapping (every day of three season shapes, +-14 days), week starts are Sundays (fencing WEEK_START = 0), DST-safe
  *   - weeksForRange vs ADA's own overlap rule (getWeeksForDateRange in fencing/coach-desktop.html)
  *   - mesoMatches (valid / gap / overlap / wrong phase / out of range / season reset)
- *   - planned load = sum(duration x rpe) over Mon..Sun, rest and missing fields count as 0
+ *   - planned load = sum(duration x rpe) over Sun..Sat, rest and missing fields count as 0
  * Editing: the updatedAt conflict check, each save writing only its own field (+updatedAt/updatedBy, never weekEvents),
  *   split/merge validity (incl. 400 random operations), the SOTC camp warning, validation and phase painting.
  */
@@ -86,29 +86,31 @@ check('mesoMatches: after a season reset (phases all none) saved blocks no longe
 check('mesoMatches: not an array -> false', F.mesoMatches(null, P) === false && F.mesoMatches({}, P) === false);
 
 /* ───────── week <-> date mapping, against an independent UTC-day reference ───────── */
-const SEASONS = ['2026-03-02', '2026-03-04', '2026-10-05', '2026-03-08', '2026-01-01'];   // Mon, Wed, Mon, Sun, Thu
+// Season shapes: Mon, Wed, Mon, Sun, Thu starts, plus the DST days themselves (Europe/Budapest: spring forward Sun 2026-03-29,
+// fall back Sun 2026-10-25) - a Sunday start ON a change day, a Wednesday start the week of one, and seasons that cross both.
+const SEASONS = ['2026-03-02', '2026-03-04', '2026-10-05', '2026-03-08', '2026-01-01', '2026-03-29', '2026-10-25', '2026-03-25', '2026-10-21', '2026-12-30'];
 const isoOf = u => new Date(u).toISOString().slice(0, 10);
 let n = 0, bad = 0;
 SEASONS.forEach(start => {
   const [y, m, d] = start.split('-').map(Number);
   const dowUTC = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  const monUTC = Date.UTC(y, m - 1, d - ((dowUTC + 6) % 7));
-  // week starts are Mondays and = Monday anchor + 7w calendar days
+  const sunUTC = Date.UTC(y, m - 1, d - dowUTC);                 // the Sunday on or before the start
+  // week starts are Sundays (getDay 0), end on Saturdays (6), and = Sunday anchor + 7w calendar days
   for (let w = 0; w < 52; w++) {
     const ws = F.weekStartDate(start, w), we = F.weekEndDate(start, w);
-    const exp = isoOf(monUTC + w * 7 * 86400000);
-    n++; if (F.toISO(ws) !== exp || ws.getDay() !== 1 || F.toISO(we) !== isoOf(monUTC + (w * 7 + 6) * 86400000) || we.getDay() !== 0) { bad++; if (bad < 4) console.log('  week start mismatch', start, w, F.toISO(ws), exp); }
+    const exp = isoOf(sunUTC + w * 7 * 86400000);
+    n++; if (F.toISO(ws) !== exp || ws.getDay() !== 0 || F.toISO(we) !== isoOf(sunUTC + (w * 7 + 6) * 86400000) || we.getDay() !== 6) { bad++; if (bad < 4) console.log('  week start mismatch', start, w, F.toISO(ws), exp); }
   }
   // date -> week index, unclamped, for every day of the season +- 14
   for (let k = -14 * 1; k < 52 * 7 + 14; k++) {
-    const iso = isoOf(monUTC + k * 86400000);
+    const iso = isoOf(sunUTC + k * 86400000);
     const exp = Math.floor(k / 7);
     n++; if (F.weekIndexForDate(start, iso) !== exp) { bad++; if (bad < 4) console.log('  index mismatch', start, iso, F.weekIndexForDate(start, iso), exp); }
     const cw = F.currentWeek(start, iso);
     n++; if (cw !== (exp >= 0 && exp < 52 ? exp : null)) { bad++; if (bad < 4) console.log('  currentWeek mismatch', start, iso, cw); }
   }
 });
-check('week starts are Mondays and date->week matches the reference (' + SEASONS.length + ' seasons, ' + n + ' checks, TZ=' + tz + ')', bad === 0, bad);
+check('week starts are Sundays (Sun-Sat) and date->week matches the reference (' + SEASONS.length + ' seasons, ' + n + ' checks, TZ=' + tz + ')', bad === 0, bad);
 
 /* ───────── weeksForRange vs ADA's overlap rule (getWeeksForDateRange) ───────── */
 function adaWeeks(start, from, to) {            // verbatim shape of fencing/coach-desktop.html getWeeksForDateRange
@@ -131,7 +133,11 @@ SEASONS.slice(0, 3).forEach(start => {
   }
 });
 check('weeksForRange equals ADA getWeeksForDateRange (' + rn + ' ranges incl. Sun/Mon edges and out-of-season)', rbad === 0, rbad);
-check('a Sunday-only competition lands in that week; Monday-only in the next', JSON.stringify(F.weeksForRange('2026-03-02', '2026-03-08', '2026-03-08')) === '[0]' && JSON.stringify(F.weeksForRange('2026-03-02', '2026-03-09', '2026-03-09')) === '[1]');
+// 2026-03-01 is a Sunday: the week that starts that Sunday is week 0 (Sun 03-01 .. Sat 03-07); a Saturday-only competition
+// is still in it, a Sunday-only competition lands in the NEXT week (the one that starts that Sunday).
+check('a Sunday-only competition lands in the week that starts that Sunday; Saturday-only in the week before', JSON.stringify(F.weeksForRange('2026-03-01', '2026-03-08', '2026-03-08')) === '[1]' && JSON.stringify(F.weeksForRange('2026-03-01', '2026-03-07', '2026-03-07')) === '[0]' && JSON.stringify(F.weeksForRange('2026-03-01', '2026-03-01', '2026-03-01')) === '[0]');
+check('a Wednesday season start (2026-03-04) has week 0 = Sun 2026-03-01 .. Sat 2026-03-07', F.toISO(F.weekStartDate('2026-03-04', 0)) === '2026-03-01' && F.toISO(F.weekEndDate('2026-03-04', 0)) === '2026-03-07');
+check('a Sunday-and-Monday competition spans two weeks (Sat..Sun -> weeks 0 and 1)', JSON.stringify(F.weeksForRange('2026-03-01', '2026-03-07', '2026-03-08')) === '[0,1]');
 check('a range wholly outside the season has no weeks', F.weeksForRange('2026-03-02', '2025-01-01', '2025-01-10').length === 0 && F.weeksForRange('2026-03-02', '2028-01-01', '2028-01-10').length === 0);
 
 /* ───────── phases normalisation + planned load ───────── */
@@ -139,8 +145,95 @@ const mapPh = F.normalizePhases({ 0: 'prep', 1: 'comp', 5: 'bogus' });
 check('normalizePhases: index map -> 52-array, unknown -> none', mapPh.length === 52 && mapPh[0] === 'prep' && mapPh[1] === 'comp' && mapPh[5] === 'none' && mapPh[51] === 'none');
 check('normalizePhases: null -> 52 x none', F.normalizePhases(null).every(x => x === 'none') && F.normalizePhases(null).length === 52);
 const plan = { Mon: [{ duration: 60, rpe: 5 }, { duration: 30, rpe: 4 }], Tue: [{ id: 'rest', type: 'rest', duration: 0, rpe: 0 }], Wed: [{ duration: 45 }], Thu: [{ rpe: 7 }], Sat: [{ duration: 90, rpe: 8 }], Funday: [{ duration: 999, rpe: 9 }] };
-check('plannedLoad = sum(duration x rpe) over Mon..Sun; rest/missing = 0; other keys ignored', F.plannedLoad(plan) === 60 * 5 + 30 * 4 + 90 * 8, F.plannedLoad(plan));
+check('plannedLoad = sum(duration x rpe) over Sun..Sat; rest/missing = 0; other keys ignored', F.plannedLoad(plan) === 60 * 5 + 30 * 4 + 90 * 8, F.plannedLoad(plan));
 check('plannedLoad of nothing is 0', F.plannedLoad(null) === 0 && F.plannedLoad({}) === 0);
+
+/* ───────── ADA fencing pages vs the hub: the REAL functions from coach-desktop.html / coach-mobile.html ───────── */
+function grabFn(src, name) {                       // source of `function name(...) { ... }` by brace matching
+  const i = src.indexOf('function ' + name + '(');
+  if (i < 0) throw new Error('function not found: ' + name);
+  let j = src.indexOf('{', i), depth = 0;
+  for (; j < src.length; j++) { if (src[j] === '{') depth++; else if (src[j] === '}' && --depth === 0) break; }
+  return src.slice(i, j + 1);
+}
+function grabLine(src, re) { const m = src.match(re); if (!m) throw new Error('line not found: ' + re); return m[0]; }
+const readFencing = f => fs.readFileSync(path.resolve(__dirname, '..', 'fencing', f), 'utf8');
+function adaContext(code) {                        // a sandbox whose `new Date()` follows ctx.__now
+  const c = { Number, Math, String, Array, Object, parseInt, __now: 0 };
+  c.Date = class extends Date { constructor(...a) { if (a.length === 0) super(c.__now); else super(...a); } static now() { return c.__now; } };
+  vm.createContext(c); vm.runInContext(code, c); return c;
+}
+const deskSrc = readFencing('coach-desktop.html'), mobSrc = readFencing('coach-mobile.html');
+const desk = adaContext(['var NUM_WEEKS = 52; var CURRENT_WEEK = 0; var seasonStartDate = null;', grabLine(deskSrc, /const WEEK_START = 0;/), 'var _seasonWeekAnchor = null;',
+  ['toISO', 'parseLocalDate', 'daysBetweenLocalDates', 'getSeasonWeekAnchor', 'getWeekStartDate', 'getWeeksForDateRange', 'computeCurrentWeek'].map(f => grabFn(deskSrc, f)).join('\n')].join('\n'));
+const mob = adaContext(['var NUM_WEEKS = 52; var SEASON_CURRENT_WEEK = 0; var seasonStartDate = null; var coach = {}; var weekOffset = 0;', grabLine(mobSrc, /const WEEK_START = 0;/), grabLine(mobSrc, /const WEEK_DAY_KEYS = [^\n]*/), 'var _seasonWeekAnchor = null;',
+  ['p2', 'toISO', 'parseLocalDate', 'weekAnchorOf', 'dayKeyOf', 'daysBetweenLocalDates', 'getWeekIdxForDate', 'getSeasonWeekAnchor', 'computeCurrentSeasonWeek', 'getWeeksForDateRange', 'getAllWeeks', 'getWeekDates'].map(f => grabFn(mobSrc, f)).join('\n')].join('\n'));
+let an = 0, abad = 0;
+const abadReport = (what, a, b) => { abad++; if (abad < 6) console.log('  ADA mismatch', what, JSON.stringify(a), JSON.stringify(b)); };
+SEASONS.forEach(start => {
+  const [y, m, d] = start.split('-').map(Number);
+  const base = Date.UTC(y, m - 1, d);
+  desk.seasonStartDate = new Date(y, m - 1, d); desk._seasonWeekAnchor = null;
+  mob.seasonStartDate = new Date(y, m - 1, d); mob._seasonWeekAnchor = null; mob.coach = { seasonStart: start };
+  const weeks = mob.getAllWeeks();
+  for (let w = 0; w < 52; w++) {
+    const hs = F.toISO(F.weekStartDate(start, w)), he = F.toISO(F.weekEndDate(start, w));
+    an++; if (desk.toISO(desk.getWeekStartDate(w)) !== hs) abadReport('desktop week start', start + ' w' + w, hs);
+    an++; if (weeks[w].ws !== hs || weeks[w].we !== he) abadReport('mobile getAllWeeks', start + ' w' + w, [weeks[w].ws, hs]);
+  }
+  for (let off = -20; off < 52 * 7 + 20; off += 3) for (const len of [0, 1, 2, 6, 7, 8, 15]) {   // competition / camp ranges, incl. Sun and Sat edges
+    const from = isoOf(base + off * 86400000), to = isoOf(base + (off + len) * 86400000), hub = JSON.stringify(F.weeksForRange(start, from, to));
+    an++; if (JSON.stringify(desk.getWeeksForDateRange(from, to)) !== hub) abadReport('desktop weeks for range', [start, from, to], hub);
+    an++; if (JSON.stringify(mob.getWeeksForDateRange(from, to)) !== hub) abadReport('mobile weeks for range', [start, from, to], hub);
+  }
+  for (let k = -14; k < 52 * 7 + 14; k++) {                    // every day: date -> week index, "current week", at three times of day
+    const iso = isoOf(base + k * 86400000), idx = F.weekIndexForDate(start, iso), clamp = Math.max(0, Math.min(51, idx));
+    an++; if (mob.getWeekIdxForDate(iso) !== Math.max(0, idx)) abadReport('mobile getWeekIdxForDate', [start, iso], idx);
+    const [yy, mm, dd] = iso.split('-').map(Number);
+    for (const [hh, mi] of [[0, 30], [12, 0], [23, 55]]) {
+      desk.__now = mob.__now = new Date(yy, mm - 1, dd, hh, mi).getTime();
+      desk.computeCurrentWeek(); mob.computeCurrentSeasonWeek();
+      an += 2; if (desk.CURRENT_WEEK !== clamp) abadReport('desktop computeCurrentWeek ' + hh + ':' + mi, [start, iso, desk.CURRENT_WEEK], clamp);
+      if (mob.SEASON_CURRENT_WEEK !== clamp) abadReport('mobile computeCurrentSeasonWeek ' + hh + ':' + mi, [start, iso, mob.SEASON_CURRENT_WEEK], clamp);
+    }
+    if (k % 5 === 0) {                                          // the 7-day weekly view: Sun..Sat of the current week
+      mob.weekOffset = 0; const wd = mob.getWeekDates(0), wIdx = Math.max(0, idx), startD = F.toISO(F.weekStartDate(start, wIdx));
+      an++; if (wd.length !== 7 || wd[0] !== startD || new Date(wd[0] + 'T12:00:00').getDay() !== 0 || new Date(wd[6] + 'T12:00:00').getDay() !== 6) abadReport('mobile getWeekDates(0)', [start, iso, wd], startD);
+    }
+  }
+});
+check('ADA desktop + mobile week functions equal the hub Season page (week starts, ranges, current week at 00:30/12:00/23:55, getWeekDates Sun..Sat) - ' + an + ' checks, TZ=' + tz, abad === 0, abad);
+check('mobile dayKeyOf maps getDay() to the stored plan keys Sun..Sat; weekAnchorOf is the Sunday on or before',
+  [0, 1, 2, 3, 4, 5, 6].every(k => mob.dayKeyOf(new Date(2026, 2, 1 + k)) === ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][k]) && mob.toISO(mob.weekAnchorOf(new Date(2026, 2, 7))) === '2026-03-01' && mob.toISO(mob.weekAnchorOf(new Date(2026, 2, 8))) === '2026-03-08');
+
+/* athlete.html (buildWeekDatesOffset / weekDayIdx) and the Attendance Reports "This week" range (periodRange('week')) */
+const athSrc = readFencing('athlete.html');
+const ath = adaContext(['var _seasonWeekAnchor = null; var _seasonBaseWeekIdx = 0;', grabLine(athSrc, /const WEEK_START=0;/), grabLine(athSrc, /function weekAnchorOf\(d\)\{[^\n]*\}/), grabLine(athSrc, /function weekDayIdx\(d\)\{[^\n]*\}/),
+  grabLine(athSrc, /function p2\(n\)\{[^\n]*\}/), grabLine(athSrc, /function toISO\(d\)\{[^\n]*\}/), grabFn(athSrc, 'buildWeekDatesOffset')].join('\n'));
+const repSrc = fs.readFileSync(path.resolve(__dirname, '..', 'fencing-hub/attendance/reports/index.html'), 'utf8');
+const rep = adaContext(['function pad(n) { return String(n).padStart(2, "0"); }', grabLine(repSrc, /function toISO\(d\) \{[^\n]*\}/), grabFn(repSrc, 'periodRange')].join('\n'));
+let tn = 0, tbad = 0;
+SEASONS.forEach(start => {
+  const [y, m, d] = start.split('-').map(Number);
+  const anchor = new Date(y, m - 1, d); anchor.setDate(anchor.getDate() - anchor.getDay());
+  ath._seasonWeekAnchor = anchor;
+  for (let k = -3; k < 52; k++) {                                // week k of the season, Sun..Sat, via the athlete page's own function
+    ath._seasonBaseWeekIdx = 0; const dates = ath.buildWeekDatesOffset(k);
+    const wi = Math.max(0, k), exp = F.toISO(F.weekStartDate(start, wi));
+    tn++; if (dates.length !== 7 || F.toISO(dates[0]) !== exp || dates[0].getDay() !== 0 || dates[6].getDay() !== 6 || F.toISO(dates[6]) !== F.toISO(F.weekEndDate(start, wi))) { tbad++; if (tbad < 4) console.log('  athlete week mismatch', start, k, dates.map(F.toISO)); }
+  }
+});
+for (let k = 0; k < 800; k++) {                                  // every day over ~2 years, at 00:30 and 23:55: weekday index and the Reports "This week"
+  const day = new Date(2026, 0, 1 + k);
+  for (const [hh, mi] of [[0, 30], [23, 55]]) {
+    ath.__now = rep.__now = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mi).getTime();
+    const r = rep.periodRange('week'), first = F.parseISO(r[0]), last = F.parseISO(r[1]), today = F.toISO(day);
+    tn += 2;
+    if (first.getDay() !== 0 || last.getDay() !== 6 || F.daysBetween(first, last) !== 6 || !(r[0] <= today && today <= r[1])) { tbad++; if (tbad < 4) console.log('  reports week mismatch', today, r); }
+    if (ath.weekDayIdx(new Date(ath.__now)) !== day.getDay()) { tbad++; if (tbad < 4) console.log('  athlete weekDayIdx mismatch', today); }
+  }
+}
+check('athlete page (Sun..Sat dates, weekday index) and Reports "This week" (Sun..Sat containing today) - ' + tn + ' checks, TZ=' + tz, tbad === 0, tbad);
 
 /* ───────── editing: conflict check, per-save field isolation, split/merge validity, camp warning ───────── */
 const snapOf = (data) => ({ exists: data !== null, data: () => data });
