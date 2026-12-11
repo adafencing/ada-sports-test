@@ -1,0 +1,519 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
+
+    // Safe for read rules only
+    function myData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function myRole() {
+      return myData().role;
+    }
+
+    function myOrgId() {
+      return myData().orgId;
+    }
+
+    function isCoach() {
+      return isSignedIn() && myRole() == 'coach';
+    }
+
+    function isAssistantCoach() {
+      return isSignedIn() && myRole() == 'assistantCoach';
+    }
+
+    function isAthlete() {
+      return isSignedIn() && myRole() == 'athlete';
+    }
+
+    // Safe for read rules only
+    function athleteOrgId(athleteUid) {
+      return get(/databases/$(database)/documents/users/$(athleteUid)).data.orgId;
+    }
+
+    // Safe for read rules only. The requesting athlete's own templateId, or
+    // null if the field is absent (or explicitly null) on their users/{uid}
+    // doc — both cases mean "use the org's isDefault template". Uses the
+    // same .get(key, default) safe-accessor pattern already used elsewhere
+    // in this file (e.g. request.resource.data.get('coachId', '')) — dot
+    // access would error on a genuinely missing field instead of just
+    // returning null.
+    function myTemplateIdOrNull() {
+      return myData().get('templateId', null);
+    }
+
+    // Safe for read rules only. A subcollection rule (seasonTemplates/*/
+    // microcycles/*) can't see the parent template doc's isDefault field
+    // via `resource` — resource there is the microcycle doc, not the
+    // template — so re-fetch the template explicitly, same pattern
+    // athleteOrgId() uses to reach into a related doc from a nested block.
+    function templateIsDefault(orgId, templateId) {
+      return get(/databases/$(database)/documents/seasonTemplates/$(orgId)/templates/$(templateId)).data.isDefault == true;
+    }
+
+    // Hub athlete groups: value must be absent/null or one of the allowed list.
+    function hubGroupOk(d, key, allowed) {
+      return d.get(key, null) == null
+          || (d.get(key, null) is string && d.get(key, null) in allowed);
+    }
+    // Hub athlete profile fields: absent/null or the right type and size.
+    function hubStrOk(d, key, maxLen) {
+      return d.get(key, null) == null
+          || (d.get(key, null) is string && d.get(key, null).size() <= maxLen);
+    }
+    function hubNumOk(d, key, lo, hi) {
+      return d.get(key, null) == null
+          || ((d.get(key, null) is int || d.get(key, null) is float)
+              && d.get(key, null) >= lo && d.get(key, null) <= hi);
+    }
+    function hubProfileValid(d) {
+      return hubStrOk(d, 'dob', 10)
+          && (d.get('hand', null) == null || d.get('hand', null) in ['R', 'L'])
+          && hubStrOk(d, 'fieLicence', 40)
+          && hubStrOk(d, 'club', 120)
+          && hubStrOk(d, 'nationality', 60)
+          && hubNumOk(d, 'rankWorld', 1, 9999)
+          && hubNumOk(d, 'rankNational', 1, 9999)
+          && hubNumOk(d, 'heightCm', 100, 250)
+          && hubNumOk(d, 'reachCm', 100, 260);
+    }
+    function hubGroupsValid(d) {
+      return hubGroupOk(d, 'team',      ['Senior', 'U20', 'U17', 'U14'])
+          && hubGroupOk(d, 'programme', ['SOTC', 'C', 'Academy'])
+          && hubGroupOk(d, 'location',  ['Dammam', 'Riyadh']);
+    }
+
+    // ─────────────────────────────────────────────
+    // ENTITLEMENTS
+    // orgs/{orgId} docs are created/maintained server-side only, by Cloud
+    // Functions (see functions/index.js). Clients never write to orgs/*.
+    // Fails closed: if the org doc doesn't exist yet (e.g. the very first
+    // moment after a coach signs up, before the trigger has run), athlete
+    // signup is blocked rather than allowed. This is a narrow, self-healing
+    // race window — retrying moments later succeeds once the trigger completes.
+    // ─────────────────────────────────────────────
+
+    function orgHasAthleteCapacity(orgId) {
+      return exists(/databases/$(database)/documents/orgs/$(orgId))
+        && get(/databases/$(database)/documents/orgs/$(orgId)).data.athleteCount
+           < get(/databases/$(database)/documents/orgs/$(orgId)).data.athleteLimit;
+    }
+
+    // An athlete with no coach link gets orgId == their own uid (self-org,
+    // not part of any coach's roster) — always allowed, since they consume
+    // no coach's athlete slot and have no orgs/{orgId} doc to check against.
+    // An athlete joining an EXISTING coach's org (orgId != their own uid)
+    // must pass the capacity check AND supply that coach's actual invite
+    // code — otherwise anyone could set orgId to a guessed/known coach uid
+    // and attach themselves without ever having a valid code.
+    function athleteSignupAllowed(athleteUid, orgId, submittedCode) {
+      return orgId == athleteUid
+        || (orgHasAthleteCapacity(orgId)
+            && submittedCode == get(/databases/$(database)/documents/users/$(orgId)).data.inviteCode);
+    }
+
+    // Unlike athletes, an assistant coach has no self-org fallback — every
+    // assistant account MUST link to an existing head coach, verified the
+    // same way athleteSignupAllowed verifies an athlete's code: read the
+    // target coach's doc and compare against the code they actually
+    // generated (assistantInviteCode, from generateAssistantInviteCode in
+    // functions/index.js), not just trust the client-submitted orgId/coachId.
+    function assistantSignupAllowed(orgId, coachId, submittedCode) {
+      return coachId != ''
+        && exists(/databases/$(database)/documents/users/$(coachId))
+        && get(/databases/$(database)/documents/users/$(coachId)).data.role == 'coach'
+        && get(/databases/$(database)/documents/users/$(coachId)).data.orgId == orgId
+        && submittedCode != ''
+        && submittedCode == get(/databases/$(database)/documents/users/$(coachId)).data.assistantInviteCode;
+    }
+
+    match /orgs/{orgId} {
+      allow read:  if isCoach()   && myOrgId() == orgId;
+      allow read:  if isAssistantCoach() && myOrgId() == orgId;
+      allow read:  if isAthlete() && myOrgId() == orgId;
+      allow write: if false; // Cloud Functions (Admin SDK) bypass rules entirely
+    }
+
+    match /meta/{docId} {
+      allow read, write: if false; // internal counters only, Admin SDK only
+    }
+
+    // ─────────────────────────────────────────────
+    // USERS
+    // ─────────────────────────────────────────────
+
+    match /users/{uid} {
+      allow read:   if isSignedIn() && isOwner(uid);
+      allow read:   if isAthlete()
+                       && resource.data.role == 'coach'
+                       && myData().coachId == uid;
+      // Assistant coaches can read any user doc in their own org — this
+      // covers both the athlete roster and their own head coach's doc
+      // (needed for topbar/profile display), in one org-scoped rule rather
+      // than two separate ones.
+      allow read:   if isAssistantCoach() && resource.data.orgId == myOrgId();
+      // Head coach may read a single user doc in their own org (e.g. the hub
+      // Athlete Profile page). They could already list the same docs below.
+      allow get:    if isCoach() && resource.data.orgId == myOrgId();
+      allow create: if isSignedIn()
+                       && isOwner(uid)
+                       && request.resource.data.uid == uid
+                       && request.resource.data.role in ['coach', 'athlete', 'assistantCoach']
+                       && (request.resource.data.role == 'coach'
+                             ? request.resource.data.orgId == uid
+                             : request.resource.data.role == 'assistantCoach'
+                                 ? assistantSignupAllowed(
+                                     request.resource.data.orgId,
+                                     request.resource.data.get('coachId', ''),
+                                     request.resource.data.get('inviteCode', ''))
+                                 : athleteSignupAllowed(
+                                     uid,
+                                     request.resource.data.orgId,
+                                     request.resource.data.get('inviteCode', '')));
+      allow update: if isSignedIn() && isOwner(uid)
+                       && !request.resource.data.diff(resource.data).affectedKeys()
+                            .hasAny(['role', 'orgId', 'uid', 'coachId', 'templateId',
+                                     'team', 'programme', 'location',
+                                     'fieLicence', 'rankWorld', 'rankNational']);
+      // Lets an athlete link (or re-link) themselves to a coach after
+      // signup — e.g. an athlete who signed up self-org, or who wants to
+      // switch teams. The general owner-update rule above deliberately
+      // blocks orgId/coachId changes; this is the one narrow, verified
+      // exception, reusing the exact same athleteSignupAllowed() check
+      // already trusted at account-creation time (capacity + matching
+      // invite code, or a no-code self-org destination). coachId is not
+      // separately checked here — orgId is the field the capacity/code
+      // check is actually keyed on, and coachId is expected to just be
+      // kept in sync with it by the client for display purposes.
+      allow update: if isAthlete()
+                       && isOwner(uid)
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['orgId', 'coachId', 'inviteCode'])
+                       && athleteSignupAllowed(uid, request.resource.data.orgId, request.resource.data.get('inviteCode', ''));
+      allow delete: if isSignedIn() && isOwner(uid);
+      allow update: if isAthlete()
+                       && resource.data.role == 'coach'
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedAthletes'])
+                       && request.auth.uid in request.resource.data.assignedAthletes;
+      allow update: if isAthlete()
+                       && resource.data.role == 'coach'
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedAthletes'])
+                       && !(request.auth.uid in request.resource.data.assignedAthletes);
+      // Mirrors the assignedAthletes pair above: an assistant coach may only
+      // add or remove THEMSELVES from their own head coach's `assistants`
+      // array (checked via myData().coachId == this doc's uid, i.e. resource
+      // is really "my head coach"), never any other field on that doc, and
+      // never another coach's doc.
+      allow update: if isAssistantCoach()
+                       && resource.data.role == 'coach'
+                       && resource.data.uid == myData().coachId
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assistants'])
+                       && request.auth.uid in request.resource.data.assistants;
+      allow update: if isAssistantCoach()
+                       && resource.data.role == 'coach'
+                       && resource.data.uid == myData().coachId
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assistants'])
+                       && !(request.auth.uid in request.resource.data.assistants);
+      // First case in this file of a coach/assistant writing directly to an
+      // ATHLETE's own doc, scoped to templateId only, within the coach's
+      // own org. Firestore rules are additive (OR'd) across allow blocks
+      // for the same path, not first-match, so this doesn't conflict with
+      // or get shadowed by any rule above it.
+      allow update: if (isCoach() || isAssistantCoach())
+                       && resource.data.role == 'athlete'
+                       && resource.data.orgId == myOrgId()
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['templateId']);
+      // Hub (/fencing-hub/athlete-groups): coach/assistant may set ONLY the
+      // three group fields on an athlete doc in their own org, values validated.
+      allow update: if (isCoach() || isAssistantCoach())
+                       && resource.data.role == 'athlete'
+                       && resource.data.orgId == myOrgId()
+                       && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['team', 'programme', 'location'])
+                       && hubGroupsValid(request.resource.data);
+      // Hub Athlete Profile: coach/assistant may set ONLY these personal
+      // fields on an athlete doc in their own org, with basic type checks.
+      allow update: if (isCoach() || isAssistantCoach())
+                       && resource.data.role == 'athlete'
+                       && resource.data.orgId == myOrgId()
+                       && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['dob', 'hand', 'fieLicence', 'club', 'nationality',
+                                      'rankWorld', 'rankNational', 'heightCm', 'reachCm'])
+                       && hubProfileValid(request.resource.data);
+      allow list:   if isCoach() && resource.data.orgId == myOrgId();
+      allow list:   if isAssistantCoach() && resource.data.orgId == myOrgId();
+    }
+
+    // ─────────────────────────────────────────────
+    // ATHLETES (legacy collection)
+    // ─────────────────────────────────────────────
+
+    match /athletes/{athleteId} {
+      allow read, list: if isCoach() && resource.data.orgId == myOrgId();
+      allow read, list: if isAssistantCoach() && resource.data.orgId == myOrgId();
+      allow update:     if isSignedIn()
+                           && resource.data.orgId == request.auth.uid;
+    }
+
+    // ─────────────────────────────────────────────
+    // POLAR INTEGRATION (Stage 1 — squash pilot)
+    // ─────────────────────────────────────────────
+
+    match /polarConnections/{athleteUid} {
+      allow read:  if isSignedIn() && isOwner(athleteUid);
+      allow read:  if isCoach() && resource.data.orgId == myOrgId();
+      allow read:  if isAssistantCoach() && resource.data.orgId == myOrgId();
+      allow write: if false;
+    }
+
+    match /polarOAuthState/{state} {
+      allow read, write: if false;
+    }
+
+    match /polarPendingMatches/{matchId} {
+      allow read: if isSignedIn() && resource.data.athleteUid == request.auth.uid;
+      allow read: if isCoach() && resource.data.orgId == myOrgId();
+      allow read: if isAssistantCoach() && resource.data.orgId == myOrgId();
+      allow write: if false;
+    }
+
+    // ─────────────────────────────────────────────
+    // SEASONS + MICROCYCLES
+    // ─────────────────────────────────────────────
+
+    match /seasons/{orgId} {
+      allow write: if isSignedIn() && request.auth.uid == orgId;
+      allow write: if isAssistantCoach() && myOrgId() == orgId;
+      allow read:  if isCoach()   && myOrgId() == orgId;
+      allow read:  if isAssistantCoach() && myOrgId() == orgId;
+      allow read:  if isAthlete() && myOrgId() == orgId;
+
+      match /microcycles/{weekId} {
+        allow write: if isSignedIn() && request.auth.uid == orgId;
+        allow write: if isAssistantCoach() && myOrgId() == orgId;
+        allow read:  if isCoach()   && myOrgId() == orgId;
+        allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow read:  if isAthlete() && myOrgId() == orgId;
+      }
+
+      match /sessions/{sessionId} {
+        allow read, list: if isCoach() && myOrgId() == orgId;
+        allow read, list: if isAssistantCoach() && myOrgId() == orgId;
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // SEASON TEMPLATES
+    // seasonTemplates/{orgId}/templates/{templateId} (+ microcycles):
+    // coach/assistant full read+write, same ownership pattern as
+    // seasons/{orgId} above. Athlete read is RESTRICTED, not open-org —
+    // an athlete may read a template only if it's the one their own
+    // users/{uid}.templateId points at, or (if they have no templateId set)
+    // the org's isDefault template.
+    // ─────────────────────────────────────────────
+
+    match /seasonTemplates/{orgId} {
+      match /templates/{templateId} {
+        allow read:  if isCoach() && myOrgId() == orgId;
+        allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow write: if isSignedIn() && request.auth.uid == orgId;
+        allow write: if isAssistantCoach() && myOrgId() == orgId;
+        allow read:  if isAthlete()
+                        && myOrgId() == orgId
+                        && (myTemplateIdOrNull() == templateId
+                            || (myTemplateIdOrNull() == null && resource.data.isDefault == true));
+
+        match /microcycles/{weekId} {
+          allow read:  if isCoach() && myOrgId() == orgId;
+          allow read:  if isAssistantCoach() && myOrgId() == orgId;
+          allow write: if isSignedIn() && request.auth.uid == orgId;
+          allow write: if isAssistantCoach() && myOrgId() == orgId;
+          allow read:  if isAthlete()
+                          && myOrgId() == orgId
+                          && (myTemplateIdOrNull() == templateId
+                              || (myTemplateIdOrNull() == null && templateIsDefault(orgId, templateId)));
+        }
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // ATHLETE SEASON OVERRIDES
+    // athleteSeasonOverrides/{athleteUid} (+ microcycles): presence of this
+    // doc means the athlete has been fully forked off their group template.
+    // Coach-authored content — full read+write for coach/assistant scoped
+    // via athleteOrgId(), read-only for the athlete themselves, NO athlete
+    // write access at all.
+    // ─────────────────────────────────────────────
+
+    match /athleteSeasonOverrides/{athleteUid} {
+      allow read:  if isSignedIn() && isOwner(athleteUid);
+      allow read:  if isCoach() && athleteOrgId(athleteUid) == myOrgId();
+      allow read:  if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+      allow write: if isCoach() && athleteOrgId(athleteUid) == myOrgId();
+      allow write: if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+
+      match /microcycles/{weekId} {
+        allow read:  if isSignedIn() && isOwner(athleteUid);
+        allow read:  if isCoach() && athleteOrgId(athleteUid) == myOrgId();
+        allow read:  if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+        allow write: if isCoach() && athleteOrgId(athleteUid) == myOrgId();
+        allow write: if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // SESSION TEMPLATES
+    // sessionTemplates/{orgId}/items/{templateId}: a coach-owned library of
+    // reusable single-session presets (type/duration/rpe/label), org-scoped.
+    // Same ownership pattern as seasons/{orgId} and exerciseLibrary below —
+    // no athlete access, this is coach-facing tooling only.
+    // ─────────────────────────────────────────────
+
+    match /sessionTemplates/{orgId} {
+      match /items/{templateId} {
+        allow read:  if isCoach() && myOrgId() == orgId;
+        allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow write: if isSignedIn() && request.auth.uid == orgId;
+        allow write: if isAssistantCoach() && myOrgId() == orgId;
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // EXERCISE LIBRARY
+    // Two subcollection names live side by side here on purpose:
+    // "exercises" is Squash's original, already-shipped exercise library
+    // (predates this rules file); "items" is the naming Handball's newer
+    // Session Templates / Exercise Library feature actually writes to.
+    // Both are the same org-scoped coach/assistant-owned shape — keep both
+    // blocks rather than picking one, so neither vertical's existing data
+    // loses coverage.
+    // ─────────────────────────────────────────────
+
+    match /exerciseLibrary/{orgId} {
+      match /exercises/{exerciseId} {
+        allow read:  if isCoach() && myOrgId() == orgId;
+        allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow write: if isSignedIn() && request.auth.uid == orgId;
+        allow write: if isAssistantCoach() && myOrgId() == orgId;
+      }
+      match /items/{exerciseId} {
+        allow read:  if isCoach() && myOrgId() == orgId;
+        allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow write: if isSignedIn() && request.auth.uid == orgId;
+        allow write: if isAssistantCoach() && myOrgId() == orgId;
+      }
+    }
+
+    match /exercisesBuiltin/{exerciseId} {
+      allow read:  if isSignedIn();
+      allow write: if false; // Admin SDK / Firebase Console only
+    }
+
+    // ─────────────────────────────────────────────
+    // CHECKINS
+    // ─────────────────────────────────────────────
+
+    match /checkins/{athleteUid} {
+      match /sessions/{sessionId} {
+        allow get:    if isSignedIn() && isOwner(athleteUid);
+        allow get:    if isCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow get:    if isAssistantCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow list:   if isSignedIn() && isOwner(athleteUid);
+        allow list:   if isCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow list:   if isAssistantCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow create, update, delete: if isSignedIn() && isOwner(athleteUid);
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // INJURIES
+    // ─────────────────────────────────────────────
+
+    match /injuries/{athleteUid} {
+      match /reports/{reportId} {
+        allow get:    if isSignedIn() && isOwner(athleteUid);
+        allow get:    if isCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow get:    if isAssistantCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow list:   if isSignedIn() && isOwner(athleteUid);
+        allow list:   if isCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow list:   if isAssistantCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow create: if isSignedIn() && isOwner(athleteUid);
+        allow delete: if isSignedIn() && isOwner(athleteUid);
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // ATTENDANCE (fencing-hub, step 2)
+    // attendance/{orgId}/records/{recordId}: one doc per session per day,
+    // recordId = {YYYY-MM-DD}_{sessionKey}. Coach/assistant of the org only;
+    // no athlete access in v3.0. Per-athlete mark values (P/L/E/I/A) are
+    // validated client-side — rules can't iterate map values.
+    // takenBy is set once on create and can't be changed; updatedBy must be
+    // the current editor, so coach B can edit coach A's record.
+    // ─────────────────────────────────────────────
+
+    match /attendance/{orgId}/records/{recordId} {
+      allow read:   if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow create: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
+                       && request.resource.data.orgId == orgId
+                       && request.resource.data.type in ['fencing', 'sc']
+                       && request.resource.data.marks is map
+                       && request.resource.data.marks.size() <= 150
+                       && request.resource.data.takenBy == request.auth.uid
+                       && request.resource.data.updatedBy == request.auth.uid;
+      allow update: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
+                       && request.resource.data.orgId == orgId
+                       && request.resource.data.type in ['fencing', 'sc']
+                       && request.resource.data.marks is map
+                       && request.resource.data.marks.size() <= 150
+                       && request.resource.data.takenBy == resource.data.takenBy
+                       && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isCoach() && myOrgId() == orgId;
+    }
+
+    // ─────────────────────────────────────────────
+    // WEEK NOTES (fencing-hub Periodization, P5)
+    // weekNotes/{orgId}/targets/{targetId}/weeks/{weekId}
+    // targetId = 'tpl_<templateId>' (category plan) or 'ath_<athleteUid>'
+    // (individual plan). Weekly priority, monitoring note and adjustment,
+    // kept OUTSIDE microcycle docs so ADA saves, the wizard and season
+    // resets never touch them. Coach/assistant of the org only.
+    // ─────────────────────────────────────────────
+
+    match /weekNotes/{orgId}/targets/{targetId}/weeks/{weekId} {
+      allow read:  if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow write: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
+                       && request.resource.data.orgId == orgId
+                       && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    // ─────────────────────────────────────────────
+    // INDIVIDUAL PLANS (fencing-hub Periodization, P6 — SOTC)
+    // athletePlans/{orgId}/athletes/{athleteUid}/seasons/{seasonKey}
+    // seasonKey = 'YYYY-YY' (e.g. '2026-27'). Objectives, development
+    // priorities, availability, pillars, status. Coach/assistant of the org
+    // read; head coach writes (the assistant UI is view-only, but rules allow
+    // assistants too, matching the rest of the hub). The athlete must belong
+    // to the same org. No athlete access in v3.0.
+    // ─────────────────────────────────────────────
+
+    match /athletePlans/{orgId}/athletes/{athleteUid}/seasons/{seasonKey} {
+      allow read:  if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow write: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
+                       && athleteOrgId(athleteUid) == orgId
+                       && request.resource.data.orgId == orgId
+                       && request.resource.data.athleteUid == athleteUid
+                       && request.resource.data.updatedBy == request.auth.uid
+                       && request.resource.data.status in ['draft', 'approved'];
+    }
+
+  }
+}
