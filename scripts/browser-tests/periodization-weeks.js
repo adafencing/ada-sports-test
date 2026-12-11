@@ -112,7 +112,7 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
 
   // ===================== head coach, category view =====================
   role = 'coach'; await open('en');
-  ok('3 sub-nav tabs: Category plans | Season | Weekly plan (active)', (await ev("Array.from(document.querySelectorAll('.wk-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Weekly plan*');
+  ok('4 sub-nav tabs: Category plans | Season | Weekly plan (active) | Individual plans', (await ev("Array.from(document.querySelectorAll('.wk-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Weekly plan*|Individual plans');
   ok('the other two Periodization pages link to the new page', await ev("Promise.all([fetch('/fencing-hub/periodization/').then(function(r){return r.text()}),fetch('/fencing-hub/periodization/season/').then(function(r){return r.text()})]).then(function(a){return a.every(function(t){return t.indexOf('/fencing-hub/periodization/weeks/')>-1})})"));
   ok('category chips Senior · U20 · U17 · U14 (remembered category Senior is on)', (await ev("Array.from(document.querySelectorAll('#wk-cats .wk-chip')).map(function(b){return b.textContent+(b.classList.contains('on')?'*':'')}).join('|')")) === 'Senior*|U20|U17|U14');
   ok('athlete dropdown: "Category plan" + the 3 Senior athletes (not the U20 one)', (await ev("Array.from(document.querySelectorAll('#wk-ath option')).map(function(o){return o.textContent}).join('|')")) === 'Category plan|Ali Senior|Bader Senior|Cesar Forked');
