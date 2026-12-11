@@ -1331,13 +1331,16 @@ function parseLocalDate(s){var p=s.split('-');return new Date(parseInt(p[0]),par
 // Y/M/D components normalized to UTC midnight — never the real elapsed
 // milliseconds, which drift by ±1h across a DST transition and corrupt a
 // floor-divide-by-7 week index for any date landing exactly on a week
-// boundary (confirmed: every Monday after a spring-forward transition was
+// boundary (confirmed: every week start after a spring-forward transition was
 // mapping one week early under the old raw-ms division).
 function daysBetweenLocalDates(a, b) {
   var utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
   var utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
   return Math.round((utcB - utcA) / 86400000);
 }
+// DST-safe forward bounds (no raw milliseconds): whole weeks from today's local midnight to the season end (+1 as before), and a local calendar-day shift
+function seasonMaxOffsetFor(end,todayMidnight){return Math.floor(daysBetweenLocalDates(todayMidnight,end)/7)+1;}
+function addDaysLocal(d,n){var r=new Date(d.getFullYear(),d.getMonth(),d.getDate());r.setDate(r.getDate()+n);return r;}
 function p2(n){return n<10?'0'+n:''+n;}
 function toISO(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
 
@@ -1405,7 +1408,7 @@ async function loadWeekPlan(orgId,offset){
       // Compute and store season offset bounds for shiftWeek clamping
       seasonMinOffset=-baseWeekIdx; // can't go before season start
       if(end){
-        seasonMaxOffset=Math.floor((end.getTime()-Date.now())/(7*24*3600*1000))+1;
+        seasonMaxOffset=seasonMaxOffsetFor(end,todayMidnight);
         if(offset>seasonMaxOffset) offset=seasonMaxOffset;
       }
       if(offset<seasonMinOffset) offset=seasonMinOffset;
@@ -1414,7 +1417,7 @@ async function loadWeekPlan(orgId,offset){
       window._competitions=seasonDoc.data().competitions||[];
       window._camps=seasonDoc.data().camps||[];
       checkinsStartISO=toISO(weekAnchor);
-      checkinsEndISO=toISO(end||new Date(Date.now()+120*24*3600*1000));
+      checkinsEndISO=toISO(end||addDaysLocal(todayMidnight,120));
     } else {
       // No season configured — fall back to a wide window around today so nav still works
       _seasonWeekAnchor=null; _seasonBaseWeekIdx=0;
@@ -1694,10 +1697,10 @@ async function loadLastCheckin(uid){
         }
 
         // ── WEEKLY SUMMARY (first day of the week only) ──────────────────────
-        var isMonday = new Date().getDay()===WEEK_START;   // (name kept; true on the first day of the week = Sunday)
+        var isWeekStart = new Date().getDay()===WEEK_START;   // true on the first day of the week (Sunday)
         var ws=document.getElementById('weekly-summary');
         var wt=document.getElementById('weekly-summary-text');
-        if(ws && wt && isMonday && scores.length>0){
+        if(ws && wt && isWeekStart && scores.length>0){
           var weekAvg=Math.round(scores.reduce(function(a,b){return a+b;},0)/scores.length);
           var trendWord=scores.length>=2?(scores[scores.length-1]>scores[0]?'↑ improving':'↓ declining'):'—';
           wt.innerHTML=scores.length+' check-ins last week &nbsp;·&nbsp; avg readiness <strong>'

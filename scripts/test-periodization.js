@@ -233,6 +233,21 @@ for (let k = 0; k < 800; k++) {                                  // every day ov
     if (ath.weekDayIdx(new Date(ath.__now)) !== day.getDay()) { tbad++; if (tbad < 4) console.log('  athlete weekDayIdx mismatch', today); }
   }
 }
+/* athlete seasonMaxOffsetFor / addDaysLocal: whole weeks from today's local midnight to the season end, DST-safe, at three times of day */
+const ath2 = adaContext([grabLine(athSrc, /function p2\(n\)\{[^\n]*\}/), grabFn(athSrc, 'daysBetweenLocalDates'), grabLine(athSrc, /function seasonMaxOffsetFor\(end,todayMidnight\)\{[^\n]*\}/), grabLine(athSrc, /function addDaysLocal\(d,n\)\{[^\n]*\}/)].join('\n'));
+let mn2 = 0, mbad = 0;
+SEASONS.forEach(start => {
+  const [y, m, d] = start.split('-').map(Number);
+  const end = new Date(y, m - 1, d + 52 * 7);                    // season end = start + 52 weeks (local midnight)
+  for (let k = -10; k < 52 * 7 + 20; k++) {
+    const day = new Date(y, m - 1, d + k), midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+    const ref = Math.floor((Date.UTC(y, m - 1, d + 52 * 7) - Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())) / 86400000 / 7) + 1;   // independent UTC-day reference
+    mn2++; if (ath2.seasonMaxOffsetFor(end, midnight) !== ref) { mbad++; if (mbad < 4) console.log('  seasonMaxOffset mismatch', start, k, ath2.seasonMaxOffsetFor(end, midnight), ref); }
+    const plus = ath2.addDaysLocal(midnight, 120), exp = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate() + 120)).toISOString().slice(0, 10);
+    mn2++; if (plus.getFullYear() + '-' + String(plus.getMonth() + 1).padStart(2, '0') + '-' + String(plus.getDate()).padStart(2, '0') !== exp) { mbad++; if (mbad < 4) console.log('  addDaysLocal mismatch', start, k); }
+  }
+});
+check('athlete seasonMaxOffset / default checkins end are DST-safe (' + mn2 + ' checks across DST seasons, TZ=' + tz + ')', mbad === 0, mbad);
 check('athlete page (Sun..Sat dates, weekday index) and Reports "This week" (Sun..Sat containing today) - ' + tn + ' checks, TZ=' + tz, tbad === 0, tbad);
 
 /* ───────── editing: conflict check, per-save field isolation, split/merge validity, camp warning ───────── */

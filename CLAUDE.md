@@ -86,6 +86,8 @@ rather than proceed.
   behavior, just not factored into a named function — don't assume
   Fencing has a `clbLookupCoachFn` to call from elsewhere, and don't
   "fix" this divergence by adding one unless asked.
+- **Fencing weeks run Sunday–Saturday (`WEEK_START = 0`); weekend Fri + Sat.
+  Other sports keep Monday weeks.**
 - **`squash` is the pilot vertical.** New features and fixes are built and
   proven on squash first. Do not extend a change to other verticals unless
   explicitly asked to. When a rollout to other verticals is requested,

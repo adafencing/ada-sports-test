@@ -1614,7 +1614,7 @@ function getSeasonWeekAnchor() {
 // Y/M/D components normalized to UTC midnight — never the real elapsed
 // milliseconds, which drift by ±1h across a DST transition and corrupt a
 // floor-divide-by-7 week index for any date landing exactly on a week
-// boundary (confirmed: every Monday after a spring-forward transition was
+// boundary (confirmed: every week start after a spring-forward transition was
 // mapping one week early under the old raw-ms division).
 function daysBetweenLocalDates(a, b) {
   const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
