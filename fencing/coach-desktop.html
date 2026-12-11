@@ -3684,24 +3684,63 @@ const PHASE_LOAD_TARGETS = {
   trans:   {volume:'Low',       intensity:'Low',      wtl:'800–1400',  sessions:'3–4'},
 };
 
-const PHASE_WEEKLY_TEMPLATES = {
-  // Off-season: passive rest, no structured training
-  off:     {Mon:[{type:'rest'}],Tue:[{type:'rest'}],Wed:[{type:'rest'}],Thu:[{type:'rest'}],Fri:[{type:'rest'}],Sat:[{type:'rest'}],Sun:[{type:'rest'}]},
-  // General Preparation: aerobic base + general strength; light technical to maintain skill
-  // Bompa & Buzzichelli (2019): high volume, moderate intensity; 5–6 sessions
-  prep:    {Mon:[{type:'conditioning',dur:50,rpe:6}],Tue:[{type:'strength',dur:60,rpe:7}],Wed:[{type:'technical',dur:75,rpe:5}],Thu:[{type:'conditioning',dur:50,rpe:6}],Fri:[{type:'strength',dur:60,rpe:7}],Sat:[{type:'technical',dur:75,rpe:6}],Sun:[{type:'rest'}]},
-  // Specific Preparation: sport-specific conditioning + technical volume + high-intensity tactical work introduced
-  // Turner (2011): shift from general to specific; ACWR target 1.0–1.3
-  phys:    {Mon:[{type:'strength',dur:60,rpe:8}],Tue:[{type:'technical',dur:75,rpe:7}],Wed:[{type:'tactical',dur:75,rpe:8}],Thu:[{type:'conditioning',dur:45,rpe:7}],Fri:[{type:'technical',dur:75,rpe:7}],Sat:[{type:'tactical',dur:75,rpe:8}],Sun:[{type:'recovery',dur:40,rpe:2}]},
-  // Pre-Competitive (taper): sharp volume reduction, maintain intensity; technical sharpening
-  // Mujika et al. (2004): exponential taper; reduce volume 40–60%, keep intensity
-  precomp: {Mon:[{type:'technical',dur:60,rpe:7}],Tue:[{type:'tactical',dur:60,rpe:8}],Wed:[{type:'tactical',dur:60,rpe:6}],Thu:[{type:'recovery',dur:40,rpe:2}],Fri:[{type:'technical',dur:45,rpe:7}],Sat:[{type:'rest'}],Sun:[{type:'rest'}]},
-  // Competitive: competition day Saturday; activation Friday, recovery Sunday; minimal load
-  // Franchini et al. (2011): preserve peak form; limit fatigue accumulation
-  comp:    {Mon:[{type:'recovery',dur:40,rpe:2}],Tue:[{type:'technical',dur:60,rpe:6}],Wed:[{type:'tactical',dur:60,rpe:7}],Thu:[{type:'tactical',dur:45,rpe:5}],Fri:[{type:'technical',dur:30,rpe:5}],Sat:[{type:'competition',dur:120,rpe:10}],Sun:[{type:'recovery',dur:40,rpe:2}]},
-  // Transition: active recovery; cross-training; no high-intensity tactical work; restore motivation
-  // Bompa (2019): 2–3 weeks; prevent detraining without accumulated fatigue
-  trans:   {Mon:[{type:'conditioning',dur:35,rpe:4}],Tue:[{type:'recovery',dur:40,rpe:2}],Wed:[{type:'technical',dur:50,rpe:4}],Thu:[{type:'rest'}],Fri:[{type:'conditioning',dur:35,rpe:4}],Sat:[{type:'recovery',dur:40,rpe:2}],Sun:[{type:'rest'}]},
+// Weekly rhythm as DATA (Sun..Sat, fencing). FENCING_WEEK_PATTERNS[rhythm][phase][day] = planned stack of sessions
+// {type, label, duration, rpe}; a double day is two entries ("AM ..." / "PM ..." labels). Add another rhythm (e.g. '3+1') as a
+// new key and point ACTIVE_WEEK_PATTERN at it. Fri = rest and Sat = short recovery in every phase except off (all rest).
+const REST_DAY = [{type:'rest', label:'', duration:0, rpe:0}];
+const SAT_RECOVERY = [{type:'recovery', label:'Recovery', duration:40, rpe:2}];
+const FENCING_WEEK_PATTERNS = {
+  '5+1': {
+    // General preparation: high volume, moderate intensity; Mon + Thu are the heavy days
+    prep: {
+      Sun:[{type:'technical',label:'AM Speed',duration:40,rpe:7},{type:'technical',label:'PM Technical',duration:60,rpe:5}],
+      Mon:[{type:'strength',label:'AM Strength',duration:60,rpe:7},{type:'technical',label:'PM Technical',duration:90,rpe:6}],
+      Tue:[{type:'technical',label:'Technical',duration:60,rpe:4}],
+      Wed:[{type:'conditioning',label:'AM Conditioning',duration:45,rpe:6},{type:'technical',label:'PM Technical',duration:60,rpe:5}],
+      Thu:[{type:'strength',label:'AM Strength',duration:60,rpe:7},{type:'tactical',label:'PM Tactical',duration:90,rpe:6}],
+      Fri:REST_DAY, Sat:SAT_RECOVERY },
+    // Specific preparation: sport-specific conditioning + bouting; high intensity
+    phys: {
+      Sun:[{type:'technical',label:'AM Speed',duration:40,rpe:8},{type:'technical',label:'PM Technical',duration:45,rpe:6}],
+      Mon:[{type:'strength',label:'AM Strength',duration:50,rpe:8},{type:'tactical',label:'PM Tactical',duration:60,rpe:7}],
+      Tue:[{type:'technical',label:'Technical',duration:40,rpe:5}],
+      Wed:[{type:'conditioning',label:'AM Conditioning',duration:40,rpe:7},{type:'technical',label:'PM Technical',duration:45,rpe:6}],
+      Thu:[{type:'strength',label:'AM Strength',duration:50,rpe:8},{type:'tactical',label:'PM Tactical / bouting',duration:75,rpe:7}],
+      Fri:REST_DAY, Sat:SAT_RECOVERY },
+    // Pre-competitive (taper): volume down, intensity kept
+    precomp: {
+      Sun:[{type:'technical',label:'Technical / speed',duration:45,rpe:7}],
+      Mon:[{type:'technical',label:'AM Speed / power',duration:30,rpe:8},{type:'tactical',label:'PM Tactical',duration:60,rpe:8}],
+      Tue:[{type:'technical',label:'Technical',duration:45,rpe:5}],
+      Wed:[{type:'tactical',label:'Tactical',duration:45,rpe:6}],
+      Thu:[{type:'tactical',label:'Tactical / bouting',duration:60,rpe:8}],
+      Fri:REST_DAY, Sat:SAT_RECOVERY },
+    // Competitive, quiet week (competition days come from the competition overrides, never from this table)
+    comp: {
+      Sun:[{type:'technical',label:'Technical / speed',duration:45,rpe:6}],
+      Mon:[{type:'tactical',label:'Tactical',duration:60,rpe:7}],
+      Tue:[{type:'technical',label:'Technical',duration:45,rpe:5}],
+      Wed:[{type:'tactical',label:'Tactical',duration:45,rpe:6}],
+      Thu:[{type:'match',label:'Bouting',duration:45,rpe:7}],
+      Fri:REST_DAY, Sat:SAT_RECOVERY },
+    // Transition: active recovery, no high-intensity tactical work
+    trans: {
+      Sun:[{type:'technical',label:'Technical',duration:50,rpe:4}],
+      Mon:[{type:'conditioning',label:'Conditioning',duration:40,rpe:5}],
+      Tue:[{type:'recovery',label:'Recovery',duration:40,rpe:2}],
+      Wed:[{type:'conditioning',label:'Conditioning',duration:35,rpe:4}],
+      Thu:[{type:'technical',label:'Technical / games',duration:45,rpe:5}],
+      Fri:REST_DAY, Sat:SAT_RECOVERY },
+    // Off-season: fully passive
+    off: { Sun:REST_DAY, Mon:REST_DAY, Tue:REST_DAY, Wed:REST_DAY, Thu:REST_DAY, Fri:REST_DAY, Sat:REST_DAY }
+  }
+};
+const ACTIVE_WEEK_PATTERN = '5+1';
+// Competition overrides, applied on top of the base pattern (they replace the whole day, including a rest day)
+const COMP_OVERRIDE_SESSIONS = {
+  competition: {type:'competition', duration:120, rpe:10},                       // label = "<title> (A/B/C)"
+  activation:  {type:'technical', label:'Activation', duration:30, rpe:5},       // the day before the first competition day
+  recovery:    {type:'recovery',  label:'Recovery',   duration:40, rpe:2}        // the day after the last competition day
 };
 
 const EXERCISE_REC = {
@@ -3796,21 +3835,47 @@ function renderZoneChartDesktop(zs){
     +'</div>';
 }
 
-function generateRecommendedPlan(weekIdx) {
-  const phase = weekPhases[weekIdx];
-  if (!phase || phase === 'none') {
-    const empty = {}; DAYS.forEach(d => { empty[d] = [{id:'rest',type:'rest',duration:0,rpe:0,label:'',recommended:false}]; }); return empty;
-  }
-  const template = PHASE_WEEKLY_TEMPLATES[phase] || PHASE_WEEKLY_TEMPLATES['prep'];
+// ISO date (local) of weekStart + n calendar days — string maths only, so DST and time zones never matter
+function planIsoAdd(weekStart, n) {
+  const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function planPlusDay(iso, n) {
+  const p = iso.split('-');
+  return planIsoAdd(new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2])), n);
+}
+// PURE: one week's recommended plan. pattern = FENCING_WEEK_PATTERNS[rhythm]; phase = weekPhases[w] ('none'/missing = no base
+// sessions); weekStart = local-midnight Date of the week's first day (Sunday); competitions = [{title,startDate,endDate,priority?}];
+// prioOf(c) = optional A/B/C letter for the label. Overrides use the competition dates, so they work across week boundaries:
+//   each competition date -> a competition session (several events on one day: one session, labelled with all of them);
+//   day before the first competition day -> Activation; day after the last competition day -> Recovery;
+//   competition days win over activation/recovery; a day that is both "after A" and "before B" is Activation.
+function buildWeekPlan(pattern, phase, weekStart, competitions, prioOf) {
+  const base = (phase && phase !== 'none' && pattern[phase]) ? pattern[phase] : null;
+  const mk = (t, recommended) => ({id: Math.random().toString(36).substr(2,6), type:t.type, duration:t.duration||0, rpe:t.rpe||0, label:t.label||'', recommended:recommended});
+  const evs = (competitions || []).filter(c => c && c.startDate).map(c => ({c:c, s:c.startDate, e:(c.endDate && c.endDate >= c.startDate) ? c.endDate : c.startDate}));
   const plan = {};
-  DAYS.forEach(d => {
-    const tpl = template[d] || [{type:'rest'}];
-    plan[d] = tpl.map(t => {
-      const st = getSessionType(t.type);
-      return {id: Math.random().toString(36).substr(2,6), type:t.type, duration:t.dur||st.dur, rpe:t.rpe||st.rpe, label:'', recommended:true};
-    });
+  DAYS.forEach((d, i) => {
+    const iso = planIsoAdd(weekStart, i);
+    const on = evs.filter(x => iso >= x.s && iso <= x.e);
+    if (on.length) {
+      const lbl = on.map(x => { const p = prioOf ? prioOf(x.c) : x.c.priority; return (x.c.title || 'Competition') + (p ? ' (' + p + ')' : ''); }).join(' + ');
+      plan[d] = [mk(Object.assign({}, COMP_OVERRIDE_SESSIONS.competition, {label:lbl}), true)];
+    } else if (evs.some(x => planPlusDay(iso, 1) === x.s)) {
+      plan[d] = [mk(COMP_OVERRIDE_SESSIONS.activation, true)];
+    } else if (evs.some(x => planPlusDay(iso, -1) === x.e)) {
+      plan[d] = [mk(COMP_OVERRIDE_SESSIONS.recovery, true)];
+    } else if (base) {
+      plan[d] = (base[d] || REST_DAY).map(t => mk(t, true));
+    } else {
+      plan[d] = [{id:'rest', type:'rest', duration:0, rpe:0, label:'', recommended:false}];   // phase none: the same empty placeholder as before
+    }
   });
   return plan;
+}
+
+function generateRecommendedPlan(weekIdx) {
+  return buildWeekPlan(FENCING_WEEK_PATTERNS[ACTIVE_WEEK_PATTERN], weekPhases[weekIdx], getWeekStartDate(weekIdx), competitions, c => compPrioInfo(c).p);
 }
 
 function getMicroPlan(weekIdx) {

@@ -80,6 +80,8 @@ const FAKE_GATE = (role) => `
       await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && (await ev("Array.from(document.querySelectorAll('#mc-week-grid .mc-day-col')).map(function(c){return c.querySelector('.mc-day-header span').textContent.trim()+(c.classList.contains('mc-wkend')?'*':'')}).join()")) === 'Sun,Mon,Tue,Wed,Thu,Fri*,Sat*');
     ok('desktop (' + r + '): the weekly view dates run Sunday -> Saturday (first date is the week start, 7 consecutive days)',
       await ev("(function(){var h=Array.from(document.querySelectorAll('#mc-week-grid .mc-day-header span:last-child')).map(function(s){return s.textContent.trim()});return h.length===7&&h[0]===getWeekDateLabel(8)})()"));
+    ok('desktop (' + r + '): generateRecommendedPlan(3) = prep pattern + the Mon-Tue "Alpha Open (A)" overrides (Sun Activation, Wed Recovery); week 0 is the plain prep pattern; saved docs untouched',
+      await ev("(function(){var p=generateRecommendedPlan(3),q=generateRecommendedPlan(0);return p.Sun.length===1&&p.Sun[0].label==='Activation'&&p.Mon[0].type==='competition'&&p.Mon[0].label==='Alpha Open (A)'&&p.Tue[0].label==='Alpha Open (A)'&&p.Wed[0].type==='recovery'&&p.Thu.length===2&&p.Fri[0].type==='rest'&&q.Sun.length===2&&q.Sun[0].label==='AM Speed'&&q.Mon.length===2&&typeof PHASE_WEEKLY_TEMPLATES==='undefined'})()"));
     await ev("switchModule('season', document.getElementById('nav-season')); true");
     if (r === 'coach') {
       const cells = await ev("JSON.stringify(Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){var s=getComputedStyle(c);return [c.textContent,s.backgroundColor,s.color]}))").then(JSON.parse);
