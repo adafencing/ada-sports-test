@@ -17,7 +17,7 @@
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v4';
+const CACHE_VERSION = 'ada-sports-v5';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -82,7 +82,19 @@ const PRECACHE_URLS = [
   '/fencing-hub/assets/hub-i18n.js?v=38eedf52',
   '/fencing-hub/athlete-profiles/groups/index.html',
   '/fencing-hub/attendance/index.html',
-  '/fencing-hub/attendance/reports/index.html'
+  '/fencing-hub/attendance/reports/index.html',
+  // every hub page by the URL a navigation requests (trailing slash), so each is served offline
+  '/fencing-hub/',
+  '/fencing-hub/athlete-profiles/',
+  '/fencing-hub/athlete-profiles/athlete/',
+  '/fencing-hub/athlete-profiles/groups/',
+  '/fencing-hub/attendance/',
+  '/fencing-hub/attendance/reports/',
+  '/fencing-hub/periodization/',
+  '/fencing-hub/periodization/season/',
+  '/fencing-hub/periodization/weeks/',
+  '/fencing-hub/periodization/individual/',
+  '/fencing-hub/periodization/individual/print/'
 ];
 
 // A response that followed a redirect (e.g. /x/index.html -> /x/) can't be
@@ -160,7 +172,8 @@ function networkFirstPage(request) {
 
 function staleWhileRevalidate(request) {
   return caches.open(STATIC_CACHE).then(function (cache) {
-    return cache.match(request).then(function (cached) {
+    // precached files (e.g. /fencing-hub/assets/*?v=<hash>) live in PAGES_CACHE: look there too, so they are served offline
+    return cache.match(request).then(function (hit) { return hit || caches.match(request, { cacheName: PAGES_CACHE }); }).then(function (cached) {
       var networkFetch = fetch(request)
         .then(function (response) {
           if (response && response.status === 200) {
