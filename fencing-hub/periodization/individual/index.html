@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
-<script src="/fencing-hub/assets/hub-i18n.js?v=25462bbd"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=77ffc6e3"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -32,6 +32,10 @@ a.ip-tab:hover{color:var(--ts-green)}
 .ip-msg{display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:.9rem;font-weight:600}
 .ip-msg.err{display:block;background:#FDEEE4;color:#C2410C}
 .ip-summary{font-weight:700;color:var(--ts-green);margin-bottom:12px}
+.ip-printbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}
+.ip-printbar label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;color:var(--ts-ink)}
+.ip-printbar input{width:22px;height:22px}
+a.ip-btn{text-decoration:none}
 .ip-panel{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px;margin-bottom:14px}
 .ip-panel h2{font-size:1.1rem;color:var(--ts-green);margin:0 0 4px}
 .ip-sub{font-size:.82rem;color:var(--ts-muted);margin-bottom:10px}
@@ -131,6 +135,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
   <section id="ip-list" style="display:none">
     <div class="ip-chips" id="ip-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
     <div class="ip-summary" id="ip-summary"></div>
+    <div class="ip-printbar" id="ip-printbar"></div>
     <div class="ip-panel" id="ip-rows"></div>
   </section>
   <section id="ip-editor" style="display:none"></section>
@@ -481,6 +486,7 @@ function renderList() {
   var infos = list.map(function (a) { return infoCache[a.id]; }).filter(Boolean);
   var s = summarize(infos.map(function (i) { return i.plan ? statusOf(i.doc) : 'none'; }));
   document.getElementById('ip-summary').textContent = hubT('per.ind.summary', { a: s.approved, d: s.draft, n: s.none });
+  renderPrintBar(infos);
   if (!list.length) { box.appendChild(el('div', 'ip-empty', hubT('per.ind.noAthletes', { cat: cat }))); return; }
   infos.forEach(function (i) {
     var r = el('div', 'ip-row'); r.dataset.uid = i.a.id;
@@ -492,6 +498,26 @@ function renderList() {
     oc.appendChild(a); r.appendChild(oc);
     box.appendChild(r);
   });
+}
+
+/* print (read-only report page): one athlete from the editor, the whole category from the list */
+function printUrl(params) { return listUrl() + 'print/?' + params; }
+function catSeasonKey(infos) {                         // the season most of the category's plans are in
+  var n = {}, best = null;
+  infos.forEach(function (i) { if (i.key) n[i.key] = (n[i.key] || 0) + 1; });
+  Object.keys(n).forEach(function (k) { if (!best || n[k] > n[best] || (n[k] === n[best] && k > best)) best = k; });
+  return best;
+}
+var includeDrafts = false;
+function renderPrintBar(infos) {
+  var bar = document.getElementById('ip-printbar'); bar.textContent = '';
+  var key = catSeasonKey(infos);
+  var a = el('a', 'ip-btn', hubT('per.ind.printCat')); a.id = 'ip-print-cat';
+  if (key) { a.href = printUrl('team=' + encodeURIComponent(cat) + '&season=' + encodeURIComponent(key) + (includeDrafts ? '&status=all' : '')); } else { a.setAttribute('aria-disabled', 'true'); a.style.pointerEvents = 'none'; a.style.opacity = '.55'; }
+  bar.appendChild(a);
+  var lab = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'ip-incl-drafts'; cb.checked = includeDrafts;
+  cb.addEventListener('change', function () { includeDrafts = cb.checked; renderPrintBar(infos); });
+  lab.appendChild(cb); lab.appendChild(document.createTextNode(hubT('per.ind.includeDrafts'))); bar.appendChild(lab);
 }
 
 /* ───────── editor ───────── */
@@ -633,8 +659,9 @@ function renderEditor() {
   sel.value = ed.key; sel.addEventListener('change', function () { window.location.href = editUrl(ed.a.id, sel.value); });
   seasonWrap.appendChild(sel); meta.appendChild(seasonWrap);
   h.appendChild(meta);
+  var pr = el('div', 'ip-actions'); var pa = el('a', 'ip-btn', hubT('per.ind.printPdf')); pa.id = 'ip-print-one'; pa.href = printUrl('uid=' + encodeURIComponent(ed.a.id) + '&season=' + encodeURIComponent(ed.key)); pr.appendChild(pa); h.appendChild(pr);
   if (canEdit()) {
-    var act = el('div', 'ip-actions');
+    var act = el('div', 'ip-actions'); act.id = 'ip-approval';
     if (canApprove(user.role, ed.exists, ed.status)) { var ab = el('button', 'ip-btn primary', hubT('per.ind.approve')); ab.type = 'button'; ab.id = 'ip-approve'; ab.addEventListener('click', approve); act.appendChild(ab); }
     else if (ed.status === 'approved') act.appendChild(el('span', 'ip-st saved', hubT('per.ind.isApproved')));
     else act.appendChild(el('span', 'ip-st', hubT('per.ind.saveFirst')));

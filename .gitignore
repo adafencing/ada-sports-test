@@ -118,3 +118,6 @@ tracking/
 # Service-account keys
 *-firebase-adminsdk-*.json
 serviceAccount*.json
+
+# Sample PDFs written by scripts/browser-tests/periodization-print.js
+scripts/browser-tests/output/

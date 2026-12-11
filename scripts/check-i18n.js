@@ -18,7 +18,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['fencing-hub/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'apps/attendance/login.html'];
+const PAGES = ['fencing-hub/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'apps/attendance/login.html'];
 const EXTRA_JS = ['assets/auth-gate.js'];   // gateText('common.*', ...) keys
 
 // ---- load dictionaries
