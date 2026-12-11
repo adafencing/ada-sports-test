@@ -65,7 +65,7 @@ const FAKE_GATE = (role, uid) => `
         var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { window.__writes.push({ op: 'batch' }); return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function () {}, delete: function () {}, update: function (ref, d) { ops.push([ref.path, JSON.parse(JSON.stringify(d))]); }, commit: function () { ops.forEach(function (o) { window.__writes.push({ op: 'batchUpdate', path: o[0], data: o[1] }); window.__docs[o[0]] = Object.assign({}, window.__docs[o[0]] || {}, o[1]); }); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: '${role === 'coach' ? 'Head Coach' : 'Assist Coach'}', email: 'c@x', discipline: 'fencing', assignedAthletes: null, coachId: ${role === 'coach' ? 'null' : "'u1'"} };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -134,6 +134,29 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   ok('Groups page: sub-nav is "Roster | Groups", Roster is a working link to the roster, Groups is active; no "Coming soon" tag anywhere on the page', (await ev("Array.from(document.querySelectorAll('.ag-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')+'@'+(a.getAttribute('href')||'')+(a.getAttribute('aria-disabled')||'')}).join('|')")) === 'Roster@/fencing-hub/athlete-profiles/|Groups*@/fencing-hub/athlete-profiles/groups/' && !/Coming soon/i.test(await txt('body')) && (await ev("document.querySelectorAll('.ag-tab-tag').length")) === 0);
   ok('Home: the "Athlete Profiles" card opens the roster', await ev("fetch('/fencing-hub/').then(function(r){return r.text()}).then(function(t){return t.indexOf(\"href: '/fencing-hub/athlete-profiles/'\")>-1 && t.indexOf(\"id: 'athletes',     href: '/fencing-hub/athlete-profiles/groups/'\")<0})"));
 
+  // ===================== Groups page: translated, behaviour and stored values unchanged =====================
+  const openGroups = async (lang) => { await prep(lang); await send('Page.navigate', { url: BASE + '/fencing-hub/athlete-profiles/groups/' }); await sleep(500); await waitFor("document.querySelectorAll('#ag-body tr').length===6", 20000); await sleep(250); };
+  const gtabs = () => ev("Array.from(document.querySelectorAll('.ag-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')");
+  await openGroups('en');
+  ok('Groups EN: <html lang="en" dir="ltr">, English words (title, tabs, count, table headers, bulk bar), the EN | عربي toggle is there', (await ev('document.documentElement.dir + document.documentElement.lang')) === 'ltren' && (await gtabs()) === 'Roster|Groups*' && (await txt('.hub-title')) === 'Athlete Profiles' && (await txt('#ag-count')) === '6 athletes · 1 unassigned' && (await ev("Array.from(document.querySelectorAll('.ag-table thead th')).slice(1).map(function(h){return h.textContent}).join()")) === 'Athlete,Team,Programme,Location' && /Apply to selected/.test(await txt('#ag-bulk-apply')) && (await ev("document.querySelectorAll('.hub-lang-btn').length")) === 2 && (await txt('#hub-subtitle')) === 'Epee Team · Head Coach view');
+  ok('Groups EN: chips All · Senior · U20 · U17 · U14 · Unassigned; bulk selects "Team: (no change)", "Team: clear"', (await ev("Array.from(document.querySelectorAll('#ag-chips .ag-chip')).map(function(b){return b.textContent}).join()")) === 'All,Senior,U20,U17,U14,Unassigned' && (await ev("Array.from(document.querySelectorAll('#ag-bulk-team option')).slice(0,2).map(function(o){return o.textContent}).join()")) === 'Team: (no change),Team: clear');
+  await ev("hubSetLang('ar'); true"); await sleep(400);
+  ok('Groups AR (language toggle): <html lang="ar" dir="ltr">; Arabic title, tabs, counts, table headers, bulk bar, chips (All / Unassigned); names and team names stay Latin', (await ev('document.documentElement.dir + document.documentElement.lang')) === 'ltrar' && (await gtabs()) === 'القائمة|المجموعات*' && /ملفات اللاعبين/.test(await txt('.hub-title')) && (await txt('#ag-count')) === '6 لاعبًا · 1 غير معيّن' && (await ev("Array.from(document.querySelectorAll('.ag-table thead th')).slice(1).map(function(h){return h.textContent}).join()")) === 'اللاعب,الفريق,البرنامج,الموقع' && (await ev("Array.from(document.querySelectorAll('#ag-chips .ag-chip')).map(function(b){return b.textContent}).join()")) === 'الكل,Senior,U20,U17,U14,غير معيّن' && /تطبيق على المحدد/.test(await txt('#ag-bulk-apply')) && /Ali Senior/.test(await txt('#ag-row-a1')) && (await ev("Array.from(document.querySelectorAll('#ag-bulk-team option')).slice(0,2).map(function(o){return o.textContent}).join()")) === 'الفريق: (بلا تغيير),الفريق: مسح');
+  ok('Groups AR: option LABELS are Arabic but the stored VALUES are unchanged (programme SOTC / C / Academy, locations Dammam / Riyadh, teams)', (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-programme option')).map(function(o){return o.value}).join()")) === ',SOTC,C,Academy' && (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-location option')).map(function(o){return o.value}).join()")) === ',Dammam,Riyadh' && (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-team option')).map(function(o){return o.value}).join()")) === ',Senior,U20,U17,U14' && (await ev("document.getElementById('ag-sel-a1-programme').value")) === 'SOTC' && (await ev("document.getElementById('ag-sel-a1-location').selectedOptions[0].textContent")) !== 'Riyadh', await ev("document.getElementById('ag-sel-a1-location').selectedOptions[0].textContent"));
+  await setF('ag-sel-a1-team', 'U20'); await waitFor('window.__writes.length===1'); await sleep(150);
+  gwr = await writes();
+  ok('Groups AR: changing a team writes the Latin stored value only: ONE update() on users/a1 {team:"U20"}; the row note is Arabic ("تم الحفظ")', gwr.length === 1 && gwr[0].op === 'update' && gwr[0].path === 'users/a1' && JSON.stringify(gwr[0].data) === '{"team":"U20"}' && /تم الحفظ/.test(await txt('#ag-state-a1')), JSON.stringify(gwr));
+  await ev("document.querySelector('#ag-row-a2 input[type=checkbox]').click(); document.querySelector('#ag-row-a3 input[type=checkbox]').click(); true"); await setF('ag-bulk-prog', 'Academy');
+  ok('Groups AR: the bulk bar counts the selection in Arabic ("تم تحديد 2")', (await txt('#ag-bulk-n')) === 'تم تحديد 2');
+  await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===3'); await sleep(200); gwr = await writes();
+  ok('Groups AR: bulk apply writes the stored value for both athletes (programme "Academy" only; team / location untouched) and the status is Arabic', gwr.length === 3 && gwr.slice(1).every(x => x.op === 'batchUpdate' && JSON.stringify(x.data) === '{"programme":"Academy"}') && gwr.slice(1).map(x => x.path).sort().join() === 'users/a2,users/a3' && /تم حفظ 2 لاعبين/.test(await txt('#ag-bulk-status')), await txt('#ag-bulk-status'));
+  await ev("hubSetLang('en'); true"); await sleep(300);
+  ok('Groups: switching back to English re-translates the bulk status ("Saved 2 athletes.") and the selections keep their stored values', (await txt('#ag-bulk-status')) === 'Saved 2 athletes.' && (await ev("document.getElementById('ag-sel-a2-programme').value")) === 'Academy' && (await txt('#ag-count')) === '6 athletes · 1 unassigned');
+  await ev("hubSetLang('ar'); Array.from(document.querySelectorAll('#ag-chips .ag-chip')).pop().click(); true"); await sleep(250);
+  ok('Groups AR: the "غير معيّن" (Unassigned) chip filters to athletes without a team; the count line says so in Arabic; the filter survives a language switch', (await ev("Array.from(document.querySelectorAll('#ag-body tr .ag-name')).map(function(n){return n.textContent}).join()")) === 'Eman Nogroup' && /عرض 1 \(غير معيّن\)/.test(await txt('#ag-count')) && (await ev("hubSetLang('en'); Array.from(document.querySelectorAll('#ag-body tr .ag-name')).length")) === 1);
+  ok('Groups wrote only users team / programme updates (no other write)', (await writes()).every(x => /^users\/a\d$/.test(x.path) && (x.op === 'update' || x.op === 'batchUpdate')));
+  await ev("hubSetLang('en'); true");
+
   // ===================== Profile: Ali (approved plan, full info) =====================
   await openProfile('a1', 'en');
   ok('back link "← Roster"; sub-nav Roster active', (await ev("document.querySelector('a.ap-back').getAttribute('href')")) === '/fencing-hub/athlete-profiles/' && /Roster/.test(await txt('a.ap-back')));
@@ -193,6 +216,7 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   // ===================== Arabic: words change, layout does not =====================
   role = 'coach';
   const rBoxes = ['.rs-counts', '.rs-panel', '#rs-team', '#rs-q', '#rs-grid', '.rs-card[data-uid=a1]', '.rs-card[data-uid=a1] .rs-av', '.rs-card[data-uid=a1] a.rs-open', '.rs-card[data-uid=a2]'];
+  const gBoxes = ['.ag-subnav', '.ag-chips', '.ag-count', '.ag-bulk', '.ag-wrap', '.ag-table', '.ag-table thead th:nth-child(2)', '.ag-table thead th:nth-child(3)', '.ag-table thead th:nth-child(5)', '#ag-row-a1', '#ag-sel-a1-team', '#ag-sel-a1-programme', '#ag-sel-a1-location', '#ag-bulk-prog'];
   const pBoxes = ['#ap-info', '#ap-info .ap-head', '#ap-info .ap-grid', '#ap-att', '#ap-att .ap-pct', '#ap-cells', '#ap-plan', '#ap-plan .ap-actions', '#ap-follow', '#ap-follow .ap-grid2'];
   for (const lang of ['en', 'ar']) {
     await openRoster(lang);
@@ -201,6 +225,8 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
     await openProfile('a1', lang);
     ok(lang + ' profile: ' + (lang === 'ar' ? 'Arabic labels, Latin name, Western digits' : 'English labels'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /المعلومات الفردية/.test(await txt('#ap-info')) && /Ali Senior/.test(await txt('#ap-info')) && !/[٠-٩]/.test(await txt('#ap-body')) : /Individual information/.test(await txt('#ap-info'))));
     await PAR.grab('profile', lang, pBoxes);
+    await openGroups(lang);
+    await PAR.grab('groups', lang, gBoxes);
   }
   await openProfile('a1', 'ar'); await ev("document.getElementById('ap-edit').click(); true"); await sleep(150);
   ok('ar: the edit form keeps its layout and stays usable (9 fields, Save / Cancel)', (await ev("document.querySelectorAll('#ap-form input,#ap-form select').length")) === 9 && /حفظ/.test(await txt('#ap-save')));
@@ -218,9 +244,12 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
     ok('390px ' + lang + ' edit form: no horizontal scroll; every input / select >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('#ap-form input,#ap-form select')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
     await ev("document.getElementById('ap-cancel').click(); true");
     await PAR.grab('profile-390', lang, ['#ap-info', '#ap-info .ap-head', '#ap-att', '#ap-att .ap-pct']);
+    await openGroups(lang);
+    ok('390px ' + lang + ' groups: no horizontal page scroll; the table scrolls inside its card; chips, selects, buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && document.querySelector('.ag-wrap').scrollWidth > document.querySelector('.ag-wrap').clientWidth && Array.from(document.querySelectorAll('.ag-chip,.ag-btn,.ag-sel')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+    await PAR.grab('groups-390', lang, ['.ag-subnav', '.ag-chips', '.ag-count', '.ag-wrap']);
   }
   await send('Emulation.clearDeviceMetricsOverride');
-  PAR.compare({ roster: rBoxes, profile: pBoxes, 'roster-390': ['.rs-counts', '.rs-panel', '#rs-grid', '.rs-card[data-uid=a1]'], 'profile-390': ['#ap-info', '#ap-info .ap-head', '#ap-att', '#ap-att .ap-pct'] });   // heights follow text wrap; left/width stay strict
+  PAR.compare({ groups: gBoxes, 'groups-390': ['.ag-subnav', '.ag-chips', '.ag-count', '.ag-wrap'], roster: rBoxes, profile: pBoxes, 'roster-390': ['.rs-counts', '.rs-panel', '#rs-grid', '.rs-card[data-uid=a1]'], 'profile-390': ['#ap-info', '#ap-info .ap-head', '#ap-att', '#ap-att .ap-pct'] });   // heights follow text wrap; left/width stay strict
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

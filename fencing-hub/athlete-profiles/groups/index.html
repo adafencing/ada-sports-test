@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Groups – Athlete Profiles – Team Saudi Fencing</title>
+<title data-i18n="athl.groups.docTitle">Groups – Athlete Profiles – Team Saudi Fencing</title>
 <link rel="manifest" href="/site.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="ADA Sports">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=2a86c94f">
+<script src="/fencing-hub/assets/hub-i18n.js?v=38eedf52"></script>
 <style>
 .ag-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ag-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -37,7 +38,10 @@ a.ag-tab:hover{color:var(--ts-green)}
 .ag-sel{min-height:44px;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 .ag-bulk-status{font-size:.85rem;width:100%}
 .ag-wrap{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);overflow-x:auto}
-.ag-table{width:100%;border-collapse:collapse;min-width:640px}
+.ag-table{width:100%;border-collapse:collapse;min-width:720px;table-layout:fixed}
+.ag-table th:nth-child(2){width:28%}.ag-table th:nth-child(n+3){width:24%}.ag-table td .ag-sel{width:100%}
+.ag-bulk .ag-sel{width:210px}
+.ag-bulk-n{min-width:110px}
 .ag-table th{text-align:left;font:700 .75rem var(--ts-body);text-transform:uppercase;letter-spacing:.06em;color:var(--ts-muted);padding:12px;border-bottom:1px solid var(--ts-border);background:var(--ts-bg)}
 .ag-table td{padding:6px 12px;border-bottom:1px solid var(--ts-border);vertical-align:middle}
 .ag-table tr:last-child td{border-bottom:0}
@@ -55,25 +59,29 @@ a.ag-tab:hover{color:var(--ts-green)}
 
 <header class="hub-header">
   <div class="hub-header-inner">
-    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+    <img class="hub-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi" data-i18n-alt="common.logoAlt">
     <div class="hub-titles">
-      <nav class="ag-crumb" aria-label="Breadcrumb">
-        <a href="/fencing-hub/">&larr; Home</a><span aria-hidden="true">·</span><a href="/fencing-hub/athlete-profiles/">Athlete Profiles</a><span aria-hidden="true">·</span><span class="cur" aria-current="page">Groups</span>
+      <nav class="ag-crumb" aria-label="Breadcrumb" data-i18n-aria="att.breadcrumb">
+        <a href="/fencing-hub/"><span class="hub-arrow">&larr;</span> <span data-i18n="common.home">Home</span></a><span aria-hidden="true">·</span><a href="/fencing-hub/athlete-profiles/" data-i18n="athl.heading">Athlete Profiles</a><span aria-hidden="true">·</span><span class="cur" aria-current="page" data-i18n="athl.groups">Groups</span>
       </nav>
-      <h1 class="hub-title">Athlete Profiles</h1>
-      <div class="hub-subtitle">Team Saudi Fencing · Epee Team · Head Coach view</div>
+      <h1 class="hub-title" data-i18n="athl.heading">Athlete Profiles</h1>
+      <div class="hub-subtitle" id="hub-subtitle">Epee Team</div>
     </div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
     </div>
+    <div class="hub-lang" role="group" aria-label="Language" data-i18n-aria="common.language">
+      <button type="button" class="hub-lang-btn" data-lang="en" lang="en">EN</button>
+      <button type="button" class="hub-lang-btn" data-lang="ar" lang="ar">عربي</button>
+    </div>
   </div>
 </header>
 
-<nav class="ag-subnav" aria-label="Athlete Profiles sections">
+<nav class="ag-subnav" aria-label="Athlete Profiles sections" data-i18n-aria="athl.navLabel">
   <div class="ag-subnav-inner">
-    <a class="ag-tab" href="/fencing-hub/athlete-profiles/">Roster</a>
-    <a class="ag-tab active" href="/fencing-hub/athlete-profiles/groups/" aria-current="page">Groups</a>
+    <a class="ag-tab" href="/fencing-hub/athlete-profiles/" data-i18n="athl.roster">Roster</a>
+    <a class="ag-tab active" href="/fencing-hub/athlete-profiles/groups/" aria-current="page" data-i18n="athl.groups">Groups</a>
   </div>
 </nav>
 
@@ -82,21 +90,21 @@ a.ag-tab:hover{color:var(--ts-green)}
 <main class="hub-main">
   <div id="ag-legacy"></div>
   <div class="ag-chips" id="ag-chips"></div>
-  <div class="ag-count" id="ag-count">Loading athletes…</div>
+  <div class="ag-count" id="ag-count" data-i18n="athl.groups.loading">Loading athletes…</div>
   <div class="ag-bulk" id="ag-bulk" style="display:none">
-    <span class="ag-bulk-n" id="ag-bulk-n">0 selected</span>
-    <select class="ag-sel" id="ag-bulk-team" aria-label="Team for selected"></select>
-    <select class="ag-sel" id="ag-bulk-prog" aria-label="Programme for selected"></select>
-    <select class="ag-sel" id="ag-bulk-loc" aria-label="Location for selected"></select>
-    <button class="ag-btn" id="ag-bulk-apply" type="button">Apply to selected</button>
+    <span class="ag-bulk-n" id="ag-bulk-n">0</span>
+    <select class="ag-sel" id="ag-bulk-team" aria-label="Team for selected" data-i18n-aria="athl.groups.teamForSel"></select>
+    <select class="ag-sel" id="ag-bulk-prog" aria-label="Programme for selected" data-i18n-aria="athl.groups.progForSel"></select>
+    <select class="ag-sel" id="ag-bulk-loc" aria-label="Location for selected" data-i18n-aria="athl.groups.locForSel"></select>
+    <button class="ag-btn" id="ag-bulk-apply" type="button" data-i18n="athl.groups.apply">Apply to selected</button>
     <div class="ag-bulk-status" id="ag-bulk-status"></div>
   </div>
   <div class="ag-wrap">
     <table class="ag-table">
       <thead>
         <tr>
-          <th class="ag-chk"><input type="checkbox" id="ag-all" aria-label="Select all shown" style="width:22px;height:22px;accent-color:var(--ts-green)"></th>
-          <th>Athlete</th><th>Team</th><th>Programme</th><th>Location</th>
+          <th class="ag-chk"><input type="checkbox" id="ag-all" aria-label="Select all shown" data-i18n-aria="athl.groups.selectAll" style="width:22px;height:22px;accent-color:var(--ts-green)"></th>
+          <th data-i18n="athl.groups.colAthlete">Athlete</th><th data-i18n="rep.team">Team</th><th data-i18n="rep.programme">Programme</th><th data-i18n="att.fLocation">Location</th>
         </tr>
       </thead>
       <tbody id="ag-body"></tbody>
@@ -120,7 +128,10 @@ a.ag-tab:hover{color:var(--ts-green)}
 var athletes = [];            // [{id, name, team, programme, location}] — id = users doc id (= uid)
 var selected = {};            // id -> true
 var activeFilter = 'All';
-var rowState = {};            // id -> {kind:'ok'|'err'|'busy', msg}
+var rowState = {};            // id -> {kind:'ok'|'err'|'busy', key, vars}  (a key, not text: it is translated when painted)
+var emptyKey = null;          // i18n key of the "no athletes" message
+var bulkMsg = null;           // {kind, key, vars} of the bulk status line
+var legacyOrphans = [];       // athletes that exist only in the legacy collection
 var FIELDS = ['team', 'programme', 'location'];
 var CHIPS = ['All'].concat(HUB_TEAMS).concat(['Unassigned']);
 var BATCH_MAX = 400;          // Firestore batch limit is 500 writes
@@ -137,7 +148,10 @@ function el(tag, cls, text) {
 function initialsOf(name) {
   return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?';
 }
-function errText(e) { return (e && (e.message || e.code)) || 'unknown error'; }
+function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknownError'); }
+function setSubtitle() { document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + ' · ' + hubT('common.roleHead'); }
+function fieldLabel(f) { return f === 'team' ? hubT('rep.team') : f === 'programme' ? hubT('rep.programme') : hubT('att.fLocation'); }
+function chipLabel(c) { return c === 'All' ? hubT('common.all') : c === 'Unassigned' ? hubT('athl.groups.unassigned') : c; }   // the filter VALUE stays 'All' / 'Unassigned' / a team name
 function isUnassigned(a) { return !a.team; }              // "Unassigned" = no Team set
 function visibleAthletes() {
   return athletes.filter(function (a) {
@@ -148,8 +162,8 @@ function visibleAthletes() {
 }
 function fieldOptions(field) {
   if (field === 'team') return HUB_TEAMS.map(function (t) { return { value: t, label: t }; });
-  if (field === 'programme') return HUB_PROGRAMMES.map(function (p) { return { value: p.id, label: p.label }; });
-  return HUB_LOCATIONS.map(function (l) { return { value: l, label: l }; });
+  if (field === 'programme') return HUB_PROGRAMMES.map(function (p) { return { value: p.id, label: hubOpt('common.prog', p.id) }; });
+  return HUB_LOCATIONS.map(function (l) { return { value: l, label: hubOpt('common.loc', l) }; });
 }
 function buildSelect(field, current, firstLabel, extraFirst) {
   var s = el('select', 'ag-sel');
@@ -163,7 +177,7 @@ function buildSelect(field, current, firstLabel, extraFirst) {
     s.appendChild(op);
   });
   if (current && !known) {                                // keep a stored value that isn't in the list visible
-    var ox = el('option', null, current + ' (not in list)'); ox.value = current; s.appendChild(ox);
+    var ox = el('option', null, hubT('athl.groups.notInList', { v: current })); ox.value = current; s.appendChild(ox);
   }
   s.value = current || '';
   return s;
@@ -176,23 +190,23 @@ function renderChips() {
   var box = document.getElementById('ag-chips');
   box.textContent = '';
   CHIPS.forEach(function (c) {
-    var b = el('button', 'ag-chip' + (c === activeFilter ? ' on' : ''), c);
+    var b = el('button', 'ag-chip' + (c === activeFilter ? ' on' : ''), chipLabel(c));
     b.type = 'button';
     b.addEventListener('click', function () { setFilter(c); });
     box.appendChild(b);
   });
 }
 function renderCount() {
-  if (!athletes.length) { document.getElementById('ag-count').textContent = document.getElementById('ag-empty').getAttribute('data-msg') || '0 athletes'; return; }
+  if (!athletes.length) { document.getElementById('ag-count').textContent = emptyKey ? hubT(emptyKey) : hubT('athl.groups.zero'); return; }
   var un = athletes.filter(isUnassigned).length;
   var shown = visibleAthletes().length;
-  var t = athletes.length + ' athlete' + (athletes.length === 1 ? '' : 's') + ' · ' + un + ' unassigned';
-  if (activeFilter !== 'All') t += ' · showing ' + shown + ' (' + activeFilter + ')';
+  var t = hubT(athletes.length === 1 ? 'athl.groups.sumOne' : 'athl.groups.sumMany', { n: athletes.length, u: un });
+  if (activeFilter !== 'All') t += hubT('athl.groups.showing', { n: shown, f: chipLabel(activeFilter) });
   document.getElementById('ag-count').textContent = t;
 }
 function renderBulk() {
   var n = Object.keys(selected).length;
-  document.getElementById('ag-bulk-n').textContent = n + ' selected';
+  document.getElementById('ag-bulk-n').textContent = hubT('athl.groups.selected', { n: n });
   document.getElementById('ag-bulk').style.display = athletes.length ? 'flex' : 'none';
   document.getElementById('ag-bulk-apply').disabled = n === 0;
   var vis = visibleAthletes();
@@ -203,7 +217,7 @@ function renderRow(a) {
   var tr = el('tr'); tr.id = 'ag-row-' + a.id;
   var c0 = el('td', 'ag-chk');
   var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!selected[a.id];
-  cb.setAttribute('aria-label', 'Select ' + a.name);
+  cb.setAttribute('aria-label', hubT('athl.groups.selectOne', { name: a.name }));
   cb.addEventListener('change', function () {
     if (cb.checked) selected[a.id] = true; else delete selected[a.id];
     renderBulk();
@@ -216,7 +230,7 @@ function renderRow(a) {
     var td = el('td');
     var s = buildSelect(f, a[f], '—');
     s.id = 'ag-sel-' + a.id + '-' + f;
-    s.setAttribute('aria-label', f + ' for ' + a.name);
+    s.setAttribute('aria-label', hubT('athl.groups.fieldFor', { field: fieldLabel(f), name: a.name }));
     s.addEventListener('change', function () { saveField(a.id, f, s.value || null, s); });
     td.appendChild(s); tr.appendChild(td);
   });
@@ -227,7 +241,7 @@ function paintState(id) {
   if (!n) return;
   var s = rowState[id];
   n.className = 'ag-state' + (s ? ' ' + s.kind : '');
-  n.textContent = s ? s.msg : '';
+  n.textContent = s ? hubT(s.key, s.vars) : '';
 }
 function renderTable() {
   var body = document.getElementById('ag-body');
@@ -237,7 +251,7 @@ function renderTable() {
   var empty = document.getElementById('ag-empty');
   if (!vis.length) {
     empty.style.display = 'block';
-    empty.textContent = athletes.length ? 'No athletes in this filter.' : (empty.getAttribute('data-msg') || 'No athletes.');
+    empty.textContent = athletes.length ? hubT('athl.groups.noInFilter') : (emptyKey ? hubT(emptyKey) : hubT('athl.groups.noneAtAll'));
   } else empty.style.display = 'none';
   renderBulk();
 }
@@ -248,37 +262,43 @@ function setFilter(c) {
   Object.keys(selected).forEach(function (id) { if (!vis[id]) delete selected[id]; });   // selection never hides off-screen
   renderAll();
 }
-function setEmpty(msg) {
-  var e = document.getElementById('ag-empty');
-  e.setAttribute('data-msg', msg);
-  document.getElementById('ag-count').textContent = msg;
+function setEmpty(key) {
+  emptyKey = key;
+  document.getElementById('ag-count').textContent = hubT(key);
 }
 
 /* ═══════════════════════════════════════
    WRITES — only team / programme / location, update() only
 ═══════════════════════════════════════ */
 function findAthlete(id) { return athletes.filter(function (a) { return a.id === id; })[0]; }
-function setRowState(id, kind, msg, ttl) {
-  rowState[id] = { kind: kind, msg: msg };
+function setRowState(id, kind, key, vars, ttl) {
+  var st = { kind: kind, key: key, vars: vars };
+  rowState[id] = st;
   paintState(id);
-  if (ttl) setTimeout(function () { if (rowState[id] && rowState[id].msg === msg) { delete rowState[id]; paintState(id); } }, ttl);
+  if (ttl) setTimeout(function () { if (rowState[id] === st) { delete rowState[id]; paintState(id); } }, ttl);
 }
 async function saveField(id, field, value, selectEl) {
   var a = findAthlete(id);
   if (!a || !window.db) return;
   var prev = a[field] || null;
-  setRowState(id, 'busy', 'Saving…');
+  setRowState(id, 'busy', 'athl.groups.saving');
   var patch = {}; patch[field] = value;
   try {
     await window.db.collection('users').doc(id).update(patch);
     a[field] = value;                                     // patch in-memory only after success
-    setRowState(id, 'ok', 'Saved', 2000);
+    setRowState(id, 'ok', 'athl.groups.saved', null, 2000);
     if (field === 'team') renderCount();                  // row stays in place until the next filter change
   } catch (err) {
     console.error('[hub] save failed', id, field, err);
     if (selectEl) selectEl.value = prev || '';
-    setRowState(id, 'err', 'Not saved: ' + errText(err));
+    setRowState(id, 'err', 'athl.groups.notSaved', { err: errText(err) });
   }
+}
+function setBulk(kind, key, vars) { bulkMsg = { kind: kind, key: key, vars: vars }; paintBulk(); return bulkMsg; }
+function paintBulk() {
+  var status = document.getElementById('ag-bulk-status');
+  status.className = 'ag-bulk-status' + (bulkMsg ? ' ag-state ' + bulkMsg.kind : '');
+  status.textContent = bulkMsg ? hubT(bulkMsg.key, bulkMsg.vars) : '';
 }
 async function applyBulk() {
   var ids = Object.keys(selected);
@@ -290,11 +310,11 @@ async function applyBulk() {
     if (v === '__keep__') return;
     patch[f] = v === '__clear__' ? null : v;
   });
-  if (!ids.length) { status.className = 'ag-bulk-status ag-state err'; status.textContent = 'Select at least one athlete.'; return; }
-  if (!Object.keys(patch).length) { status.className = 'ag-bulk-status ag-state err'; status.textContent = 'Choose a Team, Programme or Location to apply.'; return; }
+  if (!ids.length) { setBulk('err', 'athl.groups.pickAthlete'); return; }
+  if (!Object.keys(patch).length) { setBulk('err', 'athl.groups.pickField'); return; }
   var btn = document.getElementById('ag-bulk-apply');
   btn.disabled = true;
-  status.className = 'ag-bulk-status ag-state busy'; status.textContent = 'Saving ' + ids.length + '…';
+  setBulk('busy', 'athl.groups.savingN', { n: ids.length });
   try {
     for (var i = 0; i < ids.length; i += BATCH_MAX) {
       var batch = window.db.batch();
@@ -305,8 +325,7 @@ async function applyBulk() {
     }
   } catch (err) {
     console.error('[hub] bulk save failed', err);
-    status.className = 'ag-bulk-status ag-state err';
-    status.textContent = 'Not saved: ' + errText(err) + (ids.length > BATCH_MAX ? ' (some batches may already be saved — reload to check)' : '');
+    setBulk('err', ids.length > BATCH_MAX ? 'athl.groups.notSavedBatches' : 'athl.groups.notSaved', { err: errText(err) });
     btn.disabled = false;
     return;
   }
@@ -316,9 +335,8 @@ async function applyBulk() {
   });
   selected = {};
   ['ag-bulk-team', 'ag-bulk-prog', 'ag-bulk-loc'].forEach(function (x) { document.getElementById(x).value = '__keep__'; });
-  status.className = 'ag-bulk-status ag-state ok';
-  status.textContent = 'Saved ' + ids.length + ' athlete' + (ids.length === 1 ? '' : 's') + '.';
-  setTimeout(function () { if (status.textContent.indexOf('Saved') === 0) status.textContent = ''; }, 3000);
+  var doneMsg = setBulk('ok', ids.length === 1 ? 'athl.groups.savedOne' : 'athl.groups.savedN', { n: ids.length });
+  setTimeout(function () { if (bulkMsg === doneMsg) { bulkMsg = null; paintBulk(); } }, 3000);
   renderAll();
 }
 
@@ -346,9 +364,9 @@ async function loadRoster(u) {
   }
   athletes = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || 'Athlete', team: x.team || null, programme: x.programme || null, location: x.location || null };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: x.programme || null, location: x.location || null };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  if (!athletes.length) setEmpty(Array.isArray(assigned) && assigned.length === 0 ? 'No athletes assigned' : 'No athletes found');
+  if (!athletes.length) setEmpty(Array.isArray(assigned) && assigned.length === 0 ? 'athl.groups.noAssigned' : 'athl.groups.noFound');
   renderAll();
   return all;                                             // every org athlete with a users doc — for the legacy check
 }
@@ -361,32 +379,37 @@ async function checkLegacy(u, usersDocs) {
     var snap = await window.db.collection('athletes').where('orgId', '==', u.orgId).get();
     var orphans = snap.docs.filter(function (d) { return !have[d.id] && !(d.data().uid && have[d.data().uid]); });
     if (!orphans.length) return;
-    var box = document.getElementById('ag-legacy');
-    var det = el('details', 'ag-notice');
-    det.appendChild(el('summary', null, orphans.length + ' athlete' + (orphans.length === 1 ? '' : 's') + ' exist' + (orphans.length === 1 ? 's' : '') + ' only in the legacy collection and can’t be assigned yet'));
-    var ul = el('ul');
-    orphans.forEach(function (d) { ul.appendChild(el('li', null, d.data().name || d.id)); });
-    det.appendChild(ul);
-    box.textContent = ''; box.appendChild(det);
+    legacyOrphans = orphans.map(function (d) { return d.data().name || d.id; });
+    renderLegacy();
   } catch (e) {
     console.warn('[hub] legacy athletes check skipped:', errText(e));   // rules may not allow it — show nothing
   }
 }
 
+function renderLegacy() {
+  var box = document.getElementById('ag-legacy'); box.textContent = '';
+  if (!legacyOrphans.length) return;
+  var det = el('details', 'ag-notice');
+  det.appendChild(el('summary', null, hubT(legacyOrphans.length === 1 ? 'athl.groups.legacyOne' : 'athl.groups.legacyMany', { n: legacyOrphans.length })));
+  var ul = el('ul'); legacyOrphans.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+  det.appendChild(ul); box.appendChild(det);
+}
 function initBulkSelects() {
-  var defs = [['ag-bulk-team', 'team', 'Team'], ['ag-bulk-prog', 'programme', 'Programme'], ['ag-bulk-loc', 'location', 'Location']];
+  var defs = [['ag-bulk-team', 'team'], ['ag-bulk-prog', 'programme'], ['ag-bulk-loc', 'location']];
   defs.forEach(function (d) {
-    var s = document.getElementById(d[0]); s.textContent = '';
-    var k = el('option', null, d[2] + ': (no change)'); k.value = '__keep__'; s.appendChild(k);
-    var c = el('option', null, d[2] + ': clear'); c.value = '__clear__'; s.appendChild(c);
+    var s = document.getElementById(d[0]), keep = s.value || '__keep__'; s.textContent = '';
+    var k = el('option', null, hubT('athl.groups.noChange', { field: fieldLabel(d[1]) })); k.value = '__keep__'; s.appendChild(k);
+    var c = el('option', null, hubT('athl.groups.clear', { field: fieldLabel(d[1]) })); c.value = '__clear__'; s.appendChild(c);
     fieldOptions(d[1]).forEach(function (o) { var op = el('option', null, o.label); op.value = o.value; s.appendChild(op); });
-    s.value = '__keep__';
+    s.value = keep;
   });
 }
 
 /* ═══════════════════════════════════════
    BOOT
 ═══════════════════════════════════════ */
+window.addEventListener('hub:lang', function () { setSubtitle(); initBulkSelects(); renderAll(); renderLegacy(); paintBulk(); });
+setSubtitle();
 initBulkSelects();
 renderChips();
 document.getElementById('ag-bulk-apply').addEventListener('click', applyBulk);
@@ -399,20 +422,20 @@ window.addEventListener('ada:ready', async function (e) {
   var u = e.detail || {};
   var err = document.getElementById('hub-error');
   if (u.error) {
-    err.textContent = 'Could not load your account. Please reload the page or sign in again.';
+    err.textContent = hubT('common.accountError');
     err.style.display = 'block';
     return;
   }
-  document.getElementById('hub-user-name').textContent = u.name || 'Coach';
+  document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   document.getElementById('hub-user').style.visibility = 'visible';
-  if (!u.orgId) { setEmpty('Your account has no organisation.'); return; }
+  if (!u.orgId) { setEmpty('common.noOrg'); return; }
   try {
     var usersDocs = await loadRoster(u);
     await checkLegacy(u, usersDocs);
   } catch (ex) {
     console.error('[hub] roster load failed', ex);
-    err.textContent = 'Could not load athletes: ' + errText(ex);
+    err.textContent = hubT('common.athletesError', { err: errText(ex) });
     err.style.display = 'block';
     document.getElementById('ag-count').textContent = '';
   }
