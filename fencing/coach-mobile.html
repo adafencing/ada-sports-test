@@ -373,6 +373,7 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 <script src="../assets/firebase-config.test.js"></script>
 </head>
 <body>
+<div id="micro-conflict-banner" role="alert" style="display:none;position:fixed;top:8px;left:8px;right:8px;z-index:10000;background:#b45309;color:#fff;font-family:var(--sans);font-size:0.85rem;font-weight:700;padding:10px 12px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.25);align-items:center;gap:10px"><span style="flex:1;min-width:0">This week was changed elsewhere. Reload to see the latest version.</span><button type="button" onclick="reloadMicroFromFirestore()" style="background:#fff;border:0;color:#b45309;font-weight:800;min-height:44px;padding:0 14px;border-radius:8px;cursor:pointer;flex-shrink:0">Reload</button></div>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <div class="shell" id="shell">
@@ -1165,6 +1166,7 @@ async function loadTemplateList(db, orgId) {
 // Shared by the boot (loadWeekPlan) and the Season tab switcher.
 function loadSeasonIntoState(db) {
   var ref = seasonDocRef(db, currentSeasonTarget);      // captured now: a later switch can't redirect this load
+  resetMicroGuard();
   return ref.get().then(function(snap) {
     if (snap.exists) {
       var d = snap.data();
@@ -1178,6 +1180,7 @@ function loadSeasonIntoState(db) {
             var DAY_KEYS = WEEK_DAY_KEYS;
             mSnap.forEach(function(doc) {
               var weekIdx = doc.data().weekIdx;
+              if (weekIdx !== undefined) microStamps[weekIdx] = doc.data().updatedAt || null;   // the version this week was opened at
               var plan    = doc.data().plan || {};
               var weekMon = new Date(start); weekMon.setDate(weekMon.getDate() + weekIdx*7);   // first day (Sunday) of the week
               DAY_KEYS.forEach(function(dk, i) {
@@ -1278,9 +1281,17 @@ function saveSessionToFirestore(iso, sessData, isNew) {
   var DAY_FALLBACK = dayKeyOf(parseLocalDate(iso));
   var dayKey  = (sessData && sessData.dayKey) ? sessData.dayKey : DAY_FALLBACK;
   var docRef  = seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_'+weekIdx);
+  if (microConflict) return Promise.resolve();   // paused after a conflict until the coach reloads
 
-  // Read existing plan first to avoid overwriting other days
-  var savePromise = docRef.get().then(function(snap) {
+  // One transaction per save: read the week (so other days are never overwritten), compare its updatedAt with the
+  // stamp it had when loaded, write only if unchanged. Saves of one week run one after another.
+  var prev = _microQueue[weekIdx] || Promise.resolve();
+  var savePromise = prev.then(function() {
+    if (microConflict) return;
+    var base = microStampOf(weekIdx), stamp = new Date().toISOString();
+    return db.runTransaction(function(tx) { return tx.get(docRef).then(function(snap) {
+    var cur = snap.exists ? (snap.data().updatedAt || null) : null;
+    if (cur !== base) return false;
     var plan = snap.exists ? (snap.data().plan || {}) : {};
     if (sessData === null) {
       // Delete — restore to rest
@@ -1312,10 +1323,37 @@ function saveSessionToFirestore(iso, sessData, isNew) {
       }];
       plan[dayKey] = updated.concat(others);
     }
-    return docRef.set({ weekIdx: weekIdx, plan: plan, updatedAt: new Date().toISOString() }, { merge: true })
-      .catch(function(e){ console.warn('saveSessionToFirestore:', e.message); });
-  }).catch(function(e){ console.warn('saveSessionToFirestore read:', e.message); });
+    tx.set(docRef, { weekIdx: weekIdx, plan: plan, updatedAt: stamp }, { merge: true });
+    return true;
+    }); }).then(function(wrote) {
+      if (!wrote) { microConflict = true; showMicroConflict(); return; }
+      microStamps[weekIdx] = stamp;
+    });
+  }).catch(function(e){ console.warn('saveSessionToFirestore:', e.message); });
+  _microQueue[weekIdx] = savePromise;
   return _trackSave(savePromise);
+}
+
+/* ── Weekly plan write guard (mirrors coach-desktop and the Fencing Hub's runGuardedUpdate) ──
+   microStamps[w] = the updatedAt that week had when it was loaded. After a conflict (the week was saved elsewhere)
+   nothing more is written until the coach taps Reload. */
+var microStamps = {}, microConflict = false, _microQueue = {};
+function resetMicroGuard() { microStamps = {}; microConflict = false; _microQueue = {}; hideMicroConflict(); }
+function microStampOf(w) { return Object.prototype.hasOwnProperty.call(microStamps, w) ? microStamps[w] : null; }
+function showMicroConflict() {
+  var b = document.getElementById('micro-conflict-banner');
+  if (b) b.style.display = 'flex'; else alert('This week was changed elsewhere. Reload to see the latest version.');
+}
+function hideMicroConflict() {
+  var b = document.getElementById('micro-conflict-banner');
+  if (b) b.style.display = 'none';
+}
+async function reloadMicroFromFirestore() {
+  if (!window.db || !currentSeasonTarget) return;
+  await flushPendingSaves();
+  sessions = {};
+  await loadSeasonIntoState(window.db);      // resets the guard, re-reads the weeks and rebuilds the sessions
+  renderPregled(); renderNedeljni(); renderSeason();
 }
 
 function show(id){

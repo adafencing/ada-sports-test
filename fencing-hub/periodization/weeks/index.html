@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=720b2ebc"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=34dc941d"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -822,7 +822,7 @@ async function saveWeek() {
     : await runGuardedCreate(window.db, ref, function () { return { weekIdx: w, plan: JSON.parse(JSON.stringify(plan)), updatedAt: now, updatedBy: user.uid }; });
   if (!wk || wk.w !== w || !tpl || tpl.id !== tplId) return;                 // the page moved on while saving
   if (r.ok) { wk.plan = ensureDays(plan); wk.exists = true; wk.saved = true; wk.base = now; wk.dirty = false; lastMsg = null; render(); showMsg('ok', 'per.wp.saved'); return; }
-  if (r.reason === 'conflict' || r.reason === 'missing') showMsg('err', 'per.season.e.conflict', null, true);
+  if (r.reason === 'conflict' || r.reason === 'missing') showMsg('err', 'per.wp.e.conflict', null, true);
   else showMsg('err', 'per.wp.saveFailed', { err: errText(r.err) });
   render();
 }

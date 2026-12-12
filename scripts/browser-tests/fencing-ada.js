@@ -44,19 +44,19 @@ const isoPlus = (iso, n) => { const p = iso.split('-'), d = new Date(+p[0], +p[1
 const FAKE_GATE = (role) => `
 (function () {
   var buildFixture = ${buildFixture.toString()};
-  window.__tpls = { T1: buildFixture() }; window.__writes = []; var MICRO = { week_2: ${JSON.stringify(HUB_WEEK.doc)} };
+  window.__tpls = { T1: buildFixture() }; window.__writes = []; var MICRO = { week_2: ${JSON.stringify(HUB_WEEK.doc)} }; window.__micro = MICRO;
   function snapOf(docs) { return { docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }; }
   function dsnap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
   function tplId(p) { var m = /^seasonTemplates\\/o1\\/templates\\/([^/]+)$/.exec(p); return m ? m[1] : null; }
   function mkref(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
-    get: function () { var id = tplId(p); if (id) return Promise.resolve(dsnap(p, window.__tpls[id] || null));
+    get: function () { var mm = /\\/microcycles\\/(week_\\d+)$/.exec(p); if (mm) return Promise.resolve(dsnap(p, MICRO[mm[1]] || null)); var id = tplId(p); if (id) return Promise.resolve(dsnap(p, window.__tpls[id] || null));
       if (p === 'users/u1') return Promise.resolve(dsnap(p, { name: 'Coach', role: '${role}', orgId: 'o1' })); return Promise.resolve(dsnap(p, null)); },
-    set: function (d, o) { window.__writes.push({ op: 'set', path: p, merge: !!(o && o.merge), data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); },
+    set: function (d, o) { var mm = /\\/microcycles\\/(week_\\d+)$/.exec(p); if (mm) { MICRO[mm[1]] = (o && o.merge) ? Object.assign({}, MICRO[mm[1]] || {}, JSON.parse(JSON.stringify(d))) : JSON.parse(JSON.stringify(d)); } window.__writes.push({ op: 'set', path: p, merge: !!(o && o.merge), data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); },
     update: function (d) { window.__writes.push({ op: 'update', path: p, data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); } }; }
   function mkcol(p) { var q = { path: p, doc: function (id) { return mkref(p + '/' + id); },
     get: function () { if (p === 'seasonTemplates/o1/templates') return Promise.resolve(snapOf(Object.keys(window.__tpls).map(function (id) { return dsnap(p + '/' + id, window.__tpls[id]); }))); if (p === 'seasonTemplates/o1/templates/T1/microcycles') return Promise.resolve(snapOf(Object.keys(MICRO).map(function (k) { return dsnap(p + '/' + k, MICRO[k]); }))); return Promise.resolve(snapOf([])); } };
     ['where', 'orderBy', 'limit'].forEach(function (m) { q[m] = function () { return q; }; }); return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); }, runTransaction: function (fn) { var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { r.set(d, o); } }; return Promise.resolve(fn(tx)); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -105,6 +105,31 @@ const FAKE_GATE = (role) => `
       await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && await ev("(function(){var p=getMicroPlan(2);var tl=0;DAYS.forEach(function(d){(p[d]||[]).forEach(function(s){tl+=(s.duration||0)*(s.rpe||0)})});return p.Sun[0].duration===55&&p.Fri.length===1&&p.Fri[0].label==='PM Bouting'&&p.Fri[0].note==='from the hub'&&p.Fri[0].recommended===false&&p.Sat[0].type==='recovery'&&tl===" + HUB_WEEK.load + "&&Object.keys(p).length===7})()"));
     ok('desktop (' + r + '): the hub-saved session is drawn in ADA\'s week grid (Friday column)', await ev("document.getElementById('mc-week-grid').innerText.indexOf('PM Bouting')>-1"));
     ok('desktop (' + r + '): the saved week is used as it is (no recommended plan generated over it)', await ev("microPlans[2]===getMicroPlan(2) && getMicroPlan(2).Sun[0].duration===55"));
+
+    // ---- write guard: ADA opened week 2 earlier; the hub saves it; ADA's autosave must not overwrite the hub edit ----
+    const wk2 = "window.__micro.week_2", bannerOn = "getComputedStyle(document.getElementById('micro-conflict-banner')).display!=='none'";
+    const microWrites = () => ev("window.__writes.filter(function(w){return /\\/microcycles\\/week_/.test(w.path)}).length");
+    const hubSaves = () => ev("(function(){var d=window.__micro.week_2;d.plan.Sun[0].duration=99;d.updatedAt='2026-06-01T09:00:00.000Z';return true})()");
+    const mc0 = await microWrites();
+    await ev("microPlans[2].Sun[0].duration=60; autoSaveMicro(2); true");
+    await ev("microPlans[2].Sun[0].duration=65; autoSaveMicro(2); microPlans[2].Sun[0].duration=70; autoSaveMicro(2); true");
+    ok('desktop (' + r + '): normal repeated ADA autosaves (3 back-to-back) never conflict: all written, last value stored, no banner, stamp follows the write',
+      await waitFor(wk2 + ".plan.Sun[0].duration===70", 5000) && (await microWrites()) - mc0 === 3 && (await ev("microConflict===false && !(" + bannerOn + ") && microStamps[2]===" + wk2 + ".updatedAt")) === true);
+    await hubSaves();
+    const mc1 = await microWrites();
+    await ev("microPlans[2].Sun[0].duration=80; autoSaveMicro(2); true");
+    ok('desktop (' + r + '): hub saved the week after ADA opened it -> ADA autosave shows "This week was changed elsewhere. Reload to see the latest version." + Reload; the hub edit is intact; nothing written',
+      await waitFor("microConflict===true", 5000) && (await ev(bannerOn)) === true);
+    ok('desktop (' + r + '): conflict banner text + Reload button, hub edit intact (duration 99, hub updatedAt), no write happened',
+      (await ev("document.getElementById('micro-conflict-msg').textContent")) === 'This week was changed elsewhere. Reload to see the latest version.' && (await ev("document.querySelector('#micro-conflict-banner button').textContent")) === 'Reload'
+      && (await ev(wk2 + ".plan.Sun[0].duration")) === 99 && (await ev(wk2 + ".updatedAt")) === '2026-06-01T09:00:00.000Z' && (await microWrites()) === mc1);
+    await ev("microPlans[2].Sun[0].duration=81; autoSaveMicro(2); autoSaveMicro(3); true"); await sleep(500);
+    ok('desktop (' + r + '): autosave is paused after the conflict (no further writes for week 2 or any other week, no loop)', (await microWrites()) === mc1 && (await ev(wk2 + ".plan.Sun[0].duration")) === 99);
+    await ev("document.querySelector('#micro-conflict-banner button').click(); true");
+    ok('desktop (' + r + '): Reload -> ADA shows the hub version (99), the banner is gone, autosave resumes', await waitFor("microConflict===false && microPlans[2].Sun[0].duration===99", 5000) && (await ev(bannerOn)) === false);
+    await ev("microPlans[2].Sun[0].duration=41; autoSaveMicro(2); true");
+    ok('desktop (' + r + '): after Reload ADA can edit and save again (stored 41, new updatedAt, still no conflict)',
+      await waitFor(wk2 + ".plan.Sun[0].duration===41", 5000) && (await ev(wk2 + ".updatedAt")) !== '2026-06-01T09:00:00.000Z' && (await ev("microConflict===false && !(" + bannerOn + ")")) === true);
     await ev("switchModule('season', document.getElementById('nav-season')); true");
     if (r === 'coach') {
       const cells = await ev("JSON.stringify(Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){var s=getComputedStyle(c);return [c.textContent,s.backgroundColor,s.color]}))").then(JSON.parse);
@@ -160,6 +185,27 @@ const FAKE_GATE = (role) => `
       await ev("(function(){var fri=sessions['" + isoPlus(buildFixture().startDate, 19) + "'],sun=sessions['" + isoPlus(buildFixture().startDate, 14) + "'];return !!fri&&fri.length===1&&fri[0].name==='PM Bouting'&&fri[0].type==='technical'&&fri[0].dur===45&&fri[0].rpe===6&&fri[0].note==='from the hub'&&fri[0].dayKey==='Fri'&&fri[0].weekIdx===2&&!!sun&&sun[0].dur===55})()"));
     ok('mobile (' + r + '): a Sunday competition lands in the week that starts that Sunday; the session dayKey of a Sunday is "Sun", of a Saturday "Sat"',
       await ev("(function(){var a=getSeasonWeekAnchor(),w=new Date(a.getFullYear(),a.getMonth(),a.getDate()+21),s=toISO(w),b=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(b,b))==='[2]'&&dayKeyOf(w)==='Sun'&&dayKeyOf(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6))==='Sat'&&getWeekIdxForDate(s)===3})()"));
+
+    // ---- write guard (mobile): same story through saveSessionToFirestore ----
+    { const sunISO = isoPlus(buildFixture().startDate, 14), wk2 = "window.__micro.week_2", bannerOn = "getComputedStyle(document.getElementById('micro-conflict-banner')).display!=='none'";
+      const microWrites = () => ev("window.__writes.filter(function(w){return /\\/microcycles\\/week_/.test(w.path)}).length");
+      const sv = (name, dur) => "saveSessionToFirestore('" + sunISO + "',{type:'technical',name:'" + name + "',dur:" + dur + ",rpe:5,note:'',exercises:[],weekIdx:2,dayKey:'Sun'},false);";
+      const m0 = await microWrites();
+      await ev(sv('M1', 61) + sv('M2', 62) + sv('M3', 63) + " true");
+      ok('mobile (' + r + '): normal repeated ADA saves (3 back-to-back) never conflict: all written, last value stored, no banner', await waitFor(wk2 + ".plan.Sun[0].duration===63", 5000) && (await microWrites()) - m0 === 3 && (await ev("microConflict===false && !(" + bannerOn + ")")) === true);
+      await ev("(function(){var d=window.__micro.week_2;d.plan.Sun[0].duration=99;d.updatedAt='2026-06-01T09:00:00.000Z';return true})()");
+      const m1 = await microWrites();
+      await ev(sv('M4', 70) + " true");
+      ok('mobile (' + r + '): hub saved the week after mobile opened it -> save refused, banner "This week was changed elsewhere. Reload to see the latest version." + Reload, hub edit intact, nothing written',
+        await waitFor("microConflict===true", 5000) && (await ev(bannerOn)) === true && (await ev("document.querySelector('#micro-conflict-banner span').textContent")) === 'This week was changed elsewhere. Reload to see the latest version.'
+        && (await ev("document.querySelector('#micro-conflict-banner button').textContent")) === 'Reload' && (await ev(wk2 + ".plan.Sun[0].duration")) === 99 && (await microWrites()) === m1);
+      await ev(sv('M5', 71) + " true"); await sleep(500);
+      ok('mobile (' + r + '): saves are paused after the conflict (nothing written, no loop)', (await microWrites()) === m1 && (await ev(wk2 + ".plan.Sun[0].duration")) === 99);
+      await ev("document.querySelector('#micro-conflict-banner button').click(); true");
+      ok('mobile (' + r + '): Reload -> the hub version (99) is shown, banner gone', await waitFor("microConflict===false && sessions['" + sunISO + "'] && sessions['" + sunISO + "'][0].dur===99", 6000) && (await ev(bannerOn)) === false);
+      await ev(sv('M6', 41) + " true");
+      ok('mobile (' + r + '): after Reload mobile can save again (stored 41, no conflict)', await waitFor(wk2 + ".plan.Sun[0].duration===41", 5000) && (await ev("microConflict===false && !(" + bannerOn + ")")) === true);
+    }
     if (r === 'coach') {
       await ev("renderCompetitionsList(); true");
       const mlist = await ev("document.getElementById('comp-list').innerText");
