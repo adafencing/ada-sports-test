@@ -37,11 +37,19 @@
 .wk-btn:disabled{opacity:.45;cursor:not-allowed}
 .wk-sel{min-height:44px;max-width:100%;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body)}
 .wk-bar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px 12px;align-items:center}
-.wk-nav{grid-column:2;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px}
+.wk-bar>*{min-width:0}
+.wk-nav{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px}
 .wk-nav .wk-sel{min-width:200px}
 .wk-nav #wk-prev,.wk-nav #wk-next{min-width:56px}
-.wk-bacts{grid-column:3;display:flex;justify-content:flex-end;align-items:center;gap:8px}
-.wk-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;text-align:center;margin-top:10px;font-size:.85rem;color:var(--ts-muted)}
+.wk-bacts{grid-column:3;grid-row:1;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.wk-meta{grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-start;text-align:start;font-size:.85rem;color:var(--ts-muted)}
+#wk-top .wk-meta .wk-tname{font-weight:700;color:var(--ts-ink)}
+@media(max-width:900px){
+  .wk-bar{grid-template-columns:1fr auto}
+  .wk-nav{grid-column:1 / -1;grid-row:1}
+  .wk-meta{grid-column:1;grid-row:2}
+  .wk-bacts{grid-column:2;grid-row:2}
+}
 .wk-pill{display:inline-block;padding:3px 12px;border-radius:20px;font-size:.78rem;font-weight:700;background:var(--ts-tint);color:var(--ts-green)}
 .wk-pill.rec{background:#FFF4D6;color:#92400E}
 .wk-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
@@ -181,8 +189,9 @@
   .wk-btn.sm{min-height:44px;min-width:44px}
   .wk-notes{grid-template-columns:1fr}
   .wk-bar{grid-template-columns:1fr}
-  .wk-nav{grid-column:1}
-  .wk-bacts{grid-column:1;justify-content:flex-end}
+  .wk-nav{grid-column:1;grid-row:1}
+  .wk-meta{grid-column:1;grid-row:2}
+  .wk-bacts{grid-column:1;grid-row:3;justify-content:flex-end}
   .wk-nav .wk-sel{min-width:0;flex:1 1 160px}
   .wk-ov{align-items:flex-end;padding:0}
   .wk-modal,.wk-modal.wk-sessmodal{max-width:none;width:100%;border-radius:16px 16px 0 0;max-height:94vh}
@@ -801,11 +810,9 @@ function renderTop() {
   } else {                                   // an assistant has no menus: just a Print button
     var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); acts.appendChild(pr);
   }
-  bar.appendChild(nav); bar.appendChild(acts);
-  box.appendChild(bar);
 
   var meta = el('div', 'wk-meta');
-  meta.appendChild(el('span', null, tpl.name));
+  meta.appendChild(el('span', 'wk-tname', tpl.name));
   var ph = phases[w], pp = el('span', 'wk-pill'); pp.id = 'wk-phase'; var dot = el('span', 'wk-dot'); dot.style.background = PHASES[ph] || PHASES.none; pp.appendChild(dot); pp.appendChild(document.createTextNode(phaseName(ph))); meta.appendChild(pp);
   var code = mesoCodes(Array.isArray(tpl.data.mesocycles) && tpl.data.mesocycles.length ? tpl.data.mesocycles : null, phases)[w];
   var mp = el('span', 'wk-pill', code ? hubT('per.wp.meso', { code: code }) : hubT('per.wp.noMeso')); mp.id = 'wk-meso'; meta.appendChild(mp);
@@ -820,7 +827,8 @@ function renderTop() {
   });
   if (evs.firstChild) meta.appendChild(evs);
   if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; meta.appendChild(rb); }
-  box.appendChild(meta);
+  bar.appendChild(meta); bar.appendChild(nav); bar.appendChild(acts);
+  box.appendChild(bar);
   if (!canEdit()) box.appendChild(el('div', 'wk-note', hubT('per.wp.viewOnly')));
   else if (!wk.saved) box.appendChild(el('div', 'wk-note', hubT('per.wp.recHint')));
   document.getElementById('wk-printhead').textContent = tpl.name + ' · ' + cat + ' · ' + hubT('per.season.wk', { n: w + 1 }) + ' · ' + rangeLabel(toISO(weekStartDate(start, w)), toISO(weekEndDate(start, w))) + ' · ' + phaseName(ph);
