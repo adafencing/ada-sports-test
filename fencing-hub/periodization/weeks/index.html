@@ -531,8 +531,8 @@ async function runGuardedCreate(db, ref, makeDoc) {
 }
 
 /* ── board model: slots (rows AM / PM), type defaults, copy/clear, week summary, my week templates ── */
-var TYPE_DEFAULTS = {   // a new session takes the default duration + RPE of its type (the quick-preset values)
-  technical: { duration: 60, rpe: 6 }, tactical: { duration: 60, rpe: 7 }, strength: { duration: 60, rpe: 7 }, conditioning: { duration: 45, rpe: 6 },
+var TYPE_DEFAULTS = {   // a new session takes the default duration + RPE of its type: a COPY of ADA's sessionTypes (fencing/coach-desktop.html: dur, rpe); scripts/test-weekly-rows.js compares it with ADA's source
+  technical: { duration: 75, rpe: 6 }, tactical: { duration: 60, rpe: 7 }, strength: { duration: 60, rpe: 8 }, conditioning: { duration: 45, rpe: 6 },
   match: { duration: 90, rpe: 8 }, competition: { duration: 120, rpe: 10 }, recovery: { duration: 40, rpe: 2 }
 };
 function typeGroup(t) { return t === 'competition' ? 'competition' : t === 'recovery' ? 'recovery' : (t === 'strength' || t === 'conditioning') ? 'sc' : 'fencing'; }   // the colour stripe of a card

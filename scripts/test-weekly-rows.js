@@ -252,14 +252,19 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
   /* ───────── board model (rows AM / PM / Day), quick presets, copy, clear, week summary ───────── */
   {
     const TD = W.TYPE_DEFAULTS;
-    check('type defaults (what a new session takes when its type is picked): technical 60/6, tactical 60/7, strength 60/7, conditioning 45/6, match 90/8, competition 120/10, recovery 40/2',
-      j(Object.keys(TD).sort()) === j(['competition', 'conditioning', 'match', 'recovery', 'strength', 'tactical', 'technical']) && [['technical', 60, 6], ['tactical', 60, 7], ['strength', 60, 7], ['conditioning', 45, 6], ['match', 90, 8], ['competition', 120, 10], ['recovery', 40, 2]].every(x => TD[x[0]].duration === x[1] && TD[x[0]].rpe === x[2]));
+    /* parity: the defaults are a copy of ADA's own sessionTypes (fencing/coach-desktop.html), read from its source so they cannot drift */
+    const adaBlock = desk.slice(desk.indexOf('const sessionTypes = ['), desk.indexOf('];', desk.indexOf('const sessionTypes = [')) + 2);
+    const adaTypes = {}; let mm; const re = /\{id:'([a-z]+)'[\s\S]*?name:'[^']*',\s*color:'#[0-9a-fA-F]+',\s*rpe:(\d+),\s*dur:(\d+)\}/g;
+    while ((mm = re.exec(adaBlock))) adaTypes[mm[1]] = { duration: +mm[3], rpe: +mm[2] };
+    check('ADA reference extracted: its sessionTypes list has the 7 trainable types + rest (rest = 0 / 0)', j(Object.keys(adaTypes).sort()) === j(['competition', 'conditioning', 'match', 'recovery', 'rest', 'strength', 'tactical', 'technical']) && adaTypes.rest.duration === 0 && adaTypes.rest.rpe === 0, adaTypes);
+    check('PARITY: the hub modal\'s type defaults (duration + RPE) equal ADA\'s sessionTypes for every type of the modal', W.SESSION_TYPES.every(t => TD[t] && adaTypes[t] && TD[t].duration === adaTypes[t].duration && TD[t].rpe === adaTypes[t].rpe) && Object.keys(TD).every(t => !!adaTypes[t]), { hub: TD, ada: adaTypes });
+    check('the values themselves: technical 75/6, tactical 60/7, strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2', [['technical', 75, 6], ['tactical', 60, 7], ['strength', 60, 8], ['conditioning', 45, 6], ['match', 90, 8], ['competition', 120, 10], ['recovery', 40, 2]].every(x => TD[x[0]].duration === x[1] && TD[x[0]].rpe === x[2]));
     check('every session type of the editor has a default and "rest" is not a type of the modal', W.SESSION_TYPES.every(t => !!TD[t]) && W.SESSION_TYPES.indexOf('rest') < 0);
     let plan = W.finalizePlan({});
     plan = W.addSession(plan, 'Mon', { id: 'n1', type: 'technical', label: W.joinSlot('AM', 'Technical'), duration: TD.technical.duration, rpe: TD.technical.rpe, recommended: false });
     plan = W.addSession(plan, 'Mon', { id: 'n2', type: 'strength', label: W.joinSlot('PM', 'S&C'), duration: TD.strength.duration, rpe: TD.strength.rpe, recommended: false });
     plan = W.addSession(plan, 'Tue', { id: 'n3', type: 'recovery', label: 'Recovery', duration: 40, rpe: 2, recommended: false });
-    check('a session added into the AM / PM cell is labelled "AM ..." / "PM ..." (ADA format) and the slot is read back from the label', W.realSessions(plan.Mon)[0].label === 'AM Technical' && W.realSessions(plan.Mon)[1].label === 'PM S&C' && W.slotOf(W.realSessions(plan.Mon)[1]) === 'PM' && W.dayLoad(plan.Mon) === 360 + 420);
+    check('a session added into the AM / PM cell is labelled "AM ..." / "PM ..." (ADA format) and the slot is read back from the label', W.realSessions(plan.Mon)[0].label === 'AM Technical' && W.realSessions(plan.Mon)[1].label === 'PM S&C' && W.slotOf(W.realSessions(plan.Mon)[1]) === 'PM' && W.dayLoad(plan.Mon) === TD.technical.duration * TD.technical.rpe + TD.strength.duration * TD.strength.rpe);
     check('BOARD_SLOTS is exactly AM and PM - there is no "Day" row', j(W.BOARD_SLOTS) === j(['AM', 'PM']) && typeof W.boardSlots === 'undefined');
     check('boardSlot: AM and PM as labelled; a session WITHOUT a slot is shown in AM (recommended single sessions, old saved data)', W.boardSlot({ label: 'AM Speed' }) === 'AM' && W.boardSlot({ label: 'PM Speed' }) === 'PM' && W.boardSlot({ label: 'Recovery' }) === 'AM' && W.boardSlot({ label: '' }) === 'AM' && W.boardSlot({}) === 'AM' && W.slotOf({ label: 'Recovery' }) === '');
     const inAM = W.sessionsInSlot(plan.Mon, 'AM'), inPM = W.sessionsInSlot(plan.Mon, 'PM'), tueAM = W.sessionsInSlot(plan.Tue, 'AM');

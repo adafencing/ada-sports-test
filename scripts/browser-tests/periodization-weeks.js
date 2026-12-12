@@ -251,27 +251,27 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
 
   // ---- "+" in an empty slot: the same modal, day + slot preset; a type fills its default duration + RPE
   await addAt('Tue', 'AM');
-  ok('"+" in an empty slot opens the modal straight away: "Add Session — <Tue>", the subtitle names the slot (AM); technical, 60 min, RPE 6, load 360; only Cancel and Save in the footer (nothing to delete yet)',
-    /^Add Session — /.test(await txt('#wk-sess-ov .wk-mtitle')) && /Tue/.test(await txt('#wk-sess-ov .wk-mtitle')) && /· AM ·/.test(await txt('#wk-m-sub')) && (await mState()) === 'technical||60|6|360' && eq(await mFooter(), ['Cancel', 'Save']) && (await ev("document.activeElement.id")) === 'wk-m-type');
-  const defaults = { strength: '60|7|420', conditioning: '45|6|270', match: '90|8|720', competition: '120|10|1200', recovery: '40|2|80', tactical: '60|7|420', technical: '60|6|360' };
+  ok('"+" in an empty slot opens the modal straight away: "Add Session — <Tue>", the subtitle names the slot (AM); technical, 75 min, RPE 6, load 450 (the defaults of ADA); only Cancel and Save in the footer (nothing to delete yet)',
+    /^Add Session — /.test(await txt('#wk-sess-ov .wk-mtitle')) && /Tue/.test(await txt('#wk-sess-ov .wk-mtitle')) && /· AM ·/.test(await txt('#wk-m-sub')) && (await mState()) === 'technical||75|6|450' && eq(await mFooter(), ['Cancel', 'Save']) && (await ev("document.activeElement.id")) === 'wk-m-type');
+  const defaults = { strength: '60|8|480', conditioning: '45|6|270', match: '90|8|720', competition: '120|10|1200', recovery: '40|2|80', tactical: '60|7|420', technical: '75|6|450' };
   const seen = {}; for (const t of Object.keys(defaults)) { await setVal('wk-m-type', t); const [ty, , d, r, l] = (await mState()).split('|'); seen[t] = d + '|' + r + '|' + l; }
-  ok('picking a type fills its default duration + RPE (live load): strength 60/7, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2, tactical 60/7, technical 60/6', eq(seen, defaults), JSON.stringify(seen));
+  ok('picking a type fills its default duration + RPE (live load): technical 75/6, tactical 60/7, strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2 (= the type defaults of ADA)', eq(seen, defaults), JSON.stringify(seen));
   await setVal('wk-m-type', 'recovery'); await click('#wk-m-cancel'); await sleep(100);
   ok('Cancel adds nothing: Tuesday AM stays empty (a dashed "+"), no unsaved bar', !(await modalOpen()) && (await cardsIn('Tue', 'AM')).length === 0 && (await dirtyText()) === null);
   await addAt('Tue', 'AM'); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Bouting rounds'); await click('#wk-m-ok'); await sleep(100);
   ok('Save adds ONE session to that slot: Tuesday AM "Bouting rounds" (Tactical) 60′ · RPE 7, stored as "AM Bouting rounds" with a new id; "1 unsaved change"',
     eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · RPE 7']) && (await planDay(9, 'Tue'))[0].label === 'AM Bouting rounds' && !!(await planDay(9, 'Tue'))[0].id && (await planDay(9, 'Tue'))[0].recommended === false && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 1);
   await addAt('Tue', 'PM'); await setVal('wk-m-type', 'strength'); await click('#wk-m-ok'); await sleep(100);
-  ok('"+" in a PM cell presets PM: a session without an objective is "PM" in the plan and its card shows the type name (Strength 60′ · RPE 7)', eq(await cardsIn('Tue', 'PM'), ['Strength||60′ · RPE 7']) && (await planDay(9, 'Tue'))[1].label === 'PM');
+  ok('"+" in a PM cell presets PM: a session without an objective is "PM" in the plan and its card shows the type name (Strength 60′ · RPE 8)', eq(await cardsIn('Tue', 'PM'), ['Strength||60′ · RPE 8']) && (await planDay(9, 'Tue'))[1].label === 'PM');
   ok('an occupied cell keeps a small "+" under its cards', (await ev("document.querySelectorAll('" + cell('Tue', 'AM') + " .wk-add').length")) === 1);
   await addAt('Tue', 'AM'); await setVal('wk-m-label', 'Second block'); await click('#wk-m-ok'); await sleep(100);
-  ok('the small "+" under an existing card adds a SECOND session in the same slot (two cards in Tuesday AM, the first untouched)', eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · RPE 7', 'Second block|Technical|60′ · RPE 6']));
+  ok('the small "+" under an existing card adds a SECOND session in the same slot (two cards in Tuesday AM, the first untouched)', eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · RPE 7', 'Second block|Technical|75′ · RPE 6']));
   // ---- Duplicate / Move to… / Delete from the modal
   await openModalAt('Tue', 'PM', 0); await click('#wk-m-dup'); await sleep(120);
   ok('Duplicate (modal): a second identical card appears in the cell and the modal closes', !(await modalOpen()) && (await cardsIn('Tue', 'PM')).length === 2 && (await cardsIn('Tue', 'PM'))[0] === (await cardsIn('Tue', 'PM'))[1]);
   await openModalAt('Tue', 'AM', 0); await click('#wk-m-move'); await setVal('wk-m-day', 'Fri'); await setVal('wk-m-slot', 'PM'); await click('#wk-m-movego'); await sleep(120);
   ok('Move to… (modal): Friday PM holds it as "PM Bouting rounds"; Tuesday AM keeps only the second block; the Friday header no longer says "Rest"; toast "Session moved"',
-    !(await modalOpen()) && eq(await cardsIn('Fri', 'PM'), ['Bouting rounds|Tactical|60′ · RPE 7']) && eq(await cardsIn('Tue', 'AM'), ['Second block|Technical|60′ · RPE 6']) && (await txt(day('Fri') + ' .wk-dload')) === '420 AU' && (await txt('#wk-toast')).indexOf('Session moved') === 0);
+    !(await modalOpen()) && eq(await cardsIn('Fri', 'PM'), ['Bouting rounds|Tactical|60′ · RPE 7']) && eq(await cardsIn('Tue', 'AM'), ['Second block|Technical|75′ · RPE 6']) && (await txt(day('Fri') + ' .wk-dload')) === '420 AU' && (await txt('#wk-toast')).indexOf('Session moved') === 0);
   await click('#wk-undo'); await sleep(100);
   ok('Undo puts it back on Tuesday AM', (await cardsIn('Tue', 'AM')).length === 2 && (await cardsIn('Fri', 'PM')).length === 0);
   await click(cell('Tue', 'AM') + ' .wk-card'); await waitFor("!!document.getElementById('wk-sess-ov')");
@@ -382,7 +382,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('an unsaved week (W12) shows the recommended plan with the badge "Recommended — not saved"; Friday is "Rest"; the 5+1 total 3165 AU is inside the phys target',
     (await txt('#wk-recbadge')) === 'Recommended — not saved' && eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · RPE 8']) && eq(await cardsIn('Sun', 'PM'), ['Technical||45′ · RPE 6']) && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3165' && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'in');
   ok('nothing is saved by viewing it (no document for week 12); no sticky bar', (await ev("window.__docs['" + D11 + "']===undefined")) === true && (await ev("document.getElementById('wk-dirtybar').hidden")) === true);
-  await addAt('Fri', 'AM'); await setVal('wk-m-label', 'Lesson'); await click('#wk-m-dminus'); await click('#wk-m-dminus'); await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
+  await addAt('Fri', 'AM'); await setVal('wk-m-label', 'Lesson'); for (let k = 0; k < 6; k++) await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
   ok('first edit (a Lesson preset on Friday AM): the badge stays until saved, the sticky bar appears, still nothing written', !!(await ev("document.getElementById('wk-recbadge')")) && (await dirtyText()) === '1 unsaved change' && (await ev("window.__docs['" + D11 + "']===undefined")) === true);
   const tx0 = await ev('window.__tx'); await click('#wk-save'); await waitFor("window.__docs['" + D11 + "']!==undefined"); await sleep(250);
   { const doc = JSON.parse(await ev("JSON.stringify(window.__docs['" + D11 + "'])"));
