@@ -186,6 +186,31 @@ const FAKE_GATE = (role) => `
       && await ev("(function(){var d=getWeekDates(0);return d.length===7&&parseLocalDate(d[0]).getDay()===0&&parseLocalDate(d[6]).getDay()===6})()"));
     ok('mobile (' + r + '): the hub-saved week becomes ADA mobile sessions: Friday "PM Bouting" (technical, 45 min, RPE 6, note kept), Sunday 55 min, Saturday "AM Recovery" (the hub wrote a no-slot session as AM)',
       await ev("(function(){var fri=sessions['" + isoPlus(buildFixture().startDate, 19) + "'],sun=sessions['" + isoPlus(buildFixture().startDate, 14) + "'];return !!fri&&fri.length===1&&fri[0].name==='PM Bouting'&&fri[0].type==='technical'&&fri[0].dur===45&&fri[0].rpe===6&&fri[0].note==='from the hub'&&fri[0].dayKey==='Fri'&&fri[0].weekIdx===2&&!!sun&&sun[0].dur===55&&!!sessions['" + isoPlus(buildFixture().startDate, 20) + "']&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].name==='AM Recovery'&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].type==='recovery'&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].dur===40&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].dayKey==='Sat'})()"));
+    { // ---- ADA mobile: per-type defaults (same values as desktop's sessionTypes), only for a NEW session
+      const start = buildFixture().startDate, newIso = isoPlus(start, 22), friIso = isoPlus(start, 19);
+      const st = () => ev("(function(){return [document.getElementById('sess-type-select').value,document.getElementById('dur-slider').value,document.getElementById('rpe-slider').value,document.getElementById('dur-val').textContent,document.getElementById('tl-display').textContent].join('|')})()");
+      const pick = t => ev("(function(){var s=document.getElementById('sess-type-select');if(Array.prototype.some.call(s.options,function(o){return o.value==='" + t + "'}))s.value='" + t + "';onSessTypeChangeMob('" + t + "');return true})()");
+      await ev("openSessEditor(null, '" + newIso + "'); true");
+      ok('mobile (' + r + '): a NEW session starts as technical 75 min / RPE 6 (load 450), like desktop', (await st()) === 'technical|75|6|75|450' && (await ev('isNewSess')) === true);
+      await pick('tactical');
+      ok('mobile (' + r + '): new session, picking Tactical fills its defaults 60 min / RPE 7 (load 420)', (await st()) === 'tactical|60|7|60|420');
+      const seen = {}; for (const t of ['strength', 'conditioning', 'match', 'competition', 'recovery', 'technical']) { await pick(t); seen[t] = (await st()).split('|').slice(1).join('|'); }
+      ok('mobile (' + r + '): new session defaults per type = desktop: strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2, technical 75/6',
+        JSON.stringify(seen) === JSON.stringify({ strength: '60|8|60|480', conditioning: '45|6|45|270', match: '90|8|90|720', competition: '120|10|120|1200', recovery: '40|2|40|80', technical: '75|6|75|450' }), JSON.stringify(seen));
+      await pick('tactical'); await ev("setMobRpe(9); adjMobDur(5); true");
+      await pick('rest');
+      ok('mobile (' + r + '): Rest Day (the function; the list has no Rest option) still zeroes duration + RPE', (await st()).split('|').slice(1).join('|') === '0|0|0|0', await st());
+      await pick('strength');
+      ok('mobile (' + r + '): ...and leaving Rest Day on a new session gives the new type\'s defaults (strength 60 / 8)', (await st()) === 'strength|60|8|60|480');
+      await ev("closeOverlay('sess-overlay'); true");
+      await ev("openSessEditor('" + friIso + "', '" + friIso + "'); true");
+      ok('mobile (' + r + '): the hub-saved Friday session opens as an EXISTING session (technical, 45 min, RPE 6)', (await st()) === 'technical|45|6|45|270' && (await ev('isNewSess')) === false);
+      await pick('tactical');
+      ok('mobile (' + r + '): existing session, changing the type does NOT reset duration or RPE (still 45 / 6)', (await st()) === 'tactical|45|6|45|270');
+      await pick('rest'); await pick('strength');
+      ok('mobile (' + r + '): existing session, Rest Day and back restores its own values (45 / 6), not the type defaults', (await st()) === 'strength|45|6|45|270');
+      await ev("closeOverlay('sess-overlay'); true");
+    }
     ok('mobile (' + r + '): a Sunday competition lands in the week that starts that Sunday; the session dayKey of a Sunday is "Sun", of a Saturday "Sat"',
       await ev("(function(){var a=getSeasonWeekAnchor(),w=new Date(a.getFullYear(),a.getMonth(),a.getDate()+21),s=toISO(w),b=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(b,b))==='[2]'&&dayKeyOf(w)==='Sun'&&dayKeyOf(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6))==='Sat'&&getWeekIdxForDate(s)===3})()"));
 

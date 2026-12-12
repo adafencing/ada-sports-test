@@ -258,28 +258,22 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
     while ((mm = re.exec(adaBlock))) adaTypes[mm[1]] = { duration: +mm[3], rpe: +mm[2] };
     check('ADA reference extracted: its sessionTypes list has the 7 trainable types + rest (rest = 0 / 0)', j(Object.keys(adaTypes).sort()) === j(['competition', 'conditioning', 'match', 'recovery', 'rest', 'strength', 'tactical', 'technical']) && adaTypes.rest.duration === 0 && adaTypes.rest.rpe === 0, adaTypes);
     check('PARITY: the hub modal\'s type defaults (duration + RPE) equal ADA\'s sessionTypes for every type of the modal', W.SESSION_TYPES.every(t => TD[t] && adaTypes[t] && TD[t].duration === adaTypes[t].duration && TD[t].rpe === adaTypes[t].rpe) && Object.keys(TD).every(t => !!adaTypes[t]), { hub: TD, ada: adaTypes });
-    /* ADA mobile (fencing/coach-mobile.html) against the same defaults. Mobile has NO per-type table: a new session always starts at technical / 60 min / RPE 6 and picking a
-       type does not change duration or RPE. If mobile ever gains a sessionTypes table this check switches to full parity (every duration / RPE must equal desktop's). */
+    /* desktop <-> mobile <-> hub: duration + RPE of every type, read from the three sources */
     {
-      const mob = read('fencing/coach-mobile.html');
-      const mTable = mob.indexOf('const sessionTypes = [') > -1;
-      if (mTable) {
-        const mBlock = mob.slice(mob.indexOf('const sessionTypes = ['), mob.indexOf('];', mob.indexOf('const sessionTypes = [')) + 2), mT = {}; let q; const re2 = /\{id:'([a-z]+)'[\s\S]*?rpe:(\d+),\s*dur:(\d+)\}/g;
-        while ((q = re2.exec(mBlock))) mT[q[1]] = { duration: +q[3], rpe: +q[2] };
-        check('PARITY (mobile): ADA mobile\'s sessionTypes duration / RPE equal desktop\'s for every type', Object.keys(adaTypes).every(t => mT[t] && mT[t].duration === adaTypes[t].duration && mT[t].rpe === adaTypes[t].rpe), { desktop: adaTypes, mobile: mT });
-      } else {
-        const fresh = mob.slice(mob.indexOf('function openSessEditor(editISO, dateISO)'));
-        const elseBranch = fresh.slice(fresh.indexOf('} else {'), fresh.indexOf('updateTL();'));
-        const nd = /getElementById\('dur-slider'\)\.value = (\d+)/.exec(elseBranch), nr = /getElementById\('rpe-slider'\)\.value = (\d+)/.exec(elseBranch), nt = /getElementById\('sess-type-select'\)\.value = '([a-z]+)'/.exec(elseBranch);
-        const mobNew = { type: nt && nt[1], duration: nd && +nd[1], rpe: nr && +nr[1] };
-        check('ADA mobile has no per-type default table (no sessionTypes); a new session starts at technical / 60 min / RPE 6 and a type change never touches duration or RPE', j(mobNew) === j({ type: 'technical', duration: 60, rpe: 6 }), mobNew);
-        const diffs = Object.keys(adaTypes).filter(t => t !== 'rest').map(t => {
-          const mobileVal = t === 'technical' ? mobNew : null;   // the only default mobile has
-          return mobileVal && (mobileVal.duration !== adaTypes[t].duration || mobileVal.rpe !== adaTypes[t].rpe) ? t + ': desktop ' + adaTypes[t].duration + ' min / RPE ' + adaTypes[t].rpe + ', mobile ' + mobileVal.duration + ' min / RPE ' + mobileVal.rpe : null;
-        }).filter(Boolean);
-        check('KNOWN DIFFERENCE desktop vs mobile (reported, ADA left unchanged): ' + (diffs.join('; ') || 'none') + ' - every other type has no mobile default at all', j(diffs) === j(['technical: desktop 75 min / RPE 6, mobile 60 min / RPE 6']), diffs);
-        if (tz === 'UTC') console.log('NOTE  ADA mobile type defaults differ from desktop: ' + diffs.join('; ') + '; the other types have no defaults on mobile (a type change keeps the typed duration / RPE).');
-      }
+      const mob = read('fencing/coach-mobile.html'), start = mob.indexOf('const sessionTypes = [');
+      const mT = {}; let q; const re2 = /\{id:'([a-z]+)'[\s\S]*?rpe:(\d+),\s*dur:(\d+)\}/g;
+      const mBlock = start > -1 ? mob.slice(start, mob.indexOf('];', start) + 2) : '';
+      while ((q = re2.exec(mBlock))) mT[q[1]] = { duration: +q[3], rpe: +q[2] };
+      check('ADA mobile has a per-type table (sessionTypes) with the same 7 trainable types + rest as desktop', start > -1 && j(Object.keys(mT).sort()) === j(Object.keys(adaTypes).sort()), Object.keys(mT));
+      const types = Object.keys(adaTypes);
+      check('PARITY desktop <-> mobile: duration + RPE equal for every type (incl. rest 0 / 0)', types.every(t => mT[t] && mT[t].duration === adaTypes[t].duration && mT[t].rpe === adaTypes[t].rpe), { desktop: adaTypes, mobile: mT });
+      check('PARITY mobile <-> hub: duration + RPE equal for every type of the modal', W.SESSION_TYPES.every(t => mT[t] && TD[t] && mT[t].duration === TD[t].duration && mT[t].rpe === TD[t].rpe), { mobile: mT, hub: TD });
+      check('PARITY, all three: technical 75/6, tactical 60/7, strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2 on desktop, mobile and hub',
+        [['technical', 75, 6], ['tactical', 60, 7], ['strength', 60, 8], ['conditioning', 45, 6], ['match', 90, 8], ['competition', 120, 10], ['recovery', 40, 2]].every(x => [adaTypes[x[0]], mT[x[0]], TD[x[0]]].every(v => v && v.duration === x[1] && v.rpe === x[2])));
+      const fresh = mob.slice(mob.indexOf('function openSessEditor(editISO, dateISO)')), elseBranch = fresh.slice(fresh.indexOf('} else {'), fresh.indexOf('updateTL();'));
+      check('mobile: a new session starts as technical with the table\'s technical default (not hard-coded numbers)', /sess-type-select'\)\.value = 'technical'/.test(elseBranch) && /sessionTypeDefault\('technical'\)/.test(elseBranch) && /getElementById\('dur-slider'\)\.value = d0\.dur/.test(elseBranch) && /getElementById\('rpe-slider'\)\.value = d0\.rpe/.test(elseBranch));
+      const fn = mob.slice(mob.indexOf('function onSessTypeChangeMob'), mob.indexOf('// Mirrors desktop\'s toggleSessExercisesVisibility'));
+      check('mobile: the type change fills the defaults ONLY for a new session and never for Rest Day; the Rest Day branch (zero + restore) is still there', /if \(isNewSess && typeId !== 'rest'\)/.test(fn) && /if \(typeId === 'rest'\)/.test(fn) && /_preRestDur = undefined/.test(fn) && fn.indexOf("if (typeId === 'rest')") < fn.indexOf('if (isNewSess'));
     }
     check('the values themselves: technical 75/6, tactical 60/7, strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2', [['technical', 75, 6], ['tactical', 60, 7], ['strength', 60, 8], ['conditioning', 45, 6], ['match', 90, 8], ['competition', 120, 10], ['recovery', 40, 2]].every(x => TD[x[0]].duration === x[1] && TD[x[0]].rpe === x[2]));
     check('every session type of the editor has a default and "rest" is not a type of the modal', W.SESSION_TYPES.every(t => !!TD[t]) && W.SESSION_TYPES.indexOf('rest') < 0);

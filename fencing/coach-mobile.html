@@ -830,6 +830,19 @@ const TYPE_ICONS = {
   match:       '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>',
   rest:        '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
 };
+/* Per-type default duration + RPE: the SAME values as desktop's sessionTypes (fencing/coach-desktop.html) and the hub Weekly plan's TYPE_DEFAULTS;
+   scripts/test-weekly-rows.js compares all three, so they cannot drift. Used only for a NEW session (an existing session keeps its own values when its type changes). */
+const sessionTypes = [
+  {id:'technical',    name:'Technical',    rpe:6,  dur:75},
+  {id:'tactical',     name:'Tactical',     rpe:7,  dur:60},
+  {id:'strength',     name:'Strength',     rpe:8,  dur:60},
+  {id:'conditioning', name:'Conditioning', rpe:6,  dur:45},
+  {id:'match',        name:'Sparring',     rpe:8,  dur:90},
+  {id:'competition',  name:'Competition',  rpe:10, dur:120},
+  {id:'recovery',     name:'Recovery',     rpe:2,  dur:40},
+  {id:'rest',         name:'Rest Day',     rpe:0,  dur:0}
+];
+function sessionTypeDefault(typeId){ return sessionTypes.filter(function(t){ return t.id === typeId; })[0] || null; }
 const TYPE_COLORS = {technical:'var(--blue)',tactical:'var(--purple)',strength:'var(--red)',conditioning:'var(--green)',recovery:'var(--purple)',competition:'var(--coral)',match:'var(--coral)',rest:'var(--s3)'};
 
 // ── Prevent back gesture from leaving the app ────────────────────
@@ -1996,6 +2009,15 @@ function onSessTypeChangeMob(typeId) {
     _preRestDur = undefined;
     _preRestRpe = undefined;
   }
+  // NEW session only: picking a type fills its default duration + RPE (an existing session keeps what it has)
+  if (isNewSess && typeId !== 'rest') {
+    var td = sessionTypeDefault(typeId);
+    if (td) {
+      document.getElementById('dur-slider').value = td.dur;
+      document.getElementById('rpe-slider').value = td.rpe;
+      updateTL();
+    }
+  }
   if (exPickerTab === 'builtin' && document.getElementById('ex-sheet').classList.contains('open')) {
     renderExercisePickerBody();
   }
@@ -2267,9 +2289,10 @@ function openSessEditor(editISO, dateISO){
     document.getElementById('sess-type-select').value = s.type||'technical';
   } else {
     document.getElementById('sess-name-input').value = '';
-    document.getElementById('dur-slider').value = 60;
-    document.getElementById('dur-val').textContent = 60;
-    document.getElementById('rpe-slider').value = 6;
+    var d0 = sessionTypeDefault('technical');   // a new session starts as technical with that type's default duration + RPE (75 / 6, like desktop)
+    document.getElementById('dur-slider').value = d0.dur;
+    document.getElementById('dur-val').textContent = d0.dur;
+    document.getElementById('rpe-slider').value = d0.rpe;
     document.getElementById('sess-note-input').value = '';
     document.getElementById('sess-type-select').value = 'technical';
   }
