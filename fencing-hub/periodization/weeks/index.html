@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=34dc941d"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=7bcc8a9b"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -20,7 +20,7 @@
 .wk-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .wk-chip{min-height:44px;padding:0 16px;border:1px solid var(--ts-border);background:#fff;border-radius:22px;font:600 .9rem var(--ts-body);color:var(--ts-muted);cursor:pointer}
 .wk-chip.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
-.wk-chip:focus-visible,.wk-sel:focus-visible,.wk-in:focus-visible,.wk-btn:focus-visible,.wk-link:focus-visible,.wk-dayhead button:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.wk-chip:focus-visible,.wk-sel:focus-visible,.wk-in:focus-visible,.wk-btn:focus-visible,.wk-link:focus-visible,.wk-add:focus-visible,.wk-card:focus-visible,.wk-mi:focus-visible,.wk-dayhead button:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .wk-panel{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px;margin-bottom:16px}
 .wk-panel h2{font-size:1.2rem;color:var(--ts-green);margin:0 0 8px}
 .wk-empty{padding:22px 8px;text-align:center;color:var(--ts-muted)}
@@ -33,93 +33,161 @@
 .wk-btn.ghost{background:#fff;color:var(--ts-green);border:1px solid var(--ts-border)}
 .wk-btn.ghost:hover{border-color:var(--ts-mint)}
 .wk-btn.sm{min-height:36px;min-width:36px;padding:0 10px;font-size:.78rem}
-.wk-actions .wk-btn:not(.sm),.wk-bar .wk-btn{min-width:92px}
-.wk-bar #wk-prev,.wk-bar #wk-next{min-width:56px}
 .wk-btn.danger{background:#fff;color:#B91C1C;border:1px solid #F1C0B8}
 .wk-btn:disabled{opacity:.45;cursor:not-allowed}
 .wk-sel{min-height:44px;max-width:100%;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body)}
 .wk-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .wk-bar .wk-sel{min-width:200px}
+.wk-bar #wk-prev,.wk-bar #wk-next{min-width:56px}
+.wk-bar .wk-spacer{flex:1 1 0}
 .wk-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px;font-size:.85rem;color:var(--ts-muted)}
 .wk-pill{display:inline-block;padding:3px 12px;border-radius:20px;font-size:.78rem;font-weight:700;background:var(--ts-tint);color:var(--ts-green)}
 .wk-pill.rec{background:#FFF4D6;color:#92400E}
-.wk-pill.dirty{background:#FDEEE4;color:#C2410C}
 .wk-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
 .wk-pri{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:.74rem;padding:0 7px}
 .wk-pri.A{background:#C2410C}
 .wk-pri.B{background:#204F35}
 .wk-pri.C{background:#6B7A72}
 .wk-camp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.7rem}
-.wk-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
-.wk-state{font-size:.85rem;font-weight:600;color:var(--ts-muted)}
 .wk-note{font-size:.78rem;color:var(--ts-muted);margin-top:8px}
-/* the board: 7 columns on a wide screen, one stacked day per row on a narrow one */
-.wk-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:start}
-.wk-day{border:1px solid var(--ts-border);border-radius:10px;background:#fff;min-width:0}
-.wk-day.today{border-color:var(--ts-green);box-shadow:0 0 0 1px var(--ts-green)}
-.wk-dayhead{padding:8px 8px 6px;border-bottom:1px solid var(--ts-border);background:var(--ts-bg);border-radius:10px 10px 0 0}
-.wk-dayhead button{display:block;width:100%;padding:0;border:0;background:none;text-align:start;font:inherit;color:inherit;cursor:default}
-.wk-dayname{display:block;font-weight:700;font-size:.85rem;color:var(--ts-ink)}
-.wk-dload{display:block;font-size:.78rem;color:var(--ts-green);font-weight:700;margin-top:2px}
-.wk-dexec{display:block;font-size:.72rem;color:var(--ts-muted);margin-top:1px}
-.wk-daybody{padding:6px;display:flex;flex-direction:column;gap:6px}
-.wk-rest{padding:10px 4px;text-align:center;font-size:.8rem;color:var(--ts-muted)}
-.wk-card{border:1px solid var(--ts-border);border-inline-start:4px solid var(--ts-muted);border-radius:8px;padding:6px 8px;background:#fff;min-width:0}
-.wk-card-top{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ts-muted)}
-.wk-slot{padding:0 6px;border-radius:6px;background:var(--ts-tint);color:var(--ts-green)}
-.wk-card-t{display:block;font-weight:600;font-size:.85rem;margin-top:2px;overflow-wrap:anywhere}
-.wk-card-m{display:block;font-size:.75rem;color:var(--ts-muted);margin-top:2px}
-.wk-card-l{display:block;font-weight:700;font-size:.8rem;color:var(--ts-ink);margin-top:2px}
-.wk-link{display:inline-flex;align-items:center;min-height:36px;margin-top:2px;padding:0 8px;border-radius:8px;border:1px solid var(--ts-border);font-size:.74rem;font-weight:700;color:var(--ts-green);text-decoration:none;background:var(--ts-bg)}
-.wk-link.none{color:var(--ts-muted);font-weight:600}
-.wk-link:hover{border-color:var(--ts-mint)}
-.wk-card-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.wk-dayfoot{display:flex;flex-wrap:wrap;gap:4px;padding:0 6px 6px}
-.wk-foot{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;padding-top:10px;border-top:1px solid var(--ts-border);font-size:.88rem}
-.wk-foot b{display:block;font-size:1.05rem;color:var(--ts-ink)}
-.wk-foot span.lbl{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
-.wk-st{display:inline-block;padding:1px 10px;border-radius:20px;font-size:.74rem;font-weight:700}
+/* summary strip */
+.wk-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.wk-sum>div{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:10px 14px;min-width:0}
+.wk-sum .lbl{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
+.wk-sum b{display:block;font-size:1.15rem;color:var(--ts-ink);margin-top:2px;overflow-wrap:anywhere}
+.wk-sum .sub{display:block;font-size:.74rem;color:var(--ts-muted);margin-top:2px}
+.wk-st{display:inline-block;padding:1px 10px;border-radius:20px;font-size:.74rem;font-weight:700;margin-top:3px}
 .wk-st.in{background:var(--ts-tint);color:var(--ts-green)}
 .wk-st.below,.wk-st.above{background:#FDEEE4;color:#C2410C}
+/* the board: rows AM / PM (/ Day) x columns Sun-Sat. .wk-day is display:contents so its head and cells sit on the shared grid */
+.wk-board,.wk-bars{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));gap:6px}
+.wk-board{align-items:stretch}
+.wk-day{display:contents}
+.wk-rowlab{grid-column:1;grid-row:var(--r);align-self:center;text-align:center;font-weight:700;font-size:.78rem;color:var(--ts-muted)}
+.wk-dayhead{grid-column:var(--c);grid-row:1;display:flex;align-items:flex-start;gap:2px;padding:6px 6px 6px 8px;border:1px solid var(--ts-border);border-radius:8px;background:var(--ts-bg);min-width:0}
+.wk-dayhead>button.wk-dh{flex:1 1 auto;min-width:0;padding:0;border:0;background:none;text-align:start;font:inherit;color:inherit;cursor:default}
+.wk-dayname{display:block;font-weight:700;font-size:.85rem;color:var(--ts-ink)}
+.wk-dload{display:block;font-size:.78rem;color:var(--ts-green);font-weight:700;margin-top:2px}
+.wk-dload.restd{color:var(--ts-muted);font-weight:600}
+.wk-dexec{display:block;font-size:.72rem;color:var(--ts-muted);margin-top:1px}
+.wk-daymenu{flex:0 0 auto;min-width:32px;min-height:32px;padding:0;border:0;border-radius:6px;background:none;color:var(--ts-muted);font:700 1.1rem var(--ts-body);cursor:pointer}
+.wk-daymenu:hover{background:var(--ts-tint)}
+.wk-cell{grid-column:var(--c);grid-row:var(--r);display:flex;flex-direction:column;gap:4px;min-width:0;min-height:68px;padding:4px;border:1px solid var(--ts-border);border-radius:8px;background:#fff}
+.wk-dayhead.today,.wk-cell.today{border-color:var(--ts-green);background:#EAF3EC}
+.wk-cell.over{outline:2px dashed var(--ts-green);background:var(--ts-tint)}
+.wk-cslot{display:none;font-size:.7rem;font-weight:700;color:var(--ts-muted);text-transform:uppercase;letter-spacing:.05em}
+.wk-add{flex:1 1 auto;min-height:44px;border:1.5px dashed #b6c2bb;border-radius:6px;background:transparent;color:var(--ts-muted);font:700 1.15rem var(--ts-body);cursor:pointer}
+.wk-add:hover{border-color:var(--ts-green);color:var(--ts-green)}
+.wk-cell.has .wk-add{flex:0 0 auto;min-height:26px;font-size:.9rem}
+.wk-card{position:relative;border:1px solid var(--ts-border);border-inline-start:5px solid var(--g,#3b82f6);border-radius:7px;padding:5px 7px;background:#fff;min-width:0;cursor:pointer;text-align:start}
+.wk-card:hover{border-color:var(--ts-mint);border-inline-start-color:var(--g,#3b82f6)}
+.wk-card.sel{box-shadow:0 0 0 2px var(--ts-green)}
+.wk-card.dragging{opacity:.45}
+.wk-card.g-fencing{--g:#3b82f6}
+.wk-card.g-sc{--g:#ef4444}
+.wk-card.g-recovery{--g:#94a3b8}
+.wk-card.g-competition{--g:#FF6F61}
+.wk-c-name{display:block;font-weight:600;font-size:.85rem;overflow-wrap:anywhere}
+.wk-c-type{display:block;font-size:.7rem;color:var(--ts-muted)}
+.wk-c-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.75rem;color:var(--ts-muted);margin-top:2px}
+.wk-link{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:11px;border:1px solid var(--ts-border);font-size:.72rem;font-weight:700;color:var(--ts-green);text-decoration:none;background:var(--ts-bg)}
+.wk-link:hover{border-color:var(--ts-mint)}
+/* daily load bars */
+.wk-bars{margin-top:12px;align-items:end}
+.wk-barlab{grid-column:1;align-self:center;font-size:.7rem;font-weight:700;color:var(--ts-muted);text-align:center}
+.wk-barc{grid-column:var(--c);position:relative;height:64px;border-bottom:1px solid var(--ts-border)}
+.wk-barfill{position:absolute;left:18%;right:18%;bottom:0;background:var(--ts-green);border-radius:4px 4px 0 0;min-height:0}
+.wk-barx{position:absolute;left:6%;right:6%;height:3px;background:#C2410C;border-radius:2px}
+.wk-barv{position:absolute;left:0;right:0;text-align:center;font-size:.68rem;font-weight:700;color:var(--ts-ink)}
+/* notes */
 .wk-notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .wk-in{display:block;width:100%;min-height:44px;line-height:20px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .88rem var(--ts-body);resize:vertical;text-align:start}
+.wk-in[aria-invalid="true"]{border-color:#C2410C}
 .wk-lbl{display:block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);margin-bottom:4px}
 .wk-ro{white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
 .wk-nst{display:block;min-height:1.1em;margin-top:2px;font-size:.7rem;font-weight:600}
 .wk-nst.saved{color:#166534}
 .wk-nst.err{color:#B91C1C}
 .wk-nst.busy{color:var(--ts-muted)}
-/* modal (add / edit / move) */
-.wk-ov{position:fixed;inset:0;z-index:50;background:rgba(15,23,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
-.wk-modal{background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:16px}
-.wk-modal h3{margin:0 0 10px;font-size:1.1rem;color:var(--ts-green)}
+/* menus (Build week, more, day, presets) */
+.wk-menu{position:fixed;z-index:60;min-width:200px;max-width:92vw;background:#fff;border:1px solid var(--ts-border);border-radius:10px;box-shadow:0 8px 28px rgba(15,23,20,.18);padding:4px;display:flex;flex-direction:column}
+.wk-mi{display:block;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:start;font:600 .88rem var(--ts-body);color:var(--ts-ink);cursor:pointer}
+.wk-mi:hover:not(:disabled){background:var(--ts-tint)}
+.wk-mi:disabled{opacity:.45;cursor:not-allowed}
+.wk-mi.danger{color:#B91C1C}
+.wk-mi small{font-weight:500;color:var(--ts-muted);margin-inline-start:6px}
+/* side panel (bottom sheet on a narrow screen) */
+.wk-side{position:fixed;z-index:40;top:0;right:0;bottom:0;width:340px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--ts-border);box-shadow:-6px 0 24px rgba(15,23,20,.12);padding:14px}
+.wk-side[hidden]{display:none}
+.wk-side h2{margin:0;font-size:1.1rem;color:var(--ts-green)}
+.wk-sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.wk-sidehead .sub{display:block;font-size:.78rem;color:var(--ts-muted)}
 .wk-fld{display:block;margin-bottom:10px}
 .wk-fld .wk-in,.wk-fld .wk-sel{width:100%}
+.wk-frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wk-sideacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+body.wk-panel-open .hub-main{padding-right:372px}
+/* sticky dirty bar + undo toast */
+.wk-dirtybar{position:fixed;z-index:45;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;max-width:94vw;background:var(--ts-green);color:#fff;border-radius:14px;padding:8px 10px 8px 16px;box-shadow:0 6px 24px rgba(15,23,20,.3);font-weight:600;font-size:.9rem}
+.wk-dirtybar[hidden],.wk-toast[hidden]{display:none}
+.wk-dirtybar .wk-btn{background:#fff;color:var(--ts-green)}
+.wk-dirtybar .wk-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+.wk-toast{position:fixed;z-index:46;left:50%;bottom:78px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:94vw;background:#1f2a24;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;box-shadow:0 6px 24px rgba(15,23,20,.3);font-size:.88rem;font-weight:600}
+.wk-toast .wk-btn{background:transparent;color:#9ae6b4;border:0}
+/* modal (move / template) */
+.wk-ov{position:fixed;inset:0;z-index:70;background:rgba(15,23,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.wk-modal{background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:16px}
+.wk-modal h3{margin:0 0 10px;font-size:1.1rem;color:var(--ts-green)}
 .wk-mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.wk-trow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ts-border)}
+.wk-trow .nm{flex:1 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .wk-printhead{display:none}
 @media(max-width:700px){
-  .wk-board{display:flex;flex-direction:column;align-items:stretch}
-  .wk-day.today{order:-1}
-  .wk-dayhead button{cursor:pointer;min-height:44px}
-  .wk-day.collapsed .wk-daybody,.wk-day.collapsed .wk-dayfoot{display:none}
+  .wk-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wk-board{display:flex;flex-direction:column;gap:8px}
+  .wk-bars{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .wk-barlab{display:none}
+  .wk-rowlab{display:none}
+  .wk-day{display:block;border:1px solid var(--ts-border);border-radius:10px;background:#fff}
+  .wk-day.today{order:-1;border-color:var(--ts-green)}
+  .wk-dayhead{border:0;border-bottom:1px solid var(--ts-border);border-radius:10px 10px 0 0}
+  .wk-dayhead>button.wk-dh{cursor:pointer;min-height:44px}
+  .wk-daymenu{min-width:44px;min-height:44px}
+  .wk-cell{margin:6px;min-height:56px}
+  .wk-cell.has .wk-add{min-height:44px}
+  .wk-cslot{display:block}
+  .wk-day.collapsed .wk-cell{display:none}
   .wk-btn.sm{min-height:44px;min-width:44px}
-  .wk-link{min-height:44px}
   .wk-notes{grid-template-columns:1fr}
   .wk-bar .wk-sel{min-width:0;flex:1 1 160px}
+  .wk-side{top:auto;left:0;right:0;bottom:0;width:auto;max-height:82vh;border-left:0;border-top:1px solid var(--ts-border);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(15,23,20,.18)}
+  body.wk-panel-open .hub-main{padding-right:0}
+  .wk-dirtybar{bottom:8px}
 }
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body{background:#fff!important}
-  .hub-header,.hub-subnav,.hub-error,.wk-chips,.wk-bar,.wk-actions,.wk-card-actions,.wk-dayfoot,.wk-link,.wk-msg,.wk-note,.wk-notes-edit,#wk-status,.wk-ov,#pwa-install,.install-banner{display:none!important}
+  .hub-header,.hub-subnav,.hub-error,.wk-chips,.wk-bar,.wk-menu,.wk-side,.wk-dirtybar,.wk-toast,.wk-add,.wk-daymenu,.wk-msg,.wk-note,.wk-notes-edit,#wk-status,.wk-ov,#pwa-install,.install-banner{display:none!important}
+  body.wk-panel-open .hub-main{padding-right:0!important}
   .wk-printhead{display:block;margin:0 0 6px;font-size:12pt;font-weight:700}
   .wk-panel{border:0;padding:0;margin:0 0 6px}
-  .wk-board{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px}
-  .wk-day.collapsed .wk-daybody{display:flex!important}
-  .wk-day{break-inside:avoid;box-shadow:none!important}
-  .wk-dayhead button{cursor:default}
-  .wk-card{break-inside:avoid;padding:3px 5px}
-  .wk-card-t,.wk-card-m,.wk-card-l,.wk-dayname,.wk-dload,.wk-dexec{font-size:8pt}
-  .wk-foot{margin-top:6px;padding-top:4px;font-size:9pt}
+  .wk-sum{grid-template-columns:repeat(4,1fr)!important;gap:4px;margin-bottom:6px}
+  .wk-sum>div{padding:3px 6px}
+  .wk-sum b{font-size:10pt}
+  .wk-board,.wk-bars{display:grid!important;grid-template-columns:34px repeat(7,minmax(0,1fr))!important;gap:3px}
+  .wk-bars{grid-template-columns:34px repeat(7,minmax(0,1fr))!important}
+  .wk-barlab,.wk-rowlab{display:block!important}
+  .wk-day{display:contents!important}
+  .wk-day.collapsed .wk-cell{display:flex!important}
+  .wk-cslot{display:none!important}
+  .wk-dayhead{padding:2px 4px}
+  .wk-dayhead>button.wk-dh{cursor:default}
+  .wk-cell{min-height:34px;padding:2px;break-inside:avoid;box-shadow:none!important;background:#fff!important}
+  .wk-cell.today,.wk-dayhead.today{background:#fff!important}
+  .wk-card{break-inside:avoid;padding:2px 4px}
+  .wk-c-name,.wk-c-type,.wk-c-meta,.wk-dayname,.wk-dload,.wk-dexec{font-size:8pt}
+  .wk-link{border:0;padding:0;min-height:0}
+  .wk-barc{height:40px}
   .wk-notes{grid-template-columns:repeat(3,1fr);gap:6px;font-size:8pt}
   .wk-in{border:0;padding:0;resize:none}
 }
@@ -165,15 +233,20 @@
   <div class="wk-empty" id="wk-status" data-i18n="common.loading">Loading…</div>
   <div id="wk-body" style="display:none">
     <section class="wk-panel" id="wk-top"></section>
+    <div class="wk-sum" id="wk-sum"></div>
     <div class="wk-msg" id="wk-msg" role="status"></div>
     <section class="wk-panel">
       <div class="wk-printhead" id="wk-printhead"></div>
       <div class="wk-board" id="wk-board"></div>
-      <div class="wk-foot" id="wk-foot"></div>
+      <div class="wk-bars" id="wk-bars"></div>
     </section>
     <section class="wk-panel" id="wk-notes"></section>
   </div>
 </main>
+
+<aside class="wk-side" id="wk-side" hidden aria-label="Session" data-i18n-aria="per.wp.panelTitle"></aside>
+<div class="wk-dirtybar" id="wk-dirtybar" hidden role="region"></div>
+<div class="wk-toast" id="wk-toast" hidden role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
@@ -188,9 +261,10 @@
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
    One week of the category plan on a Sunday-Saturday board. Reads: seasonTemplates (+ microcycles/week_N), users, checkins/{uid}/sessions (the
-   displayed week), attendance records (the displayed week), weekNotes. Writes (head coach only):
+   displayed week), attendance records (the displayed week), weekNotes, seasonTemplates/{org}/weekTemplates. Writes (head coach only):
      - seasonTemplates/{org}/templates/{id}/microcycles/week_N: ONE transaction (get, updatedAt compared with the value loaded, tx.update of plan +
        weekIdx + updatedAt + updatedBy; a week that has no saved document yet is created in a transaction that refuses when it exists by then)
+     - seasonTemplates/{org}/weekTemplates/{id}: set({name, plan, createdBy, updatedAt}, {merge:true}) / delete (My week templates; firestore.rules: head coach only, exactly those 4 fields)
      - weekNotes/{org}/targets/tpl_<id>/weeks/week_N: set({field, orgId, updatedBy, updatedAt}, {merge:true})
    The plan is ADA's microcycle plan: {Sun..Sat: [{id, type, label, duration, rpe, recommended, ...}]}. Sessions are edited in place, so any field ADA
    adds (note, exercises, ...) is kept. Which template: the team's default, else its only template, else the first by name (HubPlanned.pickTemplate).
@@ -434,6 +508,67 @@ async function runGuardedCreate(db, ref, makeDoc) {
   return { ok: true };
 }
 
+/* ── board model: slots (rows), presets, copy/clear, week summary, my week templates ── */
+var PRESETS = [   // quick presets of an empty slot: the name is stored as the session label (ADA's language); the button text comes from i18n
+  { id: 'technical', type: 'technical', name: 'Technical', duration: 60, rpe: 6 },
+  { id: 'tactical', type: 'tactical', name: 'Tactical', duration: 60, rpe: 7 },
+  { id: 'lesson', type: 'technical', name: 'Lesson', duration: 45, rpe: 6 },
+  { id: 'bouting', type: 'match', name: 'Bouting', duration: 90, rpe: 8 },
+  { id: 'speed', type: 'technical', name: 'Speed', duration: 45, rpe: 7 },
+  { id: 'sc', type: 'strength', name: 'S&C', duration: 60, rpe: 7 },
+  { id: 'recovery', type: 'recovery', name: 'Recovery', duration: 40, rpe: 2 }
+];
+function typeGroup(t) { return t === 'competition' ? 'competition' : t === 'recovery' ? 'recovery' : (t === 'strength' || t === 'conditioning') ? 'sc' : 'fencing'; }   // the colour stripe of a card
+function slotOf(s) { return splitSlot(s && s.label).slot; }            // 'AM' | 'PM' | '' (a single-slot "day" session)
+function sessionName(s) { return splitSlot(s && s.label).text; }
+function boardSlots(plan) {                                              // the rows of the board: AM, PM, and "Day" only when a single-slot session exists
+  var any = DAY_KEYS.some(function (d) { return realSessions(plan[d]).some(function (s) { return slotOf(s) === ''; }); });
+  return any ? ['AM', 'PM', ''] : ['AM', 'PM'];
+}
+function sessionsInSlot(arr, slot) { var out = []; realSessions(arr).forEach(function (s, i) { if (slotOf(s) === slot) out.push({ s: s, i: i }); }); return out; }
+function findSession(plan, id) {
+  if (!id) return null;
+  for (var k = 0; k < DAY_KEYS.length; k++) { var a = realSessions(plan && plan[DAY_KEYS[k]]); for (var i = 0; i < a.length; i++) if (a[i].id === id) return { day: DAY_KEYS[k], i: i }; }
+  return null;
+}
+function presetSession(p, slot) { return { id: newId(), type: p.type, label: joinSlot(slot, p.name), duration: p.duration, rpe: p.rpe, recommended: false }; }
+function addPreset(plan, day, slot, p) { return addSession(plan, day, presetSession(p, slot)); }
+function copySession(plan, fromDay, i, toDay, slot) {                    // Alt/Ctrl-drag: a copy (new id) lands in the target slot; the original stays
+  var p = ensureDays(plan), src = realSessions(p[fromDay])[i];
+  if (!src) return p;
+  var c = JSON.parse(JSON.stringify(src)); c.id = newId(); c.recommended = false; c.label = joinSlot(slot, splitSlot(src.label).text);
+  p[toDay] = realSessions(p[toDay]).concat([c]); return p;
+}
+function clearDay(plan, day) { var p = ensureDays(plan); p[day] = restDay(); return p; }
+function clearWeek(plan) { var p = ensureDays(plan); DAY_KEYS.forEach(function (d) { p[d] = restDay(); }); return p; }
+function sessionCount(plan) { return DAY_KEYS.reduce(function (n, d) { return n + realSessions(plan && plan[d]).length; }, 0); }
+function dayLoads(plan) { return DAY_KEYS.map(function (d) { return dayLoad(plan && plan[d]); }); }
+/* attendance of the week: only records of days up to today count; present = P + L over the category's athletes; records with nobody of the category are ignored */
+function attendanceWeek(records, rosterIds, todayISO) {
+  var p = 0, t = 0;
+  Object.keys(records || {}).forEach(function (id) { var r = records[id]; if (!r || !r.date || r.date > todayISO) return; var a = attendanceOf(r, rosterIds); p += a.p; t += a.t; });
+  return { p: p, t: t, pct: t ? Math.round(p / t * 100) : null };
+}
+/* My week templates: seasonTemplates/{org}/weekTemplates/{id} = EXACTLY {name, plan, createdBy, updatedAt} (firestore.rules: head coach writes, name 1-60 chars, plan a map).
+   The plan is the Sun..Sat map of a microcycle (no dates). createdBy of an existing template is kept when it is overwritten. */
+var TEMPLATE_KEYS = ['name', 'plan', 'createdBy', 'updatedAt'];
+function cleanTemplateName(name) { return String(name == null ? '' : name).replace(/\s+/g, ' ').trim(); }
+function buildTemplateDoc(name, plan, uid, ts, keepCreatedBy) {
+  var n = cleanTemplateName(name);
+  if (!n || n.length > 60) return { ok: false, reason: 'name' };
+  if (!uid) return { ok: false, reason: 'args' };
+  return { ok: true, data: { name: n, plan: JSON.parse(JSON.stringify(finalizePlan(plan))), createdBy: keepCreatedBy || uid, updatedAt: ts } };
+}
+function findTemplateByName(list, name) {
+  var n = cleanTemplateName(name).toLowerCase();
+  for (var i = 0; i < (list || []).length; i++) if (cleanTemplateName(list[i].name).toLowerCase() === n) return list[i];
+  return null;
+}
+function applyTemplatePlan(tplPlan) {                                    // the week a template produces: all 7 days, new ids, nothing "recommended"
+  if (!tplPlan || typeof tplPlan !== 'object' || Array.isArray(tplPlan)) return null;
+  return copyWeek(tplPlan);
+}
+
 /* ───────── state ───────── */
 var user = null;
 var templates = [];         // [{id, name, isDefault, team, data}]
@@ -450,6 +585,10 @@ var noteState = {};         // note field -> {kind:'busy'|'saved'|'err', err, ke
 var noteSeq = {};
 var lastMsg = null;
 var noPlanShown = false;
+var sel = null;             // id of the session open in the side panel
+var dragSrc = null;         // {id} of the card being dragged
+var tplCache = null;        // my week templates (loaded when a menu needs them)
+var liveKey = null;         // the panel field being typed in (one change per burst)
 
 function el(tag, cls, text) {
   var n = document.createElement(tag);
@@ -528,7 +667,7 @@ function seasonStart() { return tpl && /^\d{4}-\d{2}-\d{2}$/.test(tpl.data.start
 async function loadWeek(w) {
   var tok = ++loadTok;
   var status = document.getElementById('wk-status'), body = document.getElementById('wk-body');
-  drafts = {}; noteState = {}; noteSeq = {}; lastMsg = null; noPlanShown = false;
+  drafts = {}; noteState = {}; noteSeq = {}; lastMsg = null; noPlanShown = false; sel = null; liveKey = null; undoSnap = null; hideToast(); closeMenu(); var sideBox = document.getElementById('wk-side'); if (sideBox) sideBox.hidden = true; document.body.classList.remove('wk-panel-open');
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
   if (!tpl || !seasonStart()) { wk = null; renderNoPlan(); return; }
   phases = normalizePhases(tpl.data.weekPhases);
@@ -546,7 +685,8 @@ async function loadWeek(w) {
   ]);
   if (tok !== loadTok) return;
   var rowsList = extras[1].filter(function (r) { return r; });
-  wk = { w: w, plan: ensureDays(savedPlan || recommendedWeek(tpl.data, w)), exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
+  var initPlan = withIds(ensureDays(savedPlan || recommendedWeek(tpl.data, w)));
+  wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
          attendance: extras[0], roster: roster, ckFailed: extras[1].length - rowsList.length, dayTotals: rowsList.map(athleteDayTotals), weekTotals: rowsList.map(function (rr) { return athleteWeekTotals(rr, start); }),
          N: roster.length, notes: extras[2] || {}, notesFailed: extras[2] === null };
   var todayKey = null; DAY_KEYS.forEach(function (k, i) { if (dayIso(i) === today()) todayKey = k; });
@@ -578,21 +718,76 @@ function renderNoPlan() {
   status.appendChild(l);
 }
 function weekOptionText(w) { var s = toISO(weekStartDate(seasonStart(), w)), e = toISO(weekEndDate(seasonStart(), w)); return hubT('per.season.wk', { n: w + 1 }) + ' · ' + rangeLabel(s, e); }
+/* ───────── header: week bar, menus ───────── */
+var menuEl = null, menuBtn = null;
+function closeMenu() {
+  if (!menuEl) return;
+  if (menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+  if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('mousedown', menuOutside, true); document.removeEventListener('keydown', menuKey, true);
+  menuEl = null; menuBtn = null;
+}
+function menuOutside(e) { if (menuEl && !menuEl.contains(e.target) && !(menuBtn && menuBtn.contains(e.target))) closeMenu(); }
+function menuKey(e) {
+  if (e.key === 'Escape') { var b = menuBtn; closeMenu(); if (b && b.focus) b.focus(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    var items = Array.prototype.filter.call(menuEl.querySelectorAll('.wk-mi'), function (x) { return !x.disabled; }), i = items.indexOf(document.activeElement);
+    if (!items.length) return; e.preventDefault();
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}
+/* items: [{id, label, small, fn, danger, disabled}] */
+function openMenu(btn, items) {
+  if (menuEl && menuBtn === btn) { closeMenu(); return; }
+  closeMenu();
+  var m = el('div', 'wk-menu'); m.setAttribute('role', 'menu');
+  items.forEach(function (it) {
+    var b = el('button', 'wk-mi' + (it.danger ? ' danger' : ''), it.label); b.type = 'button'; b.setAttribute('role', 'menuitem'); if (it.id) b.dataset.act = it.id; b.disabled = !!it.disabled;
+    if (it.small) b.appendChild(el('small', null, it.small));
+    b.addEventListener('click', function () { closeMenu(); it.fn(); }); m.appendChild(b);
+  });
+  document.body.appendChild(m);
+  var r = btn.getBoundingClientRect(), w = m.offsetWidth, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top = r.bottom + 4;
+  if (top + m.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - m.offsetHeight - 4);
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+  btn.setAttribute('aria-expanded', 'true'); menuEl = m; menuBtn = btn;
+  document.addEventListener('mousedown', menuOutside, true); document.addEventListener('keydown', menuKey, true);
+  var f = m.querySelector('.wk-mi:not(:disabled)'); if (f) f.focus();
+}
 function renderTop() {
   var box = document.getElementById('wk-top'); box.textContent = '';
   var w = wk.w, start = seasonStart();
   var bar = el('div', 'wk-bar');
   var prev = el('button', 'wk-btn ghost', null); prev.type = 'button'; prev.id = 'wk-prev'; prev.setAttribute('aria-label', hubT('per.wp.prev')); prev.appendChild(el('span', 'hub-arrow', '←'));
   prev.disabled = w <= 0; prev.addEventListener('click', function () { goWeek(w - 1); }); bar.appendChild(prev);
-  var sel = el('select', 'wk-sel'); sel.id = 'wk-week'; sel.setAttribute('aria-label', hubT('per.wp.pick'));
-  for (var i = 0; i < NUM_WEEKS; i++) { var o = el('option', null, weekOptionText(i)); o.value = String(i); sel.appendChild(o); }
-  sel.value = String(w); sel.addEventListener('change', function () { var n = +sel.value; sel.value = String(wk.w); goWeek(n); });
-  bar.appendChild(sel);
+  var sel_ = el('select', 'wk-sel'); sel_.id = 'wk-week'; sel_.setAttribute('aria-label', hubT('per.wp.pick'));
+  for (var i = 0; i < NUM_WEEKS; i++) { var o = el('option', null, weekOptionText(i)); o.value = String(i); sel_.appendChild(o); }
+  sel_.value = String(w); sel_.addEventListener('change', function () { var n = +sel_.value; sel_.value = String(wk.w); goWeek(n); });
+  bar.appendChild(sel_);
   var next = el('button', 'wk-btn ghost', null); next.type = 'button'; next.id = 'wk-next'; next.setAttribute('aria-label', hubT('per.wp.next')); next.appendChild(el('span', 'hub-arrow', '→'));
   next.disabled = w >= NUM_WEEKS - 1; next.addEventListener('click', function () { goWeek(w + 1); }); bar.appendChild(next);
   var cw = weekIndexForDate(start, today());
   var tb = el('button', 'wk-btn ghost', hubT('per.wp.thisWeek')); tb.type = 'button'; tb.id = 'wk-thisweek'; tb.disabled = cw < 0 || cw >= NUM_WEEKS || cw === w;
   tb.addEventListener('click', function () { goWeek(cw); }); bar.appendChild(tb);
+  bar.appendChild(el('span', 'wk-spacer'));
+  if (canEdit()) {
+    var bb = el('button', 'wk-btn ghost', hubT('per.wp.build') + ' ▾'); bb.type = 'button'; bb.id = 'wk-build'; bb.setAttribute('aria-haspopup', 'menu'); bb.setAttribute('aria-expanded', 'false');
+    bb.addEventListener('click', function () {
+      openMenu(bb, [
+        { id: 'apply', label: hubT('per.wp.applyRec'), fn: applyRecommended },
+        { id: 'copy', label: hubT('per.wp.copyPrev'), fn: copyPrevious, disabled: w <= 0 },
+        { id: 'tplApply', label: hubT('per.wp.tplApply'), fn: openTemplatePicker },
+        { id: 'tplSave', label: hubT('per.wp.tplSave'), fn: openTemplateSave },
+        { id: 'clearWeek', label: hubT('per.wp.clearWeek'), fn: clearWholeWeek, danger: true }
+      ]);
+    });
+    bar.appendChild(bb);
+    var mb = el('button', 'wk-btn ghost', '⋯'); mb.type = 'button'; mb.id = 'wk-more'; mb.setAttribute('aria-label', hubT('per.wp.moreMenu')); mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false');
+    mb.addEventListener('click', function () { openMenu(mb, [{ id: 'print', label: hubT('per.wp.print'), fn: function () { window.print(); } }]); });
+    bar.appendChild(mb);
+  } else {                                   // an assistant has no menus: just a Print button
+    var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); bar.appendChild(pr);
+  }
   box.appendChild(bar);
 
   var meta = el('div', 'wk-meta');
@@ -611,94 +806,129 @@ function renderTop() {
   });
   if (!evs.firstChild) evs.appendChild(document.createTextNode('–'));
   meta.appendChild(evs);
-  meta.appendChild(el('span', null, hubT('per.weeks.weekRule')));
+  if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; meta.appendChild(rb); }
   box.appendChild(meta);
-
-  var act = el('div', 'wk-actions');
-  if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; act.appendChild(rb); }
-  if (wk.dirty) { var db_ = el('span', 'wk-pill dirty', hubT('per.wp.unsaved')); db_.id = 'wk-dirty'; act.appendChild(db_); }
-  if (canEdit()) {
-    var sv = el('button', 'wk-btn', hubT('per.wp.save')); sv.type = 'button'; sv.id = 'wk-save'; sv.disabled = !wk.dirty; sv.addEventListener('click', saveWeek); act.appendChild(sv);
-    var ar = el('button', 'wk-btn ghost', hubT('per.wp.applyRec')); ar.type = 'button'; ar.id = 'wk-apply'; ar.addEventListener('click', applyRecommended); act.appendChild(ar);
-    var cp = el('button', 'wk-btn ghost', hubT('per.wp.copyPrev')); cp.type = 'button'; cp.id = 'wk-copy'; cp.disabled = w <= 0; cp.addEventListener('click', copyPrevious); act.appendChild(cp);
-  }
-  var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); act.appendChild(pr);
-  var ss = el('span', 'wk-state'); ss.id = 'wk-savestate'; act.appendChild(ss);
-  box.appendChild(act);
   if (!canEdit()) box.appendChild(el('div', 'wk-note', hubT('per.wp.viewOnly')));
   else if (!wk.saved) box.appendChild(el('div', 'wk-note', hubT('per.wp.recHint')));
   document.getElementById('wk-printhead').textContent = tpl.name + ' · ' + cat + ' · ' + hubT('per.season.wk', { n: w + 1 }) + ' · ' + rangeLabel(toISO(weekStartDate(start, w)), toISO(weekEndDate(start, w))) + ' · ' + phaseName(ph);
 }
+
+/* ───────── summary strip, board, daily load bars ───────── */
+function rosterIds() { var o = {}; (wk.roster || []).forEach(function (a) { o[a.id] = true; }); return o; }
+function renderSum() {
+  var box = document.getElementById('wk-sum'); box.textContent = '';
+  var st = planStats(wk.plan), ph = phases[wk.w], T = (typeof HUB_PHASE_TARGETS !== 'undefined') ? HUB_PHASE_TARGETS : {}, t = T[ph], status = targetStatus(st.load, ph, T);
+  function cell(id, lbl, val) { var c = el('div'); c.id = id; c.appendChild(el('span', 'lbl', lbl)); c.appendChild(el('b', null, val)); box.appendChild(c); return c; }
+  var pc = cell('wk-s-plan', hubT('per.wp.sumPlanned'), fmtAU(st.load) + ' / ' + (t ? t.wtl : '–') + ' AU'); pc.dataset.load = String(st.load); pc.dataset.target = t ? String(t.wtl) : '';
+  if (status) { var s = el('span', 'wk-st ' + status, hubT('per.wp.st.' + status)); s.id = 'wk-targetst'; s.dataset.status = status; pc.appendChild(s); } else pc.appendChild(el('span', 'sub', hubT('per.wp.noTarget')));
+  var sc = cell('wk-s-sess', hubT('per.wp.sumSessions'), String(sessionCount(wk.plan))); sc.dataset.n = String(sessionCount(wk.plan));
+  sc.appendChild(el('span', 'sub', hubT('per.weeks.vol', { min: Math.round(st.minutes), rpe: st.avgRpe == null ? '–' : st.avgRpe.toFixed(1) })));
+  var past = toISO(weekStartDate(seasonStart(), wk.w)) <= today(), ex = categoryWeek(wk.weekTotals, wk.w, wk.N);
+  var ec = cell('wk-s-exec', hubT('per.wp.sumExec'), !past || ex.au == null ? '–' : hubT('per.weeks.au', { v: fmtAU(ex.au) })); ec.dataset.exec = past && ex.au != null ? String(ex.au) : '';
+  if (past) ec.appendChild(el('span', 'sub', hubT('per.weeks.nLogged', { n: ex.n, N: ex.N })));
+  var r = ratioOf(past ? ex.au : null, st.load);
+  if (r != null) { var pcs = el('span', 'wk-st ' + (pctFlag(r) ? 'above' : 'in'), Math.round(r * 100) + '%'); pcs.dataset.flag = pctFlag(r); ec.appendChild(pcs); }
+  var at = wk.attendance ? attendanceWeek(wk.attendance, rosterIds(), today()) : { p: 0, t: 0, pct: null };
+  var ac = cell('wk-s-att', hubT('per.wp.sumAtt'), at.pct == null ? '–' : at.pct + '%'); ac.dataset.pct = at.pct == null ? '' : String(at.pct);
+  if (at.pct != null) ac.appendChild(el('span', 'sub', at.p + '/' + at.t));
+}
+function typeLine(s) {                      // the type label is shown on a card only when it differs from the name
+  var n = sessionName(s), tn = typeName(s.type);
+  return n && n.toLowerCase() !== tn.toLowerCase() ? tn : '';
+}
 function renderCard(day, s, i, iso, keys) {
-  var card = el('div', 'wk-card'); card.dataset.i = String(i); card.dataset.key = keys[i] || '';
-  card.style.borderInlineStartColor = TYPE_COLORS[s.type] || 'var(--ts-muted)';
-  var sp = splitSlot(s.label);
-  var top = el('div', 'wk-card-top');
-  if (sp.slot) top.appendChild(el('span', 'wk-slot', sp.slot === 'AM' ? hubT('per.wp.am') : hubT('per.wp.pm')));
-  top.appendChild(el('span', null, typeName(s.type)));
-  card.appendChild(top);
-  card.appendChild(el('span', 'wk-card-t', sp.text || typeName(s.type)));
-  card.appendChild(el('span', 'wk-card-m', hubT('per.wp.min', { n: s.duration || 0 }) + ' · ' + hubT('per.wp.rpe', { n: s.rpe || 0 })));
-  card.appendChild(el('span', 'wk-card-l', hubT('per.weeks.au', { v: fmtAU(sessionLoad(s)) })));
-  if (wk.attendance && iso <= today() && keys[i]) {
-    var rec = wk.attendance[iso + '_' + keys[i]], a = rec ? attendanceOf(rec, rosterIds()) : null;
-    var link = el('a', 'wk-link' + (a ? '' : ' none'), a ? hubT('per.wp.att', { p: a.p, t: a.t }) : hubT('per.wp.attNone'));
-    link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a ? a.p + '/' + a.t : ''; card.appendChild(link);
+  var sp = splitSlot(s.label), name = sp.text || typeName(s.type);
+  var card = el('div', 'wk-card g-' + typeGroup(s.type) + (sel === s.id ? ' sel' : '')); card.dataset.id = s.id || ''; card.dataset.day = day; card.dataset.i = String(i); card.dataset.key = keys[i] || '';
+  card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', name + ' ' + hubT('per.wp.minShort', { n: s.duration || 0 }) + ' ' + hubT('per.wp.rpe', { n: s.rpe || 0 }));
+  card.appendChild(el('span', 'wk-c-name', name));
+  var tl = typeLine(s); if (tl) card.appendChild(el('span', 'wk-c-type', tl));
+  var meta = el('span', 'wk-c-meta'); meta.appendChild(el('span', 'wk-c-mr', hubT('per.wp.minShort', { n: s.duration || 0 }) + ' · ' + hubT('per.wp.rpe', { n: s.rpe || 0 })));
+  var rec = wk.attendance && iso <= today() && keys[i] ? wk.attendance[iso + '_' + keys[i]] : null, a = rec ? attendanceOf(rec, rosterIds()) : null;
+  if (a && a.t > 0) {                       // only a date up to today with a record; click goes to that Attendance slot
+    var link = el('a', 'wk-link', a.p + '/' + a.t); link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a.p + '/' + a.t; link.draggable = false; link.setAttribute('aria-label', hubT('per.wp.att', { p: a.p, t: a.t }));
+    link.addEventListener('click', function (e) { e.stopPropagation(); }); link.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    meta.appendChild(link);
   }
-  if (canEdit()) {
-    var acts = el('div', 'wk-card-actions');
-    [['edit', 'per.wp.edit', function () { openSessionModal(day, i); }], ['dup', 'per.wp.dup', function () { applyPlan(duplicateSession(wk.plan, day, i)); }],
-     ['move', 'per.wp.move', function () { openMoveModal(day, i); }], ['del', 'per.wp.del', function () { if (window.confirm(hubT('per.wp.confirmDel', { name: sp.text || typeName(s.type) }))) applyPlan(deleteSession(wk.plan, day, i)); }]
-    ].forEach(function (x) { var b = el('button', 'wk-btn sm ' + (x[0] === 'del' ? 'danger' : 'ghost'), hubT(x[1])); b.type = 'button'; b.dataset.act = x[0]; b.addEventListener('click', x[2]); acts.appendChild(b); });
-    card.appendChild(acts);
+  card.appendChild(meta);
+  card.addEventListener('click', function () { selectSession(s.id); });
+  card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSession(s.id); } });
+  if (canEdit() && !isNarrow()) {
+    card.draggable = true;
+    card.addEventListener('dragstart', function (e) { dragSrc = { id: s.id }; card.classList.toggle('dragging', true); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'copyMove'; try { e.dataTransfer.setData('text/plain', s.id || ''); } catch (x) {} } });
+    card.addEventListener('dragend', function () { dragSrc = null; card.classList.remove('dragging'); Array.prototype.forEach.call(document.querySelectorAll('.wk-cell.over'), function (c) { c.classList.remove('over'); }); });
   }
   return card;
 }
-function rosterIds() { var o = {}; (wk.roster || []).forEach(function (a) { o[a.id] = true; }); return o; }
+function slotLabel(sl) { return sl === 'AM' ? hubT('per.wp.am') : sl === 'PM' ? hubT('per.wp.pm') : hubT('per.wp.slotDay'); }
+function openPresets(btn, day, slot) {
+  var items = PRESETS.map(function (p) { return { id: 'pre-' + p.id, label: hubT('per.wp.pre.' + p.id), small: hubT('per.wp.minShort', { n: p.duration }) + ' · ' + hubT('per.wp.rpe', { n: p.rpe }), fn: function () { var np = presetSession(p, slot); commit(addSession(wk.plan, day, np), null); } }; });
+  items.push({ id: 'pre-custom', label: hubT('per.wp.pre.custom'), fn: function () { var np = { id: newId(), type: 'technical', label: joinSlot(slot, ''), duration: 60, rpe: 6, recommended: false }; commit(addSession(wk.plan, day, np), null); selectSession(np.id); } });
+  openMenu(btn, items);
+}
+function dropOn(day, slot, copy) {
+  var src = dragSrc; dragSrc = null; if (!src || !wk || !canEdit()) return;
+  var f = findSession(wk.plan, src.id); if (!f) return;
+  var cur = realSessions(wk.plan[f.day])[f.i];
+  if (!copy && f.day === day && slotOf(cur) === slot) return;
+  commit(copy ? copySession(wk.plan, f.day, f.i, day, slot) : moveSession(wk.plan, f.day, f.i, day, slot), copy ? 'copied' : 'moved');
+}
 function renderBoard() {
   var grid = document.getElementById('wk-board'); grid.textContent = '';
-  var narrow = isNarrow(), todayIso = today();
+  var narrow = isNarrow(), todayIso = today(), slots = boardSlots(wk.plan), edit = canEdit();
+  slots.forEach(function (sl, r) { var lab = el('div', 'wk-rowlab', slotLabel(sl)); lab.style.setProperty('--r', String(r + 2)); lab.dataset.slot = sl; grid.appendChild(lab); });
   DAY_KEYS.forEach(function (d, i) {
-    var iso = dayIso(i), arr = wk.plan[d] || [], reals = realSessions(arr), keys = slotKeys(arr);
+    var iso = dayIso(i), arr = wk.plan[d] || [], reals = realSessions(arr), keys = slotKeys(arr), isToday = iso === todayIso;
     var open = !narrow || !!openDays[d];
-    var col = el('section', 'wk-day' + (iso === todayIso ? ' today' : '') + (open ? '' : ' collapsed')); col.dataset.day = d; col.dataset.date = iso;
-    var head = el('div', 'wk-dayhead'), hb = el('button', null); hb.type = 'button'; hb.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var col = el('section', 'wk-day' + (isToday ? ' today' : '') + (open ? '' : ' collapsed')); col.dataset.day = d; col.dataset.date = iso;
+    var head = el('div', 'wk-dayhead' + (isToday ? ' today' : '')); head.style.setProperty('--c', String(i + 2));
+    var hb = el('button', 'wk-dh'); hb.type = 'button'; hb.setAttribute('aria-expanded', open ? 'true' : 'false');
     hb.appendChild(el('span', 'wk-dayname', hubFmtDate(iso, 'day')));
-    var dl = el('span', 'wk-dload', hubT('per.weeks.au', { v: fmtAU(dayLoad(arr)) })); dl.dataset.load = String(dayLoad(arr)); hb.appendChild(dl);
+    var dl = reals.length ? el('span', 'wk-dload', hubT('per.weeks.au', { v: fmtAU(dayLoad(arr)) })) : el('span', 'wk-dload restd', hubT('per.wp.rest')); dl.dataset.load = String(dayLoad(arr)); if (!reals.length) dl.dataset.rest = '1'; hb.appendChild(dl);
     if (iso <= todayIso) {
       var ex = categoryDay(wk.dayTotals, iso, wk.N), xe = el('span', 'wk-dexec', ex.au == null ? hubT('per.wp.execNone') : hubT('per.wp.exec', { v: fmtAU(ex.au) }) + ' · ' + hubT('per.weeks.nLogged', { n: ex.n, N: ex.N }));
       xe.dataset.exec = ex.au == null ? '' : String(ex.au); hb.appendChild(xe);
     }
     hb.addEventListener('click', function () { if (!isNarrow()) return; openDays[d] = !openDays[d]; renderBoard(); });
-    head.appendChild(hb); col.appendChild(head);
-    var body = el('div', 'wk-daybody');
-    if (!reals.length) body.appendChild(el('div', 'wk-rest', hubT('per.wp.restDay')));
-    reals.forEach(function (s, j) { body.appendChild(renderCard(d, s, j, iso, keys)); });
-    col.appendChild(body);
-    if (canEdit()) {
-      var foot = el('div', 'wk-dayfoot');
-      var ab = el('button', 'wk-btn sm ghost', hubT('per.wp.add')); ab.type = 'button'; ab.dataset.act = 'add'; ab.addEventListener('click', function () { openSessionModal(d, -1); }); foot.appendChild(ab);
-      var rb = el('button', 'wk-btn sm ghost', hubT('per.wp.resetDay')); rb.type = 'button'; rb.dataset.act = 'reset'; rb.addEventListener('click', function () { resetDayToRecommended(d); }); foot.appendChild(rb);
-      col.appendChild(foot);
+    head.appendChild(hb);
+    if (edit) {
+      var dm = el('button', 'wk-daymenu', '⋯'); dm.type = 'button'; dm.dataset.act = 'daymenu'; dm.setAttribute('aria-label', hubT('per.wp.dayMenu')); dm.setAttribute('aria-haspopup', 'menu'); dm.setAttribute('aria-expanded', 'false');
+      dm.addEventListener('click', function (e) { e.stopPropagation(); openMenu(dm, [{ id: 'resetDay', label: hubT('per.wp.resetDay'), fn: function () { commit(resetDay(wk.plan, d, tpl.data, wk.w), 'resetDay'); } }, { id: 'clearDay', label: hubT('per.wp.clearDay'), fn: function () { commit(clearDay(wk.plan, d), 'clearDay'); }, danger: true }]); });
+      head.appendChild(dm);
     }
+    col.appendChild(head);
+    slots.forEach(function (sl, r) {
+      var inCell = sessionsInSlot(arr, sl);
+      var cell = el('div', 'wk-cell' + (isToday ? ' today' : '') + (inCell.length ? ' has' : '')); cell.dataset.day = d; cell.dataset.slot = sl; cell.style.setProperty('--r', String(r + 2)); cell.style.setProperty('--c', String(i + 2));
+      cell.appendChild(el('span', 'wk-cslot', slotLabel(sl)));
+      inCell.forEach(function (x) { cell.appendChild(renderCard(d, x.s, x.i, iso, keys)); });
+      if (edit) {
+        var ab = el('button', 'wk-add', '+'); ab.type = 'button'; ab.dataset.act = 'add'; ab.setAttribute('aria-label', hubT('per.wp.addTip') + ' · ' + hubFmtDate(iso, 'day') + ' · ' + slotLabel(sl)); ab.setAttribute('aria-haspopup', 'menu'); ab.setAttribute('aria-expanded', 'false');
+        ab.addEventListener('click', function () { openPresets(ab, d, sl); }); cell.appendChild(ab);
+        cell.addEventListener('dragover', function (e) { if (!dragSrc) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = (e.altKey || e.ctrlKey) ? 'copy' : 'move'; cell.classList.toggle('over', true); });
+        cell.addEventListener('dragleave', function (e) { if (!cell.contains(e.relatedTarget)) cell.classList.remove('over'); });
+        cell.addEventListener('drop', function (e) { e.preventDefault(); cell.classList.remove('over'); dropOn(d, sl, e.altKey || e.ctrlKey); });
+      }
+      col.appendChild(cell);
+    });
     grid.appendChild(col);
   });
 }
-function renderFoot() {
-  var box = document.getElementById('wk-foot'); box.textContent = '';
-  var st = planStats(wk.plan), ph = phases[wk.w], T = (typeof HUB_PHASE_TARGETS !== 'undefined') ? HUB_PHASE_TARGETS : {}, t = T[ph], status = targetStatus(st.load, ph, T);
-  function cell(lbl, val, extra) { var c = el('div'); c.appendChild(el('span', 'lbl', lbl)); var b = el('b', null, val); c.appendChild(b); if (extra) c.appendChild(extra); box.appendChild(c); return c; }
-  var pc = cell(hubT('per.wp.footPlanned'), hubT('per.weeks.au', { v: fmtAU(st.load) })); pc.id = 'wk-total'; pc.dataset.load = String(st.load);
-  pc.appendChild(el('span', 'wk-note', hubT('per.weeks.vol', { min: Math.round(st.minutes), rpe: st.avgRpe == null ? '–' : st.avgRpe.toFixed(1) })));
-  var tg = cell(hubT('per.wp.footTarget'), t ? t.wtl + ' AU' : '–'); tg.id = 'wk-target';
-  if (status) { var s = el('span', 'wk-st ' + status, hubT('per.wp.st.' + status)); s.id = 'wk-targetst'; s.dataset.status = status; tg.appendChild(s); } else tg.appendChild(el('span', 'wk-note', hubT('per.wp.noTarget')));
-  var past = toISO(weekStartDate(seasonStart(), wk.w)) <= today();
-  var ex = categoryWeek(wk.weekTotals, wk.w, wk.N);
-  var ec = cell(hubT('per.wp.footExec'), !past || ex.au == null ? '–' : hubT('per.weeks.au', { v: fmtAU(ex.au) })); ec.id = 'wk-exec'; ec.dataset.exec = past && ex.au != null ? String(ex.au) : '';
-  if (past) ec.appendChild(el('span', 'wk-note', hubT('per.weeks.nLogged', { n: ex.n, N: ex.N })));
-  var r = ratioOf(past ? ex.au : null, st.load);
-  if (r != null) { var pcs = el('span', 'wk-st ' + (pctFlag(r) ? 'above' : 'in'), Math.round(r * 100) + '%'); pcs.dataset.flag = pctFlag(r); ec.appendChild(pcs); }
+function renderBars() {                     // planned AU per day, scaled to the week's biggest day; executed = a thin marker
+  var box = document.getElementById('wk-bars'); box.textContent = '';
+  var loads = dayLoads(wk.plan), todayIso = today(), max = 0, exs = [];
+  DAY_KEYS.forEach(function (d, i) { var iso = dayIso(i), ex = iso <= todayIso ? categoryDay(wk.dayTotals, iso, wk.N).au : null; exs.push(ex); max = Math.max(max, loads[i]); });
+  var lab = el('div', 'wk-barlab', hubT('per.wp.barsTitle')); box.appendChild(lab);
+  DAY_KEYS.forEach(function (d, i) {
+    var c = el('div', 'wk-barc'); c.style.setProperty('--c', String(i + 2)); c.dataset.day = d; c.dataset.load = String(loads[i]); c.dataset.exec = exs[i] == null ? '' : String(exs[i]);
+    var pct = max > 0 ? loads[i] / max * 100 : 0;
+    var f = el('div', 'wk-barfill'); f.style.height = pct + '%'; f.dataset.pct = String(Math.round(pct * 10) / 10); c.appendChild(f);
+    if (loads[i] > 0) { var v = el('div', 'wk-barv', fmtAU(loads[i])); v.style.bottom = 'calc(' + pct + '% + 2px)'; c.appendChild(v); }
+    if (exs[i] != null && max > 0) { var x = el('div', 'wk-barx'); x.style.bottom = Math.min(100, exs[i] / max * 100) + '%'; x.title = hubT('per.wp.exec', { v: fmtAU(exs[i]) }); c.appendChild(x); }
+    box.appendChild(c);
+  });
 }
+
+/* ───────── notes (week notes, unchanged) ───────── */
 function savedNote(field) { return wk.notes && typeof wk.notes[field] === 'string' ? wk.notes[field] : ''; }
 function noteText(key) {
   var s = noteState[key]; if (!s) return { cls: '', text: '' };
@@ -737,94 +967,204 @@ async function commitNote(field, text) {
   else if (seq === noteSeq[field]) noteState[field] = r.reason === 'tooLong' ? { kind: 'err', key: 'tooLong', max: r.max } : { kind: 'err', err: r.err || new Error(r.reason) };
   paintNote(field);
 }
+
+/* ───────── sticky save bar, undo toast, side panel ───────── */
+function paintDirty() {
+  var b = document.getElementById('wk-dirtybar'); b.textContent = '';
+  var show = !!(wk && canEdit() && wk.dirty);
+  b.hidden = !show; if (!show) return;
+  var n = Math.max(1, wk.changes);
+  var t = el('span', null, n === 1 ? hubT('per.wp.changes1') : hubT('per.wp.changesN', { n: n })); t.id = 'wk-dirtytext'; b.appendChild(t);
+  var sv = el('button', 'wk-btn', hubT('per.wp.save')); sv.type = 'button'; sv.id = 'wk-save'; sv.disabled = !!wk.saving; sv.addEventListener('click', saveWeek); b.appendChild(sv);
+  var dc = el('button', 'wk-btn ghost', hubT('per.wp.discard')); dc.type = 'button'; dc.id = 'wk-discard'; dc.disabled = !!wk.saving; dc.addEventListener('click', discardChanges); b.appendChild(dc);
+}
+function discardChanges() {
+  if (!wk || !wk.dirty) return;
+  wk.plan = clonePlan(wk.orig); wk.dirty = false; wk.changes = 0; liveKey = null; undoSnap = null; hideToast(); lastMsg = null;
+  renderAll();
+}
+var undoSnap = null, toastTimer = null;
+function hideToast() { clearTimeout(toastTimer); var t = document.getElementById('wk-toast'); if (t) { t.hidden = true; t.textContent = ''; } }
+function showToast(key, params) {
+  var t = document.getElementById('wk-toast'); t.textContent = '';
+  t.appendChild(el('span', 'wk-toast-msg', hubT('per.wp.toast.' + key, params || undefined)));
+  var u = el('button', 'wk-btn sm', hubT('per.wp.undo')); u.type = 'button'; u.id = 'wk-undo'; u.addEventListener('click', doUndo); t.appendChild(u);
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 10000);
+}
+function setUndo(key, params) { undoSnap = { plan: clonePlan(wk.plan), dirty: wk.dirty, changes: wk.changes, w: wk.w, liveKey: liveKey }; showToast(key, params); }
+function doUndo() {
+  if (!wk || !undoSnap || undoSnap.w !== wk.w) return;
+  wk.plan = undoSnap.plan; wk.dirty = undoSnap.dirty; wk.changes = undoSnap.changes; liveKey = null; undoSnap = null; hideToast();
+  renderAll();
+}
+/* every user action that changes the week goes through commit(): one undo level (undoKey = the toast text) */
+function commit(plan, undoKey, params) {
+  if (undoKey) setUndo(undoKey, params); else { undoSnap = null; hideToast(); }
+  wk.plan = plan; wk.dirty = true; wk.changes++; liveKey = null; lastMsg = null;
+  renderAll();
+}
+function liveEdit(plan, key) {              // panel typing: applied to the board at once, counted as ONE change per field burst
+  if (liveKey !== key) { liveKey = key; wk.changes++; undoSnap = null; hideToast(); }
+  wk.plan = plan; wk.dirty = true; lastMsg = null;
+  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg();
+}
+function selectSession(id) { sel = id; liveKey = null; renderBoard(); paintPanel(); }
+function closePanel() { sel = null; renderBoard(); paintPanel(); }
+function paintPanel() {
+  var box = document.getElementById('wk-side'); box.textContent = '';
+  var f = wk && sel ? findSession(wk.plan, sel) : null;
+  if (!f) { sel = null; box.hidden = true; document.body.classList.remove('wk-panel-open'); return; }
+  var s = realSessions(wk.plan[f.day])[f.i], sp = splitSlot(s.label), ro = !canEdit();
+  box.hidden = false; document.body.classList.toggle('wk-panel-open', true);
+  var head = el('div', 'wk-sidehead'), ht = el('div'); ht.appendChild(el('h2', null, hubT('per.wp.panelTitle'))); ht.appendChild(el('span', 'sub', hubFmtDate(dayIso(DAY_KEYS.indexOf(f.day)), 'day'))); head.appendChild(ht);
+  var cb = el('button', 'wk-btn ghost sm', '✕'); cb.type = 'button'; cb.id = 'wk-p-close'; cb.setAttribute('aria-label', hubT('per.wp.close')); cb.addEventListener('click', closePanel); head.appendChild(cb); box.appendChild(head);
+  function field(label, node) { var l = el('label', 'wk-fld'); l.appendChild(el('span', 'wk-lbl', label)); l.appendChild(node); return l; }
+  var typeOpts = SESSION_TYPES.map(function (t) { return [t, typeName(t)]; }); if (SESSION_TYPES.indexOf(s.type) < 0) typeOpts.push([s.type, String(s.type)]);
+  var typeSel = selectOf(typeOpts, s.type); typeSel.id = 'wk-p-type'; typeSel.disabled = ro;
+  var nameIn = el('input', 'wk-in'); nameIn.type = 'text'; nameIn.maxLength = 80; nameIn.value = sp.text; nameIn.id = 'wk-p-name'; nameIn.disabled = ro;
+  var slotSel = selectOf([['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')], ['', hubT('per.wp.slotDay')]], sp.slot); slotSel.id = 'wk-p-slot'; slotSel.disabled = ro;
+  var dur = el('input', 'wk-in'); dur.type = 'number'; dur.min = '0'; dur.max = '480'; dur.step = '5'; dur.value = String(s.duration || 0); dur.id = 'wk-p-dur'; dur.disabled = ro;
+  var rpe = el('input', 'wk-in'); rpe.type = 'number'; rpe.min = '0'; rpe.max = '10'; rpe.step = '1'; rpe.value = String(s.rpe || 0); rpe.id = 'wk-p-rpe'; rpe.disabled = ro;
+  var load = el('div', 'wk-c-name'); load.id = 'wk-p-load';
+  function paintLoad() { load.textContent = hubT('per.wp.fLoad') + ': ' + hubT('per.weeks.au', { v: fmtAU((+dur.value || 0) * (+rpe.value || 0)) }); } paintLoad();
+  var note = el('textarea', 'wk-in'); note.rows = 3; note.maxLength = 1000; note.value = typeof s.note === 'string' ? s.note : ''; note.id = 'wk-p-note'; note.disabled = ro;
+  box.appendChild(field(hubT('per.wp.fType'), typeSel)); box.appendChild(field(hubT('per.wp.fLabel'), nameIn));
+  var row = el('div', 'wk-frow'); row.appendChild(field(hubT('per.wp.fSlot'), slotSel)); row.appendChild(field(hubT('per.wp.fDur'), dur)); box.appendChild(row);
+  var row2 = el('div', 'wk-frow'); row2.appendChild(field(hubT('per.wp.fRpe'), rpe)); var lw = el('div'); lw.style.alignSelf = 'center'; lw.appendChild(load); row2.appendChild(lw); box.appendChild(row2);
+  box.appendChild(field(hubT('per.wp.fNote'), note));
+  if (!ro) {
+    var id = s.id;
+    function upd(fields, key) { var g = findSession(wk.plan, id); if (!g) return; liveEdit(updateSession(wk.plan, g.day, g.i, fields), id + ':' + key); }
+    typeSel.addEventListener('change', function () { upd({ type: typeSel.value }, 'type'); });
+    nameIn.addEventListener('input', function () { upd({ label: joinSlot(slotSel.value, nameIn.value) }, 'name'); });
+    slotSel.addEventListener('change', function () { upd({ label: joinSlot(slotSel.value, nameIn.value) }, 'slot'); });
+    function nums() {
+      var okD = dur.value !== '' && +dur.value >= 0 && +dur.value <= 480, okR = rpe.value !== '' && +rpe.value >= 0 && +rpe.value <= 10;
+      dur.setAttribute('aria-invalid', okD ? 'false' : 'true'); rpe.setAttribute('aria-invalid', okR ? 'false' : 'true'); paintLoad();
+      return okD && okR;
+    }
+    dur.addEventListener('input', function () { if (nums()) upd({ duration: Math.round(+dur.value) }, 'dur'); });
+    rpe.addEventListener('input', function () { if (nums()) upd({ rpe: Math.round(+rpe.value) }, 'rpe'); });
+    note.addEventListener('input', function () { upd({ note: note.value }, 'note'); });
+    var acts = el('div', 'wk-sideacts');
+    var db_ = el('button', 'wk-btn ghost', hubT('per.wp.dup')); db_.type = 'button'; db_.id = 'wk-p-dup';
+    db_.addEventListener('click', function () { var g = findSession(wk.plan, id); if (!g) return; var np = duplicateSession(wk.plan, g.day, g.i); var copyId = realSessions(np[g.day])[g.i + 1].id; commit(np, null); selectSession(copyId); });
+    var mv = el('button', 'wk-btn ghost', hubT('per.wp.move')); mv.type = 'button'; mv.id = 'wk-p-move'; mv.addEventListener('click', function () { var g = findSession(wk.plan, id); if (g) openMoveModal(g.day, g.i); });
+    var dl = el('button', 'wk-btn danger', hubT('per.wp.del')); dl.type = 'button'; dl.id = 'wk-p-del';
+    dl.addEventListener('click', function () { var g = findSession(wk.plan, id); if (!g) return; commit(deleteSession(wk.plan, g.day, g.i), 'del'); });
+    acts.appendChild(db_); acts.appendChild(mv); acts.appendChild(dl); box.appendChild(acts);
+  }
+}
+function renderAll() {
+  if (!wk) return;
+  if (sel && !findSession(wk.plan, sel)) sel = null;
+  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg(); paintPanel();
+}
 function render() {
   if (!wk) return;
-  renderTop(); renderBoard(); renderFoot(); renderNotes(); paintMsg();
+  renderTop(); renderNotes(); renderAll();
 }
 
-/* ───────── editing (everything below changes the in-memory week; nothing is written until Save) ───────── */
-function applyPlan(plan) { wk.plan = plan; wk.dirty = true; lastMsg = null; render(); }
-function hasSessions(plan) { return DAY_KEYS.some(function (d) { return realSessions(plan[d]).length > 0; }); }
-function applyRecommended() {
-  if (hasSessions(wk.plan) && !window.confirm(hubT('per.wp.confirmApply'))) return;
-  applyPlan(recommendedWeek(tpl.data, wk.w));
-}
-function resetDayToRecommended(day) {
-  if (realSessions(wk.plan[day]).length && !window.confirm(hubT('per.wp.confirmReset', { day: hubFmtDate(dayIso(DAY_KEYS.indexOf(day)), 'day') }))) return;
-  applyPlan(resetDay(wk.plan, day, tpl.data, wk.w));
-}
+/* ───────── build-week actions (each applies at once; one level of Undo) ───────── */
+function applyRecommended() { commit(recommendedWeek(tpl.data, wk.w), 'rec'); }
+function clearWholeWeek() { if (!window.confirm(hubT('per.wp.confirmClearWeek'))) return; commit(clearWeek(wk.plan), 'clearWeek'); }
 async function copyPrevious() {
   if (wk.w <= 0) return;
-  if (hasSessions(wk.plan) && !window.confirm(hubT('per.wp.confirmCopy', { n: wk.w }))) return;
-  var snap;
-  try { snap = await microDoc(wk.w - 1).get(); } catch (e) { showMsg('err', 'per.wp.saveFailed', { err: errText(e) }); return; }
-  var d = snap.exists ? snap.data() : null, src = d && d.plan && Object.keys(d.plan).length ? d.plan : recommendedWeek(tpl.data, wk.w - 1);
-  applyPlan(copyWeek(src));
+  var w = wk.w, snap;
+  try { snap = await microDoc(w - 1).get(); } catch (e) { showMsg('err', 'per.wp.saveFailed', { err: errText(e) }); return; }
+  if (!wk || wk.w !== w) return;
+  var d = snap.exists ? snap.data() : null, src = d && d.plan && Object.keys(d.plan).length ? d.plan : recommendedWeek(tpl.data, w - 1);
+  commit(copyWeek(src), 'copy');
 }
 function overlay(title, bodyNode, onApply, applyKey) {
   var ov = el('div', 'wk-ov'); ov.id = 'wk-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', title);
   var m = el('div', 'wk-modal'); m.appendChild(el('h3', null, title)); m.appendChild(bodyNode);
   var row = el('div', 'wk-mrow');
   var c = el('button', 'wk-btn ghost', hubT('per.season.e.cancel')); c.type = 'button'; c.id = 'wk-m-cancel';
-  var a = el('button', 'wk-btn', hubT(applyKey || 'per.wp.apply')); a.type = 'button'; a.id = 'wk-m-ok';
+  var a = onApply ? el('button', 'wk-btn', hubT(applyKey || 'per.wp.apply')) : null; if (a) { a.type = 'button'; a.id = 'wk-m-ok'; }
   var prevFocus = document.activeElement;
   function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey); if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) {} } }
   function onKey(e) { if (e.key === 'Escape') close(); }
-  c.addEventListener('click', close); a.addEventListener('click', function () { if (onApply() !== false) close(); });
+  c.addEventListener('click', close); if (a) a.addEventListener('click', function () { if (onApply() !== false) close(); });
   ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
   document.addEventListener('keydown', onKey);
-  row.appendChild(c); row.appendChild(a); m.appendChild(row); ov.appendChild(m); document.body.appendChild(ov);
-  var first = m.querySelector('input,select,textarea'); if (first) first.focus();
+  row.appendChild(c); if (a) row.appendChild(a); m.appendChild(row); ov.appendChild(m); document.body.appendChild(ov);
+  var first = m.querySelector('input,select,textarea,button'); if (first) first.focus();
+  return close;
 }
 function fld(label, node) { var f = el('label', 'wk-fld'); f.appendChild(el('span', 'wk-lbl', label)); f.appendChild(node); return f; }
 function selectOf(options, value) { var s = el('select', 'wk-sel'); options.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; s.appendChild(op); }); s.value = value; return s; }
-function slotOptions(keep) { var o = [['', hubT('per.wp.slotNone')], ['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')]]; if (keep) o.unshift(['keep', hubT('per.wp.slotKeep')]); return o; }
-function openSessionModal(day, i) {
-  var cur = i >= 0 ? realSessions(wk.plan[day])[i] : null, sp = splitSlot(cur ? cur.label : '');
-  var body = el('div');
-  var typeSel = selectOf(SESSION_TYPES.map(function (t) { return [t, typeName(t)]; }), cur && SESSION_TYPES.indexOf(cur.type) > -1 ? cur.type : (cur ? cur.type : 'technical'));
-  if (cur && SESSION_TYPES.indexOf(cur.type) < 0) { var ox = el('option', null, String(cur.type)); ox.value = cur.type; typeSel.appendChild(ox); typeSel.value = cur.type; }
-  typeSel.id = 'wk-f-type';
-  var slotSel = selectOf(slotOptions(false), sp.slot); slotSel.id = 'wk-f-slot';
-  var lab = el('input', 'wk-in'); lab.type = 'text'; lab.maxLength = 80; lab.value = sp.text; lab.id = 'wk-f-label';
-  var dur = el('input', 'wk-in'); dur.type = 'number'; dur.min = '0'; dur.max = '480'; dur.step = '5'; dur.value = String(cur ? (cur.duration || 0) : 60); dur.id = 'wk-f-dur';
-  var rpe = el('input', 'wk-in'); rpe.type = 'number'; rpe.min = '0'; rpe.max = '10'; rpe.step = '1'; rpe.value = String(cur ? (cur.rpe || 0) : 6); rpe.id = 'wk-f-rpe';
-  var load = el('div', 'wk-card-l'); load.id = 'wk-f-load';
-  function paint() { load.textContent = hubT('per.wp.fLoad') + ': ' + hubT('per.weeks.au', { v: fmtAU((+dur.value || 0) * (+rpe.value || 0)) }); }
-  dur.addEventListener('input', paint); rpe.addEventListener('input', paint); paint();
-  body.appendChild(fld(hubT('per.wp.fType'), typeSel)); body.appendChild(fld(hubT('per.wp.fSlot'), slotSel)); body.appendChild(fld(hubT('per.wp.fLabel'), lab));
-  body.appendChild(fld(hubT('per.wp.fDur'), dur)); body.appendChild(fld(hubT('per.wp.fRpe'), rpe)); body.appendChild(load);
-  var err = el('div', 'wk-note'); err.id = 'wk-f-err'; body.appendChild(err);
-  overlay(i >= 0 ? hubT('per.wp.mEdit') : hubT('per.wp.mAdd'), body, function () {
-    var d = Math.round(+dur.value), r = Math.round(+rpe.value);
-    if (!(d >= 0 && d <= 480) || !(r >= 0 && r <= 10) || dur.value === '' || rpe.value === '') { err.textContent = hubT('per.wp.badNumbers'); return false; }
-    var fields = { type: typeSel.value, label: joinSlot(slotSel.value, lab.value), duration: d, rpe: r };
-    if (i >= 0) applyPlan(updateSession(wk.plan, day, i, fields));
-    else applyPlan(addSession(wk.plan, day, Object.assign({ id: newId(), recommended: false }, fields)));
-  });
-}
 function openMoveModal(day, i) {
+  var s = realSessions(wk.plan[day])[i], id = s && s.id;
   var body = el('div');
   var daySel = selectOf(DAY_KEYS.map(function (d, k) { return [d, hubFmtDate(dayIso(k), 'day')]; }), day); daySel.id = 'wk-f-day';
-  var slotSel = selectOf(slotOptions(true), 'keep'); slotSel.id = 'wk-f-slot';
+  var slotSel = selectOf([['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')], ['', hubT('per.wp.slotDay')]], slotOf(s)); slotSel.id = 'wk-f-slot';
   body.appendChild(fld(hubT('per.wp.fDay'), daySel)); body.appendChild(fld(hubT('per.wp.fSlot'), slotSel));
-  overlay(hubT('per.wp.mMove'), body, function () { applyPlan(moveSession(wk.plan, day, i, daySel.value, slotSel.value === 'keep' ? null : slotSel.value)); });
+  overlay(hubT('per.wp.mMove'), body, function () { var g = findSession(wk.plan, id); if (!g) return; commit(moveSession(wk.plan, g.day, g.i, daySel.value, slotSel.value), 'moved'); });
+}
+
+/* ───────── my week templates: seasonTemplates/{org}/weekTemplates/{id} ───────── */
+function weekTplCol() { return window.db.collection('seasonTemplates').doc(user.orgId).collection('weekTemplates'); }
+async function loadWeekTemplates() {
+  var snap = await weekTplCol().get();
+  tplCache = snap.docs.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || '', plan: x.plan, createdBy: x.createdBy }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return tplCache;
+}
+async function openTemplatePicker() {
+  var list;
+  try { list = await loadWeekTemplates(); } catch (e) { showMsg('err', 'per.wp.tplError', { err: errText(e) }); return; }
+  var body = el('div'); body.id = 'wk-tpl-list';
+  var close;
+  function paintList() {
+    body.textContent = '';
+    if (!list.length) body.appendChild(el('div', 'wk-note', hubT('per.wp.tplNone')));
+    list.forEach(function (t) {
+      var row = el('div', 'wk-trow'); row.dataset.id = t.id; row.appendChild(el('span', 'nm', t.name));
+      var ap = el('button', 'wk-btn sm', hubT('per.wp.apply')); ap.type = 'button'; ap.dataset.act = 'apply';
+      ap.addEventListener('click', function () { var p = applyTemplatePlan(t.plan); if (!p) { showMsg('err', 'per.wp.tplError', { err: 'plan' }); return; } close(); commit(p, 'tpl', { name: t.name }); });
+      var dl = el('button', 'wk-btn sm danger', hubT('per.wp.del')); dl.type = 'button'; dl.dataset.act = 'delete';
+      dl.addEventListener('click', async function () {
+        if (!window.confirm(hubT('per.wp.tplConfirmDel', { name: t.name }))) return;
+        try { await weekTplCol().doc(t.id).delete(); list = list.filter(function (x) { return x.id !== t.id; }); tplCache = list; paintList(); } catch (e) { showMsg('err', 'per.wp.tplError', { err: errText(e) }); }
+      });
+      row.appendChild(ap); row.appendChild(dl); body.appendChild(row);
+    });
+  }
+  paintList();
+  close = overlay(hubT('per.wp.tplTitleApply'), body, null);
+}
+async function openTemplateSave() {
+  var list = [];
+  try { list = await loadWeekTemplates(); } catch (e) { showMsg('err', 'per.wp.tplError', { err: errText(e) }); return; }
+  var body = el('div'), inp = el('input', 'wk-in'); inp.type = 'text'; inp.maxLength = 60; inp.id = 'wk-tpl-name';
+  var err = el('div', 'wk-note'); err.id = 'wk-tpl-err';
+  body.appendChild(fld(hubT('per.wp.tplName'), inp)); body.appendChild(err);
+  overlay(hubT('per.wp.tplTitleSave'), body, function () {
+    var existing = findTemplateByName(list, inp.value);
+    var b = buildTemplateDoc(inp.value, wk.plan, user.uid, firebase.firestore.FieldValue.serverTimestamp(), existing ? existing.createdBy : null);
+    if (!b.ok) { err.textContent = hubT('per.wp.tplNameBad'); return false; }
+    var ref = existing ? weekTplCol().doc(existing.id) : weekTplCol().doc();
+    ref.set(b.data, { merge: true }).then(function () { tplCache = null; showMsg('ok', 'per.wp.tplSaved', { name: b.data.name }); }, function (e) { showMsg('err', 'per.wp.tplError', { err: errText(e) }); });
+  }, 'per.wp.save');
 }
 
 /* ───────── save ───────── */
 async function saveWeek() {
-  if (!wk || !wk.dirty || !canEdit()) return;
-  var btn = document.getElementById('wk-save'), w = wk.w, tplId = tpl.id, plan = finalizePlan(wk.plan), now = new Date().toISOString(), ref = microDoc(w);
-  if (btn) btn.disabled = true;
-  var ss = document.getElementById('wk-savestate'); if (ss) ss.textContent = hubT('per.wp.saving');
+  if (!wk || !wk.dirty || !canEdit() || wk.saving) return;
+  var w = wk.w, tplId = tpl.id, plan = finalizePlan(wk.plan), now = new Date().toISOString(), ref = microDoc(w);
+  wk.saving = true; paintDirty();
   var r = wk.exists
     ? await runGuardedUpdate(window.db, ref, wk.base, function () { var u = buildUpdate('plan', plan, user.uid, now); u.weekIdx = w; return { ok: true, update: u }; })
     : await runGuardedCreate(window.db, ref, function () { return { weekIdx: w, plan: JSON.parse(JSON.stringify(plan)), updatedAt: now, updatedBy: user.uid }; });
   if (!wk || wk.w !== w || !tpl || tpl.id !== tplId) return;                 // the page moved on while saving
-  if (r.ok) { wk.plan = ensureDays(plan); wk.exists = true; wk.saved = true; wk.base = now; wk.dirty = false; lastMsg = null; render(); showMsg('ok', 'per.wp.saved'); return; }
+  wk.saving = false;
+  if (r.ok) {
+    wk.plan = withIds(ensureDays(plan)); wk.orig = clonePlan(wk.plan); wk.exists = true; wk.saved = true; wk.base = now; wk.dirty = false; wk.changes = 0; liveKey = null; undoSnap = null; hideToast();
+    renderTop(); renderAll(); showMsg('ok', 'per.wp.saved'); return;
+  }
   if (r.reason === 'conflict' || r.reason === 'missing') showMsg('err', 'per.wp.e.conflict', null, true);
   else showMsg('err', 'per.wp.saveFailed', { err: errText(r.err) });
-  render();
+  renderAll();
 }
 
 /* ───────── navigation ───────── */
@@ -851,6 +1191,7 @@ window.addEventListener('beforeunload', function (e) {
   if (wk.dirty || dirtyNote) { e.preventDefault(); e.returnValue = ''; }
 });
 if (window.matchMedia) { try { window.matchMedia('(max-width: 700px)').addEventListener('change', function () { if (wk) renderBoard(); }); } catch (e) {} }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel && !menuEl && !document.getElementById('wk-ov')) closePanel(); });
 window.addEventListener('hub:lang', function () {
   setSubtitle(); renderChips();
   if (wk) render(); else if (user && noPlanShown) renderNoPlan();

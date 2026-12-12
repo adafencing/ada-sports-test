@@ -249,10 +249,89 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
   const fri2 = await hp.HP.getPlannedSessions(f.db, 'o1', 'Senior', '2026-10-02');
   check('Attendance\'s resolver reads the week the editor saved: the added Friday session is now a slot (pm_fencing), the untouched Monday keeps its two', fri2.length === 1 && fri2[0].key === 'pm_fencing' && fri2[0].label === 'PM Bouting' && (await hp.HP.getPlannedSessions(f.db, 'o1', 'Senior', '2026-09-28')).length === 2 && fri.length === 2, [fri2, fri.length]);
 
+  /* ───────── board model (rows AM / PM / Day), quick presets, copy, clear, week summary ───────── */
+  {
+    const P = W.PRESETS, byId = {}; P.forEach(p => { byId[p.id] = p; });
+    check('presets: Technical 60/6, Tactical 60/7, Lesson 45/6, Bouting 90/8, Speed 45/7, S&C 60/7, Recovery 40/2 (in this order)',
+      j(P.map(p => [p.id, p.duration, p.rpe])) === j([['technical', 60, 6], ['tactical', 60, 7], ['lesson', 45, 6], ['bouting', 90, 8], ['speed', 45, 7], ['sc', 60, 7], ['recovery', 40, 2]]));
+    check('presets: types are valid session types; S&C is strength, Recovery is recovery', P.every(p => W.SESSION_TYPES.indexOf(p.type) > -1) && byId.sc.type === 'strength' && byId.recovery.type === 'recovery');
+    let plan = W.finalizePlan({});
+    const before = j(plan);
+    plan = W.addPreset(plan, 'Mon', 'AM', byId.technical);
+    const m0 = W.realSessions(plan.Mon)[0];
+    check('a preset in an AM slot adds ONE session "AM Technical" 60 min RPE 6 (load 360), not recommended, with an id; nothing else changed',
+      W.realSessions(plan.Mon).length === 1 && m0.label === 'AM Technical' && m0.duration === 60 && m0.rpe === 6 && m0.type === 'technical' && m0.recommended === false && !!m0.id && W.dayLoad(plan.Mon) === 360 && W.sessionCount(plan) === 1 && j(Object.assign({}, plan, { Mon: [] })) !== before);
+    plan = W.addPreset(plan, 'Mon', 'PM', byId.sc);
+    check('a preset in a PM slot of the same day: label "PM S&C", the AM session is untouched', W.realSessions(plan.Mon).length === 2 && W.realSessions(plan.Mon)[1].label === 'PM S&C' && W.realSessions(plan.Mon)[0].label === 'AM Technical' && W.slotOf(W.realSessions(plan.Mon)[1]) === 'PM');
+    plan = W.addPreset(plan, 'Tue', '', byId.recovery);
+    check('a preset in the Day row has no AM/PM prefix: label "Recovery", slot ""', W.realSessions(plan.Tue)[0].label === 'Recovery' && W.slotOf(W.realSessions(plan.Tue)[0]) === '');
+    check('boardSlots: AM + PM always; the Day row only when a session without AM/PM exists', j(W.boardSlots(W.finalizePlan({}))) === j(['AM', 'PM']) && j(W.boardSlots(W.addPreset(W.finalizePlan({}), 'Mon', 'AM', byId.speed))) === j(['AM', 'PM']) && j(W.boardSlots(plan)) === j(['AM', 'PM', '']));
+    const inAM = W.sessionsInSlot(plan.Mon, 'AM'), inPM = W.sessionsInSlot(plan.Mon, 'PM');
+    check('sessionsInSlot returns the sessions of a slot with their index among the real sessions of the day', inAM.length === 1 && inAM[0].i === 0 && inPM.length === 1 && inPM[0].i === 1 && W.sessionsInSlot(plan.Mon, '').length === 0);
+    check('findSession finds a session by id on any day (and null for an unknown id)', j(W.findSession(plan, W.realSessions(plan.Tue)[0].id)) === j({ day: 'Tue', i: 0 }) && W.findSession(plan, 'nope') === null && W.findSession(plan, '') === null);
+    check('typeGroup: technical / tactical / match -> fencing, strength / conditioning -> sc, recovery -> recovery, competition -> competition',
+      ['technical', 'tactical', 'match'].every(t => W.typeGroup(t) === 'fencing') && W.typeGroup('strength') === 'sc' && W.typeGroup('conditioning') === 'sc' && W.typeGroup('recovery') === 'recovery' && W.typeGroup('competition') === 'competition');
+    /* copy (Alt/Ctrl-drag) and move (drag) between slots */
+    let base = W.addSession(W.finalizePlan({}), 'Sun', { id: 'a1', type: 'strength', label: 'AM Lifting', duration: 50, rpe: 7, recommended: true, note: 'heavy', exercises: [{ n: 1 }] });
+    let cp1 = W.copySession(base, 'Sun', 0, 'Wed', 'PM');
+    const orig = W.realSessions(cp1.Sun)[0], cpy = W.realSessions(cp1.Wed)[0];
+    check('copy: the original stays untouched; the copy is on the target day, relabelled "PM Lifting", new id, recommended false, every extra field (note, exercises) copied',
+      W.realSessions(cp1.Sun).length === 1 && orig.id === 'a1' && orig.label === 'AM Lifting' && orig.recommended === true && cpy.id !== 'a1' && !!cpy.id && cpy.label === 'PM Lifting' && cpy.recommended === false && cpy.note === 'heavy' && j(cpy.exercises) === j([{ n: 1 }]) && cpy.duration === 50 && cpy.rpe === 7 && cpy.type === 'strength');
+    cp1.Wed[0].exercises[0].n = 9; check('copy is deep: editing the copy does not touch the original', base.Sun[0].exercises[0].n === 1 && cp1.Sun[0].exercises[0].n === 1);
+    let cp2 = W.copySession(base, 'Sun', 0, 'Sun', 'PM');
+    check('copy into another slot of the SAME day: two sessions, AM + PM', W.realSessions(cp2.Sun).length === 2 && W.realSessions(cp2.Sun).map(x => x.label).join() === 'AM Lifting,PM Lifting');
+    check('copy of a missing session changes nothing', j(W.copySession(base, 'Mon', 0, 'Tue', 'AM')) === j(W.ensureDays(base)));
+    let mv1 = W.moveSession(base, 'Sun', 0, 'Thu', '');
+    check('drag to the Day row of another day: moved (Sunday back to rest), label "Lifting", fields kept, recommended false', W.realSessions(mv1.Sun).length === 0 && mv1.Sun[0].id === 'rest' && W.realSessions(mv1.Thu)[0].label === 'Lifting' && W.realSessions(mv1.Thu)[0].note === 'heavy' && W.realSessions(mv1.Thu)[0].recommended === false && W.realSessions(mv1.Thu)[0].id === 'a1');
+    let mv2 = W.moveSession(base, 'Sun', 0, 'Sun', 'PM');
+    check('drag AM -> PM on the same day: one session, label "PM Lifting"', W.realSessions(mv2.Sun).length === 1 && W.realSessions(mv2.Sun)[0].label === 'PM Lifting');
+    /* clear */
+    check('clearDay: the day becomes the rest placeholder, other days untouched', j(W.clearDay(cp1, 'Wed').Wed) === j(W.restDay()) && W.realSessions(W.clearDay(cp1, 'Wed').Sun).length === 1);
+    check('clearWeek: all seven days are rest placeholders, no sessions', W.sessionCount(W.clearWeek(cp1)) === 0 && W.DAY_KEYS.every(d => j(W.clearWeek(cp1)[d]) === j(W.restDay())));
+    /* summary numbers */
+    const loads = W.dayLoads(cp1);
+    check('dayLoads: one planned AU per day Sun..Sat (50 x 7 = 350 on Sunday and Wednesday)', j(loads) === j([350, 0, 0, 350, 0, 0, 0]) && W.sessionCount(cp1) === 2 && W.planStats(cp1).load === 700);
+    const ros = { x1: true, x2: true, x3: true };
+    const recs = { '2026-09-27_am_fencing': { date: '2026-09-27', marks: { x1: { s: 'P' }, x2: { s: 'L' }, x3: { s: 'A' }, other: { s: 'P' } } }, '2026-09-28_pm_fencing': { date: '2026-09-28', marks: { x1: { s: 'P' }, x2: { s: 'P' }, x3: { s: 'P' } } },
+      '2026-09-29_am_fencing': { date: '2026-09-29', marks: { x1: { s: 'P' } } }, '2026-09-30_am_fencing': { date: '2026-09-30', marks: { stranger: { s: 'P' } } } };
+    const aw = W.attendanceWeek(recs, ros, '2026-09-28');
+    check('attendance of the week: only records dated up to today count, present = P + L over the category roster: (2 + 3) / (3 + 3) = 83%', aw.p === 5 && aw.t === 6 && aw.pct === 83, aw);
+    const aw2 = W.attendanceWeek(recs, ros, '2026-09-26');
+    check('attendance of the week: nothing dated up to today -> no percentage (null), 0/0', aw2.pct === null && aw2.p === 0 && aw2.t === 0);
+    check('attendance of the week: a record with nobody of the category adds nothing (not 0/1)', W.attendanceWeek(recs, ros, '2026-09-30').t === 7 && W.attendanceWeek({ r: recs['2026-09-30_am_fencing'] }, ros, '2026-10-01').pct === null);
+  }
+
+  /* ───────── my week templates (seasonTemplates/{org}/weekTemplates/{id}) ───────── */
+  {
+    const TS = { serverTs: true };
+    let week = W.addSession(W.addSession(W.finalizePlan({}), 'Mon', { id: 'm1', type: 'technical', label: 'AM Bouting', duration: 90, rpe: 8, recommended: false, note: 'n1', exercises: [{ x: 1 }] }), 'Wed', { id: 'w1', type: 'recovery', label: 'Recovery', duration: 40, rpe: 2, recommended: false });
+    const b = W.buildTemplateDoc('  Heavy   week  ', week, 'head1', TS);
+    check('template doc: ok, exactly the four fields name / plan / createdBy / updatedAt (nothing else), name trimmed and spaces collapsed', b.ok && j(Object.keys(b.data).sort()) === j(['createdBy', 'name', 'plan', 'updatedAt']) && b.data.name === 'Heavy week' && b.data.createdBy === 'head1' && b.data.updatedAt === TS);
+    check('template doc: the plan is the Sun..Sat map as in microcycles (7 days, rest placeholders on empty days), no dates anywhere in it', j(Object.keys(b.data.plan)) === j(W.DAY_KEYS) && b.data.plan.Tue[0].id === 'rest' && !/\d{4}-\d{2}-\d{2}/.test(JSON.stringify(b.data.plan)) && b.data.plan.Mon[0].note === 'n1');
+    check('template doc: JSON-safe (no undefined) and independent of the source plan (editing the doc does not touch the week)', (() => { const c = W.buildTemplateDoc('x', week, 'u', TS); c.data.plan.Mon[0].duration = 1; return week.Mon[0].duration === 90 && JSON.stringify(c.data) !== undefined; })());
+    check('template doc: createdBy of an existing template is kept when it is overwritten', W.buildTemplateDoc('x', week, 'head1', TS, 'firstAuthor').data.createdBy === 'firstAuthor');
+    check('template doc: name of 60 characters is accepted, 61 is not, empty / blank / missing is not, a missing uid is not',
+      W.buildTemplateDoc('a'.repeat(60), week, 'u', TS).ok && !W.buildTemplateDoc('a'.repeat(61), week, 'u', TS).ok && !W.buildTemplateDoc('', week, 'u', TS).ok && !W.buildTemplateDoc('   ', week, 'u', TS).ok && !W.buildTemplateDoc(null, week, 'u', TS).ok && !W.buildTemplateDoc('ok', week, '', TS).ok);
+    /* a model of the published rule (head coach: create/update only with exactly these keys, name string 1..60, plan a map, createdBy == auth uid) */
+    const ruleOk = (d, uid, org) => uid === org && Object.keys(d).every(k => ['name', 'plan', 'createdBy', 'updatedAt'].indexOf(k) > -1) && typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 60 && d.plan && typeof d.plan === 'object' && !Array.isArray(d.plan) && d.createdBy === uid;
+    check('the built doc passes the weekTemplates rule (head coach, uid == org)', ruleOk(b.data, 'head1', 'head1'));
+    check('...and would be refused for an assistant (uid != org), with an extra field, with a 61-char name, with a list as plan', !ruleOk(b.data, 'asst', 'head1') && !ruleOk(Object.assign({ extra: 1 }, b.data), 'head1', 'head1') && !ruleOk(Object.assign({}, b.data, { name: 'a'.repeat(61) }), 'head1', 'head1') && !ruleOk(Object.assign({}, b.data, { plan: [] }), 'head1', 'head1'));
+    const ap = W.applyTemplatePlan(b.data.plan);
+    check('apply: all seven days, sessions keep type / label / duration / rpe / extra fields, new ids, none recommended, rest days stay rest',
+      j(Object.keys(ap)) === j(W.DAY_KEYS) && ap.Mon[0].label === 'AM Bouting' && ap.Mon[0].duration === 90 && ap.Mon[0].rpe === 8 && ap.Mon[0].note === 'n1' && j(ap.Mon[0].exercises) === j([{ x: 1 }]) && ap.Mon[0].id !== 'm1' && !!ap.Mon[0].id && ap.Mon[0].recommended === false && ap.Wed[0].type === 'recovery' && ap.Tue[0].type === 'rest' && W.planStats(ap).load === W.planStats(week).load);
+    check('apply does not modify the stored template plan', b.data.plan.Mon[0].id === 'm1');
+    check('apply twice: different ids each time (two applied weeks never share ids)', W.applyTemplatePlan(b.data.plan).Mon[0].id !== W.applyTemplatePlan(b.data.plan).Mon[0].id);
+    check('apply: a template without a usable plan (null, a list, a string) gives null, never a half week', W.applyTemplatePlan(null) === null && W.applyTemplatePlan([]) === null && W.applyTemplatePlan('x') === null && W.applyTemplatePlan(undefined) === null);
+    check('apply: a template that lacks some days still produces all seven (missing days = rest)', (() => { const x = W.applyTemplatePlan({ Mon: [{ id: 'q', type: 'technical', label: 'AM X', duration: 30, rpe: 5 }] }); return j(Object.keys(x).sort()) === j(W.DAY_KEYS.slice().sort()) && x.Sun[0].id === 'rest' && W.realSessions(x.Mon).length === 1; })());
+    const lst = [{ id: 't1', name: 'Heavy week', createdBy: 'h' }, { id: 't2', name: 'Taper' }];
+    check('findTemplateByName: case-insensitive, spaces collapsed, null when absent (saving under an existing name overwrites that template)', W.findTemplateByName(lst, '  heavy   WEEK ').id === 't1' && W.findTemplateByName(lst, 'taper').id === 't2' && W.findTemplateByName(lst, 'nope') === null && W.findTemplateByName([], 'x') === null);
+  }
+
   /* ───────── source scan: what the page may write ───────── */
   const code = scriptOf(wpHtml, 'WEEKLY PLAN EDITOR').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const writes = (code.match(/\.(set|update|delete|add|commit)\s*\(/g) || []);
-  check('page source: writes are exactly tx.update (runGuardedUpdate), tx.set (runGuardedCreate) and the notes set() in saveNote; no delete / add / batch', j(writes.sort()) === j(['.set(', '.set(', '.update('].sort()) && !/\.batch\s*\(|\.delete\s*\(|\.add\s*\(/.test(code), writes);
+  check('page source: writes are exactly tx.update (runGuardedUpdate), tx.set (runGuardedCreate), the notes set() in saveNote, and the week-template set() + delete() (weekTemplates only); no add / batch', j(writes.sort()) === j(['.delete(', '.set(', '.set(', '.set(', '.update('].sort()) && !/\.batch\s*\(|\.add\s*\(/.test(code), writes);
+  check('page source: set / delete on a document happen only on weekTemplates (weekTplCol()) besides the microcycle helpers and the notes - the template save is {merge:true} of a buildTemplateDoc result', (code.match(/weekTplCol\(\)[^;]*\.(set|delete)\(/g) || []).length + (code.match(/ref\.set\(b\.data, \{ merge: true \}\)/g) || []).length >= 2 && /weekTplCol\(\)\.doc\(t\.id\)\.delete\(\)/.test(code) && /ref\.set\(b\.data, \{ merge: true \}\)/.test(code));
   check('page source: the microcycle is written only through the two guarded helpers (microDoc is read with get() elsewhere, never set / update directly)', !/microDoc\([^)]*\)\s*\.(set|update)/.test(code) && /runGuardedUpdate\(window\.db, ref/.test(code) && /runGuardedCreate\(window\.db, ref/.test(code));
   check('page source: only the head coach gets edit controls (canEdit gates save / apply / copy / card actions / day footer)', (code.match(/canEdit\(\)/g) || []).length >= 5);
   check('page source: no `.add(` call and no classList.add (project rule)', !/\.add\s*\(/.test(code));

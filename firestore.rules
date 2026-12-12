@@ -342,6 +342,21 @@ service cloud.firestore {
                               || (myTemplateIdOrNull() == null && templateIsDefault(orgId, templateId)));
         }
       }
+
+      // Hub "My week templates": a coach's reusable week (Sun..Sat sessions, no dates).
+      // Coach/assistant read; ONLY the head coach (uid == orgId) writes, with exactly
+      // {name, plan, createdBy, updatedAt}. No athlete access.
+      match /weekTemplates/{id} {
+        allow read: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+        allow create, update: if isSignedIn() && request.auth.uid == orgId
+          && request.resource.data.keys().hasOnly(['name', 'plan', 'createdBy', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.plan is map
+          && request.resource.data.createdBy == request.auth.uid;
+        allow delete: if isSignedIn() && request.auth.uid == orgId;
+      }
     }
 
     // ─────────────────────────────────────────────
