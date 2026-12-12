@@ -36,6 +36,9 @@ function hubWrittenWeek() {
   let plan = ctx.recommendedWeek(buildFixture(), 2);
   plan = ctx.addSession(plan, 'Fri', { id: 'hubf', type: 'technical', label: 'PM Bouting', duration: 45, rpe: 6, recommended: false, note: 'from the hub' });
   plan = ctx.updateSession(plan, 'Sun', 0, { duration: 55 });
+  // Saturday's recommended Recovery has no AM/PM: edited in the hub modal and saved, it is written as "AM Recovery" (the board shows it in AM)
+  const sat = ctx.realSessions(plan.Sat)[0];
+  plan = ctx.updateSession(plan, 'Sat', 0, { label: ctx.joinSlot(ctx.boardSlot(sat), ctx.splitSlot(sat.label).text), duration: 40 });
   plan = ctx.finalizePlan(plan);
   return { doc: { weekIdx: 2, plan: plan, updatedAt: '2026-05-01T08:00:00.000Z', updatedBy: 'u1' }, load: ctx.planStats(plan).load };
 }
@@ -102,8 +105,8 @@ const FAKE_GATE = (role) => `
       await ev("(function(){var p=generateRecommendedPlan(3),q=generateRecommendedPlan(0);return p.Sun.length===1&&p.Sun[0].label==='Activation'&&p.Mon[0].type==='competition'&&p.Mon[0].label==='Alpha Open (A)'&&p.Tue[0].label==='Alpha Open (A)'&&p.Wed[0].type==='recovery'&&p.Thu.length===2&&p.Fri[0].type==='rest'&&q.Sun.length===2&&q.Sun[0].label==='AM Speed'&&q.Mon.length===2&&typeof PHASE_WEEKLY_TEMPLATES==='undefined'})()"));
     await ev("navigateToMicro(2); true");
     ok('desktop (' + r + '): a week saved by the hub is what ADA\'s Weekly plan holds: Sunday 55 min, Friday = the hub\'s "PM Bouting" (extra field kept), Saturday recovery, same planned load',
-      await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && await ev("(function(){var p=getMicroPlan(2);var tl=0;DAYS.forEach(function(d){(p[d]||[]).forEach(function(s){tl+=(s.duration||0)*(s.rpe||0)})});return p.Sun[0].duration===55&&p.Fri.length===1&&p.Fri[0].label==='PM Bouting'&&p.Fri[0].note==='from the hub'&&p.Fri[0].recommended===false&&p.Sat[0].type==='recovery'&&tl===" + HUB_WEEK.load + "&&Object.keys(p).length===7})()"));
-    ok('desktop (' + r + '): the hub-saved session is drawn in ADA\'s week grid (Friday column)', await ev("document.getElementById('mc-week-grid').innerText.indexOf('PM Bouting')>-1"));
+      await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && await ev("(function(){var p=getMicroPlan(2);var tl=0;DAYS.forEach(function(d){(p[d]||[]).forEach(function(s){tl+=(s.duration||0)*(s.rpe||0)})});return p.Sun[0].duration===55&&p.Fri.length===1&&p.Fri[0].label==='PM Bouting'&&p.Fri[0].note==='from the hub'&&p.Fri[0].recommended===false&&p.Sat[0].type==='recovery'&&p.Sat[0].label==='AM Recovery'&&p.Sat[0].duration===40&&tl===" + HUB_WEEK.load + "&&Object.keys(p).length===7})()"));
+    ok('desktop (' + r + '): the hub-saved session is drawn in ADA\'s week grid (Friday column)', await ev("document.getElementById('mc-week-grid').innerText.indexOf('PM Bouting')>-1 && document.getElementById('mc-week-grid').innerText.indexOf('AM Recovery')>-1"));
     ok('desktop (' + r + '): the saved week is used as it is (no recommended plan generated over it)', await ev("microPlans[2]===getMicroPlan(2) && getMicroPlan(2).Sun[0].duration===55"));
 
     // ---- write guard: ADA opened week 2 earlier; the hub saves it; ADA's autosave must not overwrite the hub edit ----
@@ -181,8 +184,8 @@ const FAKE_GATE = (role) => `
     ok('mobile (' + r + '): weekly strip shows Sun..Sat; Fri + Sat are shaded as the weekend (only those two); the first day is a Sunday',
       (await ev("renderNedeljni(); Array.from(document.querySelectorAll('#week-strip .day-cell')).map(function(c){return c.querySelector('.dc-dow').textContent.trim()+(c.classList.contains('wkend')?'*':'')}).join()")) === 'Sun,Mon,Tue,Wed,Thu,Fri*,Sat*'
       && await ev("(function(){var d=getWeekDates(0);return d.length===7&&parseLocalDate(d[0]).getDay()===0&&parseLocalDate(d[6]).getDay()===6})()"));
-    ok('mobile (' + r + '): the hub-saved week becomes ADA mobile sessions: Friday "PM Bouting" (technical, 45 min, RPE 6, note kept), Sunday 55 min',
-      await ev("(function(){var fri=sessions['" + isoPlus(buildFixture().startDate, 19) + "'],sun=sessions['" + isoPlus(buildFixture().startDate, 14) + "'];return !!fri&&fri.length===1&&fri[0].name==='PM Bouting'&&fri[0].type==='technical'&&fri[0].dur===45&&fri[0].rpe===6&&fri[0].note==='from the hub'&&fri[0].dayKey==='Fri'&&fri[0].weekIdx===2&&!!sun&&sun[0].dur===55})()"));
+    ok('mobile (' + r + '): the hub-saved week becomes ADA mobile sessions: Friday "PM Bouting" (technical, 45 min, RPE 6, note kept), Sunday 55 min, Saturday "AM Recovery" (the hub wrote a no-slot session as AM)',
+      await ev("(function(){var fri=sessions['" + isoPlus(buildFixture().startDate, 19) + "'],sun=sessions['" + isoPlus(buildFixture().startDate, 14) + "'];return !!fri&&fri.length===1&&fri[0].name==='PM Bouting'&&fri[0].type==='technical'&&fri[0].dur===45&&fri[0].rpe===6&&fri[0].note==='from the hub'&&fri[0].dayKey==='Fri'&&fri[0].weekIdx===2&&!!sun&&sun[0].dur===55&&!!sessions['" + isoPlus(buildFixture().startDate, 20) + "']&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].name==='AM Recovery'&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].type==='recovery'&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].dur===40&&sessions['" + isoPlus(buildFixture().startDate, 20) + "'][0].dayKey==='Sat'})()"));
     ok('mobile (' + r + '): a Sunday competition lands in the week that starts that Sunday; the session dayKey of a Sunday is "Sun", of a Saturday "Sat"',
       await ev("(function(){var a=getSeasonWeekAnchor(),w=new Date(a.getFullYear(),a.getMonth(),a.getDate()+21),s=toISO(w),b=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(b,b))==='[2]'&&dayKeyOf(w)==='Sun'&&dayKeyOf(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6))==='Sat'&&getWeekIdxForDate(s)===3})()"));
 

@@ -251,24 +251,24 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
 
   /* ───────── board model (rows AM / PM / Day), quick presets, copy, clear, week summary ───────── */
   {
-    const P = W.PRESETS, byId = {}; P.forEach(p => { byId[p.id] = p; });
-    check('presets: Technical 60/6, Tactical 60/7, Lesson 45/6, Bouting 90/8, Speed 45/7, S&C 60/7, Recovery 40/2 (in this order)',
-      j(P.map(p => [p.id, p.duration, p.rpe])) === j([['technical', 60, 6], ['tactical', 60, 7], ['lesson', 45, 6], ['bouting', 90, 8], ['speed', 45, 7], ['sc', 60, 7], ['recovery', 40, 2]]));
-    check('presets: types are valid session types; S&C is strength, Recovery is recovery', P.every(p => W.SESSION_TYPES.indexOf(p.type) > -1) && byId.sc.type === 'strength' && byId.recovery.type === 'recovery');
+    const TD = W.TYPE_DEFAULTS;
+    check('type defaults (what a new session takes when its type is picked): technical 60/6, tactical 60/7, strength 60/7, conditioning 45/6, match 90/8, competition 120/10, recovery 40/2',
+      j(Object.keys(TD).sort()) === j(['competition', 'conditioning', 'match', 'recovery', 'strength', 'tactical', 'technical']) && [['technical', 60, 6], ['tactical', 60, 7], ['strength', 60, 7], ['conditioning', 45, 6], ['match', 90, 8], ['competition', 120, 10], ['recovery', 40, 2]].every(x => TD[x[0]].duration === x[1] && TD[x[0]].rpe === x[2]));
+    check('every session type of the editor has a default and "rest" is not a type of the modal', W.SESSION_TYPES.every(t => !!TD[t]) && W.SESSION_TYPES.indexOf('rest') < 0);
     let plan = W.finalizePlan({});
-    const before = j(plan);
-    plan = W.addPreset(plan, 'Mon', 'AM', byId.technical);
-    const m0 = W.realSessions(plan.Mon)[0];
-    check('a preset in an AM slot adds ONE session "AM Technical" 60 min RPE 6 (load 360), not recommended, with an id; nothing else changed',
-      W.realSessions(plan.Mon).length === 1 && m0.label === 'AM Technical' && m0.duration === 60 && m0.rpe === 6 && m0.type === 'technical' && m0.recommended === false && !!m0.id && W.dayLoad(plan.Mon) === 360 && W.sessionCount(plan) === 1 && j(Object.assign({}, plan, { Mon: [] })) !== before);
-    plan = W.addPreset(plan, 'Mon', 'PM', byId.sc);
-    check('a preset in a PM slot of the same day: label "PM S&C", the AM session is untouched', W.realSessions(plan.Mon).length === 2 && W.realSessions(plan.Mon)[1].label === 'PM S&C' && W.realSessions(plan.Mon)[0].label === 'AM Technical' && W.slotOf(W.realSessions(plan.Mon)[1]) === 'PM');
-    plan = W.addPreset(plan, 'Tue', '', byId.recovery);
-    check('a preset in the Day row has no AM/PM prefix: label "Recovery", slot ""', W.realSessions(plan.Tue)[0].label === 'Recovery' && W.slotOf(W.realSessions(plan.Tue)[0]) === '');
-    check('boardSlots: AM + PM always; the Day row only when a session without AM/PM exists', j(W.boardSlots(W.finalizePlan({}))) === j(['AM', 'PM']) && j(W.boardSlots(W.addPreset(W.finalizePlan({}), 'Mon', 'AM', byId.speed))) === j(['AM', 'PM']) && j(W.boardSlots(plan)) === j(['AM', 'PM', '']));
-    const inAM = W.sessionsInSlot(plan.Mon, 'AM'), inPM = W.sessionsInSlot(plan.Mon, 'PM');
-    check('sessionsInSlot returns the sessions of a slot with their index among the real sessions of the day', inAM.length === 1 && inAM[0].i === 0 && inPM.length === 1 && inPM[0].i === 1 && W.sessionsInSlot(plan.Mon, '').length === 0);
-    check('findSession finds a session by id on any day (and null for an unknown id)', j(W.findSession(plan, W.realSessions(plan.Tue)[0].id)) === j({ day: 'Tue', i: 0 }) && W.findSession(plan, 'nope') === null && W.findSession(plan, '') === null);
+    plan = W.addSession(plan, 'Mon', { id: 'n1', type: 'technical', label: W.joinSlot('AM', 'Technical'), duration: TD.technical.duration, rpe: TD.technical.rpe, recommended: false });
+    plan = W.addSession(plan, 'Mon', { id: 'n2', type: 'strength', label: W.joinSlot('PM', 'S&C'), duration: TD.strength.duration, rpe: TD.strength.rpe, recommended: false });
+    plan = W.addSession(plan, 'Tue', { id: 'n3', type: 'recovery', label: 'Recovery', duration: 40, rpe: 2, recommended: false });
+    check('a session added into the AM / PM cell is labelled "AM ..." / "PM ..." (ADA format) and the slot is read back from the label', W.realSessions(plan.Mon)[0].label === 'AM Technical' && W.realSessions(plan.Mon)[1].label === 'PM S&C' && W.slotOf(W.realSessions(plan.Mon)[1]) === 'PM' && W.dayLoad(plan.Mon) === 360 + 420);
+    check('BOARD_SLOTS is exactly AM and PM - there is no "Day" row', j(W.BOARD_SLOTS) === j(['AM', 'PM']) && typeof W.boardSlots === 'undefined');
+    check('boardSlot: AM and PM as labelled; a session WITHOUT a slot is shown in AM (recommended single sessions, old saved data)', W.boardSlot({ label: 'AM Speed' }) === 'AM' && W.boardSlot({ label: 'PM Speed' }) === 'PM' && W.boardSlot({ label: 'Recovery' }) === 'AM' && W.boardSlot({ label: '' }) === 'AM' && W.boardSlot({}) === 'AM' && W.slotOf({ label: 'Recovery' }) === '');
+    const inAM = W.sessionsInSlot(plan.Mon, 'AM'), inPM = W.sessionsInSlot(plan.Mon, 'PM'), tueAM = W.sessionsInSlot(plan.Tue, 'AM');
+    check('sessionsInSlot returns the sessions of a row with their index among the real sessions of the day; a no-slot session is in AM and not in PM', inAM.length === 1 && inAM[0].i === 0 && inPM.length === 1 && inPM[0].i === 1 && tueAM.length === 1 && tueAM[0].s.id === 'n3' && W.sessionsInSlot(plan.Tue, 'PM').length === 0);
+    check('findSession finds a session by id on any day (and null for an unknown id)', j(W.findSession(plan, 'n3')) === j({ day: 'Tue', i: 0 }) && W.findSession(plan, 'nope') === null && W.findSession(plan, '') === null);
+    { const noSlot = W.moveSession(plan, 'Tue', 0, 'Tue', 'AM'), kept = W.realSessions(noSlot.Tue)[0];
+      check('writing a no-slot session as AM (what Save does) gives "AM Recovery" - the same format ADA uses for AM/PM - and keeps the other fields', kept.label === 'AM Recovery' && kept.id === 'n3' && kept.duration === 40 && kept.rpe === 2 && W.slotOf(kept) === 'AM');
+      const via = W.updateSession(plan, 'Tue', 0, { label: W.joinSlot(W.boardSlot(W.realSessions(plan.Tue)[0]), 'Recovery') });
+      check('editing + saving a no-slot session through the modal path (slot = boardSlot) also yields "AM Recovery"', W.realSessions(via.Tue)[0].label === 'AM Recovery' && W.realSessions(via.Tue)[0].recommended === false); }
     check('typeGroup: technical / tactical / match -> fencing, strength / conditioning -> sc, recovery -> recovery, competition -> competition',
       ['technical', 'tactical', 'match'].every(t => W.typeGroup(t) === 'fencing') && W.typeGroup('strength') === 'sc' && W.typeGroup('conditioning') === 'sc' && W.typeGroup('recovery') === 'recovery' && W.typeGroup('competition') === 'competition');
     /* copy (Alt/Ctrl-drag) and move (drag) between slots */
@@ -281,8 +281,8 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
     let cp2 = W.copySession(base, 'Sun', 0, 'Sun', 'PM');
     check('copy into another slot of the SAME day: two sessions, AM + PM', W.realSessions(cp2.Sun).length === 2 && W.realSessions(cp2.Sun).map(x => x.label).join() === 'AM Lifting,PM Lifting');
     check('copy of a missing session changes nothing', j(W.copySession(base, 'Mon', 0, 'Tue', 'AM')) === j(W.ensureDays(base)));
-    let mv1 = W.moveSession(base, 'Sun', 0, 'Thu', '');
-    check('drag to the Day row of another day: moved (Sunday back to rest), label "Lifting", fields kept, recommended false', W.realSessions(mv1.Sun).length === 0 && mv1.Sun[0].id === 'rest' && W.realSessions(mv1.Thu)[0].label === 'Lifting' && W.realSessions(mv1.Thu)[0].note === 'heavy' && W.realSessions(mv1.Thu)[0].recommended === false && W.realSessions(mv1.Thu)[0].id === 'a1');
+    let mv1 = W.moveSession(base, 'Sun', 0, 'Thu', 'AM');
+    check('drag to the AM cell of another day: moved (Sunday back to rest), label "AM Lifting", fields kept, recommended false', W.realSessions(mv1.Sun).length === 0 && mv1.Sun[0].id === 'rest' && W.realSessions(mv1.Thu)[0].label === 'AM Lifting' && W.realSessions(mv1.Thu)[0].note === 'heavy' && W.realSessions(mv1.Thu)[0].recommended === false && W.realSessions(mv1.Thu)[0].id === 'a1');
     let mv2 = W.moveSession(base, 'Sun', 0, 'Sun', 'PM');
     check('drag AM -> PM on the same day: one session, label "PM Lifting"', W.realSessions(mv2.Sun).length === 1 && W.realSessions(mv2.Sun)[0].label === 'PM Lifting');
     /* clear */

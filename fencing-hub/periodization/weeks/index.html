@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=7bcc8a9b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=bcbf8e7d"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -36,11 +36,12 @@
 .wk-btn.danger{background:#fff;color:#B91C1C;border:1px solid #F1C0B8}
 .wk-btn:disabled{opacity:.45;cursor:not-allowed}
 .wk-sel{min-height:44px;max-width:100%;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body)}
-.wk-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-.wk-bar .wk-sel{min-width:200px}
-.wk-bar #wk-prev,.wk-bar #wk-next{min-width:56px}
-.wk-bar .wk-spacer{flex:1 1 0}
-.wk-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px;font-size:.85rem;color:var(--ts-muted)}
+.wk-bar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px 12px;align-items:center}
+.wk-nav{grid-column:2;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px}
+.wk-nav .wk-sel{min-width:200px}
+.wk-nav #wk-prev,.wk-nav #wk-next{min-width:56px}
+.wk-bacts{grid-column:3;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.wk-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;text-align:center;margin-top:10px;font-size:.85rem;color:var(--ts-muted)}
 .wk-pill{display:inline-block;padding:3px 12px;border-radius:20px;font-size:.78rem;font-weight:700;background:var(--ts-tint);color:var(--ts-green)}
 .wk-pill.rec{background:#FFF4D6;color:#92400E}
 .wk-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
@@ -50,6 +51,7 @@
 .wk-pri.C{background:#6B7A72}
 .wk-camp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.7rem}
 .wk-note{font-size:.78rem;color:var(--ts-muted);margin-top:8px}
+#wk-top .wk-note{text-align:center}
 /* summary strip */
 .wk-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .wk-sum>div{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:10px 14px;min-width:0}
@@ -117,16 +119,8 @@
 .wk-mi.danger{color:#B91C1C}
 .wk-mi small{font-weight:500;color:var(--ts-muted);margin-inline-start:6px}
 /* side panel (bottom sheet on a narrow screen) */
-.wk-side{position:fixed;z-index:40;top:0;right:0;bottom:0;width:340px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--ts-border);box-shadow:-6px 0 24px rgba(15,23,20,.12);padding:14px}
-.wk-side[hidden]{display:none}
-.wk-side h2{margin:0;font-size:1.1rem;color:var(--ts-green)}
-.wk-sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.wk-sidehead .sub{display:block;font-size:.78rem;color:var(--ts-muted)}
 .wk-fld{display:block;margin-bottom:10px}
 .wk-fld .wk-in,.wk-fld .wk-sel{width:100%}
-.wk-frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.wk-sideacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-body.wk-panel-open .hub-main{padding-right:372px}
 /* sticky dirty bar + undo toast */
 .wk-dirtybar{position:fixed;z-index:45;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;max-width:94vw;background:var(--ts-green);color:#fff;border-radius:14px;padding:8px 10px 8px 16px;box-shadow:0 6px 24px rgba(15,23,20,.3);font-weight:600;font-size:.9rem}
 .wk-dirtybar[hidden],.wk-toast[hidden]{display:none}
@@ -138,6 +132,30 @@ body.wk-panel-open .hub-main{padding-right:372px}
 .wk-ov{position:fixed;inset:0;z-index:70;background:rgba(15,23,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .wk-modal{background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:16px}
 .wk-modal h3{margin:0 0 10px;font-size:1.1rem;color:var(--ts-green)}
+/* the session modal (ADA's Session editor, restyled with the hub tokens) */
+.wk-modal.wk-sessmodal{max-width:520px;padding:24px}
+.wk-mfoot .wk-btn{padding:0 12px}
+.wk-mtitle{font-size:1.3rem;font-weight:800;color:var(--ts-ink);margin-bottom:6px}
+.wk-msub{font-size:.9rem;color:var(--ts-muted);margin-bottom:16px;line-height:1.5}
+.wk-mfield{margin-bottom:14px}
+.wk-mlabel{display:block;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ts-muted);margin-bottom:6px}
+.wk-mfull{width:100%}
+.wk-drow{display:flex;align-items:center;gap:12px}
+.wk-dbtn{min-width:44px;min-height:44px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-green);font:700 1.3rem var(--ts-body);cursor:pointer}
+.wk-dbtn:hover:not(:disabled){border-color:var(--ts-mint)}
+.wk-dbtn:disabled{opacity:.45;cursor:not-allowed}
+.wk-dnum{flex:1;text-align:center;font-weight:700;font-size:1.15rem;color:var(--ts-ink)}
+.wk-rgrid{display:flex;flex-wrap:wrap;gap:6px}
+.wk-rbtn{min-width:44px;min-height:44px;flex:1 1 44px;border:1.5px solid;border-radius:10px;background:#fff;font:700 .95rem var(--ts-body);cursor:pointer}
+.wk-rbtn:disabled{cursor:not-allowed}
+.wk-rlab{font-weight:500;text-transform:none;letter-spacing:0}
+.wk-lcard{padding:10px 12px;background:var(--ts-bg);border-radius:10px;margin-bottom:14px}
+.wk-lcap{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
+.wk-lnum{font-size:1.5rem;font-weight:700;color:var(--ts-ink)}
+.wk-moverow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid var(--ts-border);border-radius:10px;margin-bottom:12px}
+.wk-moverow[hidden]{display:none}
+.wk-mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
+.wk-mright{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-inline-start:auto}
 .wk-mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .wk-trow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ts-border)}
 .wk-trow .nm{flex:1 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
@@ -159,16 +177,21 @@ body.wk-panel-open .hub-main{padding-right:372px}
   .wk-day.collapsed .wk-cell{display:none}
   .wk-btn.sm{min-height:44px;min-width:44px}
   .wk-notes{grid-template-columns:1fr}
-  .wk-bar .wk-sel{min-width:0;flex:1 1 160px}
-  .wk-side{top:auto;left:0;right:0;bottom:0;width:auto;max-height:82vh;border-left:0;border-top:1px solid var(--ts-border);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(15,23,20,.18)}
-  body.wk-panel-open .hub-main{padding-right:0}
+  .wk-bar{grid-template-columns:1fr}
+  .wk-nav{grid-column:1}
+  .wk-bacts{grid-column:1;justify-content:flex-end}
+  .wk-nav .wk-sel{min-width:0;flex:1 1 160px}
+  .wk-ov{align-items:flex-end;padding:0}
+  .wk-modal,.wk-modal.wk-sessmodal{max-width:none;width:100%;border-radius:16px 16px 0 0;max-height:94vh}
+  .wk-mfoot{flex-direction:column;align-items:stretch}
+  .wk-mright{margin-inline-start:0;justify-content:stretch}
+  .wk-mright .wk-btn,.wk-mfoot>.wk-btn{flex:1 1 auto}
   .wk-dirtybar{bottom:8px}
 }
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body{background:#fff!important}
-  .hub-header,.hub-subnav,.hub-error,.wk-chips,.wk-bar,.wk-menu,.wk-side,.wk-dirtybar,.wk-toast,.wk-add,.wk-daymenu,.wk-msg,.wk-note,.wk-notes-edit,#wk-status,.wk-ov,#pwa-install,.install-banner{display:none!important}
-  body.wk-panel-open .hub-main{padding-right:0!important}
+  .hub-header,.hub-subnav,.hub-error,.wk-chips,.wk-bar,.wk-menu,.wk-dirtybar,.wk-toast,.wk-add,.wk-daymenu,.wk-msg,.wk-note,.wk-notes-edit,#wk-status,.wk-ov,#pwa-install,.install-banner{display:none!important}
   .wk-printhead{display:block;margin:0 0 6px;font-size:12pt;font-weight:700}
   .wk-panel{border:0;padding:0;margin:0 0 6px}
   .wk-sum{grid-template-columns:repeat(4,1fr)!important;gap:4px;margin-bottom:6px}
@@ -244,7 +267,6 @@ body.wk-panel-open .hub-main{padding-right:372px}
   </div>
 </main>
 
-<aside class="wk-side" id="wk-side" hidden aria-label="Session" data-i18n-aria="per.wp.panelTitle"></aside>
 <div class="wk-dirtybar" id="wk-dirtybar" hidden role="region"></div>
 <div class="wk-toast" id="wk-toast" hidden role="status"></div>
 
@@ -256,7 +278,7 @@ body.wk-panel-open .hub-main{padding-right:372px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=5240e187"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
@@ -508,31 +530,22 @@ async function runGuardedCreate(db, ref, makeDoc) {
   return { ok: true };
 }
 
-/* ── board model: slots (rows), presets, copy/clear, week summary, my week templates ── */
-var PRESETS = [   // quick presets of an empty slot: the name is stored as the session label (ADA's language); the button text comes from i18n
-  { id: 'technical', type: 'technical', name: 'Technical', duration: 60, rpe: 6 },
-  { id: 'tactical', type: 'tactical', name: 'Tactical', duration: 60, rpe: 7 },
-  { id: 'lesson', type: 'technical', name: 'Lesson', duration: 45, rpe: 6 },
-  { id: 'bouting', type: 'match', name: 'Bouting', duration: 90, rpe: 8 },
-  { id: 'speed', type: 'technical', name: 'Speed', duration: 45, rpe: 7 },
-  { id: 'sc', type: 'strength', name: 'S&C', duration: 60, rpe: 7 },
-  { id: 'recovery', type: 'recovery', name: 'Recovery', duration: 40, rpe: 2 }
-];
+/* ── board model: slots (rows AM / PM), type defaults, copy/clear, week summary, my week templates ── */
+var TYPE_DEFAULTS = {   // a new session takes the default duration + RPE of its type (the quick-preset values)
+  technical: { duration: 60, rpe: 6 }, tactical: { duration: 60, rpe: 7 }, strength: { duration: 60, rpe: 7 }, conditioning: { duration: 45, rpe: 6 },
+  match: { duration: 90, rpe: 8 }, competition: { duration: 120, rpe: 10 }, recovery: { duration: 40, rpe: 2 }
+};
 function typeGroup(t) { return t === 'competition' ? 'competition' : t === 'recovery' ? 'recovery' : (t === 'strength' || t === 'conditioning') ? 'sc' : 'fencing'; }   // the colour stripe of a card
-function slotOf(s) { return splitSlot(s && s.label).slot; }            // 'AM' | 'PM' | '' (a single-slot "day" session)
+function slotOf(s) { return splitSlot(s && s.label).slot; }
+function boardSlot(s) { return slotOf(s) === 'PM' ? 'PM' : 'AM'; }     // the board has two rows (AM, PM): a session without AM/PM is shown in AM
 function sessionName(s) { return splitSlot(s && s.label).text; }
-function boardSlots(plan) {                                              // the rows of the board: AM, PM, and "Day" only when a single-slot session exists
-  var any = DAY_KEYS.some(function (d) { return realSessions(plan[d]).some(function (s) { return slotOf(s) === ''; }); });
-  return any ? ['AM', 'PM', ''] : ['AM', 'PM'];
-}
-function sessionsInSlot(arr, slot) { var out = []; realSessions(arr).forEach(function (s, i) { if (slotOf(s) === slot) out.push({ s: s, i: i }); }); return out; }
+var BOARD_SLOTS = ['AM', 'PM'];                                          // the rows of the board
+function sessionsInSlot(arr, slot) { var out = []; realSessions(arr).forEach(function (s, i) { if (boardSlot(s) === slot) out.push({ s: s, i: i }); }); return out; }
 function findSession(plan, id) {
   if (!id) return null;
   for (var k = 0; k < DAY_KEYS.length; k++) { var a = realSessions(plan && plan[DAY_KEYS[k]]); for (var i = 0; i < a.length; i++) if (a[i].id === id) return { day: DAY_KEYS[k], i: i }; }
   return null;
 }
-function presetSession(p, slot) { return { id: newId(), type: p.type, label: joinSlot(slot, p.name), duration: p.duration, rpe: p.rpe, recommended: false }; }
-function addPreset(plan, day, slot, p) { return addSession(plan, day, presetSession(p, slot)); }
 function copySession(plan, fromDay, i, toDay, slot) {                    // Alt/Ctrl-drag: a copy (new id) lands in the target slot; the original stays
   var p = ensureDays(plan), src = realSessions(p[fromDay])[i];
   if (!src) return p;
@@ -585,10 +598,8 @@ var noteState = {};         // note field -> {kind:'busy'|'saved'|'err', err, ke
 var noteSeq = {};
 var lastMsg = null;
 var noPlanShown = false;
-var sel = null;             // id of the session open in the side panel
 var dragSrc = null;         // {id} of the card being dragged
 var tplCache = null;        // my week templates (loaded when a menu needs them)
-var liveKey = null;         // the panel field being typed in (one change per burst)
 
 function el(tag, cls, text) {
   var n = document.createElement(tag);
@@ -667,7 +678,7 @@ function seasonStart() { return tpl && /^\d{4}-\d{2}-\d{2}$/.test(tpl.data.start
 async function loadWeek(w) {
   var tok = ++loadTok;
   var status = document.getElementById('wk-status'), body = document.getElementById('wk-body');
-  drafts = {}; noteState = {}; noteSeq = {}; lastMsg = null; noPlanShown = false; sel = null; liveKey = null; undoSnap = null; hideToast(); closeMenu(); var sideBox = document.getElementById('wk-side'); if (sideBox) sideBox.hidden = true; document.body.classList.remove('wk-panel-open');
+  drafts = {}; noteState = {}; noteSeq = {}; lastMsg = null; noPlanShown = false; undoSnap = null; hideToast(); closeMenu(); closeSessionModal();
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
   if (!tpl || !seasonStart()) { wk = null; renderNoPlan(); return; }
   phases = normalizePhases(tpl.data.weekPhases);
@@ -757,19 +768,18 @@ function openMenu(btn, items) {
 function renderTop() {
   var box = document.getElementById('wk-top'); box.textContent = '';
   var w = wk.w, start = seasonStart();
-  var bar = el('div', 'wk-bar');
+  var bar = el('div', 'wk-bar'), nav = el('div', 'wk-nav'), acts = el('div', 'wk-bacts');
   var prev = el('button', 'wk-btn ghost', null); prev.type = 'button'; prev.id = 'wk-prev'; prev.setAttribute('aria-label', hubT('per.wp.prev')); prev.appendChild(el('span', 'hub-arrow', '←'));
-  prev.disabled = w <= 0; prev.addEventListener('click', function () { goWeek(w - 1); }); bar.appendChild(prev);
+  prev.disabled = w <= 0; prev.addEventListener('click', function () { goWeek(w - 1); }); nav.appendChild(prev);
   var sel_ = el('select', 'wk-sel'); sel_.id = 'wk-week'; sel_.setAttribute('aria-label', hubT('per.wp.pick'));
   for (var i = 0; i < NUM_WEEKS; i++) { var o = el('option', null, weekOptionText(i)); o.value = String(i); sel_.appendChild(o); }
   sel_.value = String(w); sel_.addEventListener('change', function () { var n = +sel_.value; sel_.value = String(wk.w); goWeek(n); });
-  bar.appendChild(sel_);
+  nav.appendChild(sel_);
   var next = el('button', 'wk-btn ghost', null); next.type = 'button'; next.id = 'wk-next'; next.setAttribute('aria-label', hubT('per.wp.next')); next.appendChild(el('span', 'hub-arrow', '→'));
-  next.disabled = w >= NUM_WEEKS - 1; next.addEventListener('click', function () { goWeek(w + 1); }); bar.appendChild(next);
+  next.disabled = w >= NUM_WEEKS - 1; next.addEventListener('click', function () { goWeek(w + 1); }); nav.appendChild(next);
   var cw = weekIndexForDate(start, today());
   var tb = el('button', 'wk-btn ghost', hubT('per.wp.thisWeek')); tb.type = 'button'; tb.id = 'wk-thisweek'; tb.disabled = cw < 0 || cw >= NUM_WEEKS || cw === w;
-  tb.addEventListener('click', function () { goWeek(cw); }); bar.appendChild(tb);
-  bar.appendChild(el('span', 'wk-spacer'));
+  tb.addEventListener('click', function () { goWeek(cw); }); nav.appendChild(tb);
   if (canEdit()) {
     var bb = el('button', 'wk-btn ghost', hubT('per.wp.build') + ' ▾'); bb.type = 'button'; bb.id = 'wk-build'; bb.setAttribute('aria-haspopup', 'menu'); bb.setAttribute('aria-expanded', 'false');
     bb.addEventListener('click', function () {
@@ -781,13 +791,14 @@ function renderTop() {
         { id: 'clearWeek', label: hubT('per.wp.clearWeek'), fn: clearWholeWeek, danger: true }
       ]);
     });
-    bar.appendChild(bb);
+    acts.appendChild(bb);
     var mb = el('button', 'wk-btn ghost', '⋯'); mb.type = 'button'; mb.id = 'wk-more'; mb.setAttribute('aria-label', hubT('per.wp.moreMenu')); mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false');
     mb.addEventListener('click', function () { openMenu(mb, [{ id: 'print', label: hubT('per.wp.print'), fn: function () { window.print(); } }]); });
-    bar.appendChild(mb);
+    acts.appendChild(mb);
   } else {                                   // an assistant has no menus: just a Print button
-    var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); bar.appendChild(pr);
+    var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); acts.appendChild(pr);
   }
+  bar.appendChild(nav); bar.appendChild(acts);
   box.appendChild(bar);
 
   var meta = el('div', 'wk-meta');
@@ -804,8 +815,7 @@ function renderTop() {
     if (!c.startDate || weeksForRange(start, c.startDate, c.endDate || c.startDate).indexOf(w) < 0) return;
     var b = el('span', 'wk-camp', hubT('per.season.camp')); b.title = c.title || ''; b.dataset.ev = 'camp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });
-  if (!evs.firstChild) evs.appendChild(document.createTextNode('–'));
-  meta.appendChild(evs);
+  if (evs.firstChild) meta.appendChild(evs);
   if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; meta.appendChild(rb); }
   box.appendChild(meta);
   if (!canEdit()) box.appendChild(el('div', 'wk-note', hubT('per.wp.viewOnly')));
@@ -838,20 +848,20 @@ function typeLine(s) {                      // the type label is shown on a card
 }
 function renderCard(day, s, i, iso, keys) {
   var sp = splitSlot(s.label), name = sp.text || typeName(s.type);
-  var card = el('div', 'wk-card g-' + typeGroup(s.type) + (sel === s.id ? ' sel' : '')); card.dataset.id = s.id || ''; card.dataset.day = day; card.dataset.i = String(i); card.dataset.key = keys[i] || '';
+  var card = el('div', 'wk-card g-' + typeGroup(s.type)); card.dataset.id = s.id || ''; card.dataset.day = day; card.dataset.i = String(i); card.dataset.key = keys[i] || '';
   card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', name + ' ' + hubT('per.wp.minShort', { n: s.duration || 0 }) + ' ' + hubT('per.wp.rpe', { n: s.rpe || 0 }));
   card.appendChild(el('span', 'wk-c-name', name));
   var tl = typeLine(s); if (tl) card.appendChild(el('span', 'wk-c-type', tl));
   var meta = el('span', 'wk-c-meta'); meta.appendChild(el('span', 'wk-c-mr', hubT('per.wp.minShort', { n: s.duration || 0 }) + ' · ' + hubT('per.wp.rpe', { n: s.rpe || 0 })));
-  var rec = wk.attendance && iso <= today() && keys[i] ? wk.attendance[iso + '_' + keys[i]] : null, a = rec ? attendanceOf(rec, rosterIds()) : null;
+  var rec = wk.attendance && iso <= today() && keys[i] ? wk.attendance[HubPlanned.recordIdFor(function (x) { return !!wk.attendance[x]; }, iso, keys[i])] : null, a = rec ? attendanceOf(rec, rosterIds()) : null;
   if (a && a.t > 0) {                       // only a date up to today with a record; click goes to that Attendance slot
     var link = el('a', 'wk-link', a.p + '/' + a.t); link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a.p + '/' + a.t; link.draggable = false; link.setAttribute('aria-label', hubT('per.wp.att', { p: a.p, t: a.t }));
     link.addEventListener('click', function (e) { e.stopPropagation(); }); link.addEventListener('keydown', function (e) { e.stopPropagation(); });
     meta.appendChild(link);
   }
   card.appendChild(meta);
-  card.addEventListener('click', function () { selectSession(s.id); });
-  card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSession(s.id); } });
+  card.addEventListener('click', function () { openSessionModal(day, null, s.id); });
+  card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSessionModal(day, null, s.id); } });
   if (canEdit() && !isNarrow()) {
     card.draggable = true;
     card.addEventListener('dragstart', function (e) { dragSrc = { id: s.id }; card.classList.toggle('dragging', true); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'copyMove'; try { e.dataTransfer.setData('text/plain', s.id || ''); } catch (x) {} } });
@@ -859,22 +869,17 @@ function renderCard(day, s, i, iso, keys) {
   }
   return card;
 }
-function slotLabel(sl) { return sl === 'AM' ? hubT('per.wp.am') : sl === 'PM' ? hubT('per.wp.pm') : hubT('per.wp.slotDay'); }
-function openPresets(btn, day, slot) {
-  var items = PRESETS.map(function (p) { return { id: 'pre-' + p.id, label: hubT('per.wp.pre.' + p.id), small: hubT('per.wp.minShort', { n: p.duration }) + ' · ' + hubT('per.wp.rpe', { n: p.rpe }), fn: function () { var np = presetSession(p, slot); commit(addSession(wk.plan, day, np), null); } }; });
-  items.push({ id: 'pre-custom', label: hubT('per.wp.pre.custom'), fn: function () { var np = { id: newId(), type: 'technical', label: joinSlot(slot, ''), duration: 60, rpe: 6, recommended: false }; commit(addSession(wk.plan, day, np), null); selectSession(np.id); } });
-  openMenu(btn, items);
-}
+function slotLabel(sl) { return sl === 'AM' ? hubT('per.wp.am') : hubT('per.wp.pm'); }
 function dropOn(day, slot, copy) {
   var src = dragSrc; dragSrc = null; if (!src || !wk || !canEdit()) return;
   var f = findSession(wk.plan, src.id); if (!f) return;
   var cur = realSessions(wk.plan[f.day])[f.i];
-  if (!copy && f.day === day && slotOf(cur) === slot) return;
+  if (!copy && f.day === day && boardSlot(cur) === slot) return;
   commit(copy ? copySession(wk.plan, f.day, f.i, day, slot) : moveSession(wk.plan, f.day, f.i, day, slot), copy ? 'copied' : 'moved');
 }
 function renderBoard() {
   var grid = document.getElementById('wk-board'); grid.textContent = '';
-  var narrow = isNarrow(), todayIso = today(), slots = boardSlots(wk.plan), edit = canEdit();
+  var narrow = isNarrow(), todayIso = today(), slots = BOARD_SLOTS, edit = canEdit();
   slots.forEach(function (sl, r) { var lab = el('div', 'wk-rowlab', slotLabel(sl)); lab.style.setProperty('--r', String(r + 2)); lab.dataset.slot = sl; grid.appendChild(lab); });
   DAY_KEYS.forEach(function (d, i) {
     var iso = dayIso(i), arr = wk.plan[d] || [], reals = realSessions(arr), keys = slotKeys(arr), isToday = iso === todayIso;
@@ -903,7 +908,7 @@ function renderBoard() {
       inCell.forEach(function (x) { cell.appendChild(renderCard(d, x.s, x.i, iso, keys)); });
       if (edit) {
         var ab = el('button', 'wk-add', '+'); ab.type = 'button'; ab.dataset.act = 'add'; ab.setAttribute('aria-label', hubT('per.wp.addTip') + ' · ' + hubFmtDate(iso, 'day') + ' · ' + slotLabel(sl)); ab.setAttribute('aria-haspopup', 'menu'); ab.setAttribute('aria-expanded', 'false');
-        ab.addEventListener('click', function () { openPresets(ab, d, sl); }); cell.appendChild(ab);
+        ab.addEventListener('click', function () { openSessionModal(d, sl, null); }); cell.appendChild(ab);
         cell.addEventListener('dragover', function (e) { if (!dragSrc) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = (e.altKey || e.ctrlKey) ? 'copy' : 'move'; cell.classList.toggle('over', true); });
         cell.addEventListener('dragleave', function (e) { if (!cell.contains(e.relatedTarget)) cell.classList.remove('over'); });
         cell.addEventListener('drop', function (e) { e.preventDefault(); cell.classList.remove('over'); dropOn(d, sl, e.altKey || e.ctrlKey); });
@@ -980,7 +985,7 @@ function paintDirty() {
 }
 function discardChanges() {
   if (!wk || !wk.dirty) return;
-  wk.plan = clonePlan(wk.orig); wk.dirty = false; wk.changes = 0; liveKey = null; undoSnap = null; hideToast(); lastMsg = null;
+  wk.plan = clonePlan(wk.orig); wk.dirty = false; wk.changes = 0; undoSnap = null; hideToast(); lastMsg = null;
   renderAll();
 }
 var undoSnap = null, toastTimer = null;
@@ -991,74 +996,123 @@ function showToast(key, params) {
   var u = el('button', 'wk-btn sm', hubT('per.wp.undo')); u.type = 'button'; u.id = 'wk-undo'; u.addEventListener('click', doUndo); t.appendChild(u);
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 10000);
 }
-function setUndo(key, params) { undoSnap = { plan: clonePlan(wk.plan), dirty: wk.dirty, changes: wk.changes, w: wk.w, liveKey: liveKey }; showToast(key, params); }
+function setUndo(key, params) { undoSnap = { plan: clonePlan(wk.plan), dirty: wk.dirty, changes: wk.changes, w: wk.w }; showToast(key, params); }
 function doUndo() {
   if (!wk || !undoSnap || undoSnap.w !== wk.w) return;
-  wk.plan = undoSnap.plan; wk.dirty = undoSnap.dirty; wk.changes = undoSnap.changes; liveKey = null; undoSnap = null; hideToast();
+  wk.plan = undoSnap.plan; wk.dirty = undoSnap.dirty; wk.changes = undoSnap.changes; undoSnap = null; hideToast();
   renderAll();
 }
 /* every user action that changes the week goes through commit(): one undo level (undoKey = the toast text) */
 function commit(plan, undoKey, params) {
   if (undoKey) setUndo(undoKey, params); else { undoSnap = null; hideToast(); }
-  wk.plan = plan; wk.dirty = true; wk.changes++; liveKey = null; lastMsg = null;
+  wk.plan = plan; wk.dirty = true; wk.changes++; lastMsg = null;
   renderAll();
 }
-function liveEdit(plan, key) {              // panel typing: applied to the board at once, counted as ONE change per field burst
-  if (liveKey !== key) { liveKey = key; wk.changes++; undoSnap = null; hideToast(); }
-  wk.plan = plan; wk.dirty = true; lastMsg = null;
-  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg();
-}
-function selectSession(id) { sel = id; liveKey = null; renderBoard(); paintPanel(); }
-function closePanel() { sel = null; renderBoard(); paintPanel(); }
-function paintPanel() {
-  var box = document.getElementById('wk-side'); box.textContent = '';
-  var f = wk && sel ? findSession(wk.plan, sel) : null;
-  if (!f) { sel = null; box.hidden = true; document.body.classList.remove('wk-panel-open'); return; }
-  var s = realSessions(wk.plan[f.day])[f.i], sp = splitSlot(s.label), ro = !canEdit();
-  box.hidden = false; document.body.classList.toggle('wk-panel-open', true);
-  var head = el('div', 'wk-sidehead'), ht = el('div'); ht.appendChild(el('h2', null, hubT('per.wp.panelTitle'))); ht.appendChild(el('span', 'sub', hubFmtDate(dayIso(DAY_KEYS.indexOf(f.day)), 'day'))); head.appendChild(ht);
-  var cb = el('button', 'wk-btn ghost sm', '✕'); cb.type = 'button'; cb.id = 'wk-p-close'; cb.setAttribute('aria-label', hubT('per.wp.close')); cb.addEventListener('click', closePanel); head.appendChild(cb); box.appendChild(head);
-  function field(label, node) { var l = el('label', 'wk-fld'); l.appendChild(el('span', 'wk-lbl', label)); l.appendChild(node); return l; }
-  var typeOpts = SESSION_TYPES.map(function (t) { return [t, typeName(t)]; }); if (SESSION_TYPES.indexOf(s.type) < 0) typeOpts.push([s.type, String(s.type)]);
-  var typeSel = selectOf(typeOpts, s.type); typeSel.id = 'wk-p-type'; typeSel.disabled = ro;
-  var nameIn = el('input', 'wk-in'); nameIn.type = 'text'; nameIn.maxLength = 80; nameIn.value = sp.text; nameIn.id = 'wk-p-name'; nameIn.disabled = ro;
-  var slotSel = selectOf([['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')], ['', hubT('per.wp.slotDay')]], sp.slot); slotSel.id = 'wk-p-slot'; slotSel.disabled = ro;
-  var dur = el('input', 'wk-in'); dur.type = 'number'; dur.min = '0'; dur.max = '480'; dur.step = '5'; dur.value = String(s.duration || 0); dur.id = 'wk-p-dur'; dur.disabled = ro;
-  var rpe = el('input', 'wk-in'); rpe.type = 'number'; rpe.min = '0'; rpe.max = '10'; rpe.step = '1'; rpe.value = String(s.rpe || 0); rpe.id = 'wk-p-rpe'; rpe.disabled = ro;
-  var load = el('div', 'wk-c-name'); load.id = 'wk-p-load';
-  function paintLoad() { load.textContent = hubT('per.wp.fLoad') + ': ' + hubT('per.weeks.au', { v: fmtAU((+dur.value || 0) * (+rpe.value || 0)) }); } paintLoad();
-  var note = el('textarea', 'wk-in'); note.rows = 3; note.maxLength = 1000; note.value = typeof s.note === 'string' ? s.note : ''; note.id = 'wk-p-note'; note.disabled = ro;
-  box.appendChild(field(hubT('per.wp.fType'), typeSel)); box.appendChild(field(hubT('per.wp.fLabel'), nameIn));
-  var row = el('div', 'wk-frow'); row.appendChild(field(hubT('per.wp.fSlot'), slotSel)); row.appendChild(field(hubT('per.wp.fDur'), dur)); box.appendChild(row);
-  var row2 = el('div', 'wk-frow'); row2.appendChild(field(hubT('per.wp.fRpe'), rpe)); var lw = el('div'); lw.style.alignSelf = 'center'; lw.appendChild(load); row2.appendChild(lw); box.appendChild(row2);
-  box.appendChild(field(hubT('per.wp.fNote'), note));
-  if (!ro) {
-    var id = s.id;
-    function upd(fields, key) { var g = findSession(wk.plan, id); if (!g) return; liveEdit(updateSession(wk.plan, g.day, g.i, fields), id + ':' + key); }
-    typeSel.addEventListener('change', function () { upd({ type: typeSel.value }, 'type'); });
-    nameIn.addEventListener('input', function () { upd({ label: joinSlot(slotSel.value, nameIn.value) }, 'name'); });
-    slotSel.addEventListener('change', function () { upd({ label: joinSlot(slotSel.value, nameIn.value) }, 'slot'); });
-    function nums() {
-      var okD = dur.value !== '' && +dur.value >= 0 && +dur.value <= 480, okR = rpe.value !== '' && +rpe.value >= 0 && +rpe.value <= 10;
-      dur.setAttribute('aria-invalid', okD ? 'false' : 'true'); rpe.setAttribute('aria-invalid', okR ? 'false' : 'true'); paintLoad();
-      return okD && okR;
-    }
-    dur.addEventListener('input', function () { if (nums()) upd({ duration: Math.round(+dur.value) }, 'dur'); });
-    rpe.addEventListener('input', function () { if (nums()) upd({ rpe: Math.round(+rpe.value) }, 'rpe'); });
-    note.addEventListener('input', function () { upd({ note: note.value }, 'note'); });
-    var acts = el('div', 'wk-sideacts');
-    var db_ = el('button', 'wk-btn ghost', hubT('per.wp.dup')); db_.type = 'button'; db_.id = 'wk-p-dup';
-    db_.addEventListener('click', function () { var g = findSession(wk.plan, id); if (!g) return; var np = duplicateSession(wk.plan, g.day, g.i); var copyId = realSessions(np[g.day])[g.i + 1].id; commit(np, null); selectSession(copyId); });
-    var mv = el('button', 'wk-btn ghost', hubT('per.wp.move')); mv.type = 'button'; mv.id = 'wk-p-move'; mv.addEventListener('click', function () { var g = findSession(wk.plan, id); if (g) openMoveModal(g.day, g.i); });
-    var dl = el('button', 'wk-btn danger', hubT('per.wp.del')); dl.type = 'button'; dl.id = 'wk-p-del';
-    dl.addEventListener('click', function () { var g = findSession(wk.plan, id); if (!g) return; commit(deleteSession(wk.plan, g.day, g.i), 'del'); });
-    acts.appendChild(db_); acts.appendChild(mv); acts.appendChild(dl); box.appendChild(acts);
+/* ───────── the session modal (add / edit one session; same fields, order and labels as ADA's Session editor) ─────────
+   Session Type, Session Objective, Duration (- / + 5 min, 15-300), RPE (0-10 buttons with the label), Training load = Duration x RPE.
+   Nothing changes on the board until Save; Cancel / Esc / a click outside adds or changes nothing. The AM / PM slot comes from the cell that was
+   clicked (a new session) or the card (an existing one); Move to... changes it. A session without AM/PM is shown in AM and is written as "AM ..." on Save. */
+var RPE_COLORS = ['#94a3b8', '#4ade80', '#86efac', '#bef264', '#fde68a', '#fbbf24', '#f97316', '#fb923c', '#f87171', '#ef4444', '#dc2626'];   // ADA's RPE button colours
+function openSessionModal(day, slot, id) {
+  closeMenu();
+  var edit = canEdit(), f = id ? findSession(wk.plan, id) : null, cur = f ? realSessions(wk.plan[f.day])[f.i] : null;
+  if (id && !cur) return;
+  var isNew = !cur, dayIdx = DAY_KEYS.indexOf(isNew ? day : f.day), iso = dayIso(dayIdx);
+  var slotNow = isNew ? slot : boardSlot(cur);
+  var st = isNew ? { type: 'technical', dur: TYPE_DEFAULTS.technical.duration, rpe: TYPE_DEFAULTS.technical.rpe } : { type: cur.type, dur: cur.duration || 0, rpe: cur.rpe || 0 };
+  var ov = el('div', 'wk-ov'); ov.id = 'wk-sess-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  var m = el('div', 'wk-modal wk-sessmodal'); ov.appendChild(m);
+  var titleText = hubT(isNew ? 'per.wp.mTitleAdd' : 'per.wp.mTitleEdit', { day: dayName(dayIdx) });
+  ov.setAttribute('aria-label', titleText);
+  m.appendChild(el('div', 'wk-mtitle', titleText));
+  var sub = el('div', 'wk-msub', hubT('per.season.wk', { n: wk.w + 1 }) + ' · ' + hubFmtDate(iso, 'day') + ' · ' + slotLabel(slotNow) + ' · ' + phaseName(phases[wk.w])); sub.id = 'wk-m-sub'; m.appendChild(sub);
+  function field(label, node, id_) { var d = el('div', 'wk-mfield'); var l = el('span', 'wk-mlabel', label); if (id_) l.id = id_; d.appendChild(l); d.appendChild(node); return d; }
+  // Session Type
+  var typeOpts = SESSION_TYPES.map(function (t) { return [t, typeName(t)]; }); if (SESSION_TYPES.indexOf(st.type) < 0) typeOpts.push([st.type, String(st.type)]);
+  var typeSel = selectOf(typeOpts, st.type); typeSel.id = 'wk-m-type'; typeSel.className = 'wk-sel wk-mfull'; typeSel.disabled = !edit;
+  m.appendChild(field(hubT('per.wp.sessType'), typeSel));
+  // Session Objective (the label; the AM / PM prefix is added on save)
+  var obj = el('textarea', 'wk-in'); obj.id = 'wk-m-label'; obj.rows = 3; obj.maxLength = 300; obj.value = cur ? splitSlot(cur.label).text : ''; obj.placeholder = hubT('per.wp.sessPh'); obj.disabled = !edit;
+  m.appendChild(field(hubT('per.wp.sessObjective'), obj));
+  // Duration
+  var dminus = el('button', 'wk-dbtn', '−'), dplus = el('button', 'wk-dbtn', '+'), dnum = el('div', 'wk-dnum'); dminus.type = 'button'; dplus.type = 'button'; dminus.id = 'wk-m-dminus'; dplus.id = 'wk-m-dplus'; dnum.id = 'wk-m-dur';
+  dminus.setAttribute('aria-label', hubT('per.wp.durLess')); dplus.setAttribute('aria-label', hubT('per.wp.durMore')); dminus.disabled = dplus.disabled = !edit;
+  var drow = el('div', 'wk-drow'); drow.appendChild(dminus); drow.appendChild(dnum); drow.appendChild(dplus);
+  m.appendChild(field(hubT('per.wp.sessDuration'), drow));
+  // RPE
+  var rgrid = el('div', 'wk-rgrid'); rgrid.id = 'wk-m-rpe'; var rlab = el('span', 'wk-rlab'); rlab.id = 'wk-m-rpelab';
+  var rpeHead = el('div', 'wk-mlabel'); rpeHead.appendChild(document.createTextNode(hubT('per.wp.sessRpe') + ' — ')); rpeHead.appendChild(rlab);
+  var rwrap = el('div', 'wk-mfield'); rwrap.appendChild(rpeHead); rwrap.appendChild(rgrid); m.appendChild(rwrap);
+  // Training load
+  var lcard = el('div', 'wk-lcard'); lcard.appendChild(el('div', 'wk-lcap', hubT('per.wp.sessLoad'))); var lnum = el('div', 'wk-lnum'); lnum.id = 'wk-m-load'; lcard.appendChild(lnum); m.appendChild(lcard);
+  function paint() {
+    dnum.textContent = hubT('per.wp.sessMin', { n: st.dur }); dnum.dataset.v = String(st.dur);
+    rlab.textContent = st.rpe >= 1 && st.rpe <= 10 ? hubT('per.wp.rl.' + st.rpe) : '';
+    rgrid.textContent = '';
+    for (var n = 0; n <= 10; n++) (function (n) {
+      var on = n === st.rpe, b = el('button', 'wk-rbtn' + (on ? ' on' : ''), n === 0 ? '—' : String(n)); b.type = 'button'; b.dataset.rpe = String(n); b.disabled = !edit; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.color = on ? '#fff' : RPE_COLORS[n]; b.style.borderColor = on ? RPE_COLORS[n] : RPE_COLORS[n] + '55'; if (on) b.style.background = RPE_COLORS[n];
+      b.addEventListener('click', function () { st.rpe = n; paint(); }); rgrid.appendChild(b);
+    })(n);
+    lnum.textContent = String(st.dur * st.rpe); lnum.dataset.v = String(st.dur * st.rpe);
   }
+  paint();
+  dminus.addEventListener('click', function () { st.dur = Math.max(15, Math.min(300, st.dur - 5)); paint(); });
+  dplus.addEventListener('click', function () { st.dur = Math.max(15, Math.min(300, st.dur + 5)); paint(); });
+  typeSel.addEventListener('change', function () { st.type = typeSel.value; var d = TYPE_DEFAULTS[st.type]; if (isNew && d) { st.dur = d.duration; st.rpe = d.rpe; paint(); } });   // a new session takes the type's default duration + RPE
+  // Move to... (inline row)
+  var moveRow = el('div', 'wk-moverow'); moveRow.id = 'wk-m-moverow'; moveRow.hidden = true;
+  var mDay = selectOf(DAY_KEYS.map(function (d, k) { return [d, dayName(k)]; }), isNew ? day : f.day); mDay.id = 'wk-m-day'; mDay.className = 'wk-sel';
+  var mSlot = selectOf([['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')]], slotNow); mSlot.id = 'wk-m-slot'; mSlot.className = 'wk-sel';
+  var mGo = el('button', 'wk-btn', hubT('per.wp.moveGo')); mGo.type = 'button'; mGo.id = 'wk-m-movego';
+  mDay.disabled = mSlot.disabled = mGo.disabled = !edit;
+  moveRow.appendChild(mDay); moveRow.appendChild(mSlot); moveRow.appendChild(mGo); m.appendChild(moveRow);
+  // footer: Delete (left) ... Duplicate, Move to..., Cancel, Save (right)
+  var foot = el('div', 'wk-mfoot'), right = el('div', 'wk-mright');
+  function btn(cls, text, id_) { var b = el('button', cls, text); b.type = 'button'; b.id = id_; return b; }
+  var delB = (edit && !isNew) ? btn('wk-btn danger', hubT('per.wp.del'), 'wk-m-del') : null;
+  var dupB = (edit && !isNew) ? btn('wk-btn ghost', hubT('per.wp.dup'), 'wk-m-dup') : null;
+  var movB = (edit && !isNew) ? btn('wk-btn ghost', hubT('per.wp.move'), 'wk-m-move') : null;
+  var canB = btn('wk-btn ghost', hubT(edit ? 'per.season.e.cancel' : 'per.wp.close'), 'wk-m-cancel');
+  var savB = edit ? btn('wk-btn', hubT('per.wp.save'), 'wk-m-ok') : null;
+  if (delB) foot.appendChild(delB);
+  [dupB, movB, canB, savB].forEach(function (b) { if (b) right.appendChild(b); });
+  foot.appendChild(right); m.appendChild(foot);
+  var prevFocus = document.activeElement;
+  function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey, true); sessOpen = false; if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) {} } }
+  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+  function fields() { return { type: typeSel.value, label: joinSlot(slotNow, obj.value), duration: st.dur, rpe: st.rpe }; }
+  function current() { return findSession(wk.plan, id); }       // the session may have moved since the modal opened
+  canB.addEventListener('click', close);
+  ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
+  if (savB) savB.addEventListener('click', function () {
+    var g = isNew ? null : current(), p;
+    if (isNew) p = addSession(wk.plan, day, Object.assign({ id: newId(), recommended: false }, fields()));
+    else if (g) p = updateSession(wk.plan, g.day, g.i, fields()); else { close(); return; }
+    close(); commit(p, null);
+  });
+  if (delB) delB.addEventListener('click', function () { var g = current(); close(); if (g) commit(deleteSession(wk.plan, g.day, g.i), 'del'); });
+  if (dupB) dupB.addEventListener('click', function () {      // saves what is typed into the session, then adds an identical copy right after it
+    var g = current(); if (!g) { close(); return; }
+    var p = duplicateSession(updateSession(wk.plan, g.day, g.i, fields()), g.day, g.i); close(); commit(p, null);
+  });
+  if (movB) movB.addEventListener('click', function () { moveRow.hidden = !moveRow.hidden; if (!moveRow.hidden) mDay.focus(); });
+  if (mGo) mGo.addEventListener('click', function () {
+    var g = current(); if (!g) { close(); return; }
+    var p = moveSession(updateSession(wk.plan, g.day, g.i, fields()), g.day, g.i, mDay.value, mSlot.value); close(); commit(p, 'moved');
+  });
+  document.addEventListener('keydown', onKey, true);
+  sessOpen = true;
+  document.body.appendChild(ov);
+  (edit ? typeSel : canB).focus();
 }
+var sessOpen = false;
+function closeSessionModal() { var o = document.getElementById('wk-sess-ov'); if (o) { var b = o.querySelector('#wk-m-cancel'); if (b) b.click(); } }
+function dayName(i) { return hubFmtDate(dayIso(i), 'day'); }
+
 function renderAll() {
   if (!wk) return;
-  if (sel && !findSession(wk.plan, sel)) sel = null;
-  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg(); paintPanel();
+  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg();
 }
 function render() {
   if (!wk) return;
@@ -1094,15 +1148,6 @@ function overlay(title, bodyNode, onApply, applyKey) {
 }
 function fld(label, node) { var f = el('label', 'wk-fld'); f.appendChild(el('span', 'wk-lbl', label)); f.appendChild(node); return f; }
 function selectOf(options, value) { var s = el('select', 'wk-sel'); options.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; s.appendChild(op); }); s.value = value; return s; }
-function openMoveModal(day, i) {
-  var s = realSessions(wk.plan[day])[i], id = s && s.id;
-  var body = el('div');
-  var daySel = selectOf(DAY_KEYS.map(function (d, k) { return [d, hubFmtDate(dayIso(k), 'day')]; }), day); daySel.id = 'wk-f-day';
-  var slotSel = selectOf([['AM', hubT('per.wp.am')], ['PM', hubT('per.wp.pm')], ['', hubT('per.wp.slotDay')]], slotOf(s)); slotSel.id = 'wk-f-slot';
-  body.appendChild(fld(hubT('per.wp.fDay'), daySel)); body.appendChild(fld(hubT('per.wp.fSlot'), slotSel));
-  overlay(hubT('per.wp.mMove'), body, function () { var g = findSession(wk.plan, id); if (!g) return; commit(moveSession(wk.plan, g.day, g.i, daySel.value, slotSel.value), 'moved'); });
-}
-
 /* ───────── my week templates: seasonTemplates/{org}/weekTemplates/{id} ───────── */
 function weekTplCol() { return window.db.collection('seasonTemplates').doc(user.orgId).collection('weekTemplates'); }
 async function loadWeekTemplates() {
@@ -1159,7 +1204,7 @@ async function saveWeek() {
   if (!wk || wk.w !== w || !tpl || tpl.id !== tplId) return;                 // the page moved on while saving
   wk.saving = false;
   if (r.ok) {
-    wk.plan = withIds(ensureDays(plan)); wk.orig = clonePlan(wk.plan); wk.exists = true; wk.saved = true; wk.base = now; wk.dirty = false; wk.changes = 0; liveKey = null; undoSnap = null; hideToast();
+    wk.plan = withIds(ensureDays(plan)); wk.orig = clonePlan(wk.plan); wk.exists = true; wk.saved = true; wk.base = now; wk.dirty = false; wk.changes = 0; undoSnap = null; hideToast();
     renderTop(); renderAll(); showMsg('ok', 'per.wp.saved'); return;
   }
   if (r.reason === 'conflict' || r.reason === 'missing') showMsg('err', 'per.wp.e.conflict', null, true);
@@ -1191,7 +1236,6 @@ window.addEventListener('beforeunload', function (e) {
   if (wk.dirty || dirtyNote) { e.preventDefault(); e.returnValue = ''; }
 });
 if (window.matchMedia) { try { window.matchMedia('(max-width: 700px)').addEventListener('change', function () { if (wk) renderBoard(); }); } catch (e) {} }
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel && !menuEl && !document.getElementById('wk-ov')) closePanel(); });
 window.addEventListener('hub:lang', function () {
   setSubtitle(); renderChips();
   if (wk) render(); else if (user && noPlanShown) renderNoPlan();

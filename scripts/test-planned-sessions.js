@@ -125,11 +125,11 @@ const run = fn => fn();
     const exp = {
       '2026-09-06': ['am_fencing', 'pm_fencing'],   // Sun  AM Speed / PM Technical
       '2026-09-07': ['am_sc', 'pm_fencing'],        // Mon  AM Strength / PM Technical
-      '2026-09-08': ['day_fencing'],                // Tue  Technical
+      '2026-09-08': ['am_fencing'],                // Tue  Technical
       '2026-09-09': ['am_sc', 'pm_fencing'],        // Wed  AM Conditioning / PM Technical
       '2026-09-10': ['am_sc', 'pm_fencing'],        // Thu  AM Strength / PM Tactical
       '2026-09-11': [],                             // Fri  rest
-      '2026-09-12': ['day_sc']                      // Sat  recovery
+      '2026-09-12': ['am_sc']                      // Sat  recovery
     };
     for (const iso of Object.keys(exp)) {
       const r = await day(iso);
@@ -139,7 +139,7 @@ const run = fn => fn();
     check('Monday: AM Strength is S&C, AM, training', eq(mon.sessions[0], { key: 'am_sc', label: 'AM Strength', type: 'sc', time: 'AM', kind: 'training' }), mon.sessions[0]);
     check('Monday: PM Technical is fencing, PM', eq(mon.sessions[1], { key: 'pm_fencing', label: 'PM Technical', type: 'fencing', time: 'PM', kind: 'training' }), mon.sessions[1]);
     const sat = await day('2026-09-12');
-    check('Saturday: recovery, no AM/PM, kind recovery, type sc', eq(sat.sessions[0], { key: 'day_sc', label: 'Recovery', type: 'sc', time: null, kind: 'recovery' }), sat.sessions[0]);
+    check('Saturday: recovery, no AM/PM, kind recovery, type sc', eq(sat.sessions[0], { key: 'am_sc', label: 'Recovery', type: 'sc', time: null, kind: 'recovery' }), sat.sessions[0]);
     const tue = await day('2026-09-08');
     check('Tuesday: single session has time null', tue.sessions[0].time === null && tue.sessions[0].type === 'fencing');
     const fri = await day('2026-09-11');
@@ -147,7 +147,7 @@ const run = fn => fn();
     check('week index and template id returned', mon.week === 0 && mon.templateId === 'T1');
     // the next phase (week 10 = precomp) and a phase-less week
     const pc = await day('2026-11-15');   // Sun, week 10
-    check('precomp week: Sunday has one session, Monday two', pc.week === 10 && keys(pc).join() === 'day_fencing' && keys(await day('2026-11-16')).join() === 'am_fencing,pm_fencing', keys(pc));
+    check('precomp week: Sunday has one session, Monday two', pc.week === 10 && keys(pc).join() === 'am_fencing' && keys(await day('2026-11-16')).join() === 'am_fencing,pm_fencing', keys(pc));
     const off = await day('2027-06-06');   // somewhere in "off" weeks? week 33
     check('a week of the "none" phase has no sessions (status ok)', (await day('2027-08-01')).status === 'ok' && (await day('2027-08-01')).sessions.length === 0);
     check('an off-season week is all rest', off.sessions.length === 0 || off.week < 52);
@@ -162,11 +162,11 @@ const run = fn => fn();
     const db = fakeDb({ [T + '/T1']: tpl(), [T + '/T1/microcycles/week_0']: saved });
     const r = d => HP.getPlan(db, 'o1', 'Senior', d);
     const sun = await r('2026-09-06'), mon = await r('2026-09-07');
-    check('saved microcycle wins over the pattern (Sunday)', sun.source === 'saved' && eq(keys(sun), ['day_fencing']) && sun.sessions[0].label === 'Footwork', sun);
+    check('saved microcycle wins over the pattern (Sunday)', sun.source === 'saved' && eq(keys(sun), ['am_fencing']) && sun.sessions[0].label === 'Footwork', sun);
     check('saved microcycle: Monday is only the PM Tactical', eq(keys(mon), ['pm_fencing']));
     check('saved rest entry / empty day -> no sessions', (await r('2026-09-08')).sessions.length === 0 && (await r('2026-09-09')).sessions.length === 0);
     const thu = await r('2026-09-10');
-    check('two identical slots in a day get _2 (deterministic)', eq(keys(thu), ['day_sc', 'day_sc_2']), keys(thu));
+    check('two identical slots in a day get _2 (deterministic)', eq(keys(thu), ['am_sc', 'am_sc_2']), keys(thu));
     check('week 1 has no saved doc -> the pattern again', (await r('2026-09-13')).source === 'pattern' && keys(await r('2026-09-13')).join() === 'am_fencing,pm_fencing');
     const dbEmpty = fakeDb({ [T + '/T1']: tpl(), [T + '/T1/microcycles/week_0']: { weekIdx: 0, plan: {} } });
     check('a saved doc with an empty plan object falls back to the pattern', (await HP.getPlan(dbEmpty, 'o1', 'Senior', '2026-09-06')).source === 'pattern');
@@ -179,12 +179,12 @@ const run = fn => fn();
     const db = fakeDb({ [T + '/T1']: tpl({ competitions: [{ id: 'c1', title: 'Riyadh Open', startDate: '2026-09-17', endDate: '2026-09-18', priority: 'A' }] }) });
     const r = d => HP.getPlan(db, 'o1', 'Senior', d);
     const tue = await r('2026-09-15'), wed = await r('2026-09-16'), thu = await r('2026-09-17'), fri = await r('2026-09-18'), sat = await r('2026-09-19');
-    check('two days before: normal double day', eq(keys(wed), ['day_fencing']) && wed.sessions[0].label === 'Activation', keys(wed));
+    check('two days before: normal double day', eq(keys(wed), ['am_fencing']) && wed.sessions[0].label === 'Activation', keys(wed));
     check('day before the first competition day: Activation (replaces the Wednesday double)', wed.sessions.length === 1 && wed.sessions[0].kind === 'training');
-    check('competition day 1: one competition session, fencing, kind competition, label with priority', thu.sessions.length === 1 && eq(thu.sessions[0], { key: 'day_fencing', label: 'Riyadh Open (A)', type: 'fencing', time: null, kind: 'competition' }), thu.sessions[0]);
+    check('competition day 1: one competition session, fencing, kind competition, label with priority', thu.sessions.length === 1 && eq(thu.sessions[0], { key: 'am_fencing', label: 'Riyadh Open (A)', type: 'fencing', time: null, kind: 'competition' }), thu.sessions[0]);
     check('competition day 2 (a Friday = normally rest) is a competition session', fri.sessions.length === 1 && fri.sessions[0].kind === 'competition');
     check('day after the last competition day: Recovery (kind recovery)', sat.sessions.length === 1 && sat.sessions[0].kind === 'recovery' && sat.sessions[0].label === 'Recovery');
-    check('a Tuesday of the same week is untouched (AM/PM pattern day)', tue.sessions.length === 1 && tue.sessions[0].key === 'day_fencing');
+    check('a Tuesday of the same week is untouched (AM/PM pattern day)', tue.sessions.length === 1 && tue.sessions[0].key === 'am_fencing');
     // competition crossing into the next week: Friday-Sunday
     const db2 = fakeDb({ [T + '/T1']: tpl({ competitions: [{ id: 'c2', title: 'Camp Cup', startDate: '2026-09-18', endDate: '2026-09-20', importance: 3 }] }) });
     const sun = await HP.getPlan(db2, 'o1', 'Senior', '2026-09-20'), mon = await HP.getPlan(db2, 'o1', 'Senior', '2026-09-21');
@@ -294,6 +294,21 @@ const run = fn => fn();
       }
     }
     check('every day of a 52-week season: the attendance slots equal what ADA\'s Weekly plan shows (' + days + ' days)', diff === 0 && days === 364, firstDiff || [diff, days]);
+  }
+
+  /* ───────── the AM row: no AM/PM -> am_*, old {date}_day_* records are an alias ───────── */
+  {
+    const sd = HP.sessionsOfDay;
+    const none = sd([{ type: 'technical', label: 'Footwork' }, { type: 'recovery', label: 'Recovery' }]);
+    check('a session without AM/PM gets the am_* key (am_fencing, am_sc); its time stays null (no AM/PM was written)', none[0].key === 'am_fencing' && none[1].key === 'am_sc' && none[0].time === null && none[1].time === null);
+    const mix = sd([{ type: 'technical', label: 'AM Speed' }, { type: 'technical', label: 'Activation' }, { type: 'technical', label: 'PM Technical' }]);
+    check('an explicit AM session and a no-slot session of the same kind share the AM family: am_fencing, am_fencing_2; the PM one is pm_fencing', eq(mix.map(x => x.key), ['am_fencing', 'am_fencing_2', 'pm_fencing']), mix.map(x => x.key));
+    check('nothing is ever keyed day_* any more', !sd([{ type: 'strength', label: 'Strength' }, { type: 'competition', label: 'Open (A)' }, { type: 'technical', label: 'x' }]).some(x => /^day_/.test(x.key)));
+    check('legacyKey: am_X[_n] -> day_X[_n]; pm_* and others -> null', HP.legacyKey('am_fencing') === 'day_fencing' && HP.legacyKey('am_sc_2') === 'day_sc_2' && HP.legacyKey('pm_sc') === null && HP.legacyKey('') === null && HP.legacyKey(undefined) === null);
+    const has = ids => id => ids.indexOf(id) > -1;
+    check('recordIdFor: a record saved as {date}_day_fencing is the record of the am_fencing slot (not "Not in current plan")', HP.recordIdFor(has(['2026-09-08_day_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_day_fencing');
+    check('recordIdFor: the am_ record wins when both exist; with none, the new id is used (new records are am_*)', HP.recordIdFor(has(['2026-09-08_day_fencing', '2026-09-08_am_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing' && HP.recordIdFor(has([]), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing');
+    check('recordIdFor: the _2 family aliases too (day_sc_2); pm_* slots never alias; other dates never match', HP.recordIdFor(has(['2026-09-08_day_sc_2']), '2026-09-08', 'am_sc_2') === '2026-09-08_day_sc_2' && HP.recordIdFor(has(['2026-09-08_day_fencing']), '2026-09-08', 'pm_fencing') === '2026-09-08_pm_fencing' && HP.recordIdFor(has(['2026-09-09_day_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing');
   }
 
   console.log((fail ? 'FAILED ' : 'ok ') + tz + ': ' + pass + ' passed, ' + fail + ' failed');

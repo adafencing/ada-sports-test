@@ -9,7 +9,8 @@
    Same logic as the Weekly plan in ADA (fencing/coach-desktop.html): the week anchor is the Sunday on or before startDate; a saved microcycle
    wins, otherwise buildWeekPlan(FENCING_WEEK_PATTERNS['5+1'], phase, weekStart, competitions). The pattern tables and buildWeekPlan below are copies of
    ADA's (the hub cannot import from an ADA page); scripts/test-planned-sessions.js compares them with ADA's own source, so a change in ADA fails the test.
-   Session keys are deterministic: <am|pm|day>_<fencing|sc>, with _2, _3 added for a second identical slot in one day. Attendance records keep the
+   Session keys are deterministic: <am|pm>_<fencing|sc> (a session without AM/PM is in the AM row: am_*), with _2, _3 added for a second identical slot in one day;
+   old records {date}_day_* are an alias of am_* (recordIdFor). Attendance records keep the
    id attendance/{org}/records/{date}_{key}. */
 var HubPlanned = (function () {
   var NUM_WEEKS = 52;
@@ -144,12 +145,21 @@ var HubPlanned = (function () {
       var time = m ? m[1].toUpperCase() : null;
       var type = (e.type === 'strength' || e.type === 'conditioning' || e.type === 'recovery') ? 'sc' : 'fencing';
       var kind = e.type === 'competition' ? 'competition' : e.type === 'recovery' ? 'recovery' : 'training';
-      var base = (time ? time.toLowerCase() : 'day') + '_' + type, key = base, n = 1;
+      var base = (time ? time.toLowerCase() : 'am') + '_' + type, key = base, n = 1;   // a session without AM/PM belongs to the AM row (same as the Weekly plan board)
       while (used[key]) { n++; key = base + '_' + n; }
       used[key] = true;
       out.push({ key: key, label: e.label || '', type: type, time: time, kind: kind });
     });
     return out;
+  }
+
+  /* Attendance records saved before single-slot sessions moved into the AM row are {date}_day_<type>[_n]: day_X is an ALIAS of am_X.
+     recordIdFor(has, date, key) -> the id of the record that belongs to the slot: {date}_{key} when it exists, else the legacy {date}_day_... one, else {date}_{key}. has(id) -> boolean. */
+  function legacyKey(key) { return /^am_/.test(key || '') ? 'day_' + key.slice(3) : null; }
+  function recordIdFor(has, date, key) {
+    var id = date + '_' + key, lk = legacyKey(key);
+    if (has(id) || !lk) return id;
+    return has(date + '_' + lk) ? date + '_' + lk : id;
   }
 
   /* PURE: the plan of one date. tpl = {startDate, weekPhases, competitions}; savedPlan = the plan object of microcycles/week_N or null.
@@ -218,6 +228,6 @@ var HubPlanned = (function () {
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
-    sessionsOfDay: sessionsOfDay, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, clearCache: clearCache
+    sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, clearCache: clearCache
   };
 })();

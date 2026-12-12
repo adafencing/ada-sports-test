@@ -55,6 +55,8 @@ const FAKE_GATE = (role) => `
   RECS[window.__dd(8) + '_am_sc'] = { date: window.__dd(8), title: 'AM Strength', type: 'sc', time: '', location: 'Dammam', teams: ['Senior'], marks: { a1: { s: 'P', note: '' } }, orgId: 'o1' };
   RECS[window.__dd(8) + '_pm_tactical_old'] = { date: window.__dd(8), title: 'Old plan slot', type: 'fencing', time: '', location: 'Dammam', teams: ['Senior'], marks: { a2: { s: 'L', note: '' } }, orgId: 'o1' };
   RECS[window.__dd(12) + '_x_zz'] = { date: window.__dd(12), title: 'Extra bout', type: 'fencing', time: '17:00', location: 'Dammam', teams: ['Senior'], marks: {}, orgId: 'o1' };
+  // an OLD record: the Saturday Recovery of the Senior plan has no AM/PM (key am_sc now); this record was saved when single sessions were keyed day_*
+  RECS[window.__dd(13) + '_day_sc'] = { date: window.__dd(13), title: 'Recovery', type: 'sc', time: '', location: 'Dammam', teams: ['Senior'], marks: { a1: { s: 'P', note: '' }, a2: { s: 'L', note: '' } }, orgId: 'o1' };
   function docs(filter) { return Object.keys(RECS).filter(function (id) { return filter(RECS[id]); }).map(function (id) { return { id: id, data: function () { return RECS[id]; } }; }); }
   function query(f) { var q = { w: function (field, op, v) { var p = f; return query(function (r) { return p(r) && (op === '==' ? r[field] === v : op === '>=' ? r[field] >= v : r[field] <= v); }); } };
     return { where: function (a, b, c) { return q.w(a, b, c); }, orderBy: function () { return this; }, get: function () { return Promise.resolve({ docs: docs(f) }); } }; }
@@ -213,6 +215,10 @@ const FAKE_GATE = (role) => `
     ok(lang + ' plan: Tuesday = one session, no AM/PM', eq(await titles(), [X.fen]), JSON.stringify(await titles()));
     await goDate(13);  // Saturday
     ok(lang + ' plan: Saturday = Recovery', eq(await titles(), [X.rec]), JSON.stringify(await titles()));
+    { const bd = await ev("Array.from(document.querySelectorAll('#at-list .at-item')).map(function(b){return Array.from(b.querySelectorAll('.at-badge')).map(function(x){return x.textContent}).join('+')})");
+      ok(lang + ' plan: an OLD record saved as {date}_day_sc matches the Saturday session (day_* is an alias of am_*): ONE item, shown as taken, NOT flagged "Not in current plan", no duplicate row', bd.length === 1 && bd[0].indexOf(X.notIn) < 0 && bd[0] !== X.notTaken && /2/.test(bd[0]), JSON.stringify(bd)); }
+    await ev("document.querySelectorAll('#at-list .at-item')[0].click(); true");
+    ok(lang + ' plan: opening it shows the OLD record (id date_day_sc, its marks) as the planned am_sc slot, so a save updates that record instead of creating a second one', await waitFor("cur && cur.item.planned && cur.item.planned.key==='am_sc' && cur.item.recordId===curDate+'_day_sc' && !cur.isNew && cur.marks.a1 && cur.marks.a1.s==='P' && cur.marks.a2.s==='L'"));
     await goDate(19);  // Friday of week 4: rest, no records
     ok(lang + ' plan: rest day shows "No session planned" + the ad-hoc hint', (await ev("document.querySelector('#at-list .at-empty').textContent")) === X.none && (await ev("document.querySelector('#at-list .at-hint').textContent")) === X.hint, await ev("document.getElementById('at-list').textContent"));
     ok(lang + ' plan: rest day keeps the "+ New session" button, no error banner', (await ev("document.getElementById('at-extra').disabled===false && document.getElementById('hub-error').style.display==='none'")) === true);
@@ -260,7 +266,7 @@ const FAKE_GATE = (role) => `
     const tags = await ev("Array.from(document.querySelectorAll('#at-list .at-item')).slice(0,3).map(function(b){return Array.from(b.querySelectorAll('.at-tag')).map(function(t){return t.textContent}).join(',')})");
     ok(lang + ' plan: All shows the team(s) of each slot as tags', eq(tags, ['Senior', 'U20', 'Senior']), JSON.stringify(tags));
     await ev("document.querySelectorAll('#at-list .at-item')[1].click(); true");
-    await waitFor("cur && cur.item.planned && cur.item.planned.key==='day_fencing'");
+    await waitFor("cur && cur.item.planned && cur.item.planned.key==='am_fencing'");
     ok(lang + ' plan: All, a U20-only slot lists only U20 athletes', (await ev("Array.from(document.querySelectorAll('#at-ath .at-ath-n')).map(function(n){return n.firstChild.textContent}).join('|')")) === 'فهد العتيبي');
     // saving a planned session: record id date_key, type from the plan, the plan's team in teams[]
     await goCat('Senior'); await goDate(9);
@@ -271,7 +277,7 @@ const FAKE_GATE = (role) => `
     await waitFor("window.__sets.length>0");
     const sv = await ev("JSON.stringify(window.__sets[window.__sets.length-1])");
     const s = JSON.parse(sv), d9 = await ev('__dd(9)');
-    ok(lang + ' plan: saved under attendance/{org}/records/{date}_{key}', s.id === d9 + '_day_fencing', s.id);
+    ok(lang + ' plan: saved under attendance/{org}/records/{date}_{key}', s.id === d9 + '_am_fencing', s.id);
     ok(lang + ' plan: saved data: type fencing, teams [Senior], title, takenBy, merge', s.data.type === 'fencing' && eq(s.data.teams, ['Senior']) && s.data.title === 'Technical' && s.data.takenBy === 'u1' && s.data.date === d9 && s.opts && s.opts.merge === true, sv.slice(0, 200));
     // the plan is read once per template + week while the page stays open
     await goDate(7); await goDate(8); await goDate(9); await goDate(10);
@@ -304,8 +310,11 @@ const FAKE_GATE = (role) => `
     await setW(1100, 900); await nav(TAKE + '?date=' + pd(8) + '&team=Senior&slot=am_sc', 'en');
     ok('deep link: ?date=&team=&slot= opens that date, that category and that planned session (record id date_slot)', await waitFor("curDate==='" + pd(8) + "' && cat==='Senior' && cur && cur.item.recordId==='" + pd(8) + "_am_sc' && cur.item.planned && cur.item.planned.key==='am_sc'"));
     ok('deep link: the date field, the category chip and the selected card agree', (await ev("document.getElementById('at-date').value")) === pd(8) && (await ev("document.querySelector('#at-cats .at-chip.on').textContent")) === 'Senior' && (await ev("document.querySelector('#at-list .at-item.on .at-item-t').textContent")) === 'AM · S&C');
-    await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=day_fencing', 'en');
-    ok('deep link to a planned session that has no record yet: opens it as a new, pre-filled session', await waitFor("cur && cur.item.recordId==='" + pd(9) + "_day_fencing' && cur.isNew && cur.title==='Technical'"));
+    await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=am_fencing', 'en');
+    await nav(TAKE + '?date=' + pd(13) + '&team=Senior&slot=am_sc', 'en');
+    ok('deep link slot=am_sc on a day whose record was saved as day_sc: opens that OLD record (not a new one)', await waitFor("cur && cur.item.recordId==='" + pd(13) + "_day_sc' && !cur.isNew && cur.marks.a1 && cur.marks.a1.s==='P'"));
+    await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=am_fencing', 'en');
+    ok('deep link to a planned session that has no record yet: opens it as a new, pre-filled session', await waitFor("cur && cur.item.recordId==='" + pd(9) + "_am_fencing' && cur.isNew && cur.title==='Technical'"));
     await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=am_sc', 'en'); await sleep(900);
     ok('deep link to a slot that is not in the plan: the day opens, nothing is selected, no error', (await ev("curDate")) === pd(9) && (await ev("cur===null")) && (await ev("document.getElementById('hub-error').style.display")) === 'none');
     await nav(TAKE + '?date=2026-13-45&team=Nope&slot=%3Cx%3E', 'en'); await sleep(900);

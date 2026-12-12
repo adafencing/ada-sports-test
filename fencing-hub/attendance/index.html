@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=7bcc8a9b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=bcbf8e7d"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -136,12 +136,12 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=5240e187"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
    CONSTANTS + STATE
    Record: attendance/{orgId}/records/{date}_{key}. The session list comes from the Weekly plan of each team (HubPlanned, read-only):
-   key = am_fencing | pm_sc | day_fencing | ... (see hub-planned.js). A session added by hand is {date}_x_{base36} (ad-hoc); older plan-slot ids
+   key = am_fencing | pm_sc | ... (see hub-planned.js; a session without AM/PM is am_*, and old records {date}_day_* still match it). A session added by hand is {date}_x_{base36} (ad-hoc); older plan-slot ids
    like {date}_strength1 still open and save. A saved record that matches no planned key is listed as "Not in current plan".
    The category filter (All | one of HUB_TEAMS) decides which athletes are listed, which sessions are shown,
    and the teams[] of a NEW session. teams[] is not an editable field (a planned session adds the team(s) whose plan it came from on save).
@@ -261,12 +261,12 @@ function recSort(a, b) {
   var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
   return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
 }
-/* planned slots first (AM, day, PM; each opens its saved record when there is one), then the other saved records, then an unsaved ad-hoc draft. */
+/* planned slots first (AM, PM; each opens its saved record when there is one), then the other saved records, then an unsaved ad-hoc draft. */
 function buildItems(keepDrafts) {
   var byId = {}, used = {};
   dayRecs.forEach(function (r) { byId[r.recordId] = r; });
   var items = plannedSlots().map(function (slot) {
-    var id = curDate + '_' + slot.key, r = byId[id];
+    var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, curDate, slot.key), r = byId[id];   // a record saved as {date}_day_* is the alias of am_*
     used[id] = true;
     return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, teams: slot.teams.slice(), planned: slot };
   });
@@ -353,7 +353,7 @@ async function loadDay(keepRecordId) {
   planRes = plans;
   dayItems = buildItems(false);
   renderList();
-  var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId; })[0];
+  var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId || (i.planned && curDate + '_' + i.planned.key === keepRecordId); })[0];
   if (pick) selectItem(pick, true); else renderRight();
 }
 
