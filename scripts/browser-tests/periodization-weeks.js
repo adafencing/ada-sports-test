@@ -112,7 +112,7 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
 
   // ===================== head coach, category view =====================
   role = 'coach'; await open('en');
-  ok('4 sub-nav tabs: Category plans | Season | Weekly plan (active) | Individual plans', (await ev("Array.from(document.querySelectorAll('.hub-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Weekly plan*|Individual plans');
+  ok('5 sub-nav tabs: Category plans | Season | Mesocycle | Weekly plan (active) | Individual plans', (await ev("Array.from(document.querySelectorAll('.hub-tab')).map(function(a){return a.textContent.trim()+(a.classList.contains('active')?'*':'')}).join('|')")) === 'Category plans|Season|Mesocycle|Weekly plan*|Individual plans');
   await PAR.subnavAt(send, 'weekly plan page sub-nav');
   ok('the other two Periodization pages link to the new page', await ev("Promise.all([fetch('/fencing-hub/periodization/').then(function(r){return r.text()}),fetch('/fencing-hub/periodization/season/').then(function(r){return r.text()})]).then(function(a){return a.every(function(t){return t.indexOf('/fencing-hub/periodization/weeks/')>-1})})"));
   ok('category chips Senior · U20 · U17 · U14 (remembered category Senior is on)', (await ev("Array.from(document.querySelectorAll('#wk-cats .wk-chip')).map(function(b){return b.textContent+(b.classList.contains('on')?'*':'')}).join('|')")) === 'Senior*|U20|U17|U14');
@@ -230,6 +230,17 @@ const catExec = w => { const v = ['a1', 'a2', 'a3'].map(u => weekTotal(u, w)).fi
     await PAR.grab('weeks', lang, boxes);
     { const keep = JSON.parse(await ev('JSON.stringify([innerWidth, innerHeight])')); await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); await weekColCheck('1440px ' + lang); await send('Emulation.setDeviceMetricsOverride', { width: keep[0], height: keep[1], deviceScaleFactor: 1, mobile: false }); await sleep(250); }
   }
+  // ===================== #week-N deep link (used by the Mesocycle page) =====================
+  await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+  await ev("localStorage.setItem('hub.lang','en'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); true");
+  await send('Page.navigate', { url: URL + '#week-4' }); await sleep(500);
+  await waitFor("document.querySelectorAll('#wk-table tbody tr').length===52"); await sleep(300);
+  ok('#week-4 scrolls the table to W4 (row id week-4 = data-w 3), highlights it and does NOT jump to the current week', await ev("(function(){var r=document.getElementById('week-4');var b=document.getElementById('wk-scroll').getBoundingClientRect(),q=r.getBoundingClientRect(),h=document.querySelector('#wk-table thead').getBoundingClientRect();return r.dataset.w==='3'&&r.classList.contains('hl')&&document.querySelectorAll('#wk-table tr.hl').length===1&&q.top>=h.bottom-2&&q.bottom<=b.bottom+2&&document.getElementById('wk-scroll').scrollTop<document.querySelector('#wk-table tr.cur').offsetTop-300})()"));
+  await send('Page.navigate', { url: URL + '#week-99' }); await sleep(700); await send('Page.reload'); await sleep(700);
+  await waitFor("document.querySelectorAll('#wk-table tbody tr').length===52"); await sleep(300);
+  ok('an unknown #week-99 falls back to the current week (nothing highlighted)', await ev("document.querySelectorAll('#wk-table tr.hl').length===0&&document.getElementById('wk-scroll').scrollTop>0"));
+  await ev("location.hash='#week-30'; true"); await sleep(300);
+  ok('changing the hash on the open page scrolls to that week as well (W30)', await ev("document.getElementById('week-30').classList.contains('hl')&&document.querySelectorAll('#wk-table tr.hl').length===1"));
   // ===================== 390px =====================
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   for (const lang of ['en', 'ar']) {

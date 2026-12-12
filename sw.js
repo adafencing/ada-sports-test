@@ -78,8 +78,8 @@ const PRECACHE_URLS = [
   '/team-sport/coach-mobile.html',
   '/fencing-hub/index.html',
   '/fencing-hub/assets/hub.css?v=7d579cc2',
-  '/fencing-hub/assets/hub-constants.js?v=1716ad2c',
-  '/fencing-hub/assets/hub-i18n.js?v=38eedf52',
+  '/fencing-hub/assets/hub-constants.js?v=6f29527d',
+  '/fencing-hub/assets/hub-i18n.js?v=dcfcf765',
   '/fencing-hub/athlete-profiles/groups/index.html',
   '/fencing-hub/attendance/index.html',
   '/fencing-hub/attendance/reports/index.html',
@@ -92,6 +92,7 @@ const PRECACHE_URLS = [
   '/fencing-hub/attendance/reports/',
   '/fencing-hub/periodization/',
   '/fencing-hub/periodization/season/',
+  '/fencing-hub/periodization/mesocycle/',
   '/fencing-hub/periodization/weeks/',
   '/fencing-hub/periodization/individual/',
   '/fencing-hub/periodization/individual/print/'

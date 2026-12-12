@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=38eedf52"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=dcfcf765"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -42,6 +42,7 @@
 .wk-table th{position:sticky;top:0;z-index:3;text-align:start;font:700 .7rem/16px var(--ts-body);text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);padding:8px 10px;background:var(--ts-bg);border-bottom:1px solid var(--ts-border);white-space:nowrap}
 .wk-table td{padding:6px 10px;border-bottom:1px solid var(--ts-border);vertical-align:top;background:#fff}
 .wk-table tr.cur td{background:#F1FAF5}
+.wk-table tr.hl td{background:#FFF4D6}
 .wk-table tr.future td{color:var(--ts-muted)}
 .wk-table .sticky{position:sticky;inset-inline-start:0;z-index:2;border-inline-end:1px solid var(--ts-border)}
 .wk-table th.sticky{z-index:4}
@@ -95,6 +96,7 @@ a.wk-num:hover{text-decoration:underline}
   <div class="hub-subnav-inner">
     <a class="hub-tab" href="/fencing-hub/periodization/" data-i18n="per.tabPlans">Category plans</a>
     <a class="hub-tab" href="/fencing-hub/periodization/season/" data-i18n="per.tabSeason">Season</a>
+    <a class="hub-tab" href="/fencing-hub/periodization/mesocycle/" data-i18n="per.tabMeso">Mesocycle</a>
     <a class="hub-tab active" href="/fencing-hub/periodization/weeks/" aria-current="page" data-i18n="per.tabWeeks">Weekly plan</a>
     <a class="hub-tab" href="/fencing-hub/periodization/individual/" data-i18n="per.tabInd">Individual plans</a>
   </div>
@@ -126,7 +128,7 @@ a.wk-num:hover{text-decoration:underline}
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=1716ad2c"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN ROWS
@@ -537,7 +539,7 @@ function renderTable(rows) {
   thead.appendChild(hr); table.appendChild(thead);
   var tb = el('tbody');
   rows.forEach(function (r) {
-    var tr = el('tr', (r.current ? 'cur' : '') + (r.future ? ' future' : '')); tr.dataset.w = String(r.w);
+    var tr = el('tr', (r.current ? 'cur' : '') + (r.future ? ' future' : '')); tr.dataset.w = String(r.w); tr.id = 'week-' + (r.w + 1);   // #week-12 = the week shown as W12 (the Mesocycle page links here)
     var c0 = el('td', 'sticky');
     var a = el('a', 'wk-num', hubT('per.season.wk', { n: r.w + 1 })); a.href = adaUrl(r.w); a.title = hubT('per.weeks.openAda');
     var a1 = el('div'); a1.appendChild(a);
@@ -587,7 +589,7 @@ function render() {
   renderHeader(cw);
   renderTable(rows);
   document.getElementById('wk-legend').textContent = hubT('per.weeks.legendPct');
-  if (!scrolled) { scrolled = true; scrollToCurrent(); }
+  if (!scrolled) { scrolled = true; if (!scrollToHash()) scrollToCurrent(); }
 }
 function categoryOrAthlete(w) {
   if (view.athlete) { var t = view.totals[0]; return { au: t && t[w] !== undefined ? t[w] : null, n: t && t[w] !== undefined ? 1 : 0, N: 1 }; }
@@ -600,7 +602,21 @@ function scrollToCurrent() {
   box.scrollTop = Math.max(0, row.offsetTop - (head ? head.offsetHeight : 0) - 4);
 }
 
+/* #week-N (N = the number shown as W<N>) scrolls the table to that week and highlights it. Returns true when the hash named a real row. */
+function scrollToHash() {
+  var m = /^#week-(\d+)$/.exec(window.location.hash || ''), box = document.getElementById('wk-scroll');
+  Array.prototype.forEach.call(box.querySelectorAll('tr.hl'), function (r) { r.classList.remove('hl'); });
+  if (!m) return false;
+  var row = document.getElementById('week-' + m[1]);
+  if (!row || !box.contains(row)) return false;
+  var head = box.querySelector('thead');
+  box.scrollTop = Math.max(0, row.offsetTop - (head ? head.offsetHeight : 0) - 4);
+  row.className += ' hl';
+  return true;
+}
+
 /* ───────── events ───────── */
+window.addEventListener('hashchange', function () { if (view) scrollToHash(); });
 document.getElementById('wk-ath').addEventListener('change', function (e) { athId = e.target.value; loadView(); });
 window.addEventListener('beforeunload', function (e) {
   if (!view) return;
