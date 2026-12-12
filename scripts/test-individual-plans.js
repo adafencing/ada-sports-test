@@ -34,7 +34,8 @@ function pure(html, marker) {
 }
 const indHtml = read('fencing-hub/periodization/individual/index.html');
 const I = pure(indHtml, 'INDIVIDUAL PLANS');
-const W = pure(read('fencing-hub/periodization/weeks/index.html'), 'WEEKLY PLAN ROWS');
+const W = pure(read('fencing-hub/periodization/weeks/index.html'), 'WEEKLY PLAN EDITOR');
+vm.runInContext(read('scripts/fixtures/weekly-rows-reference.js'), W);   // buildRows + athletePlanSource of the former table page (frozen reference, see the fixture)
 const S = pure(read('fencing-hub/periodization/season/index.html'), 'SEASON TIMELINE');
 
 let pass = 0, fail = 0;
@@ -49,11 +50,11 @@ check('seasonKey of a missing / invalid date is null', I.seasonKeyFor(null) === 
 check('isSeasonKey accepts only consecutive-year keys', I.isSeasonKey('2026-27') && I.isSeasonKey('2099-00') && !I.isSeasonKey('2026-28') && !I.isSeasonKey('2026-2027') && !I.isSeasonKey('') && !I.isSeasonKey(null) && !I.isSeasonKey('2026/27'));
 check('season selector keys: existing + current, unique, newest first, junk ignored', j(I.seasonKeys(['2024-25', '2026-27', 'junk', '2025-26'], '2027-28')) === j(['2027-28', '2026-27', '2025-26', '2024-25']) && j(I.seasonKeys([], '2026-27')) === j(['2026-27']) && j(I.seasonKeys(['2025-26'], null)) === j(['2025-26']));
 
-/* ───────── plan resolution = the Weekly plan page's ───────── */
+/* ───────── plan resolution = the Weekly plan reference ───────── */
 const TPLS = [{ id: 'T1', isDefault: false }, { id: 'T2', isDefault: true }, { id: 'T3', isDefault: false }];
 let same = true, cases = 0;
 [true, false].forEach(fork => [null, 'T1', 'T3', 'GONE'].forEach(tid => [TPLS, [{ id: 'T1', isDefault: false }], []].forEach(tp => { cases++; if (j(I.athletePlanSource(fork, tid, tp)) !== j(W.athletePlanSource(fork, tid, tp))) same = false; })));
-check('plan resolution (fork -> templateId -> default) gives the same result as the Weekly plan page (' + cases + ' cases)', same);
+check('plan resolution (fork -> templateId -> default) gives the same result as the Weekly plan reference (' + cases + ' cases)', same);
 check('resolution samples: fork wins; own templateId; default when none; deleted template -> null', j(I.athletePlanSource(true, 'T3', TPLS)) === j({ kind: 'fork', id: null }) && I.athletePlanSource(false, 'T3', TPLS).id === 'T3' && I.athletePlanSource(false, null, TPLS).kind === 'default' && I.athletePlanSource(false, 'GONE', TPLS) === null);
 // week mapping + mesocycles are the Season page's
 let wm = true;

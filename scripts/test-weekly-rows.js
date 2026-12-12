@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tests for the Weekly plan page (fencing-hub/periodization/weeks/index.html). Node built-ins only.
+ * Tests for the Weekly plan editor (fencing-hub/periodization/weeks/index.html). Node built-ins only.
  *
  *   node scripts/test-weekly-rows.js
  *
@@ -12,7 +12,9 @@
  *   - the athlete view resolves fork -> templateId -> org default
  *   - % of plan thresholds (< 80% / > 120% highlighted, 80 and 120 exactly are not)
  *   - Sunday-based week mapping, identical to the Season page (every day of ten season shapes incl. DST days)
- *   - saves write only weekNotes/{org}/targets/{target}/weeks/week_N with the three allowed fields (+ orgId/updatedBy/updatedAt)
+ *   - notes saves write only weekNotes/{org}/targets/{target}/weeks/week_N with the three allowed fields (+ orgId/updatedBy/updatedAt)
+ *   - the week editor: load totals, add / edit / delete / duplicate / move, recommended apply / reset day / copy previous, extra session fields kept,
+ *     guarded saves (transaction, updatedAt conflict, create of an unsaved week), the saved week is what Attendance's resolver reads
  */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), cp = require('child_process');
@@ -31,11 +33,12 @@ const scriptOf = (html, marker) => html.match(/<script>([\s\S]*?)<\/script>/g).m
 function pure(html, marker) {
   const js = scriptOf(html, marker), a = js.indexOf('var NUM_WEEKS'), b = js.indexOf('/* ───────── state');
   if (a < 0 || b < 0) throw new Error('pure section not found for ' + marker);
-  const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, parseInt, Promise });
+  const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, RegExp, parseInt, Promise });
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', 'fencing-hub/assets/hub-planned.js'), 'utf8') + ';this.HubPlanned = HubPlanned;', ctx);
   vm.runInContext(js.slice(a, b), ctx); return ctx;
 }
 const wpHtml = read('fencing-hub/periodization/weeks/index.html');
-const W = pure(wpHtml, 'WEEKLY PLAN ROWS');
+const W = pure(wpHtml, 'WEEKLY PLAN EDITOR');
 const S = pure(read('fencing-hub/periodization/season/index.html'), 'SEASON TIMELINE');
 const desk = read('fencing/coach-desktop.html');
 
@@ -121,74 +124,138 @@ check('athlete view = that athlete\'s own total (not a mean over others)', W.cat
 check('ratio: executed / planned; null when planned is 0 / missing or executed is missing', W.ratioOf(450, 900) === 0.5 && W.ratioOf(0, 900) === 0 && W.ratioOf(100, 0) === null && W.ratioOf(100, null) === null && W.ratioOf(null, 900) === null && W.ratioOf(undefined, 900) === null);
 check('thresholds: 79% and 121% highlighted; 80%, 100%, 120% are not; 0% is low; null is not', W.pctFlag(0.79) === 'low' && W.pctFlag(1.21) === 'high' && W.pctFlag(0.8) === '' && W.pctFlag(1) === '' && W.pctFlag(1.2) === '' && W.pctFlag(0) === 'low' && W.pctFlag(null) === '' && W.pctFlag(W.ratioOf(960, 1200)) === '' && W.pctFlag(W.ratioOf(1440, 1200)) === '' && W.pctFlag(W.ratioOf(959, 1200)) === 'low' && W.pctFlag(W.ratioOf(1441, 1200)) === 'high');
 
-/* ───────── athlete plan source: fork -> templateId -> org default ───────── */
-const TPLS = [{ id: 'T1', isDefault: false }, { id: 'T2', isDefault: true }, { id: 'T3', isDefault: false }];
+
+/* ───────── the week plan: totals, edits, recommended fill / reset / copy previous, extra fields kept ───────── */
 const j = x => JSON.stringify(x);
-check('a fork wins over everything', j(W.athletePlanSource(true, 'T3', TPLS)) === j({ kind: 'fork', id: null }));
-check('no fork: the athlete\'s own templateId', j(W.athletePlanSource(false, 'T3', TPLS)) === j({ kind: 'template', id: 'T3' }));
-check('no fork, no templateId: the org default', j(W.athletePlanSource(false, null, TPLS)) === j({ kind: 'default', id: 'T2' }));
-check('templateId of a deleted template: no plan (never silently another plan)', W.athletePlanSource(false, 'GONE', TPLS) === null);
-check('nothing to follow (no fork, no templateId, no default) -> null', W.athletePlanSource(false, null, [{ id: 'T1', isDefault: false }]) === null);
-check('target ids: tpl_<templateId> and ath_<uid>', W.tplTargetId('T1') === 'tpl_T1' && W.athTargetId('u9') === 'ath_u9');
+check('target id: tpl_<templateId>', W.tplTargetId('T1') === 'tpl_T1');
+const TPL = { startDate: '2026-09-06', weekPhases: Array(52).fill('prep'), competitions: [{ id: 'c1', title: 'Open', startDate: '2026-09-23', endDate: '2026-09-23', priority: 'A' }] };
+const base = W.recommendedWeek(TPL, 0);            // week 0 = the prep pattern
+check('recommended week: all 7 days, ids on every session, AM/PM labels, Friday rest, Saturday recovery', W.DAY_KEYS.every(d => Array.isArray(base[d]) && base[d].every(s => !!s.id)) && base.Sun.length === 2 && base.Fri[0].type === 'rest' && base.Sat[0].type === 'recovery' && base.Mon[0].label === 'AM Strength');
+check('week load = ADA\'s planned load for the prep pattern (3390) and = sum of the day loads', W.planStats(base).load === 3390 && W.DAY_KEYS.reduce((t, d) => t + W.dayLoad(base[d]), 0) === 3390, W.planStats(base).load);
+check('session load = duration x RPE; a rest day has 0; missing fields count as 0', W.sessionLoad({ duration: 60, rpe: 7 }) === 420 && W.dayLoad(base.Fri) === 0 && W.sessionLoad({ duration: 60 }) === 0 && W.sessionLoad(null) === 0);
+check('day loads: Sunday 40x7 + 60x5 = 580, Monday 60x7 + 90x6 = 960', W.dayLoad(base.Sun) === 580 && W.dayLoad(base.Mon) === 960);
+check('slot helpers: "AM Strength" -> AM + Strength; "PM" alone; "Technical" has no slot; "Ambition" is not an AM slot; joinSlot rebuilds',
+  j(W.splitSlot('AM Strength')) === j({ slot: 'AM', text: 'Strength' }) && j(W.splitSlot('pm')) === j({ slot: 'PM', text: '' }) && W.splitSlot('Technical').slot === '' && W.splitSlot('Ambition').slot === '' && W.joinSlot('PM', ' Tactical ') === 'PM Tactical' && W.joinSlot('', 'X') === 'X' && W.joinSlot('AM', '') === 'AM');
+check('the slot rule is the one Attendance uses: slotKeys line up with the sessions of the day (am_sc, pm_fencing)', j(W.slotKeys(base.Mon)) === j(['am_sc', 'pm_fencing']) && j(W.slotKeys(base.Fri)) === '[]');
 
-/* ───────── rows ───────── */
-const comps = [{ title: 'Alpha', startDate: '2026-03-14', endDate: '2026-03-15', priority: 'A' }, { title: 'Beta', startDate: '2026-03-21', importance: 3 }, { title: 'Gamma', startDate: '2026-03-28', importance: 1 }];
-const camps = [{ title: 'Camp', startDate: '2026-03-10', endDate: '2026-03-12' }];
-const phases = Array(52).fill('none'); for (let i = 0; i < 8; i++) phases[i] = 'prep'; for (let i = 8; i < 10; i++) phases[i] = 'comp';
-const micro = { 0: W.planStats({ Mon: [{ duration: 60, rpe: 5 }] }), 1: W.planStats({ Mon: [{ duration: 100, rpe: 6 }] }) };
-const rows = W.buildRows({ start: START, phases: phases, competitions: comps, camps: camps, saved: null, micro: micro, today: '2026-03-10',
-  execFor: w => ({ au: w === 0 ? 240 : w === 1 ? 900 : null, n: w < 2 ? 2 : 0, N: 4 }) });
-check('52 rows, week 0 = Sun 2026-03-01 .. Sat 2026-03-07; week 1 starts on the Sunday 2026-03-08', rows.length === 52 && rows[0].start === '2026-03-01' && rows[0].end === '2026-03-07' && rows[1].start === '2026-03-08');
-check('the current week is the one containing today (Tue 2026-03-10 -> week 1) and only that one', rows[1].current === true && rows.filter(r => r.current).length === 1);
-check('executed numbers only for past and current weeks (week 2 and later start after today -> null)', rows[0].exec.au === 240 && rows[1].exec.au === 900 && rows[2].exec === null && rows[2].future === true && rows[1].future === false);
-check('planned: week 0 = 300 AU / 60 min / avg RPE 5; week 2 has no microcycle -> null ("Not planned yet")', rows[0].planned.load === 300 && rows[0].planned.minutes === 60 && rows[0].planned.avgRpe === 5 && rows[2].planned === null);
-check('% of plan: week 0 = 240/300 = 80% (not highlighted); week 1 = 900/600 = 150% (high); week 2 none', rows[0].ratio === 0.8 && rows[0].flag === '' && rows[1].ratio === 1.5 && rows[1].flag === 'high' && rows[2].ratio === null && rows[2].flag === '');
-check('events: camp 03-10..12 sits in week 1; Alpha (A, Sat-Sun 03-14/15) spans weeks 1 and 2; Beta importance 3 -> derived B in week 2; Gamma importance 1 -> derived C in week 3',
-  rows[1].events.some(e => e.kind === 'camp') && rows[1].events.some(e => e.kind === 'comp' && e.p === 'A') && rows[2].events.filter(e => e.kind === 'comp').map(e => e.p).join() === 'A,B' && rows[3].events.map(e => e.p).join() === 'C', rows.slice(0, 4).map(r => r.events.map(e => e.p || 'camp')));
-check('phase and suggested mesocycle codes: weeks 0..7 GP-1/GP-2 (8 weeks -> 4+4), weeks 8..9 C-1', rows[0].phase === 'prep' && rows[0].meso === 'GP-1' && rows[7].meso === 'GP-2' && rows[8].meso === 'C-1' && rows[20].meso === '', rows.map(r => r.meso).slice(0, 10));
-check('saved mesocycles win over the suggestion', W.buildRows({ start: START, phases: phases, competitions: [], camps: [], saved: [{ code: 'X-1', phase: 'prep', startWeek: 0, endWeek: 9 }], micro: {}, today: '2026-03-10' })[3].meso === 'X-1');
-const sugg = S.deriveMesocycles(phases);
-check('suggested mesocycle codes equal the Season page\'s derivation for sample phase arrays', [phases, Array(52).fill('prep'), Array(52).fill('none'), phases.map((p, i) => i % 7 < 3 ? 'comp' : 'off')].every(ph => { const a = W.mesoCodes(null, ph), b = S.deriveMesocycles(ph), want = Array(52).fill(''); b.forEach(x => { for (let w = x.startWeek; w <= x.endWeek; w++) want[w] = x.code; }); return JSON.stringify(a) === JSON.stringify(want); }) && sugg.length > 0);
-check('before the season starts no week is current; after it no week is current', W.buildRows({ start: START, phases: phases, competitions: [], camps: [], saved: null, micro: {}, today: '2026-01-01' }).every(r => !r.current && r.future) && W.buildRows({ start: START, phases: phases, competitions: [], camps: [], saved: null, micro: {}, today: '2028-01-01' }).every(r => !r.current && !r.future));
+const rich = W.clonePlan(base); rich.Tue[0] = Object.assign({}, rich.Tue[0], { note: 'keep me', exercises: [{ name: 'Lunge' }], futureField: { a: 1 } }); rich.extraKey = 'plan-level';
+const before = j(rich);
+const upd = W.updateSession(rich, 'Tue', 0, { duration: 75, rpe: 6, label: 'Footwork' });
+check('edit: the session changes, its own extra fields (note, exercises, anything ADA adds) are kept, recommended becomes false', upd.Tue[0].duration === 75 && upd.Tue[0].rpe === 6 && upd.Tue[0].label === 'Footwork' && upd.Tue[0].note === 'keep me' && upd.Tue[0].exercises[0].name === 'Lunge' && upd.Tue[0].futureField.a === 1 && upd.Tue[0].id === rich.Tue[0].id && upd.Tue[0].recommended === false);
+check('edit: other days and plan-level extra keys are untouched; the input plan is not mutated', j(upd.Mon) === j(rich.Mon) && j(upd.Sun) === j(rich.Sun) && upd.extraKey === 'plan-level' && j(rich) === before);
+const added = W.addSession(rich, 'Fri', { id: 'n1', type: 'technical', label: 'PM Bouting', duration: 45, rpe: 6, recommended: false });
+check('add to a rest day: the rest placeholder is replaced by the new session', added.Fri.length === 1 && added.Fri[0].id === 'n1' && W.dayLoad(added.Fri) === 270);
+const added2 = W.addSession(rich, 'Mon', { id: 'n2', type: 'recovery', label: '', duration: 20, rpe: 2, recommended: false });
+check('add to a day with sessions: appended at the end, nothing else changes', added2.Mon.length === 3 && added2.Mon[2].id === 'n2' && j(added2.Mon.slice(0, 2)) === j(rich.Mon));
+const del1 = W.deleteSession(rich, 'Mon', 0);
+check('delete: removes only that session', del1.Mon.length === 1 && del1.Mon[0].id === rich.Mon[1].id);
+const del2 = W.deleteSession(del1, 'Mon', 0);
+check('delete the last session of a day: the day becomes ADA\'s rest placeholder', del2.Mon.length === 1 && del2.Mon[0].type === 'rest' && del2.Mon[0].id === 'rest' && W.dayLoad(del2.Mon) === 0);
+check('delete with a bad index changes nothing', j(W.deleteSession(rich, 'Mon', 9).Mon) === j(rich.Mon));
+const dup = W.duplicateSession(rich, 'Tue', 0);
+check('duplicate: an exact copy (extra fields too) right after the original, with a NEW id, not recommended', dup.Tue.length === 2 && dup.Tue[1].id !== dup.Tue[0].id && dup.Tue[1].note === 'keep me' && dup.Tue[1].exercises[0].name === 'Lunge' && dup.Tue[1].recommended === false && dup.Tue[1].type === dup.Tue[0].type && dup.Tue[1].duration === dup.Tue[0].duration);
+check('duplicate: the copy is independent (editing it does not touch the original)', W.updateSession(dup, 'Tue', 1, { rpe: 9 }).Tue[0].rpe === rich.Tue[0].rpe);
+const mv = W.moveSession(rich, 'Mon', 0, 'Fri', 'PM');
+check('move to another day + slot: removed from Monday, added to Friday (replacing the rest placeholder), label gets the PM slot, same id and extra fields', mv.Mon.length === 1 && mv.Fri.length === 1 && mv.Fri[0].id === rich.Mon[0].id && mv.Fri[0].label === 'PM Strength' && mv.Fri[0].duration === rich.Mon[0].duration);
+check('move: the slot is replaced, not stacked ("AM Strength" -> any time = "Strength"); null keeps the label', W.moveSession(rich, 'Mon', 0, 'Tue', '').Tue[1].label === 'Strength' && W.moveSession(rich, 'Mon', 0, 'Tue', null).Tue[1].label === 'AM Strength');
+const mvSame = W.moveSession(rich, 'Mon', 0, 'Mon', 'PM');
+check('move within the same day only changes the slot', mvSame.Mon.length === 2 && mvSame.Mon[0].label === 'PM Strength' && mvSame.Mon[0].id === rich.Mon[0].id);
+const mvAll = W.moveSession(W.deleteSession(rich, 'Tue', 0), 'Mon', 0, 'Tue', null);
+check('move the only session of a day away: that day becomes the rest placeholder', W.moveSession(W.deleteSession(W.deleteSession(rich, 'Mon', 1), 'Mon', 0), 'Tue', 0, 'Mon', 'AM').Tue[0].type === 'rest' && mvAll.Tue.length === 1);
+check('a moved session keeps its attendance key logic: PM slot -> pm_<type>', j(W.slotKeys(mv.Fri)) === j(['pm_sc']));
+const fin = W.finalizePlan({ Mon: [{ id: 'a', type: 'technical', duration: 1, rpe: 1 }], Tue: [], extraKey: 'x' });
+check('finalize (what is saved): all 7 days exist, an empty / missing day = the rest placeholder, extra plan keys kept', W.DAY_KEYS.every(d => Array.isArray(fin[d]) && fin[d].length >= 1) && fin.Tue[0].id === 'rest' && fin.Sun[0].type === 'rest' && fin.extraKey === 'x' && fin.Mon[0].id === 'a');
 
-/* ───────── the short week range of the narrow Week column ───────── */
-const wrp = (a, b) => j(W.weekRangeParts(a, b));
-check('week range parts: inside one month (6-12 Dec), across months (29 Nov - 5 Dec), across a year end (28 Dec - 3 Jan), across Feb / leap day, DST weeks',
-  wrp('2026-12-06', '2026-12-12') === j({ d1: 6, d2: 12, m1: 11, m2: 11, same: true }) && wrp('2026-11-29', '2026-12-05') === j({ d1: 29, d2: 5, m1: 10, m2: 11, same: false }) &&
-  wrp('2026-12-27', '2027-01-02') === j({ d1: 27, d2: 2, m1: 11, m2: 0, same: false }) && wrp('2027-12-05', '2028-12-11').includes('"same":false') && W.weekRangeParts('2028-02-27', '2028-03-04').same === false &&
-  W.weekRangeParts('2026-03-29', '2026-04-04').same === false && W.weekRangeParts('2026-10-18', '2026-10-24').same === true && W.weekRangeParts('2026-10-25', '2026-10-31').same === true);
-let allOk = true;
-['2026-03-04', '2026-10-25', '2026-12-30'].forEach(st => { for (let w = 0; w < 52; w++) { const a = W.toISO(W.weekStartDate(st, w)), b = W.toISO(W.weekEndDate(st, w)), p = W.weekRangeParts(a, b); if (!(p.d1 >= 1 && p.d2 >= 1 && (p.same ? p.m1 === p.m2 && p.d1 < p.d2 : p.m1 !== p.m2)) ) allOk = false; } });
-check('every one of the 52 weeks of three season shapes gives consistent parts (same month: first day before last day; otherwise two different months)', allOk);
+/* recommended: apply / reset day / copy previous */
+const edited = W.addSession(W.deleteSession(base, 'Mon', 0), 'Fri', { id: 'z', type: 'technical', label: 'Extra', duration: 30, rpe: 3, recommended: false });
+const applied = W.recommendedWeek(TPL, 0);
+check('apply recommended: the whole week equals the recommended pattern again (load 3390), custom sessions are gone', W.planStats(applied).load === 3390 && applied.Fri[0].type === 'rest' && j(W.slotKeys(applied.Mon)) === j(['am_sc', 'pm_fencing']));
+const rd = W.resetDay(edited, 'Mon', TPL, 0);
+check('reset day: only that day goes back to the recommended sessions; other days keep the edits', rd.Mon.length === 2 && rd.Mon[0].label === 'AM Strength' && rd.Fri.length === 1 && rd.Fri[0].id === 'z' && j(rd.Tue) === j(edited.Tue));
+const compWeek = W.recommendedWeek(TPL, 2);   // 2026-09-20 .. 26: competition on Wed 09-23
+check('recommended week with a competition: Tue = Activation, Wed = Competition (label with priority), Thu = Recovery', compWeek.Tue[0].label === 'Activation' && compWeek.Wed[0].type === 'competition' && compWeek.Wed[0].label === 'Open (A)' && compWeek.Thu[0].label === 'Recovery');
+const cpy = W.copyWeek(edited);
+check('copy previous week: a deep copy with new ids and recommended=false; the added Friday session gets a new id; the source is untouched', cpy.Sun.every(s => s.recommended === false && !edited.Sun.some(o => o.id === s.id)) && cpy.Fri[0].type === 'technical' && cpy.Fri[0].id !== 'z' && cpy.Tue[0].recommended === false && j(W.slotKeys(cpy.Sun)) === j(W.slotKeys(edited.Sun)) && edited.Fri[0].id === 'z');
+check('copy previous: extra fields of the copied sessions are kept', W.copyWeek(rich).Tue[0].note === 'keep me' && W.copyWeek(rich).Tue[0].exercises.length === 1);
+check('copy of an empty plan: 7 rest days', W.DAY_KEYS.every(d => W.copyWeek({})[d][0].type === 'rest'));
+check('withIds gives an id to a session that has none, keeps existing ids', (() => { const p = W.withIds({ Mon: [{ type: 'technical' }, { id: 'k', type: 'technical' }] }); return !!p.Mon[0].id && p.Mon[1].id === 'k'; })());
 
-/* ───────── saves: only weekNotes, only the allowed fields ───────── */
-function fakeDb(failWith) {
-  const calls = [];
-  const node = (p) => ({ collection: n => node(p + '/' + n), doc: n => node(p + '/' + n), set: (data, opts) => { calls.push({ op: 'set', path: p, data: data, opts: opts }); return failWith ? Promise.reject(failWith) : Promise.resolve(); },
-    update: () => { calls.push({ op: 'update', path: p }); return Promise.resolve(); }, delete: () => { calls.push({ op: 'delete', path: p }); return Promise.resolve(); }, add: () => { calls.push({ op: 'add', path: p }); return Promise.resolve(); } });
-  return { db: { collection: n => node(n), batch: () => { calls.push({ op: 'batch' }); return {}; } }, calls: calls };
+/* targets, executed per day, attendance numbers */
+const T = { prep: { lo: 2800, hi: 3400 } };
+check('phase target status: below / in (edges included) / above / no target', W.targetStatus(2799, 'prep', T) === 'below' && W.targetStatus(2800, 'prep', T) === 'in' && W.targetStatus(3400, 'prep', T) === 'in' && W.targetStatus(3401, 'prep', T) === 'above' && W.targetStatus(100, 'none', T) === null && W.targetStatus(100, 'prep', null) === null);
+const hubConst = vm.createContext({}); vm.runInContext(read('fencing-hub/assets/hub-constants.js'), hubConst);
+check('the footer uses the shared HUB_PHASE_TARGETS: the prep week (3390) is within 2800-3400, a recovery-only week is below', W.targetStatus(3390, 'prep', hubConst.HUB_PHASE_TARGETS) === 'in' && W.targetStatus(40, 'prep', hubConst.HUB_PHASE_TARGETS) === 'below');
+const dA = W.athleteDayTotals([{ date: '2026-09-07', au: 300 }, { date: '2026-09-07', au: 100 }, { date: '2026-09-08', au: 0 }, { date: 'bad', au: 5 }]), dB = W.athleteDayTotals([{ date: '2026-09-07', au: 200 }]);
+check('executed per day: one athlete\'s docs of a date add up; bad dates are ignored', dA['2026-09-07'] === 400 && dA['2026-09-08'] === 0 && Object.keys(dA).length === 2);
+const cd = W.categoryDay([dA, dB, {}], '2026-09-07', 3), cn = W.categoryDay([dA, dB, {}], '2026-09-09', 3);
+check('executed per day: category mean of the athletes who logged that day (400 and 200 -> 300), 2 of 3; nobody logged -> no number', cd.au === 300 && cd.n === 2 && cd.N === 3 && cn.au === null && cn.n === 0);
+check('the day totals add up to the week total of the existing model (athleteWeekTotals)', W.athleteWeekTotals([{ date: '2026-09-07', au: 300 }, { date: '2026-09-07', au: 100 }, { date: '2026-09-08', au: 50 }], '2026-09-06')[0] === 450);
+const rec = { marks: { a1: { s: 'P' }, a2: { s: 'L' }, a3: { s: 'A' }, a4: { s: 'E' }, x9: { s: 'P' } } };
+check('attendance: present = P + L of the athletes marked, only the category\'s athletes (a1-a4) are counted', j(W.attendanceOf(rec, { a1: true, a2: true, a3: true, a4: true })) === j({ p: 2, t: 4 }) && j(W.attendanceOf(rec, null)) === j({ p: 3, t: 5 }) && j(W.attendanceOf(null, {})) === j({ p: 0, t: 0 }));
+check('attendance link: /fencing-hub/attendance/?date=...&team=...&slot=...', W.attendanceUrl('2026-09-07', 'Senior', 'am_sc') === '/fencing-hub/attendance/?date=2026-09-07&team=Senior&slot=am_sc');
+
+/* ───────── the Season page's guarded save is copied here character for character ───────── */
+const seasonSrc = scriptOf(read('fencing-hub/periodization/season/index.html'), 'SEASON TIMELINE');
+['isStale', 'buildUpdate'].forEach(n => check('copy of the Season page function is identical: ' + n, grabFn(wpHtml.slice(wpHtml.indexOf('var NUM_WEEKS')), n) === grabFn(seasonSrc, n)));
+(() => { const a = wpHtml.slice(wpHtml.indexOf('var NUM_WEEKS')), kw = 'async function runGuardedUpdate('; const take = s => { const i = s.indexOf(kw); let k = s.indexOf('{', i), d = 0; for (; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) break; } return s.slice(i, k + 1); }; check('copy of the Season page function is identical: runGuardedUpdate', take(a) === take(seasonSrc)); })();
+
+/* ───────── fake Firestore with transactions ───────── */
+function fakeStore(docs) {
+  const log = [];
+  const snapOf = p => ({ exists: Object.prototype.hasOwnProperty.call(docs, p), data: () => JSON.parse(JSON.stringify(docs[p])), id: p.split('/').pop() });
+  const ref = p => ({ path: p, collection: n => ref(p + '/' + n), doc: n => ref(p + '/' + n), get: () => Promise.resolve(p.split('/').length % 2 === 1 ? { docs: Object.keys(docs).filter(k => k.indexOf(p + '/') === 0 && k.slice(p.length + 1).indexOf('/') < 0).map(snapOf) } : snapOf(p)),
+    set: (d, o) => { log.push({ op: 'direct-set', path: p }); docs[p] = Object.assign({}, o && o.merge ? docs[p] : {}, d); return Promise.resolve(); } });
+  const db = { collection: n => ref(n), runTransaction: async fn => {
+    for (let tries = 0; tries < 5; tries++) {
+      const staged = []; const tx = { get: r => Promise.resolve(snapOf(r.path)), update: (r, d) => { if (!(r.path in docs)) throw new Error('no doc'); staged.push(['update', r.path, d]); }, set: (r, d) => staged.push(['set', r.path, d]) };
+      await fn(tx);
+      for (const s of staged) { log.push({ op: 'tx-' + s[0], path: s[1], data: s[2] }); docs[s[1]] = s[0] === 'update' ? Object.assign({}, docs[s[1]], s[2]) : s[2]; }
+      return;
+    }
+  } };
+  return { db, docs, log };
 }
+const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
 (async () => {
   const TS = { serverTimestamp: true };
-  let f = fakeDb(), r = await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 5, 'weekPriority', 'Peak week', TS);
-  check('save: one set() on weekNotes/o1/targets/tpl_T1/weeks/week_5 with { merge: true }', r.ok && f.calls.length === 1 && f.calls[0].op === 'set' && f.calls[0].path === 'weekNotes/o1/targets/tpl_T1/weeks/week_5' && JSON.stringify(f.calls[0].opts) === '{"merge":true}', f.calls);
-  check('save: the document holds only the edited field + orgId + updatedBy + updatedAt (serverTimestamp value passed through)', JSON.stringify(Object.keys(f.calls[0].data).sort()) === JSON.stringify(['orgId', 'updatedAt', 'updatedBy', 'weekPriority']) && f.calls[0].data.weekPriority === 'Peak week' && f.calls[0].data.orgId === 'o1' && f.calls[0].data.updatedBy === 'u1' && f.calls[0].data.updatedAt === TS, f.calls[0].data);
-  f = fakeDb(); r = await W.saveNote(f.db, 'o1', 'u1', 'ath_a7', 51, 'monitoringNote', 'x'.repeat(1000), TS);
-  check('save: athlete target ath_<uid>, week 51, monitoringNote of exactly 1000 characters is accepted', r.ok && f.calls[0].path === 'weekNotes/o1/targets/ath_a7/weeks/week_51');
-  f = fakeDb(); r = await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 0, 'adjustment', '', TS);
-  check('save: clearing a field writes the empty string (merge keeps the other fields)', r.ok && f.calls[0].data.adjustment === '');
-  f = fakeDb(); const rs = [await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'weekPriority', 'x'.repeat(201), TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'monitoringNote', 'x'.repeat(1001), TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'adjustment', 'x'.repeat(1001), TS)];
-  check('save: over the length limits (200 / 1000 / 1000) is refused and nothing is written', rs.every(x => !x.ok && x.reason === 'tooLong') && f.calls.length === 0);
-  check('save: the priority limit is 200 (200 ok)', (await W.saveNote(fakeDb().db, 'o1', 'u1', 'tpl_T1', 1, 'weekPriority', 'x'.repeat(200), TS)).ok);
-  f = fakeDb(); const bad = [await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'weekPhases', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'updatedBy', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'constructor', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 52, 'weekPriority', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', -1, 'weekPriority', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1.5, 'weekPriority', 'x', TS), await W.saveNote(f.db, '', 'u1', 'tpl_T1', 1, 'weekPriority', 'x', TS), await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 1, 'weekPriority', 5, TS)];
-  check('save: any other field, a bad week, a missing org or a non-string value is refused and nothing is written', bad.every(x => !x.ok) && f.calls.length === 0, bad.map(x => x.reason));
-  f = fakeDb(new Error('permission-denied')); r = await W.saveNote(f.db, 'o1', 'u1', 'tpl_T1', 2, 'adjustment', 'x', TS);
-  check('save: a failing write returns { ok:false, reason:"error" } with the error (shown as "not saved")', !r.ok && r.reason === 'error' && /permission-denied/.test(String(r.err)));
-  /* source scan: the page cannot write anything else */
-  const code = scriptOf(wpHtml, 'WEEKLY PLAN ROWS');
+  let f = fakeSave();
+  function fakeSave() { return fakeStore({ [WK]: { weekIdx: 3, plan: W.clonePlan(rich), updatedAt: '2026-01-01T00:00:00.000Z', updatedBy: 'ada', adaExtra: { keep: true } } }); }
+  const ref = f => f.db.collection('seasonTemplates').doc('o1').collection('templates').doc('T1').collection('microcycles').doc('week_3');
+  const mk = (plan, now) => () => { const u = W.buildUpdate('plan', W.finalizePlan(plan), 'u1', now); u.weekIdx = 3; return { ok: true, update: u }; };
+  let r = await W.runGuardedUpdate(f.db, ref(f), '2026-01-01T00:00:00.000Z', mk(upd, '2026-02-02T00:00:00.000Z'));
+  check('save of an existing week: ONE tx.update with plan + weekIdx + updatedAt + updatedBy (no direct write)', r.ok && f.log.length === 1 && f.log[0].op === 'tx-update' && j(Object.keys(f.log[0].data).sort()) === j(['plan', 'updatedAt', 'updatedBy', 'weekIdx']), f.log);
+  check('save keeps every other field of the document (adaExtra) and the session extra fields (note, exercises)', f.docs[WK].adaExtra.keep === true && f.docs[WK].plan.Tue[0].note === 'keep me' && f.docs[WK].plan.Tue[0].exercises[0].name === 'Lunge' && f.docs[WK].plan.extraKey === 'plan-level' && f.docs[WK].updatedBy === 'u1' && f.docs[WK].updatedAt === '2026-02-02T00:00:00.000Z');
+  f = fakeSave(); f.docs[WK].updatedAt = '2026-01-05T00:00:00.000Z';                       // ADA saved in the meantime
+  r = await W.runGuardedUpdate(f.db, ref(f), '2026-01-01T00:00:00.000Z', mk(upd, '2026-02-02T00:00:00.000Z'));
+  check('conflict (updatedAt changed since the page loaded it): refused INSIDE the transaction, nothing written', !r.ok && r.reason === 'conflict' && f.log.length === 0 && f.docs[WK].updatedBy === 'ada');
+  f = fakeStore({}); r = await W.runGuardedCreate(f.db, ref(f), () => ({ weekIdx: 3, plan: W.finalizePlan(upd), updatedAt: 'T', updatedBy: 'u1' }));
+  check('save of an unsaved week: created in a transaction with the FULL week (7 days), weekIdx, updatedAt, updatedBy', r.ok && f.log.length === 1 && f.log[0].op === 'tx-set' && W.DAY_KEYS.every(d => Array.isArray(f.docs[WK].plan[d])) && f.docs[WK].weekIdx === 3 && f.docs[WK].updatedBy === 'u1');
+  f = fakeStore({ [WK]: { weekIdx: 3, plan: {}, updatedAt: 'X' } }); r = await W.runGuardedCreate(f.db, ref(f), () => ({ weekIdx: 3, plan: {} }));
+  check('creating a week that someone saved in the meantime: conflict, nothing written', !r.ok && r.reason === 'conflict' && f.log.length === 0);
+  f = fakeStore({}); r = await W.runGuardedUpdate(f.db, ref(f), null, mk(upd, 'T'));
+  check('updating a week that no longer exists: missing, nothing written', !r.ok && r.reason === 'missing' && f.log.length === 0);
+  f = fakeSave(); f.db.runTransaction = () => Promise.reject(new Error('permission-denied'));
+  r = await W.runGuardedUpdate(f.db, ref(f), null, mk(upd, 'T'));
+  check('a failing transaction returns { ok:false, reason:"error", err }', !r.ok && r.reason === 'error' && /permission-denied/.test(String(r.err)));
+  f = fakeStore({ [WK]: { weekIdx: 3, plan: {} } }); r = await W.runGuardedUpdate(f.db, ref(f), null, mk(upd, 'T'));
+  check('a document without updatedAt (null) matches a page that loaded null', r.ok);
+
+  /* the saved week is what Attendance reads: the real resolver on the document the page just wrote */
+  f = fakeStore({ ['seasonTemplates/o1/templates/T1']: { name: 'Senior', team: 'Senior', isDefault: false, startDate: '2026-09-06', weekPhases: Array(52).fill('prep'), competitions: [] } });
+  const edit = W.addSession(W.recommendedWeek(TPL, 3), 'Fri', { id: 'f1', type: 'technical', label: 'PM Bouting', duration: 45, rpe: 6, recommended: false });
+  await W.runGuardedCreate(f.db, f.db.collection('seasonTemplates').doc('o1').collection('templates').doc('T1').collection('microcycles').doc('week_3'), () => ({ weekIdx: 3, plan: W.finalizePlan(edit), updatedAt: 'T', updatedBy: 'u1' }));
+  const hp = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, parseInt, Promise, RegExp, console }); vm.runInContext(read('fencing-hub/assets/hub-planned.js') + ';this.HP = HubPlanned;', hp);
+  const fri = await hp.HP.getPlannedSessions(f.db, 'o1', 'Senior', '2026-09-27');   // week 3 starts 2026-09-27 (Sunday); Friday = 2026-10-02
+  const fri2 = await hp.HP.getPlannedSessions(f.db, 'o1', 'Senior', '2026-10-02');
+  check('Attendance\'s resolver reads the week the editor saved: the added Friday session is now a slot (pm_fencing), the untouched Monday keeps its two', fri2.length === 1 && fri2[0].key === 'pm_fencing' && fri2[0].label === 'PM Bouting' && (await hp.HP.getPlannedSessions(f.db, 'o1', 'Senior', '2026-09-28')).length === 2 && fri.length === 2, [fri2, fri.length]);
+
+  /* ───────── source scan: what the page may write ───────── */
+  const code = scriptOf(wpHtml, 'WEEKLY PLAN EDITOR').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const writes = (code.match(/\.(set|update|delete|add|commit)\s*\(/g) || []);
-  check('page source: exactly one write call (the set() in saveNote); no update / delete / add / batch anywhere', writes.length === 1 && writes[0].startsWith('.set') && !/\.batch\s*\(|runTransaction/.test(code), writes);
-  check('page source: the only collection it writes through is weekNotes (noteDoc); microcycles / templates / overrides / checkins are only read', (code.match(/collection\('weekNotes'\)/g) || []).length === 2 && /function noteDoc\(db, orgId, targetId, w\)/.test(code) && code.indexOf('.set(') === code.lastIndexOf('.set(') && code.slice(code.indexOf('.set(') - 80, code.indexOf('.set(')).indexOf('noteDoc(') > -1);
+  check('page source: writes are exactly tx.update (runGuardedUpdate), tx.set (runGuardedCreate) and the notes set() in saveNote; no delete / add / batch', j(writes.sort()) === j(['.set(', '.set(', '.update('].sort()) && !/\.batch\s*\(|\.delete\s*\(|\.add\s*\(/.test(code), writes);
+  check('page source: the microcycle is written only through the two guarded helpers (microDoc is read with get() elsewhere, never set / update directly)', !/microDoc\([^)]*\)\s*\.(set|update)/.test(code) && /runGuardedUpdate\(window\.db, ref/.test(code) && /runGuardedCreate\(window\.db, ref/.test(code));
+  check('page source: only the head coach gets edit controls (canEdit gates save / apply / copy / card actions / day footer)', (code.match(/canEdit\(\)/g) || []).length >= 5);
+  check('page source: no `.add(` call and no classList.add (project rule)', !/\.add\s*\(/.test(code));
   console.log('test-weekly-rows [' + tz + ']: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })();

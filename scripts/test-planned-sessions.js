@@ -79,7 +79,7 @@ const desk = read('fencing/coach-desktop.html');
 /* date helpers equal the Weekly plan page's */
 {
   const weeks = read('fencing-hub/periodization/weeks/index.html');
-  const js = weeks.match(/<script>([\s\S]*?)<\/script>/g).map(x => x.replace(/<\/?script>/g, '')).filter(x => x.indexOf('WEEKLY PLAN ROWS') > -1)[0];
+  const js = weeks.match(/<script>([\s\S]*?)<\/script>/g).map(x => x.replace(/<\/?script>/g, '')).filter(x => x.indexOf('WEEKLY PLAN EDITOR') > -1)[0];
   ['pad', 'toISO', 'parseISO', 'daysBetween', 'seasonAnchor', 'weekStartDate', 'weekIndexForDate'].forEach(n => {
     const mine = grabFn(hubSrc, n), theirs = grabFn(js, n);
     check('date helper has the same code as the Weekly plan page: ' + n, !!mine && norm(mine) === norm(theirs), [norm(mine), norm(theirs)]);

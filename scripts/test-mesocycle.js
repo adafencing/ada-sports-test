@@ -34,7 +34,7 @@ function pure(html, marker) {
   vm.runInContext(js.slice(a, b), ctx); return { ctx, js, src: js.slice(a, b) };
 }
 const mesoHtml = read('fencing-hub/periodization/mesocycle/index.html'), seasonHtml = read('fencing-hub/periodization/season/index.html'), weeksHtml = read('fencing-hub/periodization/weeks/index.html');
-const M = pure(mesoHtml, 'MESOCYCLE VIEW'), S = pure(seasonHtml, 'SEASON TIMELINE'), W = pure(weeksHtml, 'WEEKLY PLAN ROWS');
+const M = pure(mesoHtml, 'MESOCYCLE VIEW'), S = pure(seasonHtml, 'SEASON TIMELINE'), W = pure(weeksHtml, 'WEEKLY PLAN EDITOR');
 const m = M.ctx;
 const desk = read('fencing/coach-desktop.html');
 

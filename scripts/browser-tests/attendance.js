@@ -298,6 +298,19 @@ const FAKE_GATE = (role) => `
     await shot('plan-' + lang + '-390');
     await setW(1100, 900); await shot('plan-' + lang);
   }
+  // deep link from the Weekly plan: ?date=&team=&slot= opens that day, category and planned session
+  {
+    const now = new Date(), sun = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()), pd = n => { const d = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    await setW(1100, 900); await nav(TAKE + '?date=' + pd(8) + '&team=Senior&slot=am_sc', 'en');
+    ok('deep link: ?date=&team=&slot= opens that date, that category and that planned session (record id date_slot)', await waitFor("curDate==='" + pd(8) + "' && cat==='Senior' && cur && cur.item.recordId==='" + pd(8) + "_am_sc' && cur.item.planned && cur.item.planned.key==='am_sc'"));
+    ok('deep link: the date field, the category chip and the selected card agree', (await ev("document.getElementById('at-date').value")) === pd(8) && (await ev("document.querySelector('#at-cats .at-chip.on').textContent")) === 'Senior' && (await ev("document.querySelector('#at-list .at-item.on .at-item-t').textContent")) === 'AM · S&C');
+    await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=day_fencing', 'en');
+    ok('deep link to a planned session that has no record yet: opens it as a new, pre-filled session', await waitFor("cur && cur.item.recordId==='" + pd(9) + "_day_fencing' && cur.isNew && cur.title==='Technical'"));
+    await nav(TAKE + '?date=' + pd(9) + '&team=Senior&slot=am_sc', 'en'); await sleep(900);
+    ok('deep link to a slot that is not in the plan: the day opens, nothing is selected, no error', (await ev("curDate")) === pd(9) && (await ev("cur===null")) && (await ev("document.getElementById('hub-error').style.display")) === 'none');
+    await nav(TAKE + '?date=2026-13-45&team=Nope&slot=%3Cx%3E', 'en'); await sleep(900);
+    ok('deep link with bad values is ignored: today, the remembered category, nothing selected', (await ev("curDate")) === await ev("toISO(new Date())") && (await ev("cat")) === 'All' && (await ev("cur===null")));
+  }
   // an assistant coach sees the same planned sessions
   role = 'assistantCoach'; await setW(1100, 900); await nav(TAKE, 'en'); await waitFor("document.querySelectorAll('#at-list .at-item').length>0");
   await goCat('Senior'); await goDate(8);

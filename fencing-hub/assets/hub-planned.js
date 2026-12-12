@@ -161,11 +161,15 @@ var HubPlanned = (function () {
     var day = dayKeyForDate(tpl.startDate, dateISO), plan, source;
     if (savedPlan && typeof savedPlan === 'object' && Object.keys(savedPlan).length) { plan = savedPlan; source = 'saved'; }
     else {
-      var raw = tpl.weekPhases, ph = raw ? raw[w] : null;
-      plan = buildWeekPlan(PATTERNS_ACTIVE(), PHASE_IDS[ph] ? ph : 'none', weekStartDate(tpl.startDate, w), Array.isArray(tpl.competitions) ? tpl.competitions : [], prioLetter);
+      plan = recommendedPlan(tpl, w);
       source = 'pattern';
     }
     return { status: 'ok', sessions: sessionsOfDay(plan[day]), week: w, source: source };
+  }
+  /* The recommended week w of a template (no saved microcycle): ADA's buildWeekPlan on the template's phase + competitions. Sessions have no id. */
+  function recommendedPlan(tpl, w) {
+    var raw = tpl.weekPhases, ph = raw ? raw[w] : null;
+    return buildWeekPlan(PATTERNS_ACTIVE(), PHASE_IDS[ph] ? ph : 'none', weekStartDate(tpl.startDate, w), Array.isArray(tpl.competitions) ? tpl.competitions : [], prioLetter);
   }
   function PATTERNS_ACTIVE() { return FENCING_WEEK_PATTERNS[ACTIVE_WEEK_PATTERN]; }
 
@@ -214,6 +218,6 @@ var HubPlanned = (function () {
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
-    sessionsOfDay: sessionsOfDay, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, clearCache: clearCache
+    sessionsOfDay: sessionsOfDay, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, clearCache: clearCache
   };
 })();

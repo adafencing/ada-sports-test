@@ -23,10 +23,28 @@ function buildFixture() {
       { id: 'c5', title: 'Epsilon legacy 2', location: 'Abha', startDate: wk(15, 1), endDate: wk(15, 2), importance: 2 }],
     camps: [], updatedAt: '2026-01-01T00:00:00.000Z' };
 }
+// A week saved by the hub Weekly plan editor (week 2 = the current week of this fixture): built with the REAL functions of the page
+// (recommendedWeek + addSession + updateSession + finalizePlan), so what ADA reads below is exactly what the hub would write.
+const vm = require('vm');
+function hubWrittenWeek() {
+  const read = p => fs.readFileSync(path.resolve(__dirname, '..', '..', p), 'utf8');
+  const html = read('fencing-hub/periodization/weeks/index.html');
+  const js = html.match(/<script>([\s\S]*?)<\/script>/g).map(x => x.replace(/<\/?script>/g, '')).filter(x => x.indexOf('WEEKLY PLAN EDITOR') > -1)[0];
+  const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, RegExp, parseInt, Promise });
+  vm.runInContext(read('fencing-hub/assets/hub-planned.js') + ';this.HubPlanned = HubPlanned;', ctx);
+  vm.runInContext(js.slice(js.indexOf('var NUM_WEEKS'), js.indexOf('/* ───────── state')), ctx);
+  let plan = ctx.recommendedWeek(buildFixture(), 2);
+  plan = ctx.addSession(plan, 'Fri', { id: 'hubf', type: 'technical', label: 'PM Bouting', duration: 45, rpe: 6, recommended: false, note: 'from the hub' });
+  plan = ctx.updateSession(plan, 'Sun', 0, { duration: 55 });
+  plan = ctx.finalizePlan(plan);
+  return { doc: { weekIdx: 2, plan: plan, updatedAt: '2026-05-01T08:00:00.000Z', updatedBy: 'u1' }, load: ctx.planStats(plan).load };
+}
+const HUB_WEEK = hubWrittenWeek();
+const isoPlus = (iso, n) => { const p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const FAKE_GATE = (role) => `
 (function () {
   var buildFixture = ${buildFixture.toString()};
-  window.__tpls = { T1: buildFixture() }; window.__writes = [];
+  window.__tpls = { T1: buildFixture() }; window.__writes = []; var MICRO = { week_2: ${JSON.stringify(HUB_WEEK.doc)} };
   function snapOf(docs) { return { docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }; }
   function dsnap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
   function tplId(p) { var m = /^seasonTemplates\\/o1\\/templates\\/([^/]+)$/.exec(p); return m ? m[1] : null; }
@@ -36,7 +54,7 @@ const FAKE_GATE = (role) => `
     set: function (d, o) { window.__writes.push({ op: 'set', path: p, merge: !!(o && o.merge), data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); },
     update: function (d) { window.__writes.push({ op: 'update', path: p, data: JSON.parse(JSON.stringify(d)) }); return Promise.resolve(); } }; }
   function mkcol(p) { var q = { path: p, doc: function (id) { return mkref(p + '/' + id); },
-    get: function () { if (p === 'seasonTemplates/o1/templates') return Promise.resolve(snapOf(Object.keys(window.__tpls).map(function (id) { return dsnap(p + '/' + id, window.__tpls[id]); }))); return Promise.resolve(snapOf([])); } };
+    get: function () { if (p === 'seasonTemplates/o1/templates') return Promise.resolve(snapOf(Object.keys(window.__tpls).map(function (id) { return dsnap(p + '/' + id, window.__tpls[id]); }))); if (p === 'seasonTemplates/o1/templates/T1/microcycles') return Promise.resolve(snapOf(Object.keys(MICRO).map(function (k) { return dsnap(p + '/' + k, MICRO[k]); }))); return Promise.resolve(snapOf([])); } };
     ['where', 'orderBy', 'limit'].forEach(function (m) { q[m] = function () { return q; }; }); return q; }
   window.db = { collection: function (c) { return mkcol(c); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
@@ -82,6 +100,11 @@ const FAKE_GATE = (role) => `
       await ev("(function(){var h=Array.from(document.querySelectorAll('#mc-week-grid .mc-day-header span:last-child')).map(function(s){return s.textContent.trim()});return h.length===7&&h[0]===getWeekDateLabel(8)})()"));
     ok('desktop (' + r + '): generateRecommendedPlan(3) = prep pattern + the Mon-Tue "Alpha Open (A)" overrides (Sun Activation, Wed Recovery); week 0 is the plain prep pattern; saved docs untouched',
       await ev("(function(){var p=generateRecommendedPlan(3),q=generateRecommendedPlan(0);return p.Sun.length===1&&p.Sun[0].label==='Activation'&&p.Mon[0].type==='competition'&&p.Mon[0].label==='Alpha Open (A)'&&p.Tue[0].label==='Alpha Open (A)'&&p.Wed[0].type==='recovery'&&p.Thu.length===2&&p.Fri[0].type==='rest'&&q.Sun.length===2&&q.Sun[0].label==='AM Speed'&&q.Mon.length===2&&typeof PHASE_WEEKLY_TEMPLATES==='undefined'})()"));
+    await ev("navigateToMicro(2); true");
+    ok('desktop (' + r + '): a week saved by the hub is what ADA\'s Weekly plan holds: Sunday 55 min, Friday = the hub\'s "PM Bouting" (extra field kept), Saturday recovery, same planned load',
+      await waitFor("document.querySelectorAll('#mc-week-grid .mc-day-col').length===7", 8000) && await ev("(function(){var p=getMicroPlan(2);var tl=0;DAYS.forEach(function(d){(p[d]||[]).forEach(function(s){tl+=(s.duration||0)*(s.rpe||0)})});return p.Sun[0].duration===55&&p.Fri.length===1&&p.Fri[0].label==='PM Bouting'&&p.Fri[0].note==='from the hub'&&p.Fri[0].recommended===false&&p.Sat[0].type==='recovery'&&tl===" + HUB_WEEK.load + "&&Object.keys(p).length===7})()"));
+    ok('desktop (' + r + '): the hub-saved session is drawn in ADA\'s week grid (Friday column)', await ev("document.getElementById('mc-week-grid').innerText.indexOf('PM Bouting')>-1"));
+    ok('desktop (' + r + '): the saved week is used as it is (no recommended plan generated over it)', await ev("microPlans[2]===getMicroPlan(2) && getMicroPlan(2).Sun[0].duration===55"));
     await ev("switchModule('season', document.getElementById('nav-season')); true");
     if (r === 'coach') {
       const cells = await ev("JSON.stringify(Array.from(document.querySelectorAll('.s-imp-cell')).map(function(c){var s=getComputedStyle(c);return [c.textContent,s.backgroundColor,s.color]}))").then(JSON.parse);
@@ -133,6 +156,8 @@ const FAKE_GATE = (role) => `
     ok('mobile (' + r + '): weekly strip shows Sun..Sat; Fri + Sat are shaded as the weekend (only those two); the first day is a Sunday',
       (await ev("renderNedeljni(); Array.from(document.querySelectorAll('#week-strip .day-cell')).map(function(c){return c.querySelector('.dc-dow').textContent.trim()+(c.classList.contains('wkend')?'*':'')}).join()")) === 'Sun,Mon,Tue,Wed,Thu,Fri*,Sat*'
       && await ev("(function(){var d=getWeekDates(0);return d.length===7&&parseLocalDate(d[0]).getDay()===0&&parseLocalDate(d[6]).getDay()===6})()"));
+    ok('mobile (' + r + '): the hub-saved week becomes ADA mobile sessions: Friday "PM Bouting" (technical, 45 min, RPE 6, note kept), Sunday 55 min',
+      await ev("(function(){var fri=sessions['" + isoPlus(buildFixture().startDate, 19) + "'],sun=sessions['" + isoPlus(buildFixture().startDate, 14) + "'];return !!fri&&fri.length===1&&fri[0].name==='PM Bouting'&&fri[0].type==='technical'&&fri[0].dur===45&&fri[0].rpe===6&&fri[0].note==='from the hub'&&fri[0].dayKey==='Fri'&&fri[0].weekIdx===2&&!!sun&&sun[0].dur===55})()"));
     ok('mobile (' + r + '): a Sunday competition lands in the week that starts that Sunday; the session dayKey of a Sunday is "Sun", of a Saturday "Sat"',
       await ev("(function(){var a=getSeasonWeekAnchor(),w=new Date(a.getFullYear(),a.getMonth(),a.getDate()+21),s=toISO(w),b=toISO(new Date(w.getFullYear(),w.getMonth(),w.getDate()-1));return JSON.stringify(getWeeksForDateRange(s,s))==='[3]'&&JSON.stringify(getWeeksForDateRange(b,b))==='[2]'&&dayKeyOf(w)==='Sun'&&dayKeyOf(new Date(w.getFullYear(),w.getMonth(),w.getDate()+6))==='Sat'&&getWeekIdxForDate(s)===3})()"));
     if (r === 'coach') {
