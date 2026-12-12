@@ -1,14 +1,15 @@
 /**
  * ADA Sports — Service Worker
  *
- * Strategy:
- *  - HTML pages (navigations): network-first, cache fallback, offline fallback to "/".
- *  - Same-origin static assets (icons, manifest, /assets/*.js): stale-while-revalidate.
- *  - Cross-origin static assets (Google Fonts, Firebase SDK CDN): stale-while-revalidate.
- *  - Firestore / Auth / Cloud Functions / Polar OAuth callback: NEVER intercepted —
- *    these must always hit the live network. Firestore's own offline persistence
- *    (enabled in assets/firebase-config.js) handles offline *data*; this service
- *    worker only ever handles offline *app shell*.
+ * Strategy (SAME-ORIGIN GET requests only — everything else is never intercepted):
+ *  - HTML pages (navigations): network-first, cached copy, then the "/index.html" shell. This is the ONLY place an HTML fallback is used.
+ *  - Manifest: network, then cache, then Response.error() (never HTML).
+ *  - Other same-origin assets (icons, /assets/*.js, hub files): stale-while-revalidate; a failed fetch with nothing cached is
+ *    Response.error() (never HTML, never undefined).
+ *  - Only ok, non-redirected 200 responses are cached for assets; a navigation that was redirected is returned (re-wrapped) but not cached.
+ *  - Cross-origin requests (Firebase SDK on gstatic, Google Fonts, googleapis, Polar) and non-GET requests go straight to the network, untouched.
+ *  - Firestore / Auth / Cloud Functions / Polar OAuth callback: never intercepted. Firestore's own offline persistence
+ *    (enabled in assets/firebase-config.js) handles offline *data*; this service worker only ever handles the offline *app shell*.
  *
  * The /fencing-hub/assets/ entries below carry ?v=<hash> (node scripts/stamp-assets.js): the pages request exactly those
  * URLs, so a changed asset is a new cache key and an old copy is never served for it.
@@ -17,7 +18,7 @@
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v15';
+const CACHE_VERSION = 'ada-sports-v16';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -118,7 +119,8 @@ self.addEventListener('install', function (event) {
         PRECACHE_URLS.map(function (url) {
           return fetch(url).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            return cache.put(url, cleanRedirect(res));
+            if (res.redirected) throw new Error('redirected (not cached)');   // never cache a redirected response; the final URL is precached on its own
+            return cache.put(url, res);
           }).catch(function (err) {
             console.warn('[sw] precache failed for', url, err);
           });
@@ -134,7 +136,7 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       return Promise.all(
         keys
-          .filter(function (key) { return key.indexOf(CACHE_VERSION) !== 0; })
+          .filter(function (key) { return key !== STATIC_CACHE && key !== PAGES_CACHE; })
           .map(function (key) { return caches.delete(key); })
       );
     }).then(function () {
@@ -157,18 +159,40 @@ function shouldBypass(url) {
   return false;
 }
 
+function isNavigation(request) { return request.mode === 'navigate' || request.destination === 'document'; }
+// Only a plain ok 200 (not redirected, not opaque) may be stored.
+function cacheable(res) { return !!res && res.ok === true && res.status === 200 && res.redirected !== true && res.type !== 'opaque' && res.type !== 'opaqueredirect'; }
+
+// Navigations: network, then the cached page, then the app shell. The ONLY request type that may fall back to HTML.
 function networkFirstPage(request) {
   return fetch(request)
     .then(function (response) {
-      response = cleanRedirect(response);
-      var copy = response.clone();
-      caches.open(PAGES_CACHE).then(function (cache) { cache.put(request, copy); });
-      return response;
+      var out = cleanRedirect(response);                        // a redirected response can't be handed to a navigation as it is
+      if (cacheable(response)) {
+        var copy = out.clone();
+        caches.open(PAGES_CACHE).then(function (cache) { cache.put(request, copy); });
+      }
+      return out;
     })
     .catch(function () {
       return caches.match(request).then(function (cached) {
         return cached || caches.match('/index.html');
-      });
+      }).then(function (page) { return page || Response.error(); });
+    });
+}
+
+// Manifest (and any other non-navigation request that must be fresh): network, then cache, then an error. Never HTML.
+function networkCacheOrError(request) {
+  return fetch(request)
+    .then(function (response) {
+      if (cacheable(response)) {
+        var copy = response.clone();
+        caches.open(STATIC_CACHE).then(function (cache) { cache.put(request, copy); });
+      }
+      return response;
+    })
+    .catch(function () {
+      return caches.match(request).then(function (cached) { return cached || Response.error(); });
     });
 }
 
@@ -178,12 +202,12 @@ function staleWhileRevalidate(request) {
     return cache.match(request).then(function (hit) { return hit || caches.match(request, { cacheName: PAGES_CACHE }); }).then(function (cached) {
       var networkFetch = fetch(request)
         .then(function (response) {
-          if (response && response.status === 200) {
+          if (cacheable(response)) {
             cache.put(request, response.clone());
           }
           return response;
         })
-        .catch(function () { return cached; });
+        .catch(function () { return cached || Response.error(); });   // never undefined, never an HTML page
       return cached || networkFetch;
     });
   });
@@ -191,28 +215,21 @@ function staleWhileRevalidate(request) {
 
 self.addEventListener('fetch', function (event) {
   var request = event.request;
-  if (request.method !== 'GET') return; // never intercept writes
-
   var url = new URL(request.url);
-  if (shouldBypass(url)) return; // let the browser handle it natively
+  // Same-origin GET only. Cross-origin (gstatic Firebase SDK, fonts, googleapis, Polar) and writes go straight to the network.
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (shouldBypass(url)) return; // same-origin paths such as /polar/callback
 
-  var isNavigation = request.mode === 'navigate' || request.destination === 'document';
-  if (isNavigation) {
+  if (isNavigation(request)) {
     event.respondWith(networkFirstPage(request));
     return;
   }
 
-  // The manifest drives install-time metadata (start_url, icons, name).
-  // Freshness matters far more than offline availability here, so it gets
-  // the same network-first treatment as pages rather than
-  // stale-while-revalidate — a stale cached manifest can otherwise persist
-  // silently for a while after a change, since SW-update detection only
-  // fires when sw.js itself changes, not when cached data goes stale.
+  // The manifest drives install-time metadata (start_url, icons, name): freshness matters, but it must never be answered with HTML.
   if (url.pathname === '/site.webmanifest') {
-    event.respondWith(networkFirstPage(request));
+    event.respondWith(networkCacheOrError(request));
     return;
   }
 
-  // Same-origin static assets and cross-origin CDN assets (fonts, Firebase SDK)
   event.respondWith(staleWhileRevalidate(request));
 });
