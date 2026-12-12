@@ -368,8 +368,8 @@ function nextMergeable(blocks, b) {                 // the block that directly f
   return n;
 }
 
-/* persistence: re-read the template first; refuse when updatedAt moved since this page loaded it; then update() ONLY the
-   one field plus updatedAt/updatedBy (ISO string, as ADA writes it). Depends on globals tplCol(), model, user. */
+/* persistence: inside ONE transaction (runGuardedUpdate) re-read the template, refuse when updatedAt moved since this page loaded it,
+   then tx.update() ONLY the one field plus updatedAt/updatedBy (ISO string, as ADA writes it). Depends on globals tplCol(), model, user. */
 function isStale(loadedUpdatedAt, snap) {
   if (!snap || !snap.exists) return true;
   var d = snap.data(), cur = d && d.updatedAt != null ? d.updatedAt : null;
@@ -379,16 +379,35 @@ function buildUpdate(field, value, uid, nowISO) {
   var u = {}; u[field] = JSON.parse(JSON.stringify(value)); u.updatedAt = nowISO; u.updatedBy = uid;   // JSON round trip: no undefined for Firestore
   return u;
 }
+/* Guarded template update, shared by the Season and Mesocycle pages (an identical copy in each; scripts/test-mesocycle.js compares them).
+   ONE Firestore transaction: get the template; abort when it is gone or its updatedAt differs from the value this page loaded (someone
+   else saved: ADA or another hub tab; Firestore re-runs the callback if the document changes before the commit, so a concurrent save is
+   caught here too); otherwise tx.update() exactly what makeUpdate(data) returns. makeUpdate -> {ok:true, update, ...} | {ok:false, reason}. */
+async function runGuardedUpdate(db, ref, loadedUpdatedAt, makeUpdate) {
+  var done = null;
+  try {
+    await db.runTransaction(async function (tx) {
+      var snap = await tx.get(ref);
+      if (!snap.exists) throw { txAbort: true, result: { ok: false, reason: 'missing' } };
+      if (isStale(loadedUpdatedAt, snap)) throw { txAbort: true, result: { ok: false, reason: 'conflict' } };
+      var r = makeUpdate(snap.data());
+      if (!r.ok) throw { txAbort: true, result: r };
+      tx.update(ref, r.update);
+      done = r;
+    });
+  } catch (e) {
+    if (e && e.txAbort) return e.result;
+    return { ok: false, reason: 'error', err: e };
+  }
+  return done;
+}
 async function saveField(field, value) {
   if (SAVE_FIELDS.indexOf(field) < 0) return { ok: false, reason: 'field' };
-  var ref = tplCol().doc(model.tpl.id), snap;
-  try { snap = await ref.get(); } catch (e) { return { ok: false, reason: 'error', err: e }; }
-  if (!snap.exists) return { ok: false, reason: 'missing' };
-  if (isStale(model.loadedUpdatedAt, snap)) return { ok: false, reason: 'conflict' };
-  var upd = buildUpdate(field, value, user.uid, new Date().toISOString());
-  try { await ref.update(upd); } catch (e) { return { ok: false, reason: 'error', err: e }; }
-  model.loadedUpdatedAt = upd.updatedAt;
-  return { ok: true, update: upd };
+  var r = await runGuardedUpdate(window.db, tplCol().doc(model.tpl.id), model.loadedUpdatedAt, function () {
+    return { ok: true, update: buildUpdate(field, value, user.uid, new Date().toISOString()) };
+  });
+  if (r.ok) model.loadedUpdatedAt = r.update.updatedAt;
+  return r;
 }
 
 /* ───────── state ───────── */

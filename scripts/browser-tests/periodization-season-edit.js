@@ -41,7 +41,7 @@ const FAKE_GATE = (role) => `
     get: function () { if (p === 'seasonTemplates/o1/templates') return Promise.resolve(snapOf(Object.keys(window.__tpls).map(function (id) { return dsnap(p + '/' + id, window.__tpls[id]); })));
       return Promise.resolve(snapOf([])); } };
     ['where', 'orderBy', 'limit'].forEach(function (m) { q[m] = function () { return q; }; }); return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.db = { runTransaction: function (fn) { window.__tx = (window.__tx || 0) + 1; var staged = []; return Promise.resolve(fn({ get: function (r) { return r.get(); }, update: function (r, d) { staged.push([r, d]); } })).then(function () { return staged.reduce(function (p, x) { return p.then(function () { return x[0].update(x[1]); }); }, Promise.resolve()); }); }, collection: function (c) { return mkcol(c); }, batch: function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;

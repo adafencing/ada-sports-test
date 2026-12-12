@@ -260,12 +260,23 @@ check('isStale: loaded without updatedAt but ADA has since stamped one -> stale'
 check('isStale: loaded with updatedAt but the doc has none now -> stale', F.isStale('2026-01-01T00:00:00.000Z', snapOf({})) === true);
 
 function fakeStore(initial) {
-  const st = { doc: JSON.parse(JSON.stringify(initial)), calls: [], failUpdate: false, exists: true };
+  const st = { doc: JSON.parse(JSON.stringify(initial)), calls: [], failUpdate: false, exists: true, concurrent: null, committing: false };
   const ref = {
     get: async () => { st.calls.push(['get']); return { exists: st.exists, data: () => JSON.parse(JSON.stringify(st.doc)) }; },
-    update: async (u) => { st.calls.push(['update', JSON.parse(JSON.stringify(u))]); if (st.failUpdate) throw new Error('boom'); Object.assign(st.doc, JSON.parse(JSON.stringify(u))); },
+    update: async (u) => { if (!st.committing) throw new Error('direct update() outside a transaction'); st.calls.push(['update', JSON.parse(JSON.stringify(u))]); if (st.failUpdate) throw new Error('boom'); Object.assign(st.doc, JSON.parse(JSON.stringify(u))); },
     set: async () => { st.calls.push(['set']); }
   };
+  /* a transaction like Firestore's: reads inside the callback, writes are staged and applied at commit; a throw aborts (nothing written);
+     st.concurrent = an updatedAt another writer sets after the first attempt's reads -> the callback is re-run, as Firestore does */
+  ctx.window = { db: { runTransaction: async (fn) => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      st.calls.push(['tx']); const staged = [];
+      await fn({ get: (r) => r.get(), update: (r, u) => { staged.push([r, u]); } });
+      if (st.concurrent && attempt === 0) { st.doc.updatedAt = st.concurrent; st.concurrent = null; st.calls.push(['retry']); continue; }
+      st.committing = true; try { for (const [r, u] of staged) await r.update(u); } finally { st.committing = false; }
+      return;
+    }
+  } } };
   ctx.tplCol = () => ({ doc: (id) => { st.calls.push(['doc', id]); return ref; } });
   return st;
 }
@@ -285,7 +296,7 @@ const FIELD_VALUES = {
     const r = await F.saveField(field, FIELD_VALUES[field]);
     const ups = st.calls.filter(c => c[0] === 'update');
     check('save ' + field + ': ok, exactly one update() and no set()', r.ok === true && ups.length === 1 && !st.calls.some(c => c[0] === 'set'), st.calls.map(c => c[0]));
-    check('save ' + field + ': re-read the doc BEFORE updating', st.calls.map(c => c[0]).join() === 'doc,get,update', st.calls.map(c => c[0]));
+    check('save ' + field + ': one transaction: re-read the doc inside it, then update (doc,tx,get,update)', st.calls.map(c => c[0]).join() === 'doc,tx,get,update', st.calls.map(c => c[0]));
     const keys = Object.keys(ups[0][1]).sort().join();
     check('save ' + field + ': update() keys are exactly [' + field + ', updatedAt, updatedBy]', keys === [field, 'updatedAt', 'updatedBy'].sort().join(), keys);
     check('save ' + field + ': updatedAt is an ISO string, updatedBy is the uid', isoRe.test(ups[0][1].updatedAt) && ups[0][1].updatedBy === 'coach-1' && ups[0][1].updatedAt !== T0);
@@ -298,6 +309,10 @@ const FIELD_VALUES = {
     const r = await F.saveField('camps', FIELD_VALUES.camps);
     check('conflict: updatedAt moved -> not saved, reason "conflict", no update() at all', r.ok === false && r.reason === 'conflict' && !st.calls.some(c => c[0] === 'update'), r);
     check('conflict: the model keeps its old updatedAt (so a retry also conflicts)', ctx.model.loadedUpdatedAt === T0); }
+  { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
+    st.concurrent = '2026-03-03T00:00:00.000Z';               // ADA saves between this page's read and the commit -> the transaction re-runs and sees it
+    const r = await F.saveField('camps', FIELD_VALUES.camps);
+    check('conflict detected INSIDE the transaction (a concurrent save during it): aborted, reason "conflict", nothing written, model unchanged', r.ok === false && r.reason === 'conflict' && !st.calls.some(c => c[0] === 'update') && st.calls.filter(c => c[0] === 'tx').length === 2 && ctx.model.loadedUpdatedAt === T0, st.calls.map(c => c[0])); }
   { const st = fakeStore(baseDoc); ctx.model = { tpl: { id: 'T1' }, loadedUpdatedAt: T0 }; ctx.user = { uid: 'u' };
     st.exists = false; const r = await F.saveField('camps', []);
     check('missing doc -> not saved, reason "missing"', r.ok === false && r.reason === 'missing' && !st.calls.some(c => c[0] === 'update')); }

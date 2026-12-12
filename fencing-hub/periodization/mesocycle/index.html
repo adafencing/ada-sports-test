@@ -177,7 +177,7 @@ textarea.ms-in{resize:vertical;line-height:20px}
    range), weekNotes/{orgId}/targets/tpl_<id>/weeks (the priority of the week, read-only here).
    Writes: ONLY the objective / notes of ONE saved block inside the template's mesocycles array (head coach). The save re-reads the
    template, refuses when updatedAt moved since this page loaded it, replaces just that block's two text fields in the FRESH array
-   and update()s mesocycles + updatedAt/updatedBy (the same re-read + updatedAt check as the Season page's saveField).
+   and update()s mesocycles + updatedAt/updatedBy (the same guarded transaction as the Season page, runGuardedUpdate).
    The pure functions marked "same as ..." are copies of the Season / Weekly plan page functions (the hub pages are separate apps
    with no shared module); scripts/test-mesocycle.js compares each copy with its original, character for character.
 ═══════════════════════════════════════ */
@@ -273,6 +273,28 @@ function isStale(loadedUpdatedAt, snap) {
 function buildUpdate(field, value, uid, nowISO) {
   var u = {}; u[field] = JSON.parse(JSON.stringify(value)); u.updatedAt = nowISO; u.updatedBy = uid;   // JSON round trip: no undefined for Firestore
   return u;
+}
+/* Guarded template update, shared by the Season and Mesocycle pages (an identical copy in each; scripts/test-mesocycle.js compares them).
+   ONE Firestore transaction: get the template; abort when it is gone or its updatedAt differs from the value this page loaded (someone
+   else saved: ADA or another hub tab; Firestore re-runs the callback if the document changes before the commit, so a concurrent save is
+   caught here too); otherwise tx.update() exactly what makeUpdate(data) returns. makeUpdate -> {ok:true, update, ...} | {ok:false, reason}. */
+async function runGuardedUpdate(db, ref, loadedUpdatedAt, makeUpdate) {
+  var done = null;
+  try {
+    await db.runTransaction(async function (tx) {
+      var snap = await tx.get(ref);
+      if (!snap.exists) throw { txAbort: true, result: { ok: false, reason: 'missing' } };
+      if (isStale(loadedUpdatedAt, snap)) throw { txAbort: true, result: { ok: false, reason: 'conflict' } };
+      var r = makeUpdate(snap.data());
+      if (!r.ok) throw { txAbort: true, result: r };
+      tx.update(ref, r.update);
+      done = r;
+    });
+  } catch (e) {
+    if (e && e.txAbort) return e.result;
+    return { ok: false, reason: 'error', err: e };
+  }
+  return done;
 }
 /* -- same as the Weekly plan page -- */
 /* Planned numbers of one microcycle plan, the way ADA's weekly view computes them: load = sum over Sun..Sat of duration x rpe
@@ -383,19 +405,16 @@ function applyBlockText(saved, id, objective, notes) {   // replaces ONLY object
   var out = (saved || []).map(function (x) { if (x && x.id === id) { found = true; return Object.assign({}, x, { objective: objective, notes: notes }); } return x; });
   return found ? { ok: true, blocks: out } : { ok: false, reason: 'block' };
 }
-/* ref = the template document reference. Re-reads it, refuses when updatedAt moved, applies the text to the FRESH mesocycles array, update()s it. */
-async function saveBlockText(ref, loadedUpdatedAt, uid, id, objective, notes, nowISO) {
+/* ref = the template document reference. In ONE transaction (runGuardedUpdate): re-reads it, refuses when updatedAt moved, applies the text to the
+   FRESH mesocycles array and tx.update()s mesocycles + updatedAt + updatedBy. */
+async function saveBlockText(db, ref, loadedUpdatedAt, uid, id, objective, notes, nowISO) {
   var v = validateBlockText(objective, notes);
   if (!v.ok) return v;
-  var snap;
-  try { snap = await ref.get(); } catch (e) { return { ok: false, reason: 'error', err: e }; }
-  if (!snap.exists) return { ok: false, reason: 'missing' };
-  if (isStale(loadedUpdatedAt, snap)) return { ok: false, reason: 'conflict' };
-  var d = snap.data(), r = applyBlockText(Array.isArray(d.mesocycles) ? d.mesocycles : [], id, objective, notes);
-  if (!r.ok) return r;
-  var upd = buildUpdate('mesocycles', r.blocks, uid, nowISO);
-  try { await ref.update(upd); } catch (e) { return { ok: false, reason: 'error', err: e }; }
-  return { ok: true, update: upd, blocks: r.blocks };
+  return runGuardedUpdate(db, ref, loadedUpdatedAt, function (d) {
+    var r = applyBlockText(Array.isArray(d.mesocycles) ? d.mesocycles : [], id, objective, notes);
+    if (!r.ok) return r;
+    return { ok: true, update: buildUpdate('mesocycles', r.blocks, uid, nowISO), blocks: r.blocks };
+  });
 }
 
 /* ───────── state ───────── */
@@ -651,7 +670,7 @@ function renderEditForm(box, b) {
   cancel.addEventListener('click', function () { editing = false; render(); });
   save.addEventListener('click', async function () {
     save.disabled = true; cancel.disabled = true; st.className = 'ms-st'; st.textContent = hubT('per.meso.saving');
-    var r = await saveBlockText(tplCol().doc(model.tpl.id), model.loadedUpdatedAt, user.uid, b.id, obj.value.trim(), nt.value.trim(), new Date().toISOString());
+    var r = await saveBlockText(window.db, tplCol().doc(model.tpl.id), model.loadedUpdatedAt, user.uid, b.id, obj.value.trim(), nt.value.trim(), new Date().toISOString());
     if (r.ok) {
       model.saved = r.blocks; model.loadedUpdatedAt = r.update.updatedAt; model.tpl.data.mesocycles = r.blocks; model.tpl.data.updatedAt = r.update.updatedAt; editing = false; render();   // keep the cached template in step, so switching category and back shows the saved text
       var s2 = $('ms-objtext'); showMsg('info', hubT('per.season.e.saved')); if (s2) s2.focus();

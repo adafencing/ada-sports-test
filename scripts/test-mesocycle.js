@@ -53,7 +53,7 @@ function grabFn(src, name) {
 
 /* ───────── 1. copies are identical to their originals ───────── */
 ['pad', 'toISO', 'parseISO', 'daysBetween', 'seasonAnchor', 'weekStartDate', 'weekEndDate', 'weekIndexForDate', 'weeksForRange', 'normalizePhases', 'derivePhaseRuns',
- 'deriveMesocycles', 'mesoMatches', 'derivePriority', 'effPrio', 'isStale', 'buildUpdate'].forEach(n => {
+ 'deriveMesocycles', 'mesoMatches', 'derivePriority', 'effPrio', 'isStale', 'buildUpdate', 'runGuardedUpdate'].forEach(n => {
   const a = grabFn(M.src, n), b = grabFn(S.src, n);
   check('copy of the Season page function is identical: ' + n, !!a && a === b);
 });
@@ -157,48 +157,66 @@ check('events in the block: competitions + camps touching its weeks, date order;
 check('chart top value is a round number >= 1000', m.niceMax(0) === 1000 && m.niceMax(1001) === 1500 && m.niceMax(3400 * 1.05) === 4000 && m.niceMax(3500) === 3500);
 
 /* ───────── 6. saving objective / notes ───────── */
+const code = h => h.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');   // source without comments
 function fakeRef(data) {
-  const calls = { get: 0, update: [] }; let doc = data === null ? null : JSON.parse(JSON.stringify(data));
-  return { calls, get: async () => { calls.get++; return { exists: !!doc, data: () => JSON.parse(JSON.stringify(doc)) }; },
-    update: async u => { calls.update.push(JSON.parse(JSON.stringify(u))); if (calls.fail) throw new Error('boom'); Object.assign(doc, JSON.parse(JSON.stringify(u))); } };
+  const calls = { get: 0, update: [], tx: 0, retries: 0 }; let doc = data === null ? null : JSON.parse(JSON.stringify(data)), committing = false;
+  const ref = { calls, get: async () => { calls.get++; return { exists: !!doc, data: () => JSON.parse(JSON.stringify(doc)) }; },
+    update: async u => { if (!committing) throw new Error('direct update() outside a transaction'); calls.update.push(JSON.parse(JSON.stringify(u))); if (calls.fail) throw new Error('boom'); Object.assign(doc, JSON.parse(JSON.stringify(u))); } };
+  /* a transaction like Firestore's: reads inside the callback, writes staged and applied at commit, a throw aborts; calls.concurrent = an updatedAt
+     another writer sets after the first attempt's reads -> the callback is re-run (as Firestore does) */
+  ref.db = { runTransaction: async fn => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      calls.tx++; const staged = [];
+      await fn({ get: r => r.get(), update: (r, u) => { staged.push([r, u]); } });
+      if (calls.concurrent && attempt === 0) { doc.updatedAt = calls.concurrent; calls.concurrent = null; calls.retries++; continue; }
+      committing = true; try { for (const [r, u] of staged) await r.update(u); } finally { committing = false; }
+      return;
+    }
+  } };
+  return ref;
 }
 const saved = [B('GP-1', 'prep', 0, 4, { objective: 'old a', notes: 'n a', custom: { keep: [1, 2] } }), B('SP-1', 'phys', 5, 9, { objective: 'old b', notes: 'n b' }), B('PC-1', 'precomp', 10, 12)];
 const tplDoc = { name: 'Senior Plan', team: 'Senior', updatedAt: 'T0', weekPhases: ['prep'], weekEvents: { 3: { type: 'comp' } }, competitions: [{ id: 'c' }], camps: [], mesocycles: saved };
 (async () => {
-  let ref = fakeRef(tplDoc), r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'new objective', 'new notes', '2026-12-12T10:00:00.000Z');
+  let ref = fakeRef(tplDoc), r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'new objective', 'new notes', '2026-12-12T10:00:00.000Z');
   check('save ok: one update with exactly mesocycles + updatedAt + updatedBy', r.ok && ref.calls.update.length === 1 && eq(Object.keys(ref.calls.update[0]).sort(), ['mesocycles', 'updatedAt', 'updatedBy']) && ref.calls.update[0].updatedAt === '2026-12-12T10:00:00.000Z' && ref.calls.update[0].updatedBy === 'u1', ref.calls.update[0] && Object.keys(ref.calls.update[0]));
   const w = ref.calls.update[0].mesocycles;
   check('only the edited block changed, and only its objective + notes', w.length === 3 && eq(w[0], saved[0]) && eq(w[2], saved[2]) && w[1].objective === 'new objective' && w[1].notes === 'new notes' && eq(Object.assign({}, w[1], { objective: saved[1].objective, notes: saved[1].notes }), saved[1]), w[1]);
   check('weekPhases / weekEvents / competitions / camps / name are never written', !('weekPhases' in ref.calls.update[0]) && !('weekEvents' in ref.calls.update[0]) && !('competitions' in ref.calls.update[0]) && !('camps' in ref.calls.update[0]) && !('name' in ref.calls.update[0]));
   check('the result carries the new array and the new updatedAt (the page keeps both)', r.blocks.length === 3 && r.update.updatedAt === '2026-12-12T10:00:00.000Z');
-  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: 'T1' })); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: 'T1' })); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('conflict: the template changed since the page loaded it -> refused, nothing written', !r.ok && r.reason === 'conflict' && ref.calls.update.length === 0);
-  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: undefined })); r = await m.saveBlockText(ref, null, 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(tplDoc); ref.calls.concurrent = 'T-other'; r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  check('conflict detected INSIDE the transaction: another save lands during it -> the callback re-runs, aborts, nothing is written', !r.ok && r.reason === 'conflict' && ref.calls.update.length === 0 && ref.calls.tx === 2 && ref.calls.retries === 1, [r, ref.calls.tx]);
+  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  check('a normal save is one transaction, one read inside it, one update (tx.update only)', r.ok && ref.calls.tx === 1 && ref.calls.get === 1 && ref.calls.update.length === 1);
+  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: undefined })); r = await m.saveBlockText(ref.db, ref, null, 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('template without updatedAt (never saved by ADA/hub): loaded null = still null -> allowed', r.ok && ref.calls.update.length === 1);
-  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: 'T1' })); r = await m.saveBlockText(ref, null, 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(Object.assign({}, tplDoc, { updatedAt: 'T1' })); r = await m.saveBlockText(ref.db, ref, null, 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('page loaded no updatedAt but the template has one now -> conflict', !r.ok && r.reason === 'conflict');
-  ref = fakeRef(null); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(null); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('template deleted -> refused (missing), nothing written', !r.ok && r.reason === 'missing' && ref.calls.update.length === 0);
-  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: [saved[0], saved[2]] })); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: [saved[0], saved[2]] })); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('the block no longer exists in the fresh template -> refused, nothing written', !r.ok && r.reason === 'block' && ref.calls.update.length === 0);
-  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: undefined })); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: undefined })); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('template without saved blocks -> refused (block), nothing written', !r.ok && r.reason === 'block' && ref.calls.update.length === 0);
   const fresh = [Object.assign({}, saved[0], { objective: 'edited elsewhere, same updatedAt' }), saved[1], saved[2]];
-  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: fresh })); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(Object.assign({}, tplDoc, { mesocycles: fresh })); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('the write is built from the FRESH array of the re-read, not from what the page loaded', r.ok && ref.calls.update[0].mesocycles[0].objective === 'edited elsewhere, same updatedAt');
-  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x'.repeat(201), 'y', 'now');
+  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x'.repeat(201), 'y', 'now');
   check('objective > 200 characters -> refused before anything is read or written', !r.ok && r.reason === 'tooLong' && ref.calls.get === 0 && ref.calls.update.length === 0);
-  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x'.repeat(200), 'y'.repeat(1000), 'now');
+  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x'.repeat(200), 'y'.repeat(1000), 'now');
   check('objective 200 and notes 1000 characters (the limits) are accepted', r.ok);
-  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y'.repeat(1001), 'now');
+  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y'.repeat(1001), 'now');
   check('notes > 1000 characters -> refused', !r.ok && r.reason === 'tooLong' && ref.calls.update.length === 0);
-  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', '', '', 'now');
+  ref = fakeRef(tplDoc); r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', '', '', 'now');
   check('clearing both texts is a valid save (empty strings, block kept)', r.ok && ref.calls.update[0].mesocycles[1].objective === '' && ref.calls.update[0].mesocycles[1].code === 'SP-1');
-  ref = fakeRef(tplDoc); ref.calls.fail = true; r = await m.saveBlockText(ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
+  ref = fakeRef(tplDoc); ref.calls.fail = true; r = await m.saveBlockText(ref.db, ref, 'T0', 'u1', 'm_SP-1', 'x', 'y', 'now');
   check('a failing update is reported as an error (not as success)', !r.ok && r.reason === 'error' && /boom/.test(r.err.message));
   const sg = m.applyBlockText(sug, 'anything', 'o', 'n');
   check('suggested blocks have no id: nothing can be saved against them', !sg.ok && sg.reason === 'block');
-  check('the page only ever calls update() with this one function (no set / delete / add of templates or microcycles)', !/\.(set|add|delete)\(/.test(M.js.slice(M.js.indexOf('/* ───────── state'))) && (M.js.match(/\.update\(/g) || []).length === 1);
+  check('both pages write only through tx.update() inside runGuardedUpdate (no direct ref.update / set / add / delete, no read outside the transaction)', [mesoHtml, seasonHtml].every(h => { const j = code(scriptOf(h, h === mesoHtml ? 'MESOCYCLE VIEW' : 'SEASON TIMELINE')); return (j.match(/tx\.update\(/g) || []).length === 1 && !/(?<!tx)\.update\(/.test(j) && !/\.(set|add|delete)\(/.test(j.slice(j.indexOf('/* ───────── state'))) && !/ref\.get\(\)/.test(j); }));
+  check('the page only ever calls update() with this one function (no set / delete / add of templates or microcycles)', !/\.(set|add|delete)\(/.test(code(M.js).slice(code(M.js).indexOf('var user = null'))) && (code(M.js).match(/\.update\(/g) || []).length === 1);
   check('the page does not read or write athlete plans, overrides or checkins of other roles it should not (no athletePlans / athleteSeasonOverrides)', !/athletePlans|athleteSeasonOverrides/.test(M.js));
 
   console.log('[' + tz + '] test-mesocycle: ' + pass + ' passed, ' + fail + ' failed');
