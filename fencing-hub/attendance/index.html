@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=dcfcf765"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=6f710e46"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -39,6 +39,8 @@
 .at-badge{align-self:flex-start;margin-top:2px;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#FDEEE4;color:var(--ts-warn)}
 .at-badge.done{background:var(--ts-tint);color:var(--ts-green)}
 .at-empty{padding:18px 8px;text-align:center;color:var(--ts-muted)}
+.at-empty.at-hint{padding-top:0;font-size:.85rem}
+.at-note{padding:2px 4px 4px;font-size:.85rem;font-weight:600;color:var(--ts-muted)}
 .at-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .at-fld{display:flex;flex-direction:column;gap:4px;margin-bottom:4px}
 .at-seg{display:inline-flex;border:1px solid var(--ts-border);border-radius:10px;overflow:hidden;align-self:flex-start}
@@ -134,12 +136,16 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=3df4f933"></script>
 <script>
 /* ═══════════════════════════════════════
    CONSTANTS + STATE
-   Record: attendance/{orgId}/records/{date}_x_{base36}  (older plan-slot ids like {date}_strength1 still open and save).
+   Record: attendance/{orgId}/records/{date}_{key}. The session list comes from the Weekly plan of each team (HubPlanned, read-only):
+   key = am_fencing | pm_sc | day_fencing | ... (see hub-planned.js). A session added by hand is {date}_x_{base36} (ad-hoc); older plan-slot ids
+   like {date}_strength1 still open and save. A saved record that matches no planned key is listed as "Not in current plan".
    The category filter (All | one of HUB_TEAMS) decides which athletes are listed, which sessions are shown,
-   and the teams[] of a NEW session. teams[] is not an editable field.
+   and the teams[] of a NEW session. teams[] is not an editable field (a planned session adds the team(s) whose plan it came from on save).
+   In All, one planned session shared by several teams is ONE item (one record) with those teams as tags.
    All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, team names, locations) never change.
 ═══════════════════════════════════════ */
 var CODES = ['P', 'L', 'E', 'I', 'A'];
@@ -149,7 +155,9 @@ var user = null;
 var roster = [];            // [{id, name, team}]
 var curDate = '';
 var cat = 'All';            // 'All' | HUB_TEAMS[i]
-var dayItems = [];          // [{recordId, source:'record'|'draft', rec, teams}]
+var dayRecs = [];           // [{recordId, rec}] the records saved for the date
+var planRes = {};           // team -> HubPlanned.getPlan() result for the date ({status, sessions})
+var dayItems = [];          // [{recordId, source:'record'|'planned'|'draft', rec, teams, planned}]  (planned = the plan slot, or null)
 var cur = null;             // working copy of the selected item
 var loadTok = 0;
 
@@ -208,13 +216,65 @@ function catForTeams(teams) {
 /* Athletes listed for the current category. All = every athlete, ordered by team (HUB_TEAMS order, then no team), then name. */
 function listedAthletes() {
   var list = cat === 'All' ? roster.slice() : roster.filter(function (a) { return a.team === cat; });
+  if (cat === 'All' && cur && cur.item.planned) {         // a planned session in All: only the teams that train in it (plus anyone already marked)
+    list = list.filter(function (a) { return cur.item.teams.indexOf(a.team) > -1 || cur.teams.indexOf(a.team) > -1 || cur.marks[a.id]; });
+  }
   return list.sort(function (a, b) { return teamRank(a.team) - teamRank(b.team) || a.name.localeCompare(b.name); });
 }
 /* Sessions shown on the left for the current category. */
 function shownItems() {
   return dayItems.filter(function (i) {
-    return i.source === 'draft' || cat === 'All' || (Array.isArray(i.rec.teams) && i.rec.teams.indexOf(cat) > -1);
+    return i.source === 'draft' || i.planned || cat === 'All' || (Array.isArray(i.rec.teams) && i.rec.teams.indexOf(cat) > -1);
   });
+}
+
+/* ═══════════════════════════════════════
+   PLAN (read-only, from the Weekly plan) -> list items
+═══════════════════════════════════════ */
+function scopeTeams() { return cat === 'All' ? HUB_TEAMS.slice() : [cat]; }
+function slotRank(s) { return s.time === 'AM' ? 0 : s.time === 'PM' ? 2 : 1; }
+/* The planned sessions of the current category for the date. In All, a session two teams share (same key) is one slot with both teams. */
+function plannedSlots() {
+  var by = {}, out = [];
+  scopeTeams().forEach(function (t) {
+    var r = planRes[t];
+    if (!r || r.status !== 'ok') return;
+    r.sessions.forEach(function (s) {
+      var g = by[s.key];
+      if (!g) { g = by[s.key] = { key: s.key, label: s.label, type: s.type, time: s.time, kind: s.kind, teams: [] }; out.push(g); }
+      g.teams.push(t);
+    });
+  });
+  return out.sort(function (a, b) { return slotRank(a) - slotRank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
+}
+function slotName(s) {
+  var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
+  return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
+}
+/* Saved records the plan does not (or no longer) list. Flagged only when a plan exists for one of their teams. */
+function recordUnplanned(r) {
+  var ts = (Array.isArray(r.teams) ? r.teams : []).filter(function (x) { return HUB_TEAMS.indexOf(x) > -1; });
+  if (!ts.length) ts = scopeTeams();
+  return ts.some(function (t) { return planRes[t] && planRes[t].status === 'ok'; });
+}
+function recSort(a, b) {
+  var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
+  return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
+}
+/* planned slots first (AM, day, PM; each opens its saved record when there is one), then the other saved records, then an unsaved ad-hoc draft. */
+function buildItems(keepDrafts) {
+  var byId = {}, used = {};
+  dayRecs.forEach(function (r) { byId[r.recordId] = r; });
+  var items = plannedSlots().map(function (slot) {
+    var id = curDate + '_' + slot.key, r = byId[id];
+    used[id] = true;
+    return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, teams: slot.teams.slice(), planned: slot };
+  });
+  dayRecs.filter(function (r) { return !used[r.recordId]; }).sort(recSort).forEach(function (r) {
+    items.push({ recordId: r.recordId, source: 'record', rec: r.rec, planned: null });
+  });
+  if (keepDrafts) dayItems.forEach(function (i) { if (i.source === 'draft') items.push(i); });
+  return items;
 }
 
 function renderChips() {
@@ -231,7 +291,7 @@ function setCat(c) {
   if (c === cat) return;
   if (!confirmDiscard()) return;
   cat = c; saveCat();
-  dayItems = dayItems.filter(function (i) { return i.source !== 'draft'; });
+  dayItems = buildItems(false);                           // the planned sessions follow the category; an unsaved ad-hoc draft is dropped as before
   cur = null;
   renderChips(); renderList(); renderRight();
 }
@@ -259,15 +319,28 @@ async function loadRoster(u) {
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
+/* The plan of every team for the date. Never rejects: a team whose plan cannot be read is simply "no plan" (the ad-hoc way still works). */
+async function loadPlans(date) {
+  var out = {};
+  await Promise.all(HUB_TEAMS.map(async function (t) {
+    try { out[t] = await HubPlanned.getPlan(window.db, user.orgId, t, date); }
+    catch (e) { out[t] = { status: 'error', sessions: [] }; }
+    if (out[t].status === 'error') console.warn('[hub] plan not available for', t, errText(out[t].err));
+  }));
+  return out;
+}
+
 async function loadDay(keepRecordId) {
   var tok = ++loadTok;
   var list = document.getElementById('at-list');
   list.textContent = '';
   list.appendChild(el('div', 'at-empty', hubT('common.loading')));
   cur = null; renderRight();
-  var snap;
+  var snap, plans;
   try {
+    var pp = loadPlans(curDate);
     snap = await recordsCol().where('date', '==', curDate).get();
+    plans = await pp;
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
@@ -276,11 +349,9 @@ async function loadDay(keepRecordId) {
     return;
   }
   if (tok !== loadTok) return;
-  dayItems = snap.docs.map(function (d) { return { recordId: d.id, source: 'record', rec: d.data() }; })
-    .sort(function (a, b) {
-      var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
-      return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
-    });
+  dayRecs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
+  planRes = plans;
+  dayItems = buildItems(false);
   renderList();
   var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId; })[0];
   if (pick) selectItem(pick, true); else renderRight();
@@ -300,8 +371,8 @@ function makeCur(item) {
   });
   return {
     item: item, isNew: !r, dirty: false,
-    type: r ? (r.type === 'sc' ? 'sc' : 'fencing') : 'fencing',
-    title: r ? (r.title || '') : '',
+    type: r ? (r.type === 'sc' ? 'sc' : 'fencing') : (item.planned ? item.planned.type : 'fencing'),
+    title: r ? (r.title || '') : (item.planned ? (item.planned.label || slotName(item.planned)) : ''),
     time: r ? (r.time || '') : '',
     location: r ? (r.location || '') : 'Dammam',
     teams: r ? (Array.isArray(r.teams) ? r.teams.slice() : []) : item.teams.slice(),   // not editable; shown only as tags
@@ -311,7 +382,7 @@ function makeCur(item) {
 function selectItem(item, force) {
   if (!force && cur && cur.item !== item && !confirmDiscard()) return;
   dayItems = dayItems.filter(function (i) { return i.source !== 'draft' || i === item; });
-  if (item.rec) {                                         // opening a saved session switches the filter to its category
+  if (item.rec && !item.planned) {                        // opening a saved (unplanned) session switches the filter to its category
     var c = catForTeams(item.rec.teams);
     if (c !== cat) { cat = c; saveCat(); renderChips(); }
   }
@@ -336,21 +407,26 @@ function renderList() {
   var list = document.getElementById('at-list');
   list.textContent = '';
   var items = shownItems();
-  if (!items.length) {
-    list.appendChild(el('div', 'at-empty', cat === 'All' ? hubT('att.noSessionsAll') : hubT('att.noSessionsCat', { cat: cat })));
+  var hasPlan = items.some(function (i) { return i.planned; });
+  if (!items.length) {                                    // rest day, no plan, date outside the season, no template: same message, ad-hoc stays available
+    list.appendChild(el('div', 'at-empty', hubT('att.noPlanned')));
+    list.appendChild(el('div', 'at-empty at-hint', hubT('att.noPlannedHint')));
     return;
   }
+  if (!hasPlan) list.appendChild(el('div', 'at-note', hubT('att.noPlanned')));
   items.forEach(function (i) {
     var b = el('button', 'at-item' + (cur && cur.item === i ? ' on' : ''));
     b.type = 'button';
     var r = i.rec;
-    b.appendChild(el('span', 'at-item-t', r && r.title ? r.title : hubT('att.newSessionH')));
+    b.appendChild(el('span', 'at-item-t', i.planned ? slotName(i.planned) : (r && r.title ? r.title : hubT('att.newSessionH'))));
     var sub = (r ? (r.type === 'sc' ? hubT('common.sc') : hubT('common.fencing')) : '');
-    if (r && r.time) sub = r.time + ' · ' + sub;
+    if (i.planned) sub = (r && r.title) || i.planned.label || '';
+    if (r && r.time) sub = r.time + (sub ? ' · ' + sub : '');
     if (sub) b.appendChild(el('span', 'at-item-s', sub));
-    b.appendChild(teamTags(r ? r.teams : i.teams));
+    b.appendChild(teamTags(i.planned ? i.teams : (r ? r.teams : i.teams)));
     var n = r && r.marks ? Object.keys(r.marks).length : 0;
-    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? hubT('att.taken', { n: n }) : hubT('att.unsaved')));
+    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? hubT('att.taken', { n: n }) : (i.planned ? hubT('att.notTaken') : hubT('att.unsaved'))));
+    if (r && !i.planned && recordUnplanned(r)) b.appendChild(el('span', 'at-badge', hubT('att.notInPlan')));
     b.addEventListener('click', function () { selectItem(i, false); });
     list.appendChild(b);
   });
@@ -374,7 +450,7 @@ function renderRight() {
     box.appendChild(el('div', 'at-empty', hubT('att.selectOrNew')));
     return;
   }
-  box.appendChild(el('h2', null, cur.isNew ? hubT('att.newSessionH') : hubT('att.tabTake')));
+  box.appendChild(el('h2', null, cur.item.planned ? slotName(cur.item.planned) : cur.isNew ? hubT('att.newSessionH') : hubT('att.tabTake')));
 
   var grid = el('div', 'at-grid');
   var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = cur.title;
@@ -478,9 +554,11 @@ async function doSave() {
   var marks = {};
   Object.keys(cur.marks).forEach(function (k) { marks[k] = { s: cur.marks[k].s, note: cur.marks[k].note || '' }; });
   Object.keys(cur.origMarks).forEach(function (k) { if (!cur.marks[k]) marks[k] = FV.delete(); });
+  var teams = cur.teams.slice();                          // a planned session also records the team(s) whose plan it came from
+  if (item.planned) item.planned.teams.forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
   var data = {
     orgId: user.orgId, date: curDate, time: cur.time || '', type: cur.type, title: title,
-    location: cur.location || '', teams: cur.teams.slice(), marks: marks,
+    location: cur.location || '', teams: teams, marks: marks,
     updatedBy: user.uid, updatedAt: FV.serverTimestamp()
   };
   if (cur.isNew) { data.takenBy = user.uid; data.sourceRef = null; }   // existing records keep whatever sourceRef they have

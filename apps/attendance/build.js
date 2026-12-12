@@ -3,7 +3,7 @@
  * Build the standalone Team Saudi Attendance site into apps/attendance/dist/.
  * Node built-ins only — no npm install. Run from anywhere:  node apps/attendance/build.js
  *
- * Before copying it runs scripts/stamp-assets.js (refreshes the ?v=<hash> cache-busting query on hub.css, hub-constants.js,
+ * Before copying it runs scripts/stamp-assets.js (refreshes the ?v=<hash> cache-busting query on hub.css, hub-constants.js, hub-planned.js,
  * hub-i18n.js in the pages and service workers).
  *
  * Nothing is duplicated in git: the attendance pages, hub.css, hub-constants.js, auth-gate.js,
@@ -92,6 +92,7 @@ fs.mkdirSync(DIST, { recursive: true });
 copyDir(path.join(ROOT, 'fencing-hub', 'attendance'), path.join('fencing-hub', 'attendance'));
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub.css'), 'fencing-hub/assets/hub.css');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-constants.js'), 'fencing-hub/assets/hub-constants.js');
+copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-planned.js'), 'fencing-hub/assets/hub-planned.js');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-i18n.js'), 'fencing-hub/assets/hub-i18n.js');
 
 // shared assets

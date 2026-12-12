@@ -5,7 +5,7 @@
  *   node scripts/stamp-assets.js           recompute the hashes and rewrite every ?v= reference
  *   node scripts/stamp-assets.js --check   change nothing; exit 1 if any reference is missing or stale
  *
- * Shared files:  fencing-hub/assets/hub-i18n.js, hub-constants.js, hub.css
+ * Shared files:  fencing-hub/assets/hub-i18n.js, hub-constants.js, hub-planned.js, hub.css
  * <ver> = first 8 hex chars of the SHA-256 of the file's content (line endings normalised to LF, so the value is the
  * same on Windows and on Netlify). References are rewritten in quoted URLs only:
  *   "/fencing-hub/assets/hub.css"  ->  "/fencing-hub/assets/hub.css?v=1a2b3c4d"
@@ -20,7 +20,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
-const ASSETS = ['hub-i18n.js', 'hub-constants.js', 'hub.css'];
+const ASSETS = ['hub-i18n.js', 'hub-constants.js', 'hub-planned.js', 'hub.css'];
 
 function hashOf(name) {
   const text = fs.readFileSync(path.join(ROOT, 'fencing-hub', 'assets', name), 'utf8').replace(/\r\n/g, '\n');
@@ -38,7 +38,7 @@ function targets() {
 function stamp(opts) {
   const check = !!(opts && opts.check);
   const hashes = {}; ASSETS.forEach(a => { hashes[a] = hashOf(a); });
-  const re = /(["'])(\/fencing-hub\/assets\/)(hub-i18n\.js|hub-constants\.js|hub\.css)(\?v=[^"'&#]*)?(?=\1)/g;   // keep in step with ASSETS
+  const re = /(["'])(\/fencing-hub\/assets\/)(hub-i18n\.js|hub-constants\.js|hub-planned\.js|hub\.css)(\?v=[^"'&#]*)?(?=\1)/g;   // keep in step with ASSETS
   const changed = [];
   let refs = 0;
   targets().forEach(f => {
