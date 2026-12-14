@@ -122,6 +122,7 @@
 
   auth.onAuthStateChanged(async function(user) {
     if (!user) {
+      if (window.ADA_SIGNING_OUT) return;     // the hub's Sign out button navigates itself once the sign-out is done
       goLogin();
       return;
     }

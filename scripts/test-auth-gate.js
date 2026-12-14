@@ -56,6 +56,7 @@ async function run(src, c) {
     dispatchEvent(e) { events.push(e); }
   };
   if (c.appHome) win.ADA_APP_HOME = '/fencing-hub/attendance/';
+  if (c.signingOut) win.ADA_SIGNING_OUT = true;
   const doc = {
     body: { appendChild() {} },
     createElement(t) { const e = mkEl(t); if (t === 'div' && !overlay.length) overlay.push(e); return e; }
@@ -248,6 +249,16 @@ function check(name, ok, detail) {
   // the hpd never changes the outcome of the other roles (checked against the frozen baseline above); a made-up role is still rejected
   { const w = await run(NEW_SRC, { role: 'hpdx', discipline: 'fencing', pathname: '/fencing-hub/', hasDoc: true });
     check('a look-alike role ("hpdx") is still rejected', w.kind === 'redirect' && w.href === '/login.html', w.kind + ' ' + w.href); }
+
+  // 8) the hub's Sign out button: while ADA_SIGNING_OUT is set, the gate does NOT start its own redirect when the user disappears (the button navigates itself)
+  for (const appHome of [false, true]) {
+    const so = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/periodization/weeks/', signingOut: true, appHome });
+    check('signing out' + (appHome ? ' (standalone)' : '') + ': no user -> the gate stays silent (no redirect, no sign-out call, no ada:ready)', so.kind === 'none' && so.href === null && !so.log.length && !so.hasUser, so.kind + ' ' + so.href);
+    const norm = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/periodization/weeks/', appHome });
+    check('not signing out' + (appHome ? ' (standalone)' : '') + ': no user -> /login.html as before', norm.kind === 'redirect' && /^\/login\.html/.test(norm.href), norm.href);
+  }
+  { const sr = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/', hasDoc: true, signingOut: true });
+    check('the flag does not change what a signed-in user gets (ada:ready still fires)', sr.kind === 'ready'); }
 
   console.log('\nauth-gate: ' + pass + ' checks passed, ' + fail + ' failed  (matrix ' + WHO.length + ' roles x ' + PATHS.length + ' paths, hook-off equivalence cases: ' + n1 + ')');
   process.exit(fail ? 1 : 0);

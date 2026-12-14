@@ -110,6 +110,8 @@ var HUB_STRINGS = {
     'common.signedInAs': 'Signed in as {email}.',
     'common.useCoachAccount': 'Please sign in with a coach or assistant coach account.',
     'common.signOut': 'Sign out',
+    'common.unsavedLeave': 'You have unsaved changes. Sign out anyway?',
+    'common.signOutFailed': 'Could not sign out. Check your connection and try again.',
     'common.unmarked': 'Unmarked',
     'common.loc.Dammam': 'Dammam',
     'common.loc.Riyadh': 'Riyadh',
@@ -985,6 +987,8 @@ var HUB_STRINGS = {
     'common.signedInAs': 'تم تسجيل الدخول باسم {email}.',
     'common.useCoachAccount': 'يُرجى تسجيل الدخول بحساب مدرب أو مدرب مساعد.',
     'common.signOut': 'تسجيل الخروج',
+    'common.unsavedLeave': 'لديك تغييرات غير محفوظة. هل تريد تسجيل الخروج على أي حال؟',
+    'common.signOutFailed': 'تعذر تسجيل الخروج. تحقق من الاتصال وحاول مرة أخرى.',
     'common.unmarked': 'غير مسجَّل',
     'common.loc.Dammam': 'الدمام',
     'common.loc.Riyadh': 'الرياض',
@@ -1865,4 +1869,45 @@ function hubPaintHpdBadge() {
 if (typeof window.addEventListener === 'function') {
   window.addEventListener('ada:ready', function (e) { if (e && e.detail && e.detail.role === 'hpd') hubPaintHpdBadge(); });
   window.addEventListener('hub:lang', function () { if (document.getElementById('hub-hpd-badge')) hubPaintHpdBadge(); });
+}
+
+/* "Sign out" button in the header of every hub page (all roles; also the standalone Attendance app, which copies this file). Added when the auth
+   gate fires ada:ready with a signed-in user. Click: the page's own unsaved-changes guard first (Weekly plan / Attendance: confirmDiscard();
+   Season / Mesocycle / Individual plans: their beforeunload guard, asked with a synthetic event), then firebase.auth().signOut(), then
+   location.replace('/login.html'). Only the session ends: localStorage preferences (language, last template / week) stay. ADA_SIGNING_OUT keeps the
+   auth gate from starting its own redirect while the sign-out is in flight and silences the pages' beforeunload prompt once the user has confirmed. */
+function hubUnsavedBlocksSignOut() {
+  if (typeof window.confirmDiscard === 'function') return !window.confirmDiscard();
+  var ev;
+  try { ev = new Event('beforeunload', { cancelable: true }); } catch (e) { return false; }
+  window.dispatchEvent(ev);
+  return ev.defaultPrevented ? !window.confirm(hubT('common.unsavedLeave')) : false;
+}
+function hubSignOut() {
+  if (hubUnsavedBlocksSignOut()) return;
+  var b = document.getElementById('hub-signout');
+  window.ADA_SIGNING_OUT = true;
+  if (b) b.disabled = true;
+  var go = function () { window.location.replace('/login.html'); };
+  var fail = function (e) { window.ADA_SIGNING_OUT = false; if (b) b.disabled = false; console.error('[hub] sign out failed', e); window.alert(hubT('common.signOutFailed')); };
+  try { firebase.auth().signOut().then(go, fail); } catch (e) { fail(e); }
+}
+var HUB_SIGNOUT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+function hubPaintSignOut() {
+  var b = document.getElementById('hub-signout');
+  if (!b) {
+    var host = document.querySelector('.hub-header-inner');
+    if (!host) return;
+    b = document.createElement('button'); b.type = 'button'; b.id = 'hub-signout'; b.className = 'hub-signout';
+    b.innerHTML = HUB_SIGNOUT_ICON + '<span class="hub-signout-t"></span>';
+    b.addEventListener('click', hubSignOut);
+    host.appendChild(b);                                   // the far right of the top bar, after the role badge / language toggle
+  }
+  var t = hubT('common.signOut');
+  b.setAttribute('aria-label', t); b.querySelector('.hub-signout-t').textContent = t;
+}
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('beforeunload', function (e) { if (window.ADA_SIGNING_OUT) e.stopImmediatePropagation(); }, true);   // registered first: no second prompt after the user confirmed
+  window.addEventListener('ada:ready', function (e) { if (e && e.detail && e.detail.uid) hubPaintSignOut(); });
+  window.addEventListener('hub:lang', function () { if (document.getElementById('hub-signout')) hubPaintSignOut(); });
 }
