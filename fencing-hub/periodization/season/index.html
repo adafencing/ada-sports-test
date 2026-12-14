@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=506df20b">
-<script src="/fencing-hub/assets/hub-i18n.js?v=67e20c33"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=33393717">
+<script src="/fencing-hub/assets/hub-i18n.js?v=ccdae9e4"></script>
 <style>
 .sx-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .sx-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -112,6 +112,44 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 .sx-warnline{color:#C2410C;font-weight:700;font-size:.85rem;min-height:1em}
 .sx-derr{color:#B91C1C;font-weight:600;font-size:.88rem;margin-top:10px;min-height:1em}
 .sx-dacts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+/* calendar view (view only): one small month grid per month, phase colour per day */
+.sc-printhead{display:none;margin:0 0 2mm;font-size:11pt;font-weight:700}
+.sc-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--ts-muted);margin-bottom:12px;align-items:center}
+.sc-lg{display:inline-flex;align-items:center;gap:6px}
+.sc-sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.18);flex-shrink:0}
+.sc-months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.sc-month{border:1px solid var(--ts-border);border-radius:10px;padding:8px;background:#fff;min-width:0}
+.sc-mh{font-weight:700;color:var(--ts-green);margin-bottom:6px;font-size:.9rem}
+.sc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.sc-wd{font-size:.6rem;font-weight:700;color:var(--ts-muted);text-align:center;overflow:hidden;white-space:nowrap}
+.sc-d{position:relative;display:flex;align-items:flex-start;justify-content:flex-start;aspect-ratio:1/1;min-height:22px;padding:2px 3px;border-radius:4px;font-size:.7rem;font-weight:600;text-decoration:none;color:inherit}
+.sc-d.out{color:#b6c0ba;background:transparent;font-weight:500}
+.sc-d.pad{visibility:hidden}
+a.sc-d:hover{filter:brightness(.9)}
+a.sc-d:focus-visible{outline:2px solid #111;outline-offset:1px}
+.sc-d.sc-today{outline:2px solid #111;outline-offset:-2px}
+.sc-comp{position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;color:#fff;font-size:.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;line-height:1}
+.sc-sw.comp{border-radius:50%}
+@media(max-width:1100px){.sc-months{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.sc-months{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sc-month{padding:6px}.sc-d{padding:1px 2px;font-size:.62rem}.sc-comp{width:12px;height:12px;font-size:.5rem}.sc-legend{font-size:.72rem}}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff!important;min-height:0!important;height:auto!important}
+  .hub-header,.hub-subnav,.hub-error,#sx-cats,.sx-msg,.hub-viewbar,.hub-cm-host,#hub-cm-drawer,.hub-signout,#pwa-install,.install-banner{display:none!important}
+  .hub-main{padding:0;max-width:none}
+  body.sx-cal #sx-header{display:none}
+  body.sx-cal .sx-panel{border:0;padding:0;margin:0}
+  body.sx-cal .sc-printhead{display:block}
+  body.sx-cal .sc-legend{font-size:7pt;gap:1mm 4mm;margin-bottom:2mm}
+  body.sx-cal .sc-months{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2mm}
+  body.sx-cal .sc-month{padding:1mm;break-inside:avoid;border-radius:1.5mm}
+  body.sx-cal .sc-mh{font-size:8pt;margin-bottom:.8mm}
+  body.sx-cal .sc-wd{font-size:5.5pt}
+  body.sx-cal .sc-d{aspect-ratio:auto;min-height:0;height:4.3mm;font-size:6.5pt;padding:.2mm 1mm}
+  body.sx-cal .sc-comp{width:3.6mm;height:3.6mm;font-size:5pt;border-width:.4mm}
+  body:not(.sx-cal) .sx-scroll{overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -154,7 +192,9 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
   <div class="sx-chips" id="sx-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
   <div class="sx-empty" id="sx-status" data-i18n="common.loading">Loading…</div>
   <div id="sx-body" style="display:none">
+    <div id="sx-viewbar"></div>
     <section class="sx-panel" id="sx-header"></section>
+    <div id="sx-tl">
     <div class="sx-cards" id="sx-summary"></div>
     <section class="sx-panel">
       <div class="sx-tools" id="sx-tools"></div>
@@ -175,6 +215,12 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
       <div class="sx-campwarn" id="sx-campwarn" role="status"></div>
       <div class="sx-tablewrap" id="sx-camps"></div>
     </section>
+    </div>
+    <section class="sx-panel" id="sx-calpanel" style="display:none" aria-label="Calendar" data-i18n-aria="cal.calendar">
+      <div class="sc-printhead" id="sc-printhead"></div>
+      <div class="sc-legend" id="sc-legend"></div>
+      <div class="sc-months" id="sc-months"></div>
+    </section>
   </div>
 </main>
 
@@ -185,7 +231,7 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=c3fe203d"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=b45ba7e1"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=e56e2cfc"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -541,6 +587,79 @@ function renderNoPlan() {
   status.appendChild(a);
 }
 
+/* ───────── calendar view (view only; no writes) ───────── */
+var viewCtl = null;
+var SC_PRIO = { A: '#C2410C', B: '#204F35', C: '#6B7A72' };              // same as the .sx-pri badges
+var SC_CAMP = { national: '#FDE047', international: '#CA8A04' };         // two shades of gold: the underline of a camp day
+var SC_MESO = '#14201a';                                                 // the dark left edge of a mesocycle's first day
+function weeksUrl(w) { return '/fencing-hub/periodization/weeks/?cat=' + encodeURIComponent(cat) + '#week-' + (w + 1); }   // the Weekly plan deep link (#week-N; the category picks the plan)
+function textOn(hex) { var h = hex.replace('#', ''), r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#14201a' : '#ffffff'; }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function datesOf(c) {                                                    // every ISO date of a competition / camp (a single day when there is no usable end date)
+  if (!isISODate(c.startDate)) return [];
+  var end = isISODate(c.endDate) && c.endDate >= c.startDate ? c.endDate : c.startDate, out = [];
+  for (var d = parseISO(c.startDate), i = 0; i < 400 && toISO(d) <= end; i++, d = addDays(d, 1)) out.push(toISO(d));
+  return out;
+}
+function legendItem(box, swatch, text, id) { var l = el('span', 'sc-lg'); if (id) l.id = id; l.appendChild(swatch); l.appendChild(el('span', null, text)); box.appendChild(l); }
+function renderCalendar() {
+  var legend = document.getElementById('sc-legend'), months = document.getElementById('sc-months'), ph = document.getElementById('sc-printhead');
+  legend.textContent = ''; months.textContent = '';
+  if (!model || !model.start) return;
+  var start = model.start, lastISO = toISO(weekEndDate(start, NUM_WEEKS - 1)), disp = displayBlocks(), todayISO = today();
+  ph.textContent = cat + ' · ' + model.tpl.name + ' · ' + hubT('cal.printed', { date: hubFmtDate(todayISO, 'short') });
+  var mesoAt = {}; disp.blocks.forEach(function (b) { mesoAt[toISO(weekStartDate(start, b.startWeek))] = b; });
+  var compAt = {}, campAt = {};
+  model.competitions.forEach(function (c) { datesOf(c).forEach(function (k) { (compAt[k] = compAt[k] || []).push(c); }); });
+  model.camps.forEach(function (c) { datesOf(c).forEach(function (k) { if (!campAt[k]) campAt[k] = c; }); });
+  // legend: phases, competition A/B/C, camps, mesocycle start, today
+  var usedPhases = {}; model.phases.forEach(function (p) { usedPhases[p] = true; });
+  ['off', 'prep', 'phys', 'precomp', 'comp', 'trans', 'none'].forEach(function (p) { if (!usedPhases[p]) return; var sw = el('span', 'sc-sw'); sw.style.background = PHASES[p]; legendItem(legend, sw, phaseName(p), 'sc-lg-' + p); });
+  ['A', 'B', 'C'].forEach(function (p) { var sw = el('span', 'sc-sw comp'); sw.style.background = SC_PRIO[p]; legendItem(legend, sw, hubT('cal.comp') + ' ' + p, 'sc-lg-comp' + p); });
+  [['national', 'cal.campNational'], ['international', 'cal.campInt']].forEach(function (x) { var sw = el('span', 'sc-sw'); sw.style.background = '#fff'; sw.style.boxShadow = 'inset 0 -4px 0 ' + SC_CAMP[x[0]]; legendItem(legend, sw, hubT(x[1]), 'sc-lg-camp-' + x[0]); });
+  var swM = el('span', 'sc-sw'); swM.style.background = '#fff'; swM.style.boxShadow = 'inset 4px 0 0 ' + SC_MESO; legendItem(legend, swM, hubT('cal.mesoStart'), 'sc-lg-meso');
+  var swT = el('span', 'sc-sw'); swT.style.background = '#fff'; swT.style.outline = '2px solid #111'; swT.style.outlineOffset = '-2px'; legendItem(legend, swT, hubT('cal.today'), 'sc-lg-today');
+  // months: from the season start month to the month of the last day
+  var sd = parseISO(start), ed = parseISO(lastISO), wd = hubWeekdayNames();
+  for (var y = sd.getFullYear(), m = sd.getMonth(); y < ed.getFullYear() || (y === ed.getFullYear() && m <= ed.getMonth()); m++) {
+    if (m > 11) { m = 0; y++; }
+    var first = new Date(y, m, 1), dim = new Date(y, m + 1, 0).getDate();
+    var box = el('div', 'sc-month'); box.dataset.month = y + '-' + pad(m + 1);
+    box.appendChild(el('div', 'sc-mh', hubFmtDate(toISO(first), 'monthyear')));
+    var grid = el('div', 'sc-grid');
+    wd.forEach(function (n) { grid.appendChild(el('span', 'sc-wd', n)); });
+    for (var p = 0; p < first.getDay(); p++) grid.appendChild(el('span', 'sc-d pad'));
+    for (var day = 1; day <= dim; day++) {
+      var iso = toISO(new Date(y, m, day)), w = weekIndexForDate(start, iso);
+      if (w < 0 || w >= NUM_WEEKS) { var o = el('span', 'sc-d out', String(day)); o.dataset.date = iso; o.title = hubT('cal.outside'); if (iso === todayISO) o.classList.toggle('sc-today', true); grid.appendChild(o); continue; }
+      var phase = model.phases[w], a = el('a', 'sc-d', String(day)); a.href = weeksUrl(w); a.dataset.date = iso; a.dataset.w = String(w); a.dataset.phase = phase;
+      a.style.background = PHASES[phase] || PHASES.none; a.style.color = textOn(PHASES[phase] || PHASES.none);
+      var shadows = [], tip = [hubT('cal.dayTip', { date: hubFmtDate(iso, 'day'), n: w + 1, phase: phaseName(phase) })], mb = mesoAt[iso], camp = campAt[iso];
+      if (mb) { a.dataset.meso = mb.code; shadows.push('inset 4px 0 0 ' + SC_MESO); tip.push(hubT('cal.mesoTip', { code: mb.code, phase: phaseName(mb.phase) })); }
+      if (camp) { var ct = camp.type === 'international' ? 'international' : 'national'; a.dataset.camp = ct; shadows.push('inset 0 -4px 0 ' + SC_CAMP[ct]); tip.push((camp.title || hubT('per.season.camp')) + ' · ' + typeLabel(ct)); }
+      if (shadows.length) a.style.boxShadow = shadows.join(', ');
+      var comps = compAt[iso];
+      if (comps) {
+        a.dataset.comp = comps.map(function (c) { return effPrio(c).p; }).join('');
+        var cp = comps[0], pr = effPrio(cp).p, circ = el('span', 'sc-comp', pr); circ.style.background = SC_PRIO[pr]; circ.dataset.prio = pr;
+        circ.title = (cp.title || hubT('cal.comp')) + ' · ' + hubT('cal.prio', { p: pr }) + (cp.location ? ' · ' + cp.location : '');
+        a.appendChild(circ);
+      }
+      if (iso === todayISO) a.classList.toggle('sc-today', true);
+      a.title = tip.join(' · ');
+      grid.appendChild(a);
+    }
+    box.appendChild(grid); months.appendChild(box);
+  }
+}
+function applyView() {
+  var cal = !!viewCtl && viewCtl.view() === 'calendar';
+  document.getElementById('sx-tl').style.display = cal ? 'none' : '';
+  document.getElementById('sx-calpanel').style.display = cal ? '' : 'none';
+  document.body.classList.toggle('sx-cal', cal);
+  if (cal) renderCalendar();
+}
+
 function renderHeader(cw, blocks) {
   var box = document.getElementById('sx-header');
   box.textContent = '';
@@ -804,6 +923,7 @@ function render() {
   renderMesoTable(disp);
   renderComps();
   renderCamps();
+  applyView();
 }
 
 /* ───────── editing UI (head coach only; assistants stay view-only) ───────── */
@@ -1074,6 +1194,7 @@ document.getElementById('sx-grid').addEventListener('click', function (ev) {
 window.addEventListener('hub:lang', function () { setSubtitle(); paintMsg(); if (model) render(); else if (user && !planOf(cat)) renderNoPlan(); });
 setSubtitle();
 
+viewCtl = hubMountViewBar(document.getElementById('sx-viewbar'), { page: 'season', onChange: function () { applyView(); } });
 window.addEventListener('ada:ready', async function (e) {
   var u = e.detail || {};
   var err = document.getElementById('hub-error');

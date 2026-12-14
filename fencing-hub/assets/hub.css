@@ -36,6 +36,16 @@ a{color:inherit;text-decoration:none}
 .hub-signout svg{display:block;flex-shrink:0}
 @media(max-width:700px){.hub-signout{min-width:44px;padding:0}.hub-signout-t{display:none}}
 @media print{.hub-signout{display:none!important}}
+/* Timeline | Calendar switch (Season, Mesocycle) */
+.hub-viewbar{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 12px}
+.hub-seg{display:inline-flex;border:1px solid var(--ts-border);border-radius:10px;overflow:hidden;background:#fff}
+.hub-seg button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;background:#fff;color:var(--ts-muted);font:600 .85rem var(--ts-body);cursor:pointer}
+.hub-seg button.on{background:var(--ts-green);color:#fff}
+.hub-seg button:focus-visible,.hub-viewprint:focus-visible{outline:2px solid var(--ts-mint);outline-offset:-2px}
+.hub-viewprint{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-green);font:600 .85rem var(--ts-body);cursor:pointer}
+.hub-viewprint:hover{border-color:var(--ts-mint)}
+@media(max-width:700px){.hub-seg button span,.hub-viewprint span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hub-seg button,.hub-viewprint{min-width:44px;padding:0 10px;justify-content:center}}
+@media print{.hub-viewbar{display:none!important}}
 .hub-hpd-badge{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;border-radius:14px;background:#FFF4D6;color:#92400E;font-size:.78rem;font-weight:700;white-space:nowrap}
 
 /* Layout */

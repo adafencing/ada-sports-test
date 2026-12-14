@@ -25,6 +25,42 @@ var HUB_PHASE_TARGETS = {
 /* Roles in the hub (users/{uid}.role): 'coach' = head coach, 'assistantCoach', 'hpd' = High Performance Director (view everything of ONE org, plus comments).
    Pages decide what to show with these helpers: only the head coach edits plans; assistants take attendance; the HPD is read-only everywhere
    (it can still open Attendance Reports, CSV exports and every print / PDF, and write comments). */
+/* Timeline | Calendar switch + Print button (Season and Mesocycle pages). The choice is remembered per page and per device in localStorage
+   ('ada:fencing:seasonView' / 'ada:fencing:mesoView'); the default is the Timeline. The calendar views never write anything. */
+var HUB_VIEW_KEYS = { season: 'ada:fencing:seasonView', meso: 'ada:fencing:mesoView' };
+var HUB_GROUP_COLORS = { fencing: '#3b82f6', sc: '#ef4444', recovery: '#94a3b8', competition: '#FF6F61', activation: '#f59e0b' };   // the colours of the Weekly plan cards (+ the Activation chip)
+function hubViewGet(page) { try { return window.localStorage.getItem(HUB_VIEW_KEYS[page]) === 'calendar' ? 'calendar' : 'timeline'; } catch (e) { return 'timeline'; } }
+function hubViewSet(page, v) { try { window.localStorage.setItem(HUB_VIEW_KEYS[page], v === 'calendar' ? 'calendar' : 'timeline'); } catch (e) {} }
+function hubWeekdayNames() { var o = []; for (var i = 0; i < 7; i++) o.push(hubFmtDate('2026-01-' + (i + 4 < 10 ? '0' : '') + (i + 4), 'wd')); return o; }   // Sun..Sat (2026-01-04 is a Sunday), translated
+var HUB_ICONS = {
+  timeline: '<svg class="ti ti-timeline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 17V9a2 2 0 0 1 2-2h8M19 7v8a2 2 0 0 1-2 2H9"/></svg>',
+  calendar: '<svg class="ti ti-calendar" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>',
+  printer: '<svg class="ti ti-printer" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 17h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2"/><path d="M17 9V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v4"/><rect x="7" y="13" width="10" height="8" rx="2"/></svg>'
+};
+/* host: an empty element at the top-right of the page body. o = {page:'season'|'meso', onChange(view), onPrint()}. Returns {view(), set(v), paint()}. */
+function hubMountViewBar(host, o) {
+  var view = hubViewGet(o.page), seg = document.createElement('div'), btns = {};
+  host.className = (host.className ? host.className + ' ' : '') + 'hub-viewbar';
+  seg.className = 'hub-seg'; seg.setAttribute('role', 'group');
+  ['timeline', 'calendar'].forEach(function (v) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.view = v; b.id = 'hub-view-' + v;
+    b.innerHTML = HUB_ICONS[v] + '<span></span>';
+    b.addEventListener('click', function () { if (view === v) return; view = v; hubViewSet(o.page, v); paint(); if (o.onChange) o.onChange(v); });
+    seg.appendChild(b); btns[v] = b;
+  });
+  var pr = document.createElement('button'); pr.type = 'button'; pr.id = 'hub-view-print'; pr.className = 'hub-viewprint'; pr.innerHTML = HUB_ICONS.printer + '<span></span>';
+  pr.addEventListener('click', function () { if (o.onPrint) o.onPrint(view); else window.print(); });
+  host.textContent = ''; host.appendChild(seg); host.appendChild(pr);
+  function paint() {
+    seg.setAttribute('aria-label', hubT('cal.view'));
+    ['timeline', 'calendar'].forEach(function (v) { btns[v].querySelector('span').textContent = hubT('cal.' + v); btns[v].setAttribute('aria-pressed', v === view ? 'true' : 'false'); btns[v].className = v === view ? 'on' : ''; });
+    pr.querySelector('span').textContent = hubT('cal.print'); pr.setAttribute('aria-label', hubT('cal.print'));
+  }
+  window.addEventListener('hub:lang', paint);
+  paint();
+  return { view: function () { return view; }, set: function (v) { view = v === 'calendar' ? 'calendar' : 'timeline'; hubViewSet(o.page, view); paint(); if (o.onChange) o.onChange(view); }, paint: paint };
+}
+
 function hubIsHead(u) { return !!u && u.role === 'coach'; }
 function hubIsAssistant(u) { return !!u && u.role === 'assistantCoach'; }
 function hubIsHpd(u) { return !!u && u.role === 'hpd'; }
