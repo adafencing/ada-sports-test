@@ -21,3 +21,11 @@ var HUB_PHASE_TARGETS = {
   comp:    { volume: 'Very Low', intensity: 'Max',      wtl: '1000–1800', lo: 1000, hi: 1800, sessions: '3–4' },
   trans:   { volume: 'Low',      intensity: 'Low',      wtl: '800–1400',  lo: 800,  hi: 1400, sessions: '3–4' }
 };
+
+/* Roles in the hub (users/{uid}.role): 'coach' = head coach, 'assistantCoach', 'hpd' = High Performance Director (view everything of ONE org, plus comments).
+   Pages decide what to show with these helpers: only the head coach edits plans; assistants take attendance; the HPD is read-only everywhere
+   (it can still open Attendance Reports, CSV exports and every print / PDF, and write comments). */
+function hubIsHead(u) { return !!u && u.role === 'coach'; }
+function hubIsAssistant(u) { return !!u && u.role === 'assistantCoach'; }
+function hubIsHpd(u) { return !!u && u.role === 'hpd'; }
+function hubRoleLabel(u) { return !u ? '' : u.role === 'hpd' ? hubT('common.roleHpd') : u.role === 'assistantCoach' ? hubT('common.roleAssistant') : hubT('common.roleHead'); }

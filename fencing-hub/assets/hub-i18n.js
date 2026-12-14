@@ -34,6 +34,43 @@ var HUB_STRINGS = {
     'common.epeeTeam': 'Epee Team',
     'common.roleHead': 'Head Coach view',
     'common.roleAssistant': 'Assistant Coach view',
+    'common.roleHpd': 'High Performance Director view',
+    'common.hpdBadge': 'HPD · view only',
+    'common.hpdHubLink': 'Open the Fencing Hub',
+    'cm.button': 'Comments ({n})',
+    'cm.title': 'Comments',
+    'cm.close': 'Close',
+    'cm.loading': 'Loading comments…',
+    'cm.empty': 'No comments yet.',
+    'cm.placeholder': 'Write a comment…',
+    'cm.add': 'Comment',
+    'cm.reply': 'Reply',
+    'cm.replyPh': 'Write a reply…',
+    'cm.edit': 'Edit',
+    'cm.save': 'Save',
+    'cm.cancel': 'Cancel',
+    'cm.delete': 'Delete',
+    'cm.confirmDelete': 'Delete this comment?',
+    'cm.resolve': 'Mark resolved',
+    'cm.unresolve': 'Reopen',
+    'cm.resolvedTag': 'Resolved',
+    'cm.resolvedThread': 'Resolved thread · {n}',
+    'cm.role.hpd': 'HPD',
+    'cm.role.coach': 'Head coach',
+    'cm.role.assistant': 'Assistant coach',
+    'cm.tooLong': 'A comment has 1 to 2000 characters.',
+    'cm.saveError': 'Could not save the comment: {err}',
+    'cm.loadError': 'Could not load the comments: {err}',
+    'cm.for.season': 'Season · {name}',
+    'cm.for.mesocycle': 'Mesocycle {code} · {name}',
+    'cm.for.week': 'Week {n} · {name}',
+    'cm.for.athletePlan': 'Season plan {season} · {name}',
+    'cm.for.athlete': 'Athlete · {name}',
+    'cm.home.title': 'Open comments',
+    'cm.home.none': 'No open comments.',
+    'cm.home.replies': '{n} replies',
+    'cm.home.open': 'Open',
+    'cm.home.error': 'Could not load the open comments: {err}',
     'common.fencing': 'Fencing',
     'common.sc': 'S&C',
     'common.noTeam': 'No team',
@@ -872,6 +909,43 @@ var HUB_STRINGS = {
     'common.epeeTeam': 'فريق الإيبيه',
     'common.roleHead': 'عرض المدرب الرئيسي',
     'common.roleAssistant': 'عرض المدرب المساعد',
+    'common.roleHpd': 'عرض مدير الأداء العالي',
+    'common.hpdBadge': 'مدير الأداء العالي · للعرض فقط',
+    'common.hpdHubLink': 'فتح مركز المبارزة',
+    'cm.button': 'التعليقات ({n})',
+    'cm.title': 'التعليقات',
+    'cm.close': 'إغلاق',
+    'cm.loading': 'جارٍ تحميل التعليقات…',
+    'cm.empty': 'لا توجد تعليقات بعد.',
+    'cm.placeholder': 'اكتب تعليقًا…',
+    'cm.add': 'تعليق',
+    'cm.reply': 'رد',
+    'cm.replyPh': 'اكتب ردًا…',
+    'cm.edit': 'تعديل',
+    'cm.save': 'حفظ',
+    'cm.cancel': 'إلغاء',
+    'cm.delete': 'حذف',
+    'cm.confirmDelete': 'هل تريد حذف هذا التعليق؟',
+    'cm.resolve': 'وضع علامة «تم الحل»',
+    'cm.unresolve': 'إعادة الفتح',
+    'cm.resolvedTag': 'تم الحل',
+    'cm.resolvedThread': 'نقاش تم حله · {n}',
+    'cm.role.hpd': 'مدير الأداء',
+    'cm.role.coach': 'المدرب الرئيسي',
+    'cm.role.assistant': 'المدرب المساعد',
+    'cm.tooLong': 'يجب أن يكون التعليق من 1 إلى 2000 حرف.',
+    'cm.saveError': 'تعذر حفظ التعليق: {err}',
+    'cm.loadError': 'تعذر تحميل التعليقات: {err}',
+    'cm.for.season': 'الموسم · {name}',
+    'cm.for.mesocycle': 'الدورة المتوسطة {code} · {name}',
+    'cm.for.week': 'الأسبوع {n} · {name}',
+    'cm.for.athletePlan': 'خطة الموسم {season} · {name}',
+    'cm.for.athlete': 'اللاعب · {name}',
+    'cm.home.title': 'التعليقات المفتوحة',
+    'cm.home.none': 'لا توجد تعليقات مفتوحة.',
+    'cm.home.replies': '{n} ردود',
+    'cm.home.open': 'فتح',
+    'cm.home.error': 'تعذر تحميل التعليقات المفتوحة: {err}',
     'common.fencing': 'المبارزة',
     'common.sc': 'القوة والتكييف',
     'common.noTeam': 'بلا فريق',
@@ -1775,3 +1849,20 @@ function hubSetLang(l) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hubApplyLang);
   else hubApplyLang();
 })();
+
+/* "HPD · view only" badge in the header of every hub page (role 'hpd' = High Performance Director). Added when the auth gate fires ada:ready
+   with that role, re-translated on a language change. The role itself only ever REMOVES controls; the badge is just a reminder. */
+function hubPaintHpdBadge() {
+  var b = document.getElementById('hub-hpd-badge');
+  if (!b) {
+    var host = document.querySelector('.hub-user');
+    if (!host) return;
+    b = document.createElement('span'); b.id = 'hub-hpd-badge'; b.className = 'hub-hpd-badge';
+    host.insertBefore(b, host.firstChild);
+  }
+  b.textContent = hubT('common.hpdBadge');
+}
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('ada:ready', function (e) { if (e && e.detail && e.detail.role === 'hpd') hubPaintHpdBadge(); });
+  window.addEventListener('hub:lang', function () { if (document.getElementById('hub-hpd-badge')) hubPaintHpdBadge(); });
+}

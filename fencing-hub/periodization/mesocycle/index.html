@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=bcbf8e7d"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3a34729f">
+<script src="/fencing-hub/assets/hub-i18n.js?v=3a9d2d9b"></script>
 <style>
 .ms-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ms-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -149,6 +149,7 @@ textarea.ms-in{resize:vertical;line-height:20px}
       </div>
       <div class="ms-strip" id="ms-strip"><div class="ms-strip-in" id="ms-strip-in" role="group" aria-label="Mesocycle blocks across the season" data-i18n-aria="per.meso.stripLabel"></div></div>
     </section>
+    <div class="hub-cm-host" id="ms-cm" style="display:flex;justify-content:flex-end;margin:0 0 10px"></div>
     <div id="ms-block">
       <section class="ms-panel" id="ms-bhead"></section>
       <section class="ms-panel" id="ms-obj"></section>
@@ -167,7 +168,8 @@ textarea.ms-in{resize:vertical;line-height:20px}
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=c3fe203d"></script>
+<script src="/fencing-hub/assets/hub-comments.js?v=e56e2cfc"></script>
 <script>
 /* ═══════════════════════════════════════
    MESOCYCLE VIEW
@@ -451,7 +453,7 @@ function tplCol() { return window.db.collection('seasonTemplates').doc(user.orgI
 function canEdit() { return !!(user && user.role === 'coach'); }
 function today() { return toISO(new Date()); }
 function setSubtitle() {
-  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  var role = hubRoleLabel(user);
   $('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
 }
 function phaseName(p) { return hubT('per.season.phase.' + (PHASES[p] !== undefined ? p : 'none')); }
@@ -568,6 +570,21 @@ function renderNoPlan() {
   var l = el('a', null, hubT('per.season.goPlans')); l.href = '/fencing-hub/periodization/';
   status.appendChild(l);
 }
+
+/* ───────── comments (High Performance Director, head coach, assistants) ───────── */
+var cmCur = null, cmCtl = null, cmLast = null;
+function cmSync(force) {
+  if (typeof HubComments === 'undefined' || !user || !user.orgId) return;
+  var t = cmTarget(), key = t ? t.type + '|' + t.id : '';
+  if (!cmCtl) { cmLast = key; cmCtl = HubComments.mount({ db: window.db, user: user, host: document.getElementById('ms-cm'), getTarget: cmTarget }); return; }
+  if (force || key !== cmLast) { cmLast = key; cmCtl.refresh(); }
+}
+function cmTarget() {
+  var c = cmCur; if (!model || !c || !c.b) return null;
+  var idx = c.disp.blocks.indexOf(c.b); if (idx < 0) return null;
+  return { type: 'mesocycle', id: HubComments.targetId('mesocycle', { templateId: model.tpl.id, index: idx }), label: hubT('cm.for.mesocycle', { code: c.b.code, name: model.tpl.name }) };
+}
+
 function execFor(w) { return categoryWeek(model.totals, w, model.N); }
 function current() {                         // everything the block sections need
   var disp = displayBlocks(model.saved, model.phases), cw = weekIndexForDate(model.start, today());
@@ -586,6 +603,7 @@ function select(key) {
 function render() {
   if (!model) return;
   var c = current();
+  cmCur = c; cmSync();
   var banner = $('ms-banner');
   banner.style.display = 'none'; banner.textContent = '';
   if (c.disp.mode === 'suggested' && c.disp.blocks.length) { banner.textContent = hubT('per.meso.suggestedBanner'); banner.style.display = 'block'; }

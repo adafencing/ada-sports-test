@@ -9,7 +9,7 @@
  * cache key changes whenever an asset changes (cache.match uses the full URL, query included).
  * Bump CACHE_VERSION when this file's behaviour or the precache list changes.
  */
-const CACHE_VERSION = 'ts-attendance-v7';
+const CACHE_VERSION = 'ts-attendance-v8';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -20,7 +20,7 @@ const BYPASS_HOSTS = [
 // The Firebase config file name differs between test and production builds, so it is cached at runtime instead.
 const PRECACHE_URLS = [
   '/fencing-hub/attendance/', '/fencing-hub/attendance/reports/', '/login.html',
-  '/fencing-hub/assets/hub.css?v=7d579cc2', '/fencing-hub/assets/hub-constants.js?v=6f29527d', '/fencing-hub/assets/hub-planned.js?v=465d534b', '/fencing-hub/assets/hub-i18n.js?v=bcbf8e7d',
+  '/fencing-hub/assets/hub.css?v=3a34729f', '/fencing-hub/assets/hub-constants.js?v=c3fe203d', '/fencing-hub/assets/hub-planned.js?v=465d534b', '/fencing-hub/assets/hub-i18n.js?v=3a9d2d9b',
   '/assets/auth-gate.js', '/assets/pwa-register.js', '/assets/team-saudi-logo.png',
   '/site.webmanifest', '/favicon.ico', '/apple-touch-icon.png',
   '/android-chrome-192x192.png', '/android-chrome-512x512.png',

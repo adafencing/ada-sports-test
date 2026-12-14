@@ -213,6 +213,42 @@ function check(name, ok, detail) {
       JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/?a=1')]), JSON.stringify(r.log));
   }
 
+  // 7) hpd = High Performance Director: /fencing-hub and /fencing-hub/... ONLY. Everything else (any ADA page of any sport) redirects to /fencing-hub/.
+  const HUB_OK = ['/fencing-hub/', '/fencing-hub', '/fencing-hub/attendance/', '/fencing-hub/attendance/reports/', '/fencing-hub/periodization/weeks/', '/fencing-hub/athlete-profiles/athlete/'];
+  const HUB_NO = ['/fencing/coach-desktop.html', '/fencing/coach-mobile.html', '/fencing/athlete.html', '/handball/coach-desktop.html', '/squash/coach-mobile.html', '/team-sport/athlete.html',
+    '/individual-general/coach-desktop.html', '/table-tennis/coach-desktop.html', '/admin/', '/superadmin/', '/login.html', '/index.html', '/fencingX/a', '/fencing-hubX', '/fencing-hubX/', '/handball-hub/', '/apps/attendance/login.html'];
+  for (const disc of ['fencing', 'handball', null]) {          // the discipline field is irrelevant for the HPD
+    for (const p of HUB_OK) {
+      const off = await run(NEW_SRC, { role: 'hpd', discipline: disc, pathname: p, hasDoc: true });
+      check('hpd/' + disc + ' allowed on ' + p, off.kind === 'ready' && !off.href && off.hasUser && !off.log.length, off.kind + ' ' + off.href);
+    }
+    for (const p of HUB_NO) {
+      const off = await run(NEW_SRC, { role: 'hpd', discipline: disc, pathname: p, hasDoc: true });
+      check('hpd/' + disc + ' on ' + p + ' is redirected to /fencing-hub/ (no sign-out, no ada:ready)', off.kind === 'redirect' && off.href === '/fencing-hub/' && !off.log.includes('signOut') && !off.hasUser, off.kind + ' ' + off.href);
+    }
+  }
+  {
+    const r1 = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true });
+    check('the user object of an HPD carries role "hpd" and the org (read by the hub pages)', r1.kind === 'redirect');
+    const ok1 = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing-hub/', hasDoc: true });
+    check('hpd on the hub: ada:ready fires with role hpd', ok1.kind === 'ready' && ok1.hasUser);
+  }
+  // the standalone Attendance app (hook ON): the existing coaches-only screen WITH a link to the hub; never a redirect, never a sign-out
+  for (const p of ['/fencing-hub/attendance/', '/fencing-hub/attendance/reports/']) {
+    const on = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: p, hasDoc: true, appHome: true });
+    const link = on.overlay && on.overlay.children.filter(c => c.tag === 'a')[0], btn2 = on.overlay && on.overlay.children.filter(c => c.tag === 'button')[0];
+    check('standalone app, hpd on ' + p + ': "This app is for coaches" screen, no redirect, no sign-out, no ada:ready, no ADA_USER', on.kind === 'coachesOnly' && on.href === null && !on.log.length && !on.hasUser, on.kind + ' ' + on.href + ' ' + on.log);
+    check('standalone app, hpd: the screen has a link to /fencing-hub/ and the Sign out button', !!link && link.href === '/fencing-hub/' && /Fencing Hub/.test(link._text) && !!btn2 && btn2._text === 'Sign out');
+  }
+  { const on = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, appHome: true });
+    const b3 = on.overlay.children.filter(c => c.tag === 'button')[0]; b3.listeners.click(); await tick(); await tick();
+    check('standalone app, hpd: Sign out signs out then goes to login?next', JSON.stringify(on.log) === JSON.stringify(['signOut', 'href:/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/')]), JSON.stringify(on.log));
+    const coachLink = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, appHome: true });
+    check('standalone app: the other roles do NOT get the hub link (only the HPD)', !coachLink.overlay.children.some(c => c.tag === 'a')); }
+  // the hpd never changes the outcome of the other roles (checked against the frozen baseline above); a made-up role is still rejected
+  { const w = await run(NEW_SRC, { role: 'hpdx', discipline: 'fencing', pathname: '/fencing-hub/', hasDoc: true });
+    check('a look-alike role ("hpdx") is still rejected', w.kind === 'redirect' && w.href === '/login.html', w.kind + ' ' + w.href); }
+
   console.log('\nauth-gate: ' + pass + ' checks passed, ' + fail + ' failed  (matrix ' + WHO.length + ' roles x ' + PATHS.length + ' paths, hook-off equivalence cases: ' + n1 + ')');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

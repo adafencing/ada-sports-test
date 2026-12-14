@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=7d579cc2">
-<script src="/fencing-hub/assets/hub-i18n.js?v=bcbf8e7d"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3a34729f">
+<script src="/fencing-hub/assets/hub-i18n.js?v=3a9d2d9b"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -135,7 +135,7 @@
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=6f29527d"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=c3fe203d"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -189,7 +189,7 @@ function confirmDiscard() {
 }
 function markName(c) { return hubT('common.mark.' + c + '.name'); }
 function setSubtitle() {
-  var role = user && user.role === 'assistantCoach' ? hubT('common.roleAssistant') : (user ? hubT('common.roleHead') : '');
+  var role = hubRoleLabel(user);
   document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
 }
 function renderDateLabel() {
@@ -442,6 +442,17 @@ function field(label, node) {
   return f;
 }
 function touch() { cur.dirty = true; setMsg(''); }
+/* The HPD is read-only: every control of the open record is disabled, there is no Save bar and no + New session button. */
+function viewOnly() { return hubIsHpd(user); }
+function lockForHpd() {
+  if (!viewOnly()) return;
+  var box = document.getElementById('at-right');
+  if (box) {
+    Array.prototype.forEach.call(box.querySelectorAll('input, select, textarea, button'), function (c) { c.disabled = true; });
+    Array.prototype.forEach.call(box.querySelectorAll('.at-savebar'), function (c) { c.parentNode.removeChild(c); });
+  }
+  var ex = document.getElementById('at-extra'); if (ex) ex.style.display = 'none';
+}
 
 function renderRight() {
   var box = document.getElementById('at-right');
@@ -492,6 +503,7 @@ function renderRight() {
   sb.appendChild(m);
   box.appendChild(sb);
   renderAthletes();
+  lockForHpd();
 }
 
 function renderAthletes() {
@@ -535,6 +547,7 @@ function renderAthletes() {
     paint();
     box.appendChild(row);
   });
+  lockForHpd();
 }
 
 /* ═══════════════════════════════════════
@@ -629,6 +642,7 @@ window.addEventListener('ada:ready', async function (e) {
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   setSubtitle();
   document.getElementById('hub-user').style.visibility = 'visible';
+  if (viewOnly()) { var nx = document.getElementById('at-extra'); if (nx) nx.style.display = 'none'; }   // the HPD only looks
   if (u.role === 'assistantCoach') {                      // assistants take attendance only
     var rt = document.getElementById('at-tab-reports');
     if (rt) rt.style.display = 'none';

@@ -164,7 +164,7 @@ function fakeDb(failWith) {
   check('roster page source: read only - no set / update / delete / add / batch / transaction', !/(?<!classList)\.(set|update|delete|add|commit)\s*\(/.test(rcode) && !/\.batch\s*\(|runTransaction/.test(rcode), rcode.match(/(?<!classList)\.(set|update|delete|add|commit)\s*\(/g));
   const w = pcode.match(/(?<!classList)\.(set|update|delete|add|commit)\s*\(/g) || [];
   check('profile page source: exactly one write call - users/{uid}.update(patch) in saveInfo; no set / delete / add / batch', w.length === 1 && w[0].startsWith('.update') && /db\.collection\('users'\)\.doc\(uid\)\.update\(patch\)/.test(pcode) && !/\.batch\s*\(|runTransaction/.test(pcode), w);
-  check('profile page: "Create plan" only for the head coach; the Reports link only for the head coach', /function canCreate\(\) \{ return !!\(user && user\.role === 'coach'\); \}/.test(pcode) && /if \(canCreate\(\)\) \{ var act0/.test(pcode) && /if \(user\.role === 'coach'\) \{ var act = el\('div', 'ap-actions'\), l = el\('a', 'ap-btn', hubT\('athl\.profile\.viewReports'\)\)/.test(pcode));
+  check('profile page: "Create plan" only for the head coach; the Reports link for the head coach and the HPD (view-only role) only; the HPD has no Edit button', /function canCreate\(\) \{ return !!\(user && user\.role === 'coach'\); \}/.test(pcode) && /if \(canCreate\(\)\) \{ var act0/.test(pcode) && /if \(hubIsHead\(user\) \|\| hubIsHpd\(user\)\) \{ var act = el\('div', 'ap-actions'\), l = el\('a', 'ap-btn', hubT\('athl\.profile\.viewReports'\)\)/.test(pcode) && /else if \(!hubIsHpd\(user\)\) \{/.test(pcode));
   console.log('test-athlete-profile [' + tz + ']: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })();

@@ -20,7 +20,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
-const ASSETS = ['hub-i18n.js', 'hub-constants.js', 'hub-planned.js', 'hub.css'];
+const ASSETS = ['hub-i18n.js', 'hub-constants.js', 'hub-planned.js', 'hub-comments.js', 'hub.css'];
 
 function hashOf(name) {
   const text = fs.readFileSync(path.join(ROOT, 'fencing-hub', 'assets', name), 'utf8').replace(/\r\n/g, '\n');
@@ -38,7 +38,7 @@ function targets() {
 function stamp(opts) {
   const check = !!(opts && opts.check);
   const hashes = {}; ASSETS.forEach(a => { hashes[a] = hashOf(a); });
-  const re = /(["'])(\/fencing-hub\/assets\/)(hub-i18n\.js|hub-constants\.js|hub-planned\.js|hub\.css)(\?v=[^"'&#]*)?(?=\1)/g;   // keep in step with ASSETS
+  const re = /(["'])(\/fencing-hub\/assets\/)(hub-i18n\.js|hub-constants\.js|hub-planned\.js|hub-comments\.js|hub\.css)(\?v=[^"'&#]*)?(?=\1)/g;   // keep in step with ASSETS
   const changed = [];
   let refs = 0;
   targets().forEach(f => {

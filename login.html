@@ -108,6 +108,7 @@ function buildDest(role, discipline) {
   if (role === 'admin')      return '/admin/';
   if (role === 'superadmin') return '/superadmin/';
   if (role === 'athlete')    return '/' + (discipline||'individual-general') + '/athlete.html';
+  if (role === 'hpd')        return '/fencing-hub/';   // High Performance Director: the Fencing Hub only
   if (role === 'coach' || role === 'assistantCoach') {
     var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
     return '/' + (discipline||'individual-general') + '/' + app;
@@ -203,7 +204,7 @@ async function doLogin() {
     }
 
     const sportLabel = d.discipline ? ' · ' + d.discipline.replace('-',' ') : '';
-    const roleMsg = { admin:'Admin panel', coach:'Coach app', assistantCoach:'Coach app', athlete:'Athlete app', superadmin:'Super Admin' };
+    const roleMsg = { admin:'Admin panel', coach:'Coach app', assistantCoach:'Coach app', hpd:'Fencing Hub', athlete:'Athlete app', superadmin:'Super Admin' };
     showLoading(`Loading ${roleMsg[role]||''}${sportLabel}…`);
     window.location.href = dest;
 

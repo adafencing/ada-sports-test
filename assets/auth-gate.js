@@ -1,6 +1,6 @@
 /**
  * ADA Sports — Unified Auth Gate v3
- * Handles all roles: superadmin | admin | coach | athlete
+ * Handles all roles: superadmin | admin | coach | assistantCoach | athlete | hpd (High Performance Director: the Fencing Hub only, read-only)
  * Single users/{uid} read with retry. Sets window.ADA_USER, fires ada:ready.
  * Replaces both auth-gate.js and coach-auth-gate.js.
  */
@@ -45,6 +45,7 @@
     if (role === 'superadmin') return '/superadmin/';
     if (role === 'admin')      return '/admin/';
     if (role === 'athlete')    return '/' + (discipline||'other') + '/athlete.html';
+    if (role === 'hpd')        return '/fencing-hub/';          // the HPD lives in the Fencing Hub only
     if (role === 'coach' || role === 'assistantCoach') {
       var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       return '/' + (discipline||'other') + '/' + app;
@@ -57,6 +58,8 @@
     var path = window.location.pathname;
     if (role === 'superadmin') return path.indexOf('/superadmin/') === 0;
     if (role === 'admin')      return path.indexOf('/admin/')      === 0;
+    // High Performance Director: /fencing-hub and /fencing-hub/... ONLY (never an ADA page of any sport, whatever the discipline field says)
+    if (role === 'hpd')        return path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0;
     // Coaches (head + assistant) and athletes must be inside their sport folder
     var sportFolder = '/' + (discipline||'other') + '/';
     if (role === 'coach' || role === 'assistantCoach') {
@@ -89,7 +92,7 @@
     return fallback;
   }
 
-  function showCoachesOnly(email) {
+  function showCoachesOnly(email, hubLink) {
     overlay.style.cssText = 'position:fixed;inset:0;background:#14301F;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:14px;padding:24px;text-align:center;font-family:Inter,system-ui,sans-serif;color:#fff';
     overlay.innerHTML = '';
     var h = document.createElement('div');
@@ -106,7 +109,15 @@
     b.addEventListener('click', function () {
       auth.signOut().then(goLogin, goLogin);
     });
-    overlay.appendChild(h); overlay.appendChild(p); overlay.appendChild(b);
+    overlay.appendChild(h); overlay.appendChild(p);
+    if (hubLink) {                                   // the HPD has no use for the standalone app: point to the Fencing Hub
+      var a = document.createElement('a');
+      a.href = window.ADA_HUB_URL || '/fencing-hub/';
+      a.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;background:#fff;color:#14301F;font-weight:700;font-size:.9rem;text-decoration:none';
+      a.textContent = gateText('common.hpdHubLink', 'Open the Fencing Hub');
+      overlay.appendChild(a);
+    }
+    overlay.appendChild(b);
   }
 
   auth.onAuthStateChanged(async function(user) {
@@ -126,6 +137,9 @@
 
       var ud   = userDoc.data();
       var role = ud.role;
+
+      // The HPD never uses the standalone Attendance app: the existing "coaches only" screen, with a link to the hub
+      if (role === 'hpd' && window.ADA_APP_HOME) { showCoachesOnly(ud.email || user.email || '', true); return; }
 
       // Redirect if on wrong app or wrong sport folder
       if (!allowedOnThisPage(role, ud.discipline)) {
