@@ -84,7 +84,7 @@ const C = (id, over) => Object.assign({ id, targetType: 'week', targetId: 'T1_we
   const teams = { T1: 'Senior', T2: 'U20' };
   const L = (type, id) => HC.linkFor({ targetType: type, targetId: id }, teams);
   check('link: season -> the Season page of the template\'s category', L('season', 'T1') === '/fencing-hub/periodization/season/?cat=Senior' && L('season', 'T2') === '/fencing-hub/periodization/season/?cat=U20');
-  check('link: mesocycle -> the Mesocycle page of that category', L('mesocycle', 'T1_meso_2') === '/fencing-hub/periodization/mesocycle/?cat=Senior');
+  check('link: mesocycle -> the Mesocycle page of that category, on that block (?block=<index>)', L('mesocycle', 'T1_meso_2') === '/fencing-hub/periodization/mesocycle/?cat=Senior&block=2' && HC.linkFor({ targetType: 'mesocycle', targetId: 'T1_meso_0' }, {}) === '/fencing-hub/periodization/mesocycle/?block=0');
   check('link: week -> the Weekly plan page of that category on that week (#week-<N+1>)', L('week', 'T1_week_10') === '/fencing-hub/periodization/weeks/?cat=Senior#week-11' && L('week', 'T2_week_0') === '/fencing-hub/periodization/weeks/?cat=U20#week-1');
   check('link: athletePlan -> Individual plans for that athlete + season', L('athletePlan', 'u9_2026-27') === '/fencing-hub/periodization/individual/?uid=u9&season=2026-27');
   check('link: athlete -> the Athlete Profile', L('athlete', 'u9') === '/fencing-hub/athlete-profiles/athlete/?uid=u9');

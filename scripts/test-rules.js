@@ -12,7 +12,9 @@
  * so a failing "need" case is reported as RULE vs APP MISMATCH with the proposed change left to the owner. firestore.rules is never edited here.
  *
  * Covered: users (owner / coach / assistant / athlete field limits, signup + relink), attendance, weekNotes, athletePlans,
- * seasonTemplates + microcycles (+ the athlete read fallback), weekTemplates.
+ * seasonTemplates + microcycles (+ the athlete read fallback), weekTemplates, the HPD role (read-only across its org, write denied everywhere,
+ * nobody can sign up as 'hpd') and the hub comments (hpdComments: roles, authorRole, own edit / delete, resolve = head coach on top-level only,
+ * field limits).
  */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -33,7 +35,7 @@ const lim = /var INFO_LIMITS = \{ fieLicence: (\d+), club: (\d+), nationality: (
 const PAGE = lim ? { fie: +lim[1], club: +lim[2], nat: +lim[3], rank: [+lim[4], +lim[5]], height: [+lim[6], +lim[7]], reach: [+lim[8], +lim[9]] } : null;
 
 let env, pass = 0, fail = 0; const results = [], mismatches = [];
-const U = { coachA: 'coachA', asstA: 'asstA', ath1: 'ath1', ath2: 'ath2', athT: 'athT', athDef: 'athDef', coachB: 'coachB', asstB: 'asstB', athB: 'athB', coachFull: 'coachFull', newbie: 'newbie', stranger: 'stranger' };
+const U = { hpdA: 'hpdA', hpdB: 'hpdB', coachA: 'coachA', asstA: 'asstA', ath1: 'ath1', ath2: 'ath2', athT: 'athT', athDef: 'athDef', coachB: 'coachB', asstB: 'asstB', athB: 'athB', coachFull: 'coachFull', newbie: 'newbie', stranger: 'stranger' };
 
 async function seed() {
   await env.clearFirestore();
@@ -49,6 +51,19 @@ async function seed() {
     await S('users/asstB', { uid: 'asstB', role: 'assistantCoach', orgId: 'coachB', coachId: 'coachB' });
     await S('users/athB', { uid: 'athB', role: 'athlete', orgId: 'coachB', coachId: 'coachB', name: 'Ath B' });
     await S('users/coachFull', { uid: 'coachFull', role: 'coach', orgId: 'coachFull', inviteCode: 'FULL01' });
+    await S('users/hpdA', { uid: 'hpdA', role: 'hpd', orgId: 'coachA', name: 'HPD A' });
+    await S('users/hpdB', { uid: 'hpdB', role: 'hpd', orgId: 'coachB', name: 'HPD B' });
+    await S('athletes/ath1', { orgId: 'coachA', name: 'Ath One' });
+    await S('checkins/ath1/sessions/2026-09-08', { date: '2026-09-08', tl: 300 });
+    await S('athleteSeasonOverrides/ath1', { weekPhases: [], forkedFromTemplateId: 'T1', updatedAt: '2026-01-01T00:00:00.000Z' });
+    await S('athleteSeasonOverrides/ath1/microcycles/week_1', { weekIdx: 1, plan: {}, updatedAt: '2026-01-01T00:00:00.000Z' });
+    { const NOW = '2026-12-10T09:00:00.000Z', C = (uid, role, over) => Object.assign({ targetType: 'week', targetId: 'T1_week_3', text: 'Check the load of this week', authorUid: uid, authorRole: role, parentId: null, resolved: false, createdAt: NOW, updatedAt: NOW }, over || {});
+      await S('hpdComments/coachA/comments/c_hpd', C('hpdA', 'hpd'));
+      await S('hpdComments/coachA/comments/c_coach', C('coachA', 'coach'));
+      await S('hpdComments/coachA/comments/c_asst', C('asstA', 'assistant'));
+      await S('hpdComments/coachA/comments/c_reply', C('hpdA', 'hpd', { parentId: 'c_hpd' }));
+      await S('hpdComments/coachA/comments/c_done', C('hpdA', 'hpd', { resolved: true }));
+      await S('hpdComments/coachA/comments/c_reply_done', C('coachA', 'coach', { parentId: 'c_done', resolved: true })); }
     await S('orgs/coachA', { athleteCount: 4, athleteLimit: 5 });
     await S('orgs/coachB', { athleteCount: 1, athleteLimit: 5 });
     await S('orgs/coachFull', { athleteCount: 5, athleteLimit: 5 });
@@ -323,10 +338,199 @@ async function weekTemplates() {
   await deny('weekTemplates: nested path under a template doc is not covered (default deny)', U.coachA, (db, w) => setDoc(D(db, P + 'WT1/sub/x'), { a: 1 }));
 }
 
+/* ───────────────────────────── HPD (High Performance Director): read-only across the org ─────────────────────────────
+   Role 'hpd' is set up by hand (users/{uid}.role = 'hpd', orgId = head coach uid): the users CREATE rule only allows coach / athlete / assistantCoach. */
+async function hpd() {
+  const TPL = 'seasonTemplates/coachA/templates/T1', WK = TPL + '/microcycles/week_1';
+  const REC = 'attendance/coachA/records/2026-09-08_am_fencing', NOTE = 'weekNotes/coachA/targets/tpl_T1/weeks/week_1', PLAN = 'athletePlans/coachA/athletes/ath1/seasons/2026-27';
+  const OV = 'athleteSeasonOverrides/ath1', SES = 'checkins/ath1/sessions/2026-09-08';
+  // ---- HPD of the org: READ
+  const reads = [
+    ['users: a staff user doc of the org (the head coach)', db => getDoc(D(db, 'users/coachA'))],
+    ['users: an athlete doc of the org (get)', db => getDoc(D(db, 'users/ath1'))],
+    ['users: the roster list (where orgId == own org and role == athlete) - the hub roster query', db => getDocs(query(collection(db, 'users'), where('orgId', '==', 'coachA'), where('role', '==', 'athlete')))],
+    ['athletes (legacy collection): get', db => getDoc(D(db, 'athletes/ath1'))],
+    ['athletes (legacy collection): list where orgId == own org', db => getDocs(query(collection(db, 'athletes'), where('orgId', '==', 'coachA')))],
+    ['seasonTemplates/templates: get', db => getDoc(D(db, TPL))],
+    ['seasonTemplates/templates: list', db => getDocs(collection(db, 'seasonTemplates/coachA/templates'))],
+    ['microcycles: get a week', db => getDoc(D(db, WK))],
+    ['microcycles: list the weeks', db => getDocs(collection(db, TPL + '/microcycles'))],
+    ['attendance: get a record', db => getDoc(D(db, REC))],
+    ['attendance: list a day (where date == ...)', db => getDocs(query(collection(db, 'attendance/coachA/records'), where('date', '==', '2026-09-08')))],
+    ['weekNotes: get', db => getDoc(D(db, NOTE))],
+    ['athletePlans: get', db => getDoc(D(db, PLAN))],
+    ['athletePlans: list the seasons of an athlete', db => getDocs(collection(db, 'athletePlans/coachA/athletes/ath1/seasons'))],
+    ['checkins sessions: get one (athlete of the org)', db => getDoc(D(db, SES))],
+    ['checkins sessions: list the sessions of an athlete of the org', db => getDocs(collection(db, 'checkins/ath1/sessions'))],
+    ['athleteSeasonOverrides: get', db => getDoc(D(db, OV))],
+    ['athleteSeasonOverrides/microcycles: get', db => getDoc(D(db, OV + '/microcycles/week_1'))],
+    ['athleteSeasonOverrides/microcycles: list', db => getDocs(collection(db, OV + '/microcycles'))]
+  ];
+  for (const [n, fn] of reads) await allow('hpd READ ok - ' + n, U.hpdA, fn, 'need');
+  // ---- HPD of ANOTHER org: every one of those reads is denied
+  for (const [n, fn] of reads) await deny('hpd of another org cannot read - ' + n, U.hpdB, fn);
+  await deny('hpd: the roster query of ANOTHER org is denied', U.hpdA, db => getDocs(query(collection(db, 'users'), where('orgId', '==', 'coachB'), where('role', '==', 'athlete'))));
+  await deny('hpd: an unfiltered list of users is denied', U.hpdA, db => getDocs(collection(db, 'users')));
+  await deny('hpd: an athlete doc of ANOTHER org is denied (get)', U.hpdA, db => getDoc(D(db, 'users/athB')));
+  await deny('hpd: attendance of another org is denied', U.hpdA, db => getDoc(D(db, 'attendance/coachB/records/x')));
+  await deny('hpd: the weekTemplates library (not part of the HPD read set) is denied', U.hpdA, db => getDoc(D(db, 'seasonTemplates/coachA/weekTemplates/WT1')));
+  await deny('hpd: an anonymous user cannot read what the HPD reads', 'anon', db => getDoc(D(db, TPL)));
+  // ---- HPD WRITE: denied everywhere
+  const W = [
+    ['users: change an athlete (templateId)', db => updateDoc(D(db, 'users/ath1'), { templateId: 'T2' })],
+    ['users: change an athlete group (team)', db => updateDoc(D(db, 'users/ath1'), { team: 'U20' })],
+    ['users: change an athlete profile field (club)', db => updateDoc(D(db, 'users/ath1'), { club: 'X' })],
+    ['users: change the head coach doc', db => updateDoc(D(db, 'users/coachA'), { name: 'x' })],
+    ['users: delete an athlete', db => deleteDoc(D(db, 'users/ath1'))],
+    ['users: create a doc for someone else', db => setDoc(D(db, 'users/stranger'), { uid: 'stranger', role: 'coach', orgId: 'coachA' })],
+    ['athletes (legacy): update', db => updateDoc(D(db, 'athletes/ath1'), { name: 'x' })],
+    ['attendance: create a record', (db, w) => setDoc(D(db, 'attendance/coachA/records/2026-09-12_am_fencing'), { orgId: 'coachA', date: '2026-09-12', type: 'fencing', marks: {}, takenBy: w, updatedBy: w })],
+    ['attendance: update a record', (db, w) => updateDoc(D(db, REC), { updatedBy: w })],
+    ['attendance: delete a record', db => deleteDoc(D(db, REC))],
+    ['weekNotes: write', (db, w) => setDoc(D(db, NOTE), { weekPriority: 'x', orgId: 'coachA', updatedBy: w }, { merge: true })],
+    ['athletePlans: write', (db, w) => setDoc(D(db, PLAN), { orgId: 'coachA', athleteUid: 'ath1', seasonKey: '2026-27', status: 'draft', updatedBy: w }, { merge: true })],
+    ['athletePlans: delete', db => deleteDoc(D(db, PLAN))],
+    ['seasonTemplates: update a template', db => updateDoc(D(db, TPL), { name: 'x' })],
+    ['seasonTemplates: create a template', db => setDoc(D(db, 'seasonTemplates/coachA/templates/T9'), { name: 'New', team: 'U17', isDefault: false })],
+    ['seasonTemplates: delete a template', db => deleteDoc(D(db, TPL))],
+    ['microcycles: write a week', (db, w) => setDoc(D(db, WK), { weekIdx: 1, plan: {}, updatedAt: '2026-03-03T00:00:00.000Z', updatedBy: w }, { merge: true })],
+    ['microcycles: delete a week', db => deleteDoc(D(db, WK))],
+    ['weekTemplates: create', (db, w) => setDoc(D(db, 'seasonTemplates/coachA/weekTemplates/WT2'), { name: 'x', plan: {}, createdBy: w, updatedAt: serverTimestamp() })],
+    ['weekTemplates: delete', db => deleteDoc(D(db, 'seasonTemplates/coachA/weekTemplates/WT1'))],
+    ['checkins sessions: create for an athlete', db => setDoc(D(db, 'checkins/ath1/sessions/2026-09-20'), { date: '2026-09-20', tl: 100 })],
+    ['checkins sessions: update an athlete\'s session', db => updateDoc(D(db, SES), { tl: 1 })],
+    ['checkins sessions: delete an athlete\'s session', db => deleteDoc(D(db, SES))],
+    ['athleteSeasonOverrides: write', db => setDoc(D(db, OV), { weekPhases: [] }, { merge: true })],
+    ['athleteSeasonOverrides: delete', db => deleteDoc(D(db, OV))],
+    ['athleteSeasonOverrides/microcycles: write', db => setDoc(D(db, OV + '/microcycles/week_2'), { plan: {} })],
+    ['athleteSeasonOverrides/microcycles: delete', db => deleteDoc(D(db, OV + '/microcycles/week_1'))]
+  ];
+  for (const [n, fn] of W) await deny('hpd WRITE denied - ' + n, U.hpdA, fn);
+  // ---- the HPD's own users doc: the owner rules apply as for everybody (harmless fields only), never role / orgId
+  await allow('hpd: updates a harmless field of their OWN doc (name) like any owner', U.hpdA, db => updateDoc(D(db, 'users/hpdA'), { name: 'New Name' }));
+  await deny('hpd: cannot change their own role', U.hpdA, db => updateDoc(D(db, 'users/hpdA'), { role: 'coach' }));
+  await deny('hpd: cannot change their own orgId (move to another org)', U.hpdA, db => updateDoc(D(db, 'users/hpdA'), { orgId: 'coachB' }));
+  // ---- nobody can SIGN UP as an hpd
+  const signup = (over) => db => setDoc(D(db, 'users/newbie'), Object.assign({ uid: 'newbie', role: 'hpd', orgId: 'newbie' }, over || {}));
+  await deny('signup: role hpd with a self org (orgId == own uid)', U.newbie, signup());
+  await deny('signup: role hpd in an existing org (orgId = coachA)', U.newbie, signup({ orgId: 'coachA' }));
+  await deny('signup: role hpd in an existing org with the athlete invite code', U.newbie, signup({ orgId: 'coachA', coachId: 'coachA', inviteCode: 'ABC123' }));
+  await deny('signup: role hpd in an existing org with the assistant invite code', U.newbie, signup({ orgId: 'coachA', coachId: 'coachA', inviteCode: 'ASST01' }));
+  await deny('signup: role hpd with the head coach\'s uid as orgId and coachId', U.newbie, signup({ orgId: 'coachA', coachId: 'coachA' }));
+  await deny('relink: an existing athlete cannot turn their own doc into an hpd', U.ath2, db => updateDoc(D(db, 'users/ath2'), { role: 'hpd' }));
+  await deny('relink: a head coach cannot turn their own doc into an hpd', U.coachA, db => updateDoc(D(db, 'users/coachA'), { role: 'hpd' }));
+  await deny('relink: an assistant cannot turn their own doc into an hpd', U.asstA, db => updateDoc(D(db, 'users/asstA'), { role: 'hpd' }));
+}
+
+/* ───────────────────────────── HUB COMMENTS: hpdComments/{orgId}/comments/{commentId} ───────────────────────────── */
+async function comments() {
+  const P = 'hpdComments/coachA/comments/';
+  const NOW = '2026-12-10T09:00:00.000Z';
+  const cm = (uid, role, over) => Object.assign({ targetType: 'week', targetId: 'T1_week_3', text: 'Check the load of this week', authorUid: uid, authorRole: role, parentId: null, resolved: false, createdAt: NOW, updatedAt: NOW }, over || {});
+  const ROLE_OF = { hpdA: 'hpd', coachA: 'coach', asstA: 'assistant' };
+  // ---- read
+  for (const who of [U.hpdA, U.coachA, U.asstA]) {
+    await allow('comments: ' + ROLE_OF[who] + ' of the org reads a comment', who, db => getDoc(D(db, P + 'c_hpd')), 'need');
+    await allow('comments: ' + ROLE_OF[who] + ' of the org lists all comments of the org (Home "Open comments")', who, db => getDocs(collection(db, 'hpdComments/coachA/comments')), 'need');
+    await allow('comments: ' + ROLE_OF[who] + ' of the org lists the comments of one target (where targetType == ... and targetId == ...)', who, db => getDocs(query(collection(db, 'hpdComments/coachA/comments'), where('targetType', '==', 'week'), where('targetId', '==', 'T1_week_3'))), 'need');
+  }
+  for (const who of [U.hpdB, U.coachB, U.asstB]) await deny('comments: ' + (who === U.hpdB ? 'hpd' : who === U.coachB ? 'head coach' : 'assistant') + ' of ANOTHER org cannot read', who, db => getDoc(D(db, P + 'c_hpd')));
+  await deny('comments: another org cannot list', U.hpdB, db => getDocs(collection(db, 'hpdComments/coachA/comments')));
+  await deny('comments: an athlete cannot read', U.ath1, db => getDoc(D(db, P + 'c_hpd')));
+  await deny('comments: an athlete cannot list', U.ath1, db => getDocs(collection(db, 'hpdComments/coachA/comments')));
+  await deny('comments: an anonymous user cannot read', 'anon', db => getDoc(D(db, P + 'c_hpd')));
+  // ---- create: each role with ITS authorRole
+  for (const who of [U.hpdA, U.coachA, U.asstA]) {
+    const r = ROLE_OF[who];
+    await allow('comments create: ' + r + ' creates a comment (all nine fields, authorRole ' + r + ', resolved false, no parent)', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r)), 'need');
+    await allow('comments create: ' + r + ' replies (parentId = the id of a comment)', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { parentId: 'c_hpd' })), 'need');
+    for (const [tt, ti] of [['season', 'T1'], ['mesocycle', 'T1_meso_2'], ['week', 'T1_week_11'], ['athletePlan', 'ath1_2026-27'], ['athlete', 'ath1']])
+      await allow('comments create: ' + r + ' on target type ' + tt, who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { targetType: tt, targetId: ti })));
+    // wrong authorRole
+    for (const bad of ['hpd', 'coach', 'assistant', 'admin', ''].filter(x => x !== r)) await deny('comments create: ' + r + ' with authorRole "' + bad + '" is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, bad)));
+    await deny('comments create: ' + r + ' cannot write as someone else (authorUid)', who, (db) => setDoc(D(db, P + 'new1'), cm('someoneElse', r)));
+    await allow('comments create: text of exactly 2000 characters', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { text: 't'.repeat(2000) })));
+    await deny('comments create: text of 2001 characters is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { text: 't'.repeat(2001) })));
+    await allow('comments create: text of 1 character', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { text: 'x' })));
+    await deny('comments create: empty text is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { text: '' })));
+    await deny('comments create: a non-string text is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { text: 42 })));
+    await deny('comments create: an EXTRA field is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { extra: 1 })));
+    await deny('comments create: an extra field "orgId" is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { orgId: 'coachA' })));
+    await deny('comments create: a MISSING field (no parentId) is denied', who, (db, w) => { const d = cm(w, r); delete d.parentId; return setDoc(D(db, P + 'new1'), d); });
+    await deny('comments create: a missing updatedAt is denied', who, (db, w) => { const d = cm(w, r); delete d.updatedAt; return setDoc(D(db, P + 'new1'), d); });
+    await deny('comments create: resolved true on create is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { resolved: true })));
+    await deny('comments create: an unknown targetType is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { targetType: 'org' })));
+    await deny('comments create: an empty targetId is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { targetId: '' })));
+    await allow('comments create: a targetId of 200 characters', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { targetId: 'x'.repeat(200) })));
+    await deny('comments create: a targetId of 201 characters is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { targetId: 'x'.repeat(201) })));
+    await deny('comments create: a non-string parentId is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { parentId: 7 })));
+    await deny('comments create: createdAt that is not a string is denied', who, (db, w) => setDoc(D(db, P + 'new1'), cm(w, r, { createdAt: new Date() })));
+  }
+  await deny('comments create: a head coach of ANOTHER org cannot comment here', U.coachB, (db, w) => setDoc(D(db, P + 'new1'), cm(w, 'coach')));
+  await deny('comments create: an hpd of ANOTHER org cannot comment here', U.hpdB, (db, w) => setDoc(D(db, P + 'new1'), cm(w, 'hpd')));
+  await deny('comments create: an athlete cannot comment', U.ath1, (db, w) => setDoc(D(db, P + 'new1'), cm(w, 'athlete')));
+  await deny('comments create: an athlete cannot comment even claiming to be an assistant', U.ath1, (db, w) => setDoc(D(db, P + 'new1'), cm(w, 'assistant')));
+  await deny('comments create: an anonymous user cannot comment', 'anon', (db) => setDoc(D(db, P + 'new1'), cm('x', 'hpd')));
+  // ---- edit OWN text
+  for (const [who, id] of [[U.hpdA, 'c_hpd'], [U.coachA, 'c_coach'], [U.asstA, 'c_asst']]) {
+    const r = ROLE_OF[who];
+    await allow('comments edit: ' + r + ' edits the text of their OWN comment (text + updatedAt only)', who, db => updateDoc(D(db, P + id), { text: 'Edited text', updatedAt: '2026-12-11T09:00:00.000Z' }), 'need');
+    await deny('comments edit: ' + r + ' own comment with text over 2000 characters', who, db => updateDoc(D(db, P + id), { text: 't'.repeat(2001), updatedAt: NOW }));
+    await deny('comments edit: ' + r + ' own comment with an empty text', who, db => updateDoc(D(db, P + id), { text: '', updatedAt: NOW }));
+    await deny('comments edit: ' + r + ' cannot change authorRole of their own comment (to another role)', who, db => updateDoc(D(db, P + id), { authorRole: r === 'coach' ? 'hpd' : 'coach', updatedAt: NOW }));
+    await deny('comments edit: ' + r + ' cannot change authorUid of their own comment', who, db => updateDoc(D(db, P + id), { authorUid: 'someoneElse' }));
+    await deny('comments edit: ' + r + ' cannot move their own comment to another target', who, db => updateDoc(D(db, P + id), { targetId: 'T9_week_1' }));
+    await deny('comments edit: ' + r + ' cannot add an extra field to their own comment', who, db => updateDoc(D(db, P + id), { text: 'x', extra: 1 }));
+    await deny('comments edit: ' + r + ' cannot resolve their own comment together with a text edit', who, db => updateDoc(D(db, P + id), { text: 'x', resolved: true }));
+    await deny('comments edit: ' + r + ' cannot detach their own reply / comment from its parent (parentId)', who, db => updateDoc(D(db, P + id), { parentId: 'c_hpd', updatedAt: NOW }));
+    await allow('comments delete: ' + r + ' deletes their OWN comment', who, db => deleteDoc(D(db, P + id)), 'need');
+  }
+  // ---- someone else's comment: edit + delete denied
+  await deny('comments edit: an assistant cannot edit the HPD\'s comment', U.asstA, db => updateDoc(D(db, P + 'c_hpd'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the HEAD COACH cannot edit the HPD\'s text', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the HPD cannot edit the head coach\'s text', U.hpdA, db => updateDoc(D(db, P + 'c_coach'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the HPD cannot edit the assistant\'s text', U.hpdA, db => updateDoc(D(db, P + 'c_asst'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the assistant cannot edit the head coach\'s text', U.asstA, db => updateDoc(D(db, P + 'c_coach'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the head coach cannot edit the assistant\'s text', U.coachA, db => updateDoc(D(db, P + 'c_asst'), { text: 'hijacked', updatedAt: NOW }));
+  await deny('comments edit: the head coach cannot edit the text AND resolve someone else\'s comment in one write', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { text: 'hijacked', resolved: true, updatedAt: NOW }));
+  await deny('comments edit: the head coach of ANOTHER org cannot edit', U.coachB, db => updateDoc(D(db, P + 'c_coach'), { text: 'x', updatedAt: NOW }));
+  await deny('comments edit: an athlete cannot edit', U.ath1, db => updateDoc(D(db, P + 'c_hpd'), { text: 'x', updatedAt: NOW }));
+  await deny('comments delete: the head coach cannot delete the HPD\'s comment', U.coachA, db => deleteDoc(D(db, P + 'c_hpd')));
+  await deny('comments delete: the HPD cannot delete the head coach\'s comment', U.hpdA, db => deleteDoc(D(db, P + 'c_coach')));
+  await deny('comments delete: an assistant cannot delete the HPD\'s comment', U.asstA, db => deleteDoc(D(db, P + 'c_hpd')));
+  await deny('comments delete: the HPD cannot delete an assistant\'s comment', U.hpdA, db => deleteDoc(D(db, P + 'c_asst')));
+  await deny('comments delete: the head coach cannot delete an assistant\'s comment', U.coachA, db => deleteDoc(D(db, P + 'c_asst')));
+  await deny('comments delete: the head coach of ANOTHER org cannot delete', U.coachB, db => deleteDoc(D(db, P + 'c_coach')));
+  await deny('comments delete: the HPD of ANOTHER org cannot delete', U.hpdB, db => deleteDoc(D(db, P + 'c_hpd')));
+  await deny('comments delete: an athlete cannot delete', U.ath1, db => deleteDoc(D(db, P + 'c_hpd')));
+  await deny('comments delete: an anonymous user cannot delete', 'anon', db => deleteDoc(D(db, P + 'c_hpd')));
+  // ---- resolve / reopen: head coach only, top-level comments only
+  await allow('comments resolve: the head coach resolves a top-level comment of the HPD (resolved + updatedAt only)', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, updatedAt: '2026-12-11T09:00:00.000Z' }), 'need');
+  await allow('comments resolve: ...and reopens a resolved one', U.coachA, db => updateDoc(D(db, P + 'c_done'), { resolved: false, updatedAt: '2026-12-11T09:00:00.000Z' }), 'need');
+  await allow('comments resolve: the head coach resolves a top-level comment of an assistant', U.coachA, db => updateDoc(D(db, P + 'c_asst'), { resolved: true, updatedAt: NOW }));
+  await allow('comments resolve: the head coach resolves their own top-level comment', U.coachA, db => updateDoc(D(db, P + 'c_coach'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: a REPLY cannot be resolved (parentId set) - by the head coach', U.coachA, db => updateDoc(D(db, P + 'c_reply'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: a reply cannot be reopened either', U.coachA, db => updateDoc(D(db, P + 'c_reply_done'), { resolved: false, updatedAt: NOW }));
+  await deny('comments resolve: an ASSISTANT cannot resolve a comment of the HPD', U.asstA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: an assistant cannot resolve their own comment', U.asstA, db => updateDoc(D(db, P + 'c_asst'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: an assistant cannot reopen', U.asstA, db => updateDoc(D(db, P + 'c_done'), { resolved: false, updatedAt: NOW }));
+  await deny('comments resolve: the HPD cannot resolve their own comment', U.hpdA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: the HPD cannot reopen', U.hpdA, db => updateDoc(D(db, P + 'c_done'), { resolved: false, updatedAt: NOW }));
+  await deny('comments resolve: the head coach of ANOTHER org cannot resolve', U.coachB, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: an athlete cannot resolve', U.ath1, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, updatedAt: NOW }));
+  await deny('comments resolve: resolved must be a boolean', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: 'yes', updatedAt: NOW }));
+  await deny('comments resolve: the head coach cannot change another field together with resolved (text)', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, text: 'x', updatedAt: NOW }));
+  await deny('comments resolve: the head coach cannot change another field together with resolved (authorRole)', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { resolved: true, authorRole: 'coach', updatedAt: NOW }));
+  await deny('comments resolve: the head coach cannot change only a field other than resolved / updatedAt (targetId)', U.coachA, db => updateDoc(D(db, P + 'c_hpd'), { targetId: 'T9_week_1', updatedAt: NOW }));
+  // ---- no other paths
+  await deny('comments: a nested path under a comment is not covered (default deny)', U.hpdA, (db, w) => setDoc(D(db, P + 'c_hpd/sub/x'), { a: 1 }));
+  await deny('comments: a comment doc directly under hpdComments/{orgId} is not covered', U.hpdA, (db) => setDoc(D(db, 'hpdComments/coachA'), { a: 1 }));
+}
+
 (async () => {
   if (!PAGE) console.log('NOTE  could not read INFO_LIMITS from the Athlete Profile page; the "[page limits]" cases are skipped');
   env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: RULES, host: hostPort[0], port: +hostPort[1] } });
-  const groups = [['users', users], ['attendance', attendance], ['weekNotes', weekNotes], ['athletePlans', athletePlans], ['seasonTemplates + microcycles', seasonTemplates], ['weekTemplates', weekTemplates]];
+  const groups = [['users', users], ['attendance', attendance], ['weekNotes', weekNotes], ['athletePlans', athletePlans], ['seasonTemplates + microcycles', seasonTemplates], ['weekTemplates', weekTemplates], ['hpd (read-only role) + signup', hpd], ['hub comments (hpdComments)', comments]];
   const counts = {};
   for (const [name, fn] of groups) { const before = results.length; await fn(); const sl = results.slice(before); counts[name] = { pass: sl.filter(x => x.ok).length, fail: sl.filter(x => !x.ok).length }; }
   await env.cleanup();

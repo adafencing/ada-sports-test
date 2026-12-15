@@ -35,6 +35,13 @@ service cloud.firestore {
       return isSignedIn() && myRole() == 'athlete';
     }
 
+    // High Performance Director: read-only across the org, plus hub comments.
+    // Set up manually (role 'hpd', orgId = head coach uid); the users create
+    // rule doesn't allow 'hpd', so nobody can self-register as one.
+    function isHpd() {
+      return isSignedIn() && myRole() == 'hpd';
+    }
+
     // Safe for read rules only
     function athleteOrgId(athleteUid) {
       return get(/databases/$(database)/documents/users/$(athleteUid)).data.orgId;
@@ -164,6 +171,8 @@ service cloud.firestore {
       // Head coach may read a single user doc in their own org (e.g. the hub
       // Athlete Profile page). They could already list the same docs below.
       allow get:    if isCoach() && resource.data.orgId == myOrgId();
+      // HPD reads every user doc in their org (roster, profiles, head coach).
+      allow read:   if isHpd() && resource.data.orgId == myOrgId();
       allow create: if isSignedIn()
                        && isOwner(uid)
                        && request.resource.data.uid == uid
@@ -259,6 +268,7 @@ service cloud.firestore {
     match /athletes/{athleteId} {
       allow read, list: if isCoach() && resource.data.orgId == myOrgId();
       allow read, list: if isAssistantCoach() && resource.data.orgId == myOrgId();
+      allow read, list: if isHpd() && resource.data.orgId == myOrgId();
       allow update:     if isSignedIn()
                            && resource.data.orgId == request.auth.uid;
     }
@@ -324,6 +334,7 @@ service cloud.firestore {
       match /templates/{templateId} {
         allow read:  if isCoach() && myOrgId() == orgId;
         allow read:  if isAssistantCoach() && myOrgId() == orgId;
+        allow read:  if isHpd() && myOrgId() == orgId;
         allow write: if isSignedIn() && request.auth.uid == orgId;
         allow write: if isAssistantCoach() && myOrgId() == orgId;
         allow read:  if isAthlete()
@@ -334,6 +345,7 @@ service cloud.firestore {
         match /microcycles/{weekId} {
           allow read:  if isCoach() && myOrgId() == orgId;
           allow read:  if isAssistantCoach() && myOrgId() == orgId;
+          allow read:  if isHpd() && myOrgId() == orgId;
           allow write: if isSignedIn() && request.auth.uid == orgId;
           allow write: if isAssistantCoach() && myOrgId() == orgId;
           allow read:  if isAthlete()
@@ -343,9 +355,8 @@ service cloud.firestore {
         }
       }
 
-      // Hub "My week templates": a coach's reusable week (Sun..Sat sessions, no dates).
-      // Coach/assistant read; ONLY the head coach (uid == orgId) writes, with exactly
-      // {name, plan, createdBy, updatedAt}. No athlete access.
+      // Hub "My week templates" — reusable week (sessions, no dates).
+      // Head coach writes; head coach + assistants read. No athlete access.
       match /weekTemplates/{id} {
         allow read: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
         allow create, update: if isSignedIn() && request.auth.uid == orgId
@@ -372,6 +383,7 @@ service cloud.firestore {
       allow read:  if isSignedIn() && isOwner(athleteUid);
       allow read:  if isCoach() && athleteOrgId(athleteUid) == myOrgId();
       allow read:  if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+      allow read:  if isHpd() && athleteOrgId(athleteUid) == myOrgId();
       allow write: if isCoach() && athleteOrgId(athleteUid) == myOrgId();
       allow write: if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
 
@@ -379,6 +391,7 @@ service cloud.firestore {
         allow read:  if isSignedIn() && isOwner(athleteUid);
         allow read:  if isCoach() && athleteOrgId(athleteUid) == myOrgId();
         allow read:  if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
+        allow read:  if isHpd() && athleteOrgId(athleteUid) == myOrgId();
         allow write: if isCoach() && athleteOrgId(athleteUid) == myOrgId();
         allow write: if isAssistantCoach() && athleteOrgId(athleteUid) == myOrgId();
       }
@@ -444,6 +457,7 @@ service cloud.firestore {
         allow list:   if isSignedIn() && isOwner(athleteUid);
         allow list:   if isCoach() && myOrgId() == athleteOrgId(athleteUid);
         allow list:   if isAssistantCoach() && myOrgId() == athleteOrgId(athleteUid);
+        allow get, list: if isHpd() && myOrgId() == athleteOrgId(athleteUid);
         allow create, update, delete: if isSignedIn() && isOwner(athleteUid);
       }
     }
@@ -476,7 +490,7 @@ service cloud.firestore {
     // ─────────────────────────────────────────────
 
     match /attendance/{orgId}/records/{recordId} {
-      allow read:   if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow read:   if (isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId;
       allow create: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
                        && request.resource.data.orgId == orgId
                        && request.resource.data.type in ['fencing', 'sc']
@@ -504,7 +518,7 @@ service cloud.firestore {
     // ─────────────────────────────────────────────
 
     match /weekNotes/{orgId}/targets/{targetId}/weeks/{weekId} {
-      allow read:  if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow read:  if (isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId;
       allow write: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
                        && request.resource.data.orgId == orgId
                        && request.resource.data.updatedBy == request.auth.uid;
@@ -521,13 +535,64 @@ service cloud.firestore {
     // ─────────────────────────────────────────────
 
     match /athletePlans/{orgId}/athletes/{athleteUid}/seasons/{seasonKey} {
-      allow read:  if (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      allow read:  if (isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId;
       allow write: if (isCoach() || isAssistantCoach()) && myOrgId() == orgId
                        && athleteOrgId(athleteUid) == orgId
                        && request.resource.data.orgId == orgId
                        && request.resource.data.athleteUid == athleteUid
                        && request.resource.data.updatedBy == request.auth.uid
                        && request.resource.data.status in ['draft', 'approved'];
+    }
+
+    // ─────────────────────────────────────────────
+    // HUB COMMENTS (HPD + staff)
+    // hpdComments/{orgId}/comments/{commentId}
+    // Head coach, assistants and HPD of the org read and write. Authors edit
+    // the text of / delete their own comments. Only the head coach resolves
+    // or reopens a thread (top-level comment only).
+    // ─────────────────────────────────────────────
+
+    match /hpdComments/{orgId}/comments/{commentId} {
+      function staffOfOrg() {
+        return (isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId;
+      }
+      function textOk(t) {
+        return t is string && t.size() >= 1 && t.size() <= 2000;
+      }
+      function myAuthorRole() {
+        return isHpd() ? 'hpd' : (isCoach() ? 'coach' : 'assistant');
+      }
+
+      allow read: if staffOfOrg();
+
+      allow create: if staffOfOrg()
+        && request.resource.data.keys().hasOnly(['targetType', 'targetId', 'text', 'authorUid', 'authorRole', 'parentId', 'resolved', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['targetType', 'targetId', 'text', 'authorUid', 'authorRole', 'parentId', 'resolved', 'createdAt', 'updatedAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorRole == myAuthorRole()
+        && request.resource.data.targetType in ['season', 'mesocycle', 'week', 'athletePlan', 'athlete']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 200
+        && textOk(request.resource.data.text)
+        && request.resource.data.resolved == false
+        && (request.resource.data.parentId == null || request.resource.data.parentId is string)
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+
+      // Author edits the text of their own comment.
+      allow update: if staffOfOrg()
+        && resource.data.authorUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+        && textOk(request.resource.data.text);
+
+      // Head coach resolves / reopens a thread (top-level comment only).
+      allow update: if isCoach() && myOrgId() == orgId
+        && resource.data.parentId == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved', 'updatedAt'])
+        && request.resource.data.resolved is bool;
+
+      allow delete: if staffOfOrg() && resource.data.authorUid == request.auth.uid;
     }
 
   }

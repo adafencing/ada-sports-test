@@ -5,13 +5,14 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 9465; const BASE = 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed 'today' (Wed 16 Dec 2026): the fixtures place check-ins on Mon/Tue of this week, which are in the future when the suite runs on a Sun/Mon
 const results = [];
 const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 260))); };
 
 // ---- fixture (dates relative to today so "current week" is always week index 11 = 77 days after the first Sunday-or-before) ----
 function buildFixture() {
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 77);
+  var now = (typeof FROZEN_MS !== 'undefined') ? new Date(FROZEN_MS) : new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 77);
   var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - t0.getDay());   // the SUNDAY on or before (fencing weeks start on Sunday)
   function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
   var phases = []; function run(p, n) { for (var i = 0; i < n; i++) phases.push(p); }
@@ -91,6 +92,7 @@ const planned = w => { const p = D['seasonTemplates/o1/templates/T1/microcycles/
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(150); } return false; };
   await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const PAR = require('./parity')(ev, ok);
   const URL = BASE + '/fencing-hub/periodization/mesocycle/';
   const open = async (lang, cat, query) => {

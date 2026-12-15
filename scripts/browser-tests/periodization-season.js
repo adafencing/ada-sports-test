@@ -4,13 +4,14 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 9999; const BASE = 'http://localhost:5500'; const OUT = require('os').tmpdir(); let PAR;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed 'today' (Wed 16 Dec 2026), so the suite gives the same result on any weekday
 const results = [];
 const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 170))); };
 
 // ---- fixture, built identically in node (for expectations) and in the page (stringified) ----
 function buildFixture() {
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
+  var now = (typeof FROZEN_MS !== 'undefined') ? new Date(FROZEN_MS) : new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
   var dow = t0.getDay(); var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - dow);   // the SUNDAY on or before (fencing weeks start on Sunday)   // Sunday ~10 weeks ago
   function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
   var phases = []; function run(p, n) { for (var i = 0; i < n; i++) phases.push(p); }
@@ -27,7 +28,7 @@ function buildFixture() {
   return { season: season, weeks: weeks, monday: wk(0), curWeek: Math.floor(70 / 7 + (now.getDay() - dow) / 7) };
 }
 const FX = buildFixture();
-const curWeek = (() => { const n = new Date(); const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()); const m = new Date(FX.monday.slice(0, 4), FX.monday.slice(5, 7) - 1, FX.monday.slice(8, 10)); return Math.floor(Math.round((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(m.getFullYear(), m.getMonth(), m.getDate())) / 86400000) / 7); })();
+const curWeek = (() => { const n = new Date(FROZEN_MS); const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()); const m = new Date(FX.monday.slice(0, 4), FX.monday.slice(5, 7) - 1, FX.monday.slice(8, 10)); return Math.floor(Math.round((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(m.getFullYear(), m.getMonth(), m.getDate())) / 86400000) / 7); })();
 
 const FAKE_GATE = (variant, role) => `
 (function () {
@@ -82,6 +83,7 @@ const FAKE_GATE = (variant, role) => `
   PAR = require('./parity')(ev, ok);
   await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*coach-desktop*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   const SEASON = BASE + '/fencing-hub/periodization/season/';
   const open = async (url, lang, opts) => {
@@ -200,7 +202,7 @@ const FAKE_GATE = (variant, role) => `
   ok('Category plans page has the sub-nav (Season link, Category plans active)', (await ev("document.querySelector('.hub-tab.active').textContent")) === 'Category plans' && (await ev("document.querySelector('.hub-subnav a:not(.active)').getAttribute('href')")) === '/fencing-hub/periodization/season/');
 
   // vertical extents below the summary cards depend on how many lines the translated texts wrap to; left/width stay strict
-  PAR.compare({ season: ['#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '#sx-comps', '#sx-comps tbody tr', '#sx-mesotable', '#sx-mesotable tbody tr'] });
+  PAR.compare({ season: ['#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-comps', '#sx-comps tbody tr', '#sx-mesotable', '#sx-mesotable tbody tr'] });   // the Mesocycle lane label ("Suggested — not saved") wraps to 2 lines in EN and 1 in AR, so everything below that row (.sx-wk) shifts by one line; left/width stay strict
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

@@ -232,7 +232,8 @@ a.sc-d:focus-visible{outline:2px solid #111;outline-offset:1px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=b45ba7e1"></script>
-<script src="/fencing-hub/assets/hub-comments.js?v=e56e2cfc"></script>
+<script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
    SEASON TIMELINE
@@ -494,7 +495,7 @@ function rangeLabel(a, b) { return a === b ? hubFmtDate(a, 'short') : hubFmtDate
 /* ───────── load ───────── */
 function loadCat() { try { var v = window.localStorage.getItem(CAT_KEY); if (HUB_TEAMS.indexOf(v) > -1) return v; } catch (e) {} return null; }
 function saveCat() { try { window.localStorage.setItem(CAT_KEY, cat); } catch (e) {} }
-function planOf(c) { var list = templates.filter(function (t) { return t.team === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); return list[0] || null; }
+function pickTpl(c) { return HubPlanned.pickTemplate(templates, c); }   // the team's default, else its only template, else the first by name: the same choice as the Weekly plan and Attendance
 
 async function loadTemplates() {
   var snap = await tplCol().get();
@@ -505,7 +506,7 @@ async function loadCategory() {
   var tok = ++loadTok;
   var status = document.getElementById('sx-status'), body = document.getElementById('sx-body');
   previewSuggested = false; editing = false; editPhases = null; closeDialog();
-  var tpl = planOf(cat);
+  var tpl = pickTpl(cat);
   if (!tpl) { model = null; body.style.display = 'none'; renderNoPlan(); return; }
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
   var micro = {};
@@ -1191,7 +1192,7 @@ document.getElementById('sx-grid').addEventListener('click', function (ev) {
   if (c) window.location.href = adaUrl(+c.dataset.w);
 });
 
-window.addEventListener('hub:lang', function () { setSubtitle(); paintMsg(); if (model) render(); else if (user && !planOf(cat)) renderNoPlan(); });
+window.addEventListener('hub:lang', function () { setSubtitle(); paintMsg(); if (model) render(); else if (user && !pickTpl(cat)) renderNoPlan(); });
 setSubtitle();
 
 viewCtl = hubMountViewBar(document.getElementById('sx-viewbar'), { page: 'season', onChange: function () { applyView(); } });
@@ -1216,7 +1217,7 @@ window.addEventListener('ada:ready', async function (e) {
   }
   var qCatS = new URLSearchParams(window.location.search).get('cat');
   var saved = HUB_TEAMS.indexOf(qCatS) > -1 ? qCatS : loadCat();
-  cat = saved || (HUB_TEAMS.filter(function (c) { return planOf(c); })[0] || HUB_TEAMS[0]);
+  cat = saved || (HUB_TEAMS.filter(function (c) { return pickTpl(c); })[0] || HUB_TEAMS[0]);
   renderChips();
   loadCategory();
 });

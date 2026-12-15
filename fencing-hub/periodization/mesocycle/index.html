@@ -227,7 +227,7 @@ a.mc-wk .ex{color:var(--ts-muted)}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=b45ba7e1"></script>
-<script src="/fencing-hub/assets/hub-comments.js?v=e56e2cfc"></script>
+<script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -402,6 +402,7 @@ function findBlock(blocks, key) {            // ?block= may be a block id or a c
   var k = String(key), hit = null;
   blocks.forEach(function (b) { if (!hit && b.id === k) hit = b; });
   blocks.forEach(function (b) { if (!hit && b.code === k) hit = b; });
+  if (!hit && /^\d+$/.test(k) && +k < blocks.length) hit = blocks[+k];   // else the 0-based position in the list (the Home 'Open comments' link: <templateId>_meso_<index>)
   return hit;
 }
 /* Default block: the one containing this week, else the first upcoming one, else (the season is over) the last one. cw is unclamped (< 0 before the season). */
@@ -524,7 +525,7 @@ function dayMonth(iso) { var p = parseISO(iso); return p.getDate() + ' ' + hubFm
 function datesNode(a, b) {                   // "22 Nov – 26 Dec", always left-to-right, even in Arabic
   var n = el('bdi', null, dayMonth(a) + ' – ' + dayMonth(b)); n.dir = 'ltr'; return n;
 }
-function planOf(c) { var list = templates.filter(function (t) { return t.team === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); return list[0] || null; }
+function pickTpl(c) { return HubPlanned.pickTemplate(templates, c); }   // the team's default, else its only template, else the first by name: the same choice as the Weekly plan and Attendance
 function athletesOf(c) { return athletes.filter(function (a) { return a.team === c; }); }
 function loadCat() { try { var v = window.localStorage.getItem(CAT_KEY); if (HUB_TEAMS.indexOf(v) > -1) return v; } catch (e) {} return null; }
 function saveCat() { try { window.localStorage.setItem(CAT_KEY, cat); } catch (e) {} }
@@ -579,7 +580,7 @@ async function loadCategory() {
   var tok = ++loadTok;
   var status = $('ms-status'), body = $('ms-body');
   showMsg('', ''); noPlanShown = false; editing = false;
-  var tpl = planOf(cat);
+  var tpl = pickTpl(cat);
   if (!tpl) { model = null; renderNoPlan(); return; }
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
   var x = tpl.data, start = /^\d{4}-\d{2}-\d{2}$/.test(x.startDate || '') ? x.startDate : null;
@@ -1023,7 +1024,7 @@ window.addEventListener('ada:ready', async function (e) {
   }
   var qs = new URLSearchParams(window.location.search), qCat = qs.get('cat');
   pendingKey = qs.get('block') || '';
-  cat = HUB_TEAMS.indexOf(qCat) > -1 ? qCat : (loadCat() || (HUB_TEAMS.filter(function (c) { return planOf(c); })[0] || HUB_TEAMS[0]));
+  cat = HUB_TEAMS.indexOf(qCat) > -1 ? qCat : (loadCat() || (HUB_TEAMS.filter(function (c) { return pickTpl(c); })[0] || HUB_TEAMS[0]));
   if (HUB_TEAMS.indexOf(qCat) > -1) saveCat();
   renderChips();
   loadCategory();

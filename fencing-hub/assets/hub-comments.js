@@ -79,7 +79,7 @@ var HubComments = (function () {
     var p = parseTarget(c.targetType, c.targetId); if (!p) return null;
     var cat = p.templateId && teamOfTemplate ? teamOfTemplate[p.templateId] : null, q = cat ? '?cat=' + encodeURIComponent(cat) : '';
     if (c.targetType === 'season') return '/fencing-hub/periodization/season/' + q;
-    if (c.targetType === 'mesocycle') return '/fencing-hub/periodization/mesocycle/' + q;
+    if (c.targetType === 'mesocycle') return '/fencing-hub/periodization/mesocycle/' + (q ? q + '&' : '?') + 'block=' + p.index;
     if (c.targetType === 'week') return '/fencing-hub/periodization/weeks/' + q + '#week-' + (p.weekIdx + 1);
     if (c.targetType === 'athletePlan') return '/fencing-hub/periodization/individual/?uid=' + encodeURIComponent(p.athleteUid) + '&season=' + encodeURIComponent(p.seasonKey);
     if (c.targetType === 'athlete') return '/fencing-hub/athlete-profiles/athlete/?uid=' + encodeURIComponent(p.athleteUid);
