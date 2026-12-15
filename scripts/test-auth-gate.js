@@ -253,6 +253,25 @@ function check(name, ok, detail) {
     check('next: no next at all = the default landing', land('coach', 'fencing', 1280, '') === '/fencing-hub/' && land('coach', 'fencing', 1280, '?x=1') === '/fencing-hub/');
   }
 
+  // signup.html: the REAL buildDest, same landing rule as login.html
+  {
+    const src = fs.readFileSync(path.join(ROOT, 'signup.html'), 'utf8'), a = src.indexOf('function buildDest(role, discipline)'), b = src.indexOf('function resetDisciplineUI');
+    check('signup.html: buildDest found', a > -1 && b > a);
+    const dest = (role, disc, w) => vm.runInNewContext(src.slice(a, b) + '; buildDest(role, disc)', { role, disc, window: { innerWidth: w } });
+    for (const w of [1280, 390]) {
+      const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
+      check('signup: fencing coach at ' + w + 'px -> /fencing-hub/', dest('coach', 'fencing', w) === '/fencing-hub/');
+      check('signup: fencing assistant at ' + w + 'px -> /fencing-hub/', dest('assistantCoach', 'fencing', w) === '/fencing-hub/');
+      check('signup: fencing athlete at ' + w + 'px -> /fencing/athlete.html (unchanged)', dest('athlete', 'fencing', w) === '/fencing/athlete.html');
+      for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
+        check('signup: ' + d + ' coach / assistant at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', dest('coach', d, w) === '/' + d + '/' + app && dest('assistantCoach', d, w) === '/' + d + '/' + app);
+        check('signup: ' + d + ' athlete -> /' + d + '/athlete.html (unchanged)', dest('athlete', d, w) === '/' + d + '/athlete.html');
+      }
+      check('signup: no discipline -> individual-general (unchanged)', dest('coach', undefined, w) === '/individual-general/' + app);
+    }
+    check('signup: admin / superadmin / unknown role unchanged', dest('admin') === '/admin/' && dest('superadmin') === '/superadmin/' && dest('weird', 'fencing') === '/login.html');
+  }
+
   // 4) no user
   let r = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/attendance/reports/', search: '?date=2026-11-03' });
   check('no user, hook off, a FENCING page -> /login.html?next=<path+search> (login sends the user back when the path is allowed for them)', r.href === '/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/reports/?date=2026-11-03') && !r.log.includes('signOut'), r.href);
