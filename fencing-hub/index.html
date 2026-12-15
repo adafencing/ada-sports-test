@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=33393717">
-<script src="/fencing-hub/assets/hub-i18n.js?v=ccdae9e4"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=23e166fc">
+<script src="/fencing-hub/assets/hub-i18n.js?v=3a7efff2"></script>
 </head>
 <body>
 
@@ -36,6 +36,7 @@
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
+  <div class="hub-ada" id="hub-ada" hidden><a class="hub-ada-btn" id="hub-ada-btn" href="/fencing/coach-desktop.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span data-i18n="home.openAda">Open ADA Sports</span></a></div>
   <div id="hub-cm-home-host"></div>
   <section class="hub-section">
     <h2 class="hub-section-title" data-i18n="home.modules">Modules</h2>
@@ -150,6 +151,11 @@ function homeTexts() {
   var err = document.getElementById('hub-error');
   if (homeUser && homeUser.error) err.textContent = hubT('common.accountError');
 }
+/* "Open ADA Sports": head coach + assistant only (never the HPD). Same device check ADA itself uses: width <= 768 = the mobile coach app. */
+function adaHref() { return window.innerWidth <= 768 ? '/fencing/coach-mobile.html' : '/fencing/coach-desktop.html'; }
+function syncAdaBtn() { var b = document.getElementById('hub-ada-btn'); if (b) b.setAttribute('href', adaHref()); }
+window.addEventListener('resize', syncAdaBtn);
+document.getElementById('hub-ada-btn').addEventListener('click', syncAdaBtn);   // the right page at the moment of the click
 window.addEventListener('hub:lang', function () { renderHub(); homeTexts(); });
 homeTexts();
 
@@ -169,6 +175,8 @@ window.addEventListener('ada:ready', function (e) {
   document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach');
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   setSubtitle();
+  document.getElementById('hub-ada').hidden = !(hubIsHead(u) || hubIsAssistant(u));
+  syncAdaBtn();
   document.getElementById('hub-user').style.visibility = 'visible';
   if ((hubIsHead(u) || hubIsHpd(u)) && u.orgId && typeof HubComments !== 'undefined') HubComments.mountHome({ db: window.db, user: u, host: document.getElementById('hub-cm-home-host') });
 });

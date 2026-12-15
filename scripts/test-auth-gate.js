@@ -48,9 +48,9 @@ async function run(src, c) {
   let authCb = null;
   const overlay = [];
   const win = {
-    innerWidth: 1280,
+    innerWidth: c.innerWidth || 1280,
     location: {
-      pathname: c.pathname, search: c.search || '',
+      pathname: c.pathname, search: c.search || '', hash: c.hash || '',
       set href(v) { log.push('href:' + v); }
     },
     dispatchEvent(e) { events.push(e); }
@@ -155,12 +155,15 @@ function check(name, ok, detail) {
     n1++;
     // The ONE intended difference from the frozen baseline: a coach/assistant on exactly '/<their discipline>-hub'.
     const intended = (role === 'coach' || role === 'assistantCoach') && !!disc && p === '/' + disc + '-hub';
+    // Second intended difference (2026-12): a FENCING head coach / assistant who is sent away from a page goes to the Fencing Hub, not to the ADA coach app
+    const intended2 = (role === 'coach' || role === 'assistantCoach') && disc === 'fencing' && a.kind === 'redirect';
     if (intended) check('hook-off: ' + role + '/' + disc + ' ' + p + ' now allowed (baseline redirected)', a.kind === 'redirect' && b.kind === 'ready' && !b.href, a.kind + ' -> ' + b.kind);
+    else if (intended2) check('hook-off: ' + role + '/' + disc + ' ' + p + ' redirected to the Fencing Hub (baseline: the ADA coach app)', b.kind === 'redirect' && b.href === '/fencing-hub/' && /^\/fencing\/coach-(desktop|mobile)\.html$/.test(a.href) && !b.log.includes('signOut'), a.href + ' -> ' + b.href);
     else check('hook-off identical ' + role + '/' + disc + ' ' + p, sig(a) === sig(b), sig(a) + ' vs ' + sig(b));
   }
   for (const c of [
-    { noUser: true, pathname: '/fencing-hub/attendance/', search: '?x=1' },
-    { hasDoc: false, role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/' }
+    { noUser: true, pathname: '/handball/coach-desktop.html', search: '?x=1' },
+    { hasDoc: false, role: 'coach', discipline: 'handball', pathname: '/handball/coach-desktop.html' }
   ]) {
     const a = await run(OLD_SRC, c), b = await run(NEW_SRC, c);
     n1++; check('hook-off identical ' + (c.noUser ? 'no-user' : 'no-doc'), sig(a) === sig(b), sig(a) + ' vs ' + sig(b));
@@ -190,15 +193,81 @@ function check(name, ok, detail) {
     else check('hook-on never redirects ' + role + '/' + disc + ' ' + p, on.kind === 'coachesOnly' && on.href === null && !on.log.length, on.kind + ' ' + on.href);
   }
 
+  // 3c) Landing (2026-12): fencing head coach + assistant -> /fencing-hub/ (desktop AND phone); everything else as before
+  for (const w of [1280, 390]) {
+    const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
+    for (const role of ['coach', 'assistantCoach']) {
+      let x = await run(NEW_SRC, { role, discipline: 'fencing', pathname: '/handball/coach-desktop.html', hasDoc: true, innerWidth: w });
+      check('gate landing: fencing ' + role + ' at ' + w + 'px sent from a wrong page -> /fencing-hub/', x.kind === 'redirect' && x.href === '/fencing-hub/', x.href);
+      for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
+        x = await run(NEW_SRC, { role, discipline: d, pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
+        check('gate landing: ' + d + ' ' + role + ' at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', x.kind === 'redirect' && x.href === '/' + d + '/' + app, x.href);
+      }
+    }
+    let x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/handball/athlete.html', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing athlete at ' + w + 'px -> /fencing/athlete.html (unchanged)', x.href === '/fencing/athlete.html', x.href);
+    x = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
+    check('gate landing: hpd at ' + w + 'px -> /fencing-hub/ (unchanged)', x.href === '/fencing-hub/', x.href);
+  }
+  { // opened directly, a fencing coach's ADA deep link still loads (no redirect)
+    const x = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', search: '?template=T1&week=3', hasDoc: true });
+    check('deep link: a fencing coach opening /fencing/coach-desktop.html?template=&week= directly stays there (ada:ready, no redirect)', x.kind === 'ready' && !x.href, x.kind + ' ' + x.href);
+    const y = await run(NEW_SRC, { role: 'assistantCoach', discipline: 'fencing', pathname: '/fencing/coach-mobile.html', hasDoc: true, innerWidth: 390 });
+    check('deep link: ...an assistant on the mobile ADA page too', y.kind === 'ready' && !y.href, y.kind + ' ' + y.href);
+  }
+  // login.html: the REAL buildDest / landing functions, run in a vm (location + width stubbed)
+  {
+    const src = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), a = src.indexOf('function buildDest'), b = src.indexOf('let redirecting');
+    check('login.html: buildDest / nextAllowed / landing found', a > -1 && b > a);
+    const land = (role, disc, width, search) => vm.runInNewContext(src.slice(a, b) + '; landing(role, disc)', { role, disc, URL, URLSearchParams, window: { innerWidth: width, location: { search: search || '', origin: 'https://ada.example' } } });
+    for (const w of [1280, 390]) {
+      const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
+      check('login: fencing coach at ' + w + 'px -> /fencing-hub/', land('coach', 'fencing', w) === '/fencing-hub/', land('coach', 'fencing', w));
+      check('login: fencing assistant at ' + w + 'px -> /fencing-hub/', land('assistantCoach', 'fencing', w) === '/fencing-hub/');
+      check('login: fencing athlete at ' + w + 'px -> /fencing/athlete.html', land('athlete', 'fencing', w) === '/fencing/athlete.html');
+      check('login: hpd at ' + w + 'px -> /fencing-hub/', land('hpd', 'fencing', w) === '/fencing-hub/');
+      for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
+        check('login: ' + d + ' coach at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', land('coach', d, w) === '/' + d + '/' + app);
+        check('login: ' + d + ' assistant at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', land('assistantCoach', d, w) === '/' + d + '/' + app);
+        check('login: ' + d + ' athlete at ' + w + 'px -> /' + d + '/athlete.html (unchanged)', land('athlete', d, w) === '/' + d + '/athlete.html');
+      }
+      check('login: a coach with no discipline -> /individual-general/' + app + ' (unchanged)', land('coach', undefined, w) === '/individual-general/' + app);
+    }
+    check('login: admin / superadmin unchanged', land('admin', null, 1280) === '/admin/' && land('superadmin', null, 1280) === '/superadmin/');
+    check('login: an unknown role has no destination (login shows the error)', land('weird', 'fencing', 1280) === null);
+    // ?next=
+    const N = (role, disc, next) => land(role, disc, 1280, '?next=' + encodeURIComponent(next));
+    check('next: a fencing coach\'s same-origin ADA deep link wins over the hub', N('coach', 'fencing', '/fencing/coach-desktop.html?template=T1&week=3') === '/fencing/coach-desktop.html?template=T1&week=3');
+    check('next: ...a hub page wins too', N('assistantCoach', 'fencing', '/fencing-hub/periodization/weeks/?cat=Senior#week-4') === '/fencing-hub/periodization/weeks/?cat=Senior#week-4');
+    check('next: ...the standalone-style hub path', N('coach', 'fencing', '/fencing-hub/attendance/') === '/fencing-hub/attendance/');
+    check('next: a handball coach\'s own page wins', N('coach', 'handball', '/handball/coach-mobile.html') === '/handball/coach-mobile.html');
+    check('next: hpd -> a hub page wins', N('hpd', 'fencing', '/fencing-hub/periodization/season/') === '/fencing-hub/periodization/season/');
+    check('next: hpd cannot be sent to an ADA page (default applies)', N('hpd', 'fencing', '/fencing/coach-desktop.html') === '/fencing-hub/');
+    check('next: a fencing athlete own folder is honoured (the same rule as the gate), another sport is not', N('athlete', 'fencing', '/fencing/athlete.html?x=1') === '/fencing/athlete.html?x=1' && N('athlete', 'fencing', '/handball/athlete.html') === '/fencing/athlete.html');
+    check('next: a fencing athlete cannot be sent to the hub', N('athlete', 'fencing', '/fencing-hub/') === '/fencing/athlete.html');
+    check('next: a fencing coach cannot be sent into another sport\'s app (default applies)', N('coach', 'fencing', '/handball/coach-desktop.html') === '/fencing-hub/');
+    check('next: a handball coach cannot be sent into the fencing hub (default applies)', N('coach', 'handball', '/fencing-hub/') === '/handball/coach-desktop.html');
+    check('next: a look-alike folder is refused', N('coach', 'fencing', '/fencing-hubX/') === '/fencing-hub/' && N('coach', 'fencing', '/fencingX/a') === '/fencing-hub/');
+    for (const bad of ['//evil.example/fencing/x', 'https://evil.example/fencing-hub/', '/\\evil.example', 'javascript:alert(1)', 'fencing-hub/', '', '/login.html', '/fencing-hub/../handball/coach-desktop.html'])
+      check('next: "' + bad + '" is refused (default landing)', N('coach', 'fencing', bad) === '/fencing-hub/' || (bad.indexOf('..') > -1 && N('coach', 'fencing', bad) === '/fencing-hub/'), N('coach', 'fencing', bad));
+    check('next: no next at all = the default landing', land('coach', 'fencing', 1280, '') === '/fencing-hub/' && land('coach', 'fencing', 1280, '?x=1') === '/fencing-hub/');
+  }
+
   // 4) no user
   let r = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/attendance/reports/', search: '?date=2026-11-03' });
-  check('no user, hook off -> /login.html', r.href === '/login.html' && !r.log.includes('signOut'), r.href);
+  check('no user, hook off, a FENCING page -> /login.html?next=<path+search> (login sends the user back when the path is allowed for them)', r.href === '/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/reports/?date=2026-11-03') && !r.log.includes('signOut'), r.href);
+  r = await run(NEW_SRC, { noUser: true, pathname: '/fencing/coach-desktop.html', search: '?template=T1&week=3', hash: '#x' });
+  check('no user, an ADA deep link (fencing/coach-desktop.html?template=&week=) keeps the whole link in ?next', r.href === '/login.html?next=' + encodeURIComponent('/fencing/coach-desktop.html?template=T1&week=3#x'), r.href);
+  for (const p of ['/handball/coach-desktop.html', '/squash/athlete.html', '/admin/', '/fencingX/a', '/fencing-hubX/'])
+    { r = await run(NEW_SRC, { noUser: true, pathname: p, search: '?a=1' }); check('no user, hook off, ' + p + ' -> plain /login.html (unchanged for every other sport)', r.href === '/login.html', r.href); }
   r = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/attendance/reports/', search: '?date=2026-11-03', appHome: true });
   check('no user, hook on -> /login.html?next=', r.href === '/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/reports/?date=2026-11-03'), r.href);
 
   // 5) no users doc: sign out FIRST, then login
   r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/' });
-  check('no doc, hook off: signOut then /login.html', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html']), JSON.stringify(r.log));
+  check('no doc, hook off, a fencing page: signOut then /login.html?next=', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/')]), JSON.stringify(r.log));
+  r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'handball', pathname: '/handball/coach-desktop.html' });
+  check('no doc, hook off, another sport: signOut then plain /login.html', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html']), JSON.stringify(r.log));
   r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/', appHome: true });
   check('no doc, hook on: signOut then login?next', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/')]), JSON.stringify(r.log));
 

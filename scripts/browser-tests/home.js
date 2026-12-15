@@ -62,6 +62,33 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   // cards link/disabled state unchanged by language
   await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
   ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,x');
+  // ---- "Open ADA Sports": head coach + assistant only; desktop page on desktop, mobile page on phones (width <= 768, ADA's own device check)
+  const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
+  const adaVisible = () => ev("(function(){var h=document.getElementById('hub-ada'),b=document.getElementById('hub-ada-btn');var r=b.getBoundingClientRect();return !h.hidden&&h.offsetParent!==null&&r.width>0&&r.height>=44})()");
+  const adaHref = () => ev("document.getElementById('hub-ada-btn').getAttribute('href')");
+  const adaClick = () => ev("(function(){window.__nav=null;var b=document.getElementById('hub-ada-btn');b.addEventListener('click',function(e){window.__nav=b.getAttribute('href');e.preventDefault()},{once:true});b.click();return window.__nav})()");
+  const DESK = '/fencing/coach-desktop.html', MOB = '/fencing/coach-mobile.html';
+  for (const r of ['coach', 'assistantCoach']) {
+    role = r;
+    await setW(1400); await open('en');
+    ok('ada button (' + r + '): visible, labelled "Open ADA Sports", above the modules', await adaVisible() && (await txt('#hub-ada-btn')) === 'Open ADA Sports' && await ev("document.getElementById('hub-ada').getBoundingClientRect().bottom<=document.querySelector('.hub-section').getBoundingClientRect().top+1"));
+    ok('ada button (' + r + ', 1400px): opens the DESKTOP coach app', (await adaHref()) === DESK && (await adaClick()) === DESK, await adaHref());
+    await setW(390); await sleep(250);
+    ok('ada button (' + r + ', 390px): the same button now opens the MOBILE coach app (resize, no reload), still >= 44px high', await adaVisible() && (await adaHref()) === MOB && (await adaClick()) === MOB, await adaHref());
+    await setW(768); await sleep(250); const h768 = await adaHref();
+    await setW(769); await sleep(250); const h769 = await adaHref();
+    ok('ada button (' + r + '): 768px = mobile, 769px = desktop (the check ADA uses: width <= 768)', h768 === MOB && h769 === DESK, h768 + ' ' + h769);
+    ok('ada button (' + r + ', 390px): no horizontal page scroll', await (async () => { await setW(390); await sleep(250); return ev('document.documentElement.scrollWidth <= window.innerWidth + 1'); })());
+    await open('ar');
+    ok('ada button (' + r + ', ar): Arabic label, same place (ltr page), same device rule', (await txt('#hub-ada-btn')) === 'فتح ADA Sports' && await adaVisible() && (await adaHref()) === MOB);
+    await setW(1400); await sleep(250);
+    ok('ada button (' + r + ', ar, 1400px): desktop page', (await adaHref()) === DESK);
+  }
+  role = 'hpd'; await setW(1400); await open('en');
+  ok('ada button (hpd): hidden - not in the layout, no link anyone can tab to', !(await adaVisible()) && (await ev("document.getElementById('hub-ada').hidden===true&&getComputedStyle(document.getElementById('hub-ada')).display==='none'")));
+  await setW(390); await open('en');
+  ok('ada button (hpd, 390px): still hidden', !(await adaVisible()));
+  role = 'coach'; await send('Emulation.clearDeviceMetricsOverride');
   // card text wraps by language, so card/grid heights are only compared for left/width
   PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card'] });
   ws.close(); chrome.kill();

@@ -110,10 +110,34 @@ function buildDest(role, discipline) {
   if (role === 'athlete')    return '/' + (discipline||'individual-general') + '/athlete.html';
   if (role === 'hpd')        return '/fencing-hub/';   // High Performance Director: the Fencing Hub only
   if (role === 'coach' || role === 'assistantCoach') {
+    if (discipline === 'fencing') return '/fencing-hub/';   // fencing head coach + assistant: the Fencing Hub first (ADA is one click away on its Home); every other sport keeps its coach app
     var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
     return '/' + (discipline||'individual-general') + '/' + app;
   }
   return null;
+}
+
+// ?next= (set by the gate when a signed-out visitor opened a fencing page): honoured only for a same-origin path this user is allowed on
+// (the same role / sport-folder rule as assets/auth-gate.js allowedOnThisPage), otherwise the default landing page applies.
+function nextAllowed(role, discipline, path) {
+  if (role === 'superadmin') return path.indexOf('/superadmin/') === 0;
+  if (role === 'admin')      return path.indexOf('/admin/') === 0;
+  if (role === 'hpd')        return path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0;
+  var folder = '/' + (discipline || 'other') + '/';
+  if (role === 'coach' || role === 'assistantCoach') { var hub = '/' + (discipline || 'other') + '-hub'; return path.indexOf(folder) === 0 || path === hub || path.indexOf(hub + '/') === 0; }
+  if (role === 'athlete') return path.indexOf(folder) === 0;
+  return false;
+}
+function landing(role, discipline) {
+  var def = buildDest(role, discipline);
+  if (!def) return def;
+  try {
+    var raw = new URLSearchParams(window.location.search).get('next');
+    if (!raw || raw.charAt(0) !== '/' || raw.charAt(1) === '/' || raw.charAt(1) === '\\') return def;
+    var u = new URL(raw, window.location.origin);
+    if (u.origin !== window.location.origin || !nextAllowed(role, discipline, u.pathname)) return def;
+    return u.pathname + u.search + u.hash;
+  } catch (e) { return def; }
 }
 
 let redirecting = false;
@@ -135,7 +159,7 @@ auth.onAuthStateChanged(async user => {
     const doc = await getWithRetry(db.collection('users').doc(user.uid));
     if (doc && doc.exists) {
       const d = doc.data();
-      const dest = buildDest(d.role, d.discipline);
+      const dest = landing(d.role, d.discipline);
       if (dest) { redirecting = true; window.location.href = dest; return; }
     }
   } catch(e) { console.error(e); }
@@ -192,7 +216,7 @@ async function doLogin() {
 
     const d = doc.data();
     const role = d.role;
-    const dest = buildDest(role, d.discipline);
+    const dest = landing(role, d.discipline);
 
     if (!dest) {
       await auth.signOut();

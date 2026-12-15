@@ -158,7 +158,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   role = 'coach'; await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(200);
   await ev("localStorage.setItem('fake.session', " + JSON.stringify(SESSION('coach')) + "); true");
   await send('Page.navigate', { url: BASE + '/login.html' }); await sleep(1500);
-  ok('control: /login.html with a live session forwards the coach to the coach app (the stub login behaves like the real one)', /\/fencing\/coach-desktop/.test(await where()), await where());
+  ok('control: /login.html with a live session forwards a fencing coach to the Fencing Hub first (the stub login behaves like the real one)', (await where()) === '/fencing-hub/', await where());
 
   // ---------- click: sign out, then /login.html; the login page does not send us back ----------
   for (const [r, pg] of [['coach', 'home'], ['assistantCoach', 'att'], ['hpd', 'weeks'], ['coach', 'season']]) {

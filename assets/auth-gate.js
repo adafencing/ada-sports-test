@@ -47,6 +47,7 @@
     if (role === 'athlete')    return '/' + (discipline||'other') + '/athlete.html';
     if (role === 'hpd')        return '/fencing-hub/';          // the HPD lives in the Fencing Hub only
     if (role === 'coach' || role === 'assistantCoach') {
+      if (discipline === 'fencing') return '/fencing-hub/';   // fencing staff: the Fencing Hub first; every other sport unchanged
       var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       return '/' + (discipline||'other') + '/' + app;
     }
@@ -81,6 +82,9 @@
     if (window.ADA_APP_HOME) {
       window.location.href = '/login.html?next=' +
         encodeURIComponent(window.location.pathname + window.location.search);
+    } else if (/^\/fencing(-hub)?(\/|$)/.test(window.location.pathname)) {
+      // a fencing page (ADA deep link, hub page): login.html sends the user back here when the path is allowed for them
+      window.location.href = '/login.html?next=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
     } else {
       window.location.href = '/login.html';
     }
