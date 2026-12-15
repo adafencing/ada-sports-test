@@ -202,7 +202,7 @@ const FAKE_GATE = (variant, role) => `
   ok('Category plans page has the sub-nav (Season link, Category plans active)', (await ev("document.querySelector('.hub-tab.active').textContent")) === 'Category plans' && (await ev("document.querySelector('.hub-subnav a:not(.active)').getAttribute('href')")) === '/fencing-hub/periodization/season/');
 
   // vertical extents below the summary cards depend on how many lines the translated texts wrap to; left/width stay strict
-  PAR.compare({ season: ['#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '.sx-wk', '#sx-comps', '#sx-comps tbody tr', '#sx-mesotable', '#sx-mesotable tbody tr'] });   // the Mesocycle lane label ("Suggested — not saved") wraps to 2 lines in EN and 1 in AR, so everything below that row (.sx-wk) shifts by one line; left/width stay strict
+  PAR.compare({ season: ['#sx-summary', '.sx-scroll', '#sx-grid', '.sx-lbl', '#sx-comps', '#sx-comps tbody tr', '#sx-mesotable', '#sx-mesotable tbody tr'] });
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

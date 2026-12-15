@@ -70,6 +70,7 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 .sx-note{font-size:.78rem;color:var(--ts-muted);margin-top:8px}
 .sx-warn{display:inline-block;padding:2px 8px;border-radius:8px;background:#FDEEE4;color:#C2410C;font-weight:700;font-size:.66rem;text-transform:none;letter-spacing:0;line-height:1.3}
 .sx-sugtag{font-size:.64rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ts-muted)}
+.sx-lbl-meso{min-height:66px}   /* title + a 2-line tag (EN wraps "Suggested — not saved" to 2 lines, AR to 1): same row height in both languages, so the rows below never shift */
 .sx-lbl .sx-btn{min-height:44px;font-size:.7rem;padding:0 6px;text-transform:none;letter-spacing:0}
 .sx-tablewrap{overflow-x:auto}
 .sx-table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:520px}
@@ -724,6 +725,7 @@ function renderGrid(cw, disp) {
   }
   lane(1, 'per.season.laneMonth'); lane(2, 'per.season.lanePhase');
   lane(3, 'per.season.laneMeso', function (l) {
+    l.classList.add('sx-lbl-meso');
     l.appendChild(el('span', 'sx-sugtag', disp.mode === 'suggested' ? hubT('per.season.suggested') : hubT('per.season.savedBlocks')));
     if (disp.mismatch) {
       if (disp.mode === 'saved') l.appendChild(el('span', 'sx-warn', hubT("per.season.mismatch")));
