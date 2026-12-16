@@ -54,6 +54,8 @@ a{color:inherit;text-decoration:none}
 .hub-section-title{font-size:1.4rem;color:var(--ts-green);margin-bottom:4px}
 .hub-section-sub{font-size:.85rem;color:var(--ts-muted);margin-bottom:14px}
 .hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.hub-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.hub-grid-3{grid-template-columns:minmax(0,1fr)}}
 
 /* Cards */
 .hub-card{display:flex;flex-direction:column;gap:6px;min-height:44px;padding:18px;background:var(--ts-card);border:1px solid var(--ts-border);border-radius:var(--ts-radius);color:var(--ts-ink);transition:border-color .15s,box-shadow .15s,transform .15s}

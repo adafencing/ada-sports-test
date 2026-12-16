@@ -33,9 +33,9 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
   const E = {
-    en: { title: 'Team Saudi Fencing', sec: 'Modules|Competition Apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Digital Pool Sheet|DE Brackets|Team Relay',
+    en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps|Competition Apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Fencing Pool|DE Brackets|Team Relay|Digital Pool Sheet|DE Brackets|Team Relay',
           tags: 'Open|Open|Coming soon|Open|Coming soon|Coming soon|Coming soon|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
-    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات المنافسات', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|ورقة المجموعات الرقمية|أدوار الإقصاء المباشر|التتابع الجماعي',
+    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب|تطبيقات المنافسات', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|Fencing Pool|DE Brackets|Team Relay|ورقة المجموعات الرقمية|أدوار الإقصاء المباشر|التتابع الجماعي',
           tags: 'فتح|فتح|قريبًا|فتح|قريبًا|قريبًا|قريبًا|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
   for (const lang of ['en', 'ar']) {
     await open(lang); const x = E[lang];
@@ -88,6 +88,25 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   ok('ada button (hpd): hidden - not in the layout, no link anyone can tab to', !(await adaVisible()) && (await ev("document.getElementById('hub-ada').hidden===true&&getComputedStyle(document.getElementById('hub-ada')).display==='none'")));
   await setW(390); await open('en');
   ok('ada button (hpd, 390px): still hidden', !(await adaVisible()));
+  // ---- Training apps: 3 live external apps, visible to coach / assistant / HPD, new-tab links
+  const APPS = [['Fencing Pool', 'https://fencingpool.netlify.app/'], ['DE Brackets', 'https://debrackets.netlify.app/'], ['Team Relay', 'https://fencing-team-sheet.netlify.app/']];
+  const TD = { en: ['Training apps', 'Run a digital pool: bouts, scores and rankings.|Direct elimination tableau from pool rankings.|Team match sheet and relay scoring.', 'Open'],
+               ar: ['تطبيقات التدريب', 'أدِر مجموعة رقمية: النزالات والنتائج والترتيب.|جدول الإقصاء المباشر من ترتيب المجموعات.|ورقة مباراة الفريق وتسجيل نقاط التتابع.', 'فتح'] };
+  const cardsInfo = async () => JSON.parse(await ev(`JSON.stringify(Array.from(document.querySelectorAll('#hub-training-apps a.hub-card')).map(function(a){var r=a.getBoundingClientRect();return {t:a.querySelector('.hub-card-title').textContent,href:a.getAttribute('href'),target:a.getAttribute('target'),rel:a.getAttribute('rel'),tag:a.querySelector('.hub-card-tag').textContent,ext:!!a.querySelector('.hub-ext-mark'),icon:!!a.querySelector('.hub-icon-tile svg'),vis:r.width>0&&r.height>=44,top:Math.round(r.top),tab:a.tabIndex>=0}}))`));
+  const secInfo = async () => JSON.parse(await ev(`(function(){var s=document.getElementById('hub-training-section'),m=document.getElementById('hub-modules').closest('section'),h=s.querySelector('h2');return JSON.stringify({vis:s.offsetParent!==null,h:h.textContent,below:s.getBoundingClientRect().top>=m.getBoundingClientRect().bottom-1,n:s.querySelectorAll('a.hub-card').length,emoji:/[\\u{1F300}-\\u{1FAFF}\\u2600-\\u27BF]/u.test(s.textContent)})})()`));
+  for (const r of ['coach', 'assistantCoach', 'hpd']) for (const lang of ['en', 'ar']) {
+    role = r; await setW(1400); await open(lang); const c = await cardsInfo(), si = await secInfo(), d = TD[lang];
+    ok('training apps (' + r + ', ' + lang + '): section visible below Modules, titled, 3 cards, no emoji', si.vis && si.below && si.h === d[0] && si.n === 3 && !si.emoji, JSON.stringify(si));
+    ok('training apps (' + r + ', ' + lang + '): English names, href, target=_blank, rel=noopener noreferrer, icon + external mark, tag ' + d[2], c.length === 3 && c.every((x, i) => x.t === APPS[i][0] && x.href === APPS[i][1] && x.target === '_blank' && x.rel === 'noopener noreferrer' && x.ext && x.icon && x.vis && x.tab && x.tag === d[2]), JSON.stringify(c.map(x => x.href)));
+    ok('training apps (' + r + ', ' + lang + '): descriptions', (await txt('#hub-training-apps .hub-card-desc')) === d[1], await txt('#hub-training-apps .hub-card-desc'));
+    ok('training apps (' + r + ', ' + lang + ', 1400px): 3 cards in one row', new Set(c.map(x => x.top)).size === 1);
+  }
+  role = 'coach'; await setW(390); await open('ar'); { const c = await cardsInfo();
+    ok('training apps (390px, ar): one card per row, no horizontal scroll', new Set(c.map(x => x.top)).size === 3 && await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'), JSON.stringify(c.map(x => x.top))); }
+  await setW(700); await sleep(250); ok('training apps (700px): one per row', new Set((await cardsInfo()).map(x => x.top)).size === 3);
+  await setW(701); await sleep(250); ok('training apps (701px): three per row', new Set((await cardsInfo()).map(x => x.top)).size === 1);
+  await setW(1400); await open('en');
+  ok('training apps: whole card is one focusable link', await ev("(function(){var a=document.querySelector('#hub-training-apps a.hub-card');a.focus();return document.activeElement===a&&a.tagName==='A'&&!!a.href})()"));
   role = 'coach'; await send('Emulation.clearDeviceMetricsOverride');
   // card text wraps by language, so card/grid heights are only compared for left/width
   PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card'] });

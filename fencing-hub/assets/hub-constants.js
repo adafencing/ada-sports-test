@@ -9,6 +9,14 @@ var HUB_PROGRAMMES = [
 ];
 var HUB_LOCATIONS = ['Dammam', 'Riyadh'];
 
+/* Hub Home "Training apps" section: live fencing apps on their own sites (open in a new tab). The one place their URLs live.
+   id = icon id on Home and the key home.train.<id>.desc in hub-i18n.js; title = the app name (not translated). */
+var HUB_TRAINING_APPS = [
+  { id: 'pool',  title: 'Fencing Pool', href: 'https://fencingpool.netlify.app/' },
+  { id: 'de',    title: 'DE Brackets',  href: 'https://debrackets.netlify.app/' },
+  { id: 'relay', title: 'Team Relay',   href: 'https://fencing-team-sheet.netlify.app/' }
+];
+
 /* Phase load targets per week, per phase. SOURCE: ADA's PHASE_LOAD_TARGETS in fencing/coach-desktop.html (copied because the hub
    pages cannot import from an ADA page). volume / intensity / sessions are ADA's display values (the hub translates the words);
    wtl is ADA's weekly-load range text; lo / hi are the same range as numbers (AU) for the Mesocycle chart band ('< 300' = 0..300).
