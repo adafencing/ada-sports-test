@@ -33,21 +33,22 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
   const E = {
-    en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps|Competition Apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Fencing Pool|DE Brackets|Team Relay|Digital Pool Sheet|DE Brackets|Team Relay',
-          tags: 'Open|Open|Coming soon|Open|Coming soon|Coming soon|Coming soon|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
-    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب|تطبيقات المنافسات', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|Fencing Pool|DE Brackets|Team Relay|ورقة المجموعات الرقمية|أدوار الإقصاء المباشر|التتابع الجماعي',
-          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|قريبًا|قريبًا|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
+    en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Fencing Pool|DE Brackets|Team Relay',
+          tags: 'Open|Open|Coming soon|Open|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
+    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|Fencing Pool|DE Brackets|Team Relay',
+          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
   for (const lang of ['en', 'ar']) {
     await open(lang); const x = E[lang];
     ok(lang + ' home: <html> lang set, dir stays ltr', await ev("document.documentElement.lang==='" + lang + "' && document.documentElement.dir==='ltr'"));
     ok(lang + ' home: title, tab title, subtitle by role', (await txt('.hub-title')) === x.title && (await ev('document.title')) === x.doc && (await txt('#hub-subtitle')) === x.sub, await txt('#hub-subtitle'));
     ok(lang + ' home: section headings', (await txt('.hub-section-title')) === x.sec, await txt('.hub-section-title'));
     ok(lang + ' home: card titles', (await txt('.hub-card-title')) === x.cards, await txt('.hub-card-title'));
-    ok(lang + ' home: tags (Open / Coming soon / opens-in-new-tab section note)', (await txt('#hub-modules .hub-card-tag')).split('|').concat((await txt('#hub-comp-apps .hub-card-tag')).split('|')).join('|') === x.tags, await txt('.hub-card-tag'));
+    ok(lang + ' home: module tags (Open / Coming soon)', (await txt('#hub-modules .hub-card-tag')) === x.tags, await txt('.hub-card-tag'));
+    ok(lang + ' home: no Competition Apps section, no placeholder cards (only the 3 modules without a page say Coming soon)', await ev("!document.getElementById('hub-comp-apps') && document.querySelectorAll('.hub-section').length===2 && document.querySelectorAll('.hub-card.soon, .hub-card-tag.soon').length===3 && document.querySelectorAll('#hub-training-apps .hub-card-tag.soon').length===0"));
     ok(lang + ' home: every card has a description, none left English in AR', lang === 'en' ? true : !/[A-Za-z]{4}/.test(await txt('.hub-card-desc')), await txt('.hub-card-desc'));
     ok(lang + ' home: toggle present, >= 44px, at the right of the bar (the Sign out button follows it, at the very right edge)', await ev("(function(){var b=Array.from(document.querySelectorAll('.hub-lang-btn')), h=document.querySelector('.hub-header-inner').getBoundingClientRect(), t=document.querySelector('.hub-lang').getBoundingClientRect(), so=document.getElementById('hub-signout'), sr=so?so.getBoundingClientRect():null; return b.length===2 && !!so && sr.left>=t.right-1 && sr.right>=h.right-24 && b.every(function(e){var r=e.getBoundingClientRect();return r.height>=44&&r.width>=44}) && t.right>=h.right-24-sr.width-16})()"));
     ok(lang + ' home: Arabic font only in AR', lang === 'ar' ? /IBM Plex Sans Arabic/.test(await ev('getComputedStyle(document.body).fontFamily')) : !/IBM Plex/.test(await ev('getComputedStyle(document.querySelector(".hub-title")).fontFamily')));
-    await PAR.grab('home', lang, ['.hub-header', '.hub-header-inner', '.hub-lang', '.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card', '.hub-icon-tile']);
+    await PAR.grab('home', lang, ['.hub-header', '.hub-header-inner', '.hub-lang', '.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '.hub-icon-tile']);
     // switch without reload
     await ev("window.__m = 5; document.querySelector('.hub-lang-btn[data-lang=\"" + (lang === 'ar' ? 'en' : 'ar') + "\"]').click(); true"); await sleep(400);
     const o = E[lang === 'ar' ? 'en' : 'ar'];
@@ -109,7 +110,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   ok('training apps: whole card is one focusable link', await ev("(function(){var a=document.querySelector('#hub-training-apps a.hub-card');a.focus();return document.activeElement===a&&a.tagName==='A'&&!!a.href})()"));
   role = 'coach'; await send('Emulation.clearDeviceMetricsOverride');
   // card text wraps by language, so card/grid heights are only compared for left/width
-  PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '#hub-comp-apps', '#hub-comp-apps .hub-card'] });
+  PAR.compare({ home: ['.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card'] });
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

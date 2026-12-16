@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=e9d51b94">
-<script src="/fencing-hub/assets/hub-i18n.js?v=10b12694"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=a5013536"></script>
 </head>
 <body>
 
@@ -48,12 +48,6 @@
     <h2 class="hub-section-title" data-i18n="home.trainApps">Training apps</h2>
     <div class="hub-grid hub-grid-3" id="hub-training-apps"></div>
   </section>
-
-  <section class="hub-section">
-    <h2 class="hub-section-title" data-i18n="home.compApps">Competition Apps</h2>
-    <div class="hub-section-sub" data-i18n="home.compAppsSub">Opens in a new tab</div>
-    <div class="hub-grid" id="hub-comp-apps"></div>
-  </section>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -68,7 +62,7 @@
 <script>
 /* ═══════════════════════════════════════
    HUB CONFIG — edit links here only
-   href '#' = not built yet (card shows "Coming soon"). Titles/descriptions live in hub-i18n.js under home.mod.<id>.* / home.app.<id>.*
+   href '#' = not built yet (card shows "Coming soon"). Module titles/descriptions live in hub-i18n.js under home.mod.<id>.*. The Training apps list (URLs) is HUB_TRAINING_APPS in hub-constants.js
 ═══════════════════════════════════════ */
 var HUB_CONFIG = {
   modules: [
@@ -78,11 +72,6 @@ var HUB_CONFIG = {
     { id: 'attendance',   href: '/fencing-hub/attendance/' },
     { id: 'physio',       href: '#' },
     { id: 'analysis',     href: '#' }
-  ],
-  competitionApps: [
-    { id: 'pool',   href: '#' },
-    { id: 'de',     href: '#' },
-    { id: 'relay',  href: '#' }
   ]
 };
 
@@ -103,14 +92,13 @@ var HUB_EXT_SVG = '<svg class="hub-ext-mark" width="18" height="18" viewBox="0 0
 /* ═══════════════════════════════════════
    RENDER
 ═══════════════════════════════════════ */
-function homeKey(external, id, field) { return external ? 'home.app.' + id + '.' + field : 'home.mod.' + id + '.' + field; }
 /* train = a HUB_TRAINING_APPS entry (hub-constants.js): English app name as title, description by key, always a ready new-tab link tagged "Open". */
-function hubCard(item, external, train) {
+function hubCard(item, train) {
   var ready = item.href && item.href !== '#';
   var a = document.createElement('a');
-  a.className = 'hub-card' + (external ? ' ext' : '');
+  a.className = 'hub-card' + (train ? ' ext' : '');
   a.href = ready ? item.href : '#';
-  if (ready && external) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  if (ready && train) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   if (!ready) {
     a.setAttribute('aria-disabled', 'true');
     a.addEventListener('click', function (e) { e.preventDefault(); });
@@ -120,26 +108,24 @@ function hubCard(item, external, train) {
   icon.innerHTML = HUB_SVG_OPEN + (HUB_ICONS[item.id] || '') + '</svg>';  // static trusted markup, no user data
   var title = document.createElement('h3');
   title.className = 'hub-card-title';
-  title.textContent = train ? item.title : hubT(homeKey(external, item.id, 'title'));
+  title.textContent = train ? item.title : hubT('home.mod.' + item.id + '.title');
   var desc = document.createElement('div');
   desc.className = 'hub-card-desc';
-  desc.textContent = hubT(train ? 'home.train.' + item.id + '.desc' : homeKey(external, item.id, 'desc'));
+  desc.textContent = hubT((train ? 'home.train.' : 'home.mod.') + item.id + '.desc');
   var tag = document.createElement('span');
   tag.className = 'hub-card-tag' + (ready ? '' : ' soon');
-  tag.textContent = ready ? (external && !train ? hubT('home.openNewTab') : hubT('home.open')) : hubT('home.soon');
+  tag.textContent = ready ? hubT('home.open') : hubT('home.soon');
   a.appendChild(icon);
-  if (external) a.insertAdjacentHTML('beforeend', HUB_EXT_SVG); a.appendChild(title); a.appendChild(desc); a.appendChild(tag);
+  if (train) a.insertAdjacentHTML('beforeend', HUB_EXT_SVG); a.appendChild(title); a.appendChild(desc); a.appendChild(tag);
   return a;
 }
 
 function renderHub() {
   var mods = document.getElementById('hub-modules');
-  var apps = document.getElementById('hub-comp-apps');
   var train = document.getElementById('hub-training-apps');
-  mods.textContent = ''; apps.textContent = ''; train.textContent = '';
+  mods.textContent = ''; train.textContent = '';
   HUB_CONFIG.modules.forEach(function (m) { mods.appendChild(hubCard(m, false)); });
-  HUB_TRAINING_APPS.forEach(function (m) { train.appendChild(hubCard(m, true, true)); });
-  HUB_CONFIG.competitionApps.forEach(function (m) { apps.appendChild(hubCard(m, true)); });
+  HUB_TRAINING_APPS.forEach(function (m) { train.appendChild(hubCard(m, true)); });
 }
 
 function initialsOf(name) {
