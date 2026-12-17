@@ -89,7 +89,7 @@ const FAKE_GATE = (role) => `
     role = r;
     // ================= DESKTOP =================
     await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
-    ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
+    ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop.html', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
     ok('desktop (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, visible in the top bar', await ev("(function(){var a=document.querySelector('.topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>0 && getComputedStyle(a).display!=='none'})()"));
     // ---- Sunday weeks (fencing): the week starts on the Sunday on/before the season start; Fri + Sat are the weekend ----
     ok('desktop (' + r + '): season week 0 starts on the Sunday on/before the start date; week 3 = Sunday + 21 days',
@@ -177,7 +177,7 @@ const FAKE_GATE = (role) => `
     }
     // ================= MOBILE =================
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
-    ok('mobile (' + r + ') loaded', await open('/fencing/coach-mobile', "typeof competitions !== 'undefined' && competitions.length===5"));
+    ok('mobile (' + r + ') loaded', await open('/fencing/coach-mobile.html', "typeof competitions !== 'undefined' && competitions.length===5"));
     await sleep(800);
     ok('mobile (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, in the top bar', await ev("(function(){var a=document.querySelector('#layer-app .topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>=44 && r.right<=window.innerWidth})()"));
     ok('mobile (' + r + '): the top bar still fits the screen (no horizontal page scroll)', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));

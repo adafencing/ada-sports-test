@@ -27,7 +27,7 @@ const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, w
 const ROOT = path.resolve(__dirname, '..');
 const RULES = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8');
 const PROJECT = 'demo-ada-rules';
-const hostPort = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const hostPort = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 /* limits the Athlete Profile page enforces (read from the page, so a change there is tested here) */
@@ -159,7 +159,7 @@ async function users() {
     await deny('users groups: the ' + label + ' cannot set an unknown programme', who, db => updateDoc(D(db, 'users/ath2'), { programme: 'VIP' }));
     await deny('users groups: the ' + label + ' cannot set an unknown location', who, db => updateDoc(D(db, 'users/ath2'), { location: 'Jeddah' }));
     await deny('users groups: the ' + label + ' cannot set an empty-string team (the page writes null to clear)', who, db => updateDoc(D(db, 'users/ath2'), { team: '' }));
-    await deny('users groups: the ' + label + ' cannot mix a group field with a profile field', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', club: 'X' }));
+    await deny('users groups: the ' + label + ' cannot mix a group field with a profile field', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U17', club: 'X' }));
     // profile fields
     await allow('users profile: the ' + label + ' sets every profile field (page-valid values)', who, db => updateDoc(D(db, 'users/ath2'), { dob: '2008-04-02', hand: 'L', fieLicence: 'FIE-123', club: 'Riyadh FC', nationality: 'KSA', rankWorld: 120, rankNational: 3, heightCm: 178, reachCm: 182 }), 'need');
     await allow('users profile: the ' + label + ' clears every profile field (null)', who, db => updateDoc(D(db, 'users/ath2'), { dob: null, hand: null, fieLicence: null, club: null, nationality: null, rankWorld: null, rankNational: null, heightCm: null, reachCm: null }), 'need');
@@ -201,7 +201,7 @@ async function attendance() {
     await allow('attendance: 150 marks', who, (db, w) => setDoc(D(db, P + id), rec(w, { marks: many(150) }))); await deny('attendance: 151 marks', who, (db, w) => setDoc(D(db, P + id), rec(w, { marks: many(151) })));
     await allow('attendance: the ' + label + ' edits a record taken by the head coach (takenBy kept, updatedBy = self) via merge set - a second coach editing the first one\'s record', who, (db, w) => setDoc(D(db, P + '2026-09-08_am_fencing'), { orgId: 'coachA', type: 'fencing', title: 'Technical 2', marks: { ath2: { s: 'L', note: '' } }, updatedBy: w, updatedAt: serverTimestamp() }, { merge: true }), 'need');
     await allow('attendance: a mark can be removed with deleteField() (the page sends FieldValue.delete() for unmarked athletes)', who, (db, w) => setDoc(D(db, P + '2026-09-08_am_fencing'), { orgId: 'coachA', type: 'fencing', marks: { ath1: deleteField() }, updatedBy: w }, { merge: true }), 'need');
-    await deny('attendance: takenBy cannot be changed on update', who, (db, w) => updateDoc(D(db, P + '2026-09-08_am_fencing'), { takenBy: w, updatedBy: w }));
+    await deny('attendance: takenBy cannot be changed on update', who, (db, w) => updateDoc(D(db, P + '2026-09-08_am_fencing'), { takenBy: 'someoneElse', updatedBy: w }));
     await deny('attendance: updatedBy must be the editor on update', who, (db, w) => updateDoc(D(db, P + '2026-09-08_am_fencing'), { updatedBy: 'coachB' }));
     await deny('attendance: the other org\'s coach / assistant cannot read or write', who === U.coachA ? U.coachB : U.asstB, db => getDoc(D(db, P + '2026-09-08_am_fencing')));
   }

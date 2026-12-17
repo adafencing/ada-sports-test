@@ -16,7 +16,7 @@ const block = fs.readFileSync(path.join(ROOT, 'docs', 'performance-bouts.rules.t
 const at = base.lastIndexOf('  }\n}'); const i = at >= 0 ? at : base.replace(/\r\n/g, '\n').lastIndexOf('  }\n}');
 const norm = base.replace(/\r\n/g, '\n'); const k = norm.lastIndexOf('  }\n}');
 const RULES = norm.slice(0, k) + block + norm.slice(k);
-const hp = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const hp = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
 let env, pass = 0, fail = 0;
 const dbOf = w => env.authenticatedContext(w).firestore();
 const D = (db, p) => doc(db, p);

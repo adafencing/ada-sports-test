@@ -158,14 +158,14 @@ const FAKE_GATE = (variant, role) => `
   await ev("document.querySelectorAll('a.sx-wk')[9].click(); true"); await sleep(1500);
   ok('week-number link -> /fencing/coach-desktop.html?template=T1&week=9', navs.indexOf('/fencing/coach-desktop.html?template=T1&week=9') > -1, JSON.stringify(navs));
   await ev("localStorage.removeItem('ada:fencing:lastTemplate:o1'); true");
-  await open(BASE + '/fencing/coach-desktop?template=T1&week=8', 'en', { keep: true });
+  await open(BASE + '/fencing/coach-desktop.html?template=T1&week=8', 'en', { keep: true });
   await waitFor("typeof currentSeasonTarget !== 'undefined' && currentSeasonTarget !== null && typeof currentMicroWeek !== 'undefined'", 25000); await sleep(1500);
   ok('ADA opened template T1 (not the default T3) and the Weekly Plan on week index 8', (await ev('currentSeasonTarget.templateId')) === 'T1' && (await ev('currentMicroWeek')) === 8 && (await ev("document.getElementById('mod-micro').classList.contains('active')")));
   ok('the URL was not rewritten by ADA', (await ev('location.search')) === '?template=T1&week=8');
   ok('?template saved as the last used template', (await ev("localStorage.getItem('ada:fencing:lastTemplate:o1')")) === 'T1');
 
   // ---------- ADA deep link edge cases ----------
-  const ada = async (qs) => { await open(BASE + '/fencing/coach-desktop' + qs, 'en', { keep: true }); await waitFor("typeof currentSeasonTarget !== 'undefined' && currentSeasonTarget !== null", 25000); await sleep(1500); };
+  const ada = async (qs) => { await open(BASE + '/fencing/coach-desktop.html' + qs, 'en', { keep: true }); await waitFor("typeof currentSeasonTarget !== 'undefined' && currentSeasonTarget !== null", 25000); await sleep(1500); };
   await ev("localStorage.setItem('ada:fencing:lastTemplate:o1','T2'); true");
   await ada('');
   ok('no params: behaviour unchanged (last used T2, Season module)', (await ev('currentSeasonTarget.templateId')) === 'T2' && (await ev("document.getElementById('mod-season').classList.contains('active')")));
