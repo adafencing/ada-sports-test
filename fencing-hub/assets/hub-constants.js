@@ -9,6 +9,15 @@ var HUB_PROGRAMMES = [
 ];
 var HUB_LOCATIONS = ['Dammam', 'Riyadh'];
 
+/* Performance Analysis: Season Efficiency (SE) targets per team, per season: the bouts and the touches (points scored) that count as a full workload.
+   PLACEHOLDERS: every team starts on the old stand-alone app's single targets (150 bouts, 800 touches). The head coach has to set the real value for each team. */
+var HUB_PERF_TARGETS = {
+  Senior: { bouts: 150, touches: 800 },
+  U20:    { bouts: 150, touches: 800 },
+  U17:    { bouts: 150, touches: 800 },
+  U14:    { bouts: 150, touches: 800 }
+};
+
 /* Hub Home "Training apps" section: live fencing apps on their own sites (open in a new tab). The one place their URLs live.
    id = icon id on Home and the key home.train.<id>.desc in hub-i18n.js; title = the app name (not translated). */
 var HUB_TRAINING_APPS = [

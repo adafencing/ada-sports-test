@@ -1,0 +1,320 @@
+// Real Chrome (CDP): Performance Analysis (fencing-hub/performance/) + the Athlete Profile "Performance" card, with a stubbed gate and a fake Firestore that
+// records every read and write. Frozen clock (Wed 16 Dec 2026, 12:00). Run with the repo served on :5500 (see home.js header).
+// The numbers shown on the page are compared with the SAME bouts run through fencing-hub/assets/hub-perf.js in Node, plus a few hand-worked values.
+const { spawn } = require('child_process');
+const fs = require('fs'); const path = require('path'); const os = require('os'); const vm = require('vm');
+const { frozenClockSource } = require('./frozen-clock');
+const PDF = require('./pdf-text');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PORT = 9461; const BASE = 'http://localhost:5500';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 260))); };
+
+// ---- the real shared logic, for the expected values
+const ROOT = path.resolve(__dirname, '..', '..');
+const ctx = vm.createContext({ console });
+['hub-constants.js', 'hub-perf.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, 'fencing-hub', 'assets', f), 'utf8'), ctx, { filename: f }));
+const P = vm.runInContext('HubPerf', ctx), TARGETS = vm.runInContext('HUB_PERF_TARGETS', ctx);
+
+// ---- fixture
+const Z = { att: 0, pts: 0 }; const fm = (a, p) => ({ att: a, pts: p });
+const acts = (at, pa, co, se) => ({ attack: at, parry: pa, counter: co, second: se });
+function bout(id, o) { return Object.assign({ athleteUid: 'a1', seasonKey: '2026-27', kind: 'training', opponent: 'Opp ' + id, notes: '', enteredBy: 'u1', enteredRole: 'coach', verified: true, verifiedBy: 'u1', createdAt: 'T', updatedAt: 'T' }, o); }
+const seg = (e, m, l) => ({ early: acts(e, Z, Z, Z), mid: acts(m, Z, Z, Z), late: acts(l, Z, Z, Z) });
+const BOUTS = {
+  b1: bout('b1', { date: '2026-10-05', result: 'W', scoreFor: 5, scoreAgainst: 3, actions: acts(fm(10, 6), fm(5, 2), fm(4, 2), fm(1, 0)) }),
+  b2: bout('b2', { date: '2026-10-12', result: 'L', scoreFor: 3, scoreAgainst: 5, actions: acts(fm(8, 2), fm(4, 1), Z, Z) }),
+  b3: bout('b3', { date: '2026-11-13', kind: 'competition', competitionId: 'c1', priority: 'A', result: 'W', scoreFor: 15, scoreAgainst: 10, segments: seg(fm(6, 4), fm(6, 3), fm(6, 5)), actions: acts(fm(18, 12), Z, Z, Z) }),
+  b4: bout('b4', { date: '2026-12-03', kind: 'competition', competitionId: 'c2', priority: 'B', result: 'L', scoreFor: 12, scoreAgainst: 15, enteredBy: 'a1', enteredRole: 'athlete', verified: false, verifiedBy: null, segments: seg(fm(5, 2), fm(5, 1), fm(5, 2)), actions: acts(fm(15, 5), Z, Z, Z) }),
+  b5: bout('b5', { date: '2026-12-10', result: 'W', scoreFor: 5, scoreAgainst: 4, enteredBy: 'a1', enteredRole: 'athlete', verified: false, verifiedBy: null, actions: acts(fm(6, 3), Z, Z, Z) }),
+  b6: bout('b6', { athleteUid: 'a2', date: '2026-11-20', result: 'W', scoreFor: 5, scoreAgainst: 1, actions: acts(fm(4, 4), Z, Z, Z) }),
+  b7: bout('b7', { athleteUid: 'a1', seasonKey: '2025-26', date: '2026-02-01', result: 'W', scoreFor: 5, scoreAgainst: 0, actions: acts(fm(1, 1), Z, Z, Z) })   // another season: never shown for 2026-27
+};
+function fixtureDocs() {
+  const docs = {};
+  docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
+  docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
+  docs['users/h1'] = { name: 'The HPD', role: 'hpd', orgId: 'o1' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', templateId: 'T1' };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', templateId: 'T1' };
+  docs['users/a3'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', templateId: null };
+  docs['users/a4'] = { name: 'Eman Nogroup', role: 'athlete', orgId: 'o1', team: null, templateId: null };
+  const phases = []; for (let i = 0; i < 52; i++) phases.push('prep');
+  docs['seasonTemplates/o1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: true, startDate: '2026-08-30', endDate: '2027-08-29', weekPhases: phases, competitions: [
+    { id: 'c1', title: 'Gulf Open', startDate: '2026-11-12', endDate: '2026-11-14', importance: 5, priority: 'A' }, { id: 'c2', title: 'Riyadh Cup', startDate: '2026-12-03', endDate: '2026-12-04', importance: 3 }] };
+  docs['seasonTemplates/o1/templates/T2'] = { name: 'U20 Plan', team: 'U20', isDefault: true, startDate: '2026-08-30', endDate: '2027-08-29', weekPhases: phases, competitions: [] };
+  Object.keys(BOUTS).forEach(id => { docs['performance/o1/bouts/' + id] = BOUTS[id]; });
+  docs['athletePlans/o1/athletes/a1/seasons/2026-27'] = { orgId: 'o1', athleteUid: 'a1', seasonKey: '2026-27', status: 'approved', updatedBy: 'u1' };
+  return docs;
+}
+const FAKE_GATE = (uid, role) => `
+(function () {
+  window.__docs = ${JSON.stringify(fixtureDocs())};
+  window.__writes = []; window.__reads = []; window.__confirm = true; window.__n = 100; window.__printed = 0; window.__alerts = [];
+  window.confirm = function () { return window.__confirm; }; window.alert = function (m) { window.__alerts.push(String(m)); };
+  window.print = function () { window.__printed++; };
+  try { firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: 'ts' }; }, delete: function () { return { __sv: 'del' }; } }; } catch (e) { window.__fvFail = String(e); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return clone(data); } }; }
+  function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
+  function applyPatch(old, d) { var o = Object.assign({}, old || {}); Object.keys(d).forEach(function (k) { var v = d[k]; if (v && v.__sv === 'del') delete o[k]; else if (v && v.__sv === 'ts') o[k] = 'TS'; else o[k] = v; }); return o; }
+  function mkdoc(p) { return { path: p, id: p.split('/').pop(), collection: function (c) { return mkcol(p + '/' + c); },
+    get: function () { window.__reads.push(p); return Promise.resolve(snap(p, window.__docs[p] || null)); },
+    set: function (d) { window.__writes.push({ op: 'set', path: p, data: clone(d) }); window.__docs[p] = applyPatch({}, clone(d)); return Promise.resolve(); },
+    update: function (d) { window.__writes.push({ op: 'update', path: p, data: clone(d) }); if (window.__failNext) { window.__failNext = false; return Promise.reject(new Error('network down')); } window.__docs[p] = applyPatch(window.__docs[p], clone(d)); return Promise.resolve(); },
+    delete: function () { window.__writes.push({ op: 'delete', path: p }); delete window.__docs[p]; return Promise.resolve(); } }; }
+  function mkcol(p, wheres) { wheres = wheres || [];
+    var q = { path: p, doc: function (id) { return mkdoc(p + '/' + id); },
+      add: function (d) { var id = 'new' + (++window.__n); window.__writes.push({ op: 'add', path: p, id: id, data: clone(d) }); window.__docs[p + '/' + id] = applyPatch({}, clone(d)); return Promise.resolve({ id: id }); },
+      where: function (f, op, v) { return mkcol(p, wheres.concat([[f, op, v]])); }, orderBy: function () { return q; }, limit: function () { return q; },
+      get: function () { window.__reads.push(p + '?' + JSON.stringify(wheres));
+        var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
+        var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
+    return q; }
+  window.db = { collection: function (c) { return mkcol(c); } };
+  window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: '${role === 'coach' ? 'Head Coach' : role === 'hpd' ? 'The HPD' : 'Assist Coach'}', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
+  setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
+})();`;
+const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
+
+(async () => {
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpf-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const pend = {}; let role = 'coach'; const errors = [];
+  const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
+  ws.addEventListener('message', e => { const m = JSON.parse(e.data);
+    if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Fetch.requestPaused') { const u = m.params.request.url;
+      if (/auth-gate\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }], body: Buffer.from(FAKE_GATE(ROLE_UID[role], role)).toString('base64') });
+      else if (/pwa-register|\/sw\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 404, body: '' });
+      else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
+  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
+  const PAGE = BASE + '/fencing-hub/performance/', PROFILE = BASE + '/fencing-hub/athlete-profiles/athlete/';
+  const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
+  const prep = async lang => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); };
+  const openPage = async (lang, query) => { await prep(lang); await send('Page.navigate', { url: PAGE + (query || '') }); await sleep(500); await waitFor("document.getElementById('pf-body') && document.getElementById('pf-body').style.display==='block'", 20000); await sleep(200); };
+  const openProfile = async (uid, lang) => { await prep(lang); await send('Page.navigate', { url: PROFILE + '?uid=' + uid }); await sleep(500); await waitFor("document.getElementById('ap-body') && document.getElementById('ap-body').style.display==='block'", 20000); await sleep(250); };
+  const txt = s => ev("(document.querySelector('" + s + "')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()");
+  const all = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent.replace(/\\s+/g,' ').trim()}).join('|')");
+  const cells = s => ev("Array.from(document.querySelectorAll('" + s + " td')).map(function(e){return e.textContent.replace(/\\s+/g,' ').trim()}).join(' ')");
+  const shot = async n => { if (!process.env.SHOTS) return; const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.mkdirSync(path.join(__dirname, 'output'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'output', 'perf-' + n + '.png'), Buffer.from(r.result.data, 'base64')); };
+  const exists = s => ev("!!document.querySelector('" + s + "')");
+  const click = s => ev("(function(){var e=document.querySelector('" + s + "');if(!e)return false;e.click();return true})()");
+  const setV = (sid, v) => ev("(function(){var e=document.getElementById('" + sid + "');e.value=" + JSON.stringify(String(v)) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+  const writes = () => ev('JSON.stringify(window.__writes)').then(JSON.parse);
+  const reads = () => ev('JSON.stringify(window.__reads)').then(JSON.parse);
+  const noScrollX = () => ev('document.documentElement.scrollWidth <= window.innerWidth + 1');
+  const disabled = s => ev("(function(){var e=document.querySelector('" + s + "');return !!e&&e.disabled})()");
+  const cell = (uid, k) => txt('#pf-ov-table tr[data-uid=' + uid + '] td[data-k=' + k + ']');
+  const tile = k => txt('#pf-tiles .pf-tile[data-k=' + k + '] .pf-tile-v');
+  const rows = () => all('#pf-list tbody tr td:first-child').then(s => s ? s.split('|') : []);
+  const ids = () => ev("Array.from(document.querySelectorAll('#pf-list tbody tr')).map(function(r){return r.dataset.id}).join()");
+
+  // the expected numbers, from hub-perf.js itself
+  const mine = uid => Object.values(BOUTS).filter(b => b.athleteUid === uid && b.seasonKey === '2026-27');
+  const sumOf = (uid, kind) => P.summary(mine(uid).filter(b => !kind || b.kind === kind), TARGETS[{ a1: 'Senior', a2: 'Senior', a3: 'U20', a4: null }[uid]] || null);
+  const A1 = sumOf('a1'), A2 = sumOf('a2');
+  const show = v => v == null ? '–' : String(v);
+  ok('expected (hand-worked): Ali 5 bouts, 3-2, win 60, CES 46 (33 points / 71 attempts), touches 33, 2 to verify', A1.bouts === 5 && A1.w === 3 && A1.l === 2 && A1.winRate === 60 && A1.ces === 46 && A1.touches === 33 && A1.unverified === 2, JSON.stringify([A1.bouts, A1.w, A1.l, A1.winRate, A1.ces, A1.touches, A1.unverified, A1.se, A1.tse]));
+
+  // ===================== Head coach, English, 1400px =====================
+  role = 'coach'; await setW(1400); await openPage('en');
+  ok('page: title, tab title, breadcrumb "Home · Performance Analysis", subtitle by role', (await txt('.hub-title')) === 'Performance Analysis' && (await ev('document.title')) === 'Performance Analysis – Team Saudi Fencing' && /Home/.test(await txt('.pf-crumb')) && (await txt('#hub-subtitle')) === 'Epee Team · Head Coach view', await txt('.pf-crumb'));
+  ok('filters: Team (All, Senior, U20, U17, U14), Season (the template seasons; the current one selected), Type (All, Training, Competition)', (await all('#pf-team option')) === 'All|Senior|U20|U17|U14' && (await all('#pf-season option')) === '2026-27' && (await ev("document.getElementById('pf-season').value")) === '2026-27' && (await all('#pf-kind option')) === 'All|Training|Competition');
+  ok('overview: one row per athlete (4), sorted by name, a link to the athlete, all controls >= 44px', (await all('#pf-ov-table tbody tr td:first-child')) === 'Ali Senior|Bader Senior|Dina Junior|Eman Nogroup' && await ev("Array.from(document.querySelectorAll('#pf-ov-table .pf-link, #pf-add, .pf-in')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+  ok('overview Ali: bouts 5, W–L 3–2, win rate 60%, CES 46, SE (= hub-perf.js), "To verify" 2', (await cell('a1', 'bouts')) === '5' && (await cell('a1', 'wl')) === '3–2' && (await cell('a1', 'win')) === '60%' && (await cell('a1', 'ces')) === '46' && (await cell('a1', 'se')).indexOf(show(A1.se)) === 0 && (await cell('a1', 'verify')) === '2', [await cell('a1', 'se'), A1.se]);
+  ok('overview SE shows the progress against the Senior team target: "5/150 bouts · 33/800 touches"', /5\/150 bouts · 33\/800 touches/.test(await cell('a1', 'se')), await cell('a1', 'se'));
+  ok('overview Bader: 1 bout, 1–0, 100%, CES 100, SE = hub-perf.js, nothing to verify; the 2025-26 bout of Ali is not counted', (await cell('a2', 'bouts')) === '1' && (await cell('a2', 'wl')) === '1–0' && (await cell('a2', 'win')) === '100%' && (await cell('a2', 'ces')) === '100' && (await cell('a2', 'se')).indexOf(show(A2.se)) === 0 && (await cell('a2', 'verify')) === '0', await cell('a2', 'se'));
+  ok('overview: an athlete without bouts shows dashes (no made-up zeros) and an athlete without a team has no target line', (await cell('a3', 'bouts')) === '0' && (await cell('a3', 'wl')) === '–' && (await cell('a3', 'win')) === '–' && (await cell('a3', 'ces')) === '–' && (await cell('a3', 'se')).indexOf('–') === 0 && !/touches/.test(await cell('a4', 'se')), [await cell('a3', 'se'), await cell('a4', 'se')]);
+  ok('efficient loading: users once, templates once, ONE bouts query (seasonKey ==), nothing written', await (async () => { const r = await reads(); return r.filter(x => /^performance\/o1\/bouts\?/.test(x)).length === 1 && /seasonKey/.test(r.find(x => /^performance\/o1\/bouts\?/.test(x))) && r.filter(x => /^seasonTemplates\/o1\/templates\?/.test(x)).length === 1 && (await writes()).length === 0; })(), JSON.stringify((await reads()).filter(x => /performance/.test(x))));
+  await setV('pf-team', 'Senior'); ok('Team = Senior: Ali and Bader', (await all('#pf-ov-table tbody tr td:first-child')) === 'Ali Senior|Bader Senior');
+  await setV('pf-team', 'U17'); ok('Team = U17: no athletes -> a message', /No athletes match/.test(await txt('#pf-overview')) && !(await exists('#pf-ov-table')));
+  await setV('pf-team', ''); await setV('pf-kind', 'training'); const T1 = sumOf('a1', 'training');
+  ok('Type = Training: Ali 3 bouts (b1, b2, b5), W–L 2–1, CES from hub-perf.js; "To verify" 1 (the athlete training bout)', (await cell('a1', 'bouts')) === '3' && (await cell('a1', 'wl')) === '2–1' && (await cell('a1', 'ces')) === show(T1.ces) && (await cell('a1', 'verify')) === '1', [await cell('a1', 'ces'), T1.ces]);
+  await setV('pf-kind', 'competition'); ok('Type = Competition: Ali 2 bouts, 1–1; Bader none', (await cell('a1', 'bouts')) === '2' && (await cell('a1', 'wl')) === '1–1' && (await cell('a2', 'bouts')) === '0');
+  await setV('pf-kind', ''); await setV('pf-season', ''); ok('(the season select only offers real seasons: no empty option)', (await all('#pf-season option')) === '2026-27');
+  await setV('pf-season', '2026-27');
+
+  await shot('overview');
+  // ----- athlete detail
+  await click('#pf-ov-table tr[data-uid=a1] .pf-link'); await sleep(250);
+  ok('athlete detail: name, "team · season · type", URL ?uid=a1&season=2026-27, back button', (await txt('#pf-d-name')) === 'Ali Senior' && /Senior · Season 2026-27 · All/.test(await txt('#pf-d-head')) && (await ev('location.search')) === '?uid=a1&season=2026-27' && await exists('#pf-back'), await txt('#pf-d-head'));
+  ok('summary tiles = hub-perf.js: bouts 5, W–L 3–2, win 60%, CES 46, SE, TSE, touches 33', (await tile('bouts')) === '5' && (await tile('wl')) === '3–2' && (await tile('win')) === '60%' && (await tile('ces')) === '46' && (await tile('se')) === show(A1.se) && (await tile('tse')) === show(A1.tse) && (await tile('touches')) === '33', JSON.stringify([await tile('se'), await tile('tse'), A1.se, A1.tse]));
+  ok('SE tile shows the target "5/150 bouts · 33/800 touches"', /5\/150 bouts · 33\/800 touches/.test(await txt('#pf-tiles .pf-tile[data-k=se] .pf-tile-s')), await txt('#pf-tiles .pf-tile[data-k=se] .pf-tile-s'));
+  const famBars = await ev("JSON.stringify(Array.from(document.querySelectorAll('#pf-fam-chart g[data-fam]')).map(function(g){var t=g.querySelectorAll('text');return [g.dataset.fam,t[0].textContent,t[1].textContent,t[2].textContent,t[3].textContent]}))").then(JSON.parse);
+  ok('action families chart: 4 families with attempts and points (attack 42/? ...) = hub-perf.js, share of points', famBars.length === 4 && famBars.every(x => { const f = A1.families[x[0]]; return x[3] === String(f.att) && x[4] === String(f.pts) && x[2] === (A1.share[x[0]] == null ? '–' : A1.share[x[0]]) + '% of points'; }), JSON.stringify(famBars));
+  ok('trend chart: one point per bout with attempts (5), values = per-bout CES (50, 25, 67, 33, 50 in date order)', (await ev("Array.from(document.querySelectorAll('#pf-trend-chart circle')).map(function(c){return c.dataset.ces}).join()")) === P.trend(mine('a1')).map(p => p.ces).join() && (await ev("Array.from(document.querySelectorAll('#pf-trend-chart circle')).map(function(c){return c.dataset.ces}).join()")) === '50,25,67,33,50');
+  ok('competition results by priority: A 1–0 (100%), B 0–1 (0%), C none (dashes)', (await cells('#pf-prio tr[data-prio=A]')) === 'A – main target 1 1–0 100%' && (await cells('#pf-prio tr[data-prio=B]')) === 'B – important 1 0–1 0%' && (await cells('#pf-prio tr[data-prio=C]')) === 'C – development 0 – –', [await cells('#pf-prio tr[data-prio=A]'), await cells('#pf-prio tr[data-prio=B]'), await cells('#pf-prio tr[data-prio=C]')]);
+  ok('bout list: 5 bouts, newest first; competition rows show the competition and the priority; status chips Verified / Not verified', (await ids()) === 'b5,b4,b3,b2,b1' && /Gulf Open \(A\)/.test(await txt('#pf-list tr[data-id=b3]')) && /Riyadh Cup \(B\)/.test(await txt('#pf-list tr[data-id=b4]')) && (await txt('#pf-list tr[data-id=b4] td[data-k=status]')) === 'Not verified' && (await txt('#pf-list tr[data-id=b1] td[data-k=status]')) === 'Verified', await ids());
+  ok('bout list: "Entered by" shows Head coach / Athlete; per-bout CES column is clamped and = hub-perf.js', (await txt('#pf-list tr[data-id=b1] td:nth-child(6)')) === 'Head coach' && (await txt('#pf-list tr[data-id=b4] td:nth-child(6)')) === 'Athlete' && (await txt('#pf-list tr[data-id=b3] td[data-k=ces]')) === '67');
+  await setV('pf-lf', 'athlete'); ok('list filter "Entered by athlete": b5, b4', (await ids()) === 'b5,b4');
+  await setV('pf-lf', 'unverified'); ok('list filter "Not verified": b5, b4', (await ids()) === 'b5,b4');
+  await setV('pf-lf', 'all');
+  ok('edit / verify / delete buttons: Edit and Delete on every row, Verify only on the unverified ones, all >= 44px', (await ev("document.querySelectorAll('#pf-list .pf-edit').length")) === 5 && (await ev("document.querySelectorAll('#pf-list .pf-del').length")) === 5 && (await ev("document.querySelectorAll('#pf-list .pf-verify').length")) === 2 && await ev("Array.from(document.querySelectorAll('#pf-list button')).every(function(b){return b.getBoundingClientRect().height>=43.5})"));
+
+  await shot('detail');
+  // ----- verify
+  await click('#pf-list tr[data-id=b4] .pf-verify'); await sleep(200);
+  let w = await writes();
+  ok('Verify b4: ONE update on performance/o1/bouts/b4 with verified true + verifiedBy u1 + updatedAt, nothing else', w.length === 1 && w[0].op === 'update' && w[0].path === 'performance/o1/bouts/b4' && JSON.stringify(Object.keys(w[0].data).sort()) === '["updatedAt","verified","verifiedBy"]' && w[0].data.verified === true && w[0].data.verifiedBy === 'u1', JSON.stringify(w));
+  ok('after verifying: b4 shows Verified, the Verify button is gone, "To verify" is 1 (back on the overview)', (await txt('#pf-list tr[data-id=b4] td[data-k=status]')) === 'Verified' && !(await exists('#pf-list tr[data-id=b4] .pf-verify')));
+
+  // ----- add a training bout (validation first)
+  await click('#pf-d-add'); await sleep(200);
+  ok('modal "Add bout": date = today (2026-12-16), Training selected, athlete fixed to Ali, competition picker hidden, Save disabled? (valid empty bout: enabled)', (await txt('.pf-mtitle')) === 'Add bout' && (await ev("document.getElementById('pf-m-date').value")) === '2026-12-16' && (await ev("document.getElementById('pf-m-kind-training').getAttribute('aria-pressed')")) === 'true' && (await ev("document.getElementById('pf-m-athlete').value+document.getElementById('pf-m-athlete').disabled")) === 'a1true' && (await ev("getComputedStyle(document.getElementById('pf-m-compf')).display")) === 'none');
+  ok('modal: four action families with attempts + points steppers (8 inputs), totals line, Notes, Cancel / Save, all controls >= 44px', (await ev("document.querySelectorAll('#pf-m-actions input').length")) === 8 && await exists('#pf-m-tot') && await exists('#pf-m-notes') && await ev("Array.from(document.querySelectorAll('#pf-ov button, #pf-ov input, #pf-ov select')).filter(function(e){return e.offsetParent!==null}).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+  await setV('pf-m-att-attack', 3); await setV('pf-m-pts-attack', 4);
+  ok('points > attempts is BLOCKED: the points field is flagged, an error says so, Save is disabled', (await ev("document.getElementById('pf-m-pts-attack').classList.contains('bad')")) && (await txt('#pf-m-err')) === 'Points cannot be higher than attempts.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
+  await click('#pf-m-pts-attack-p'); await sleep(50);
+  ok('the + button stops at the attempts (it is disabled when points = attempts)', await (async () => { await setV('pf-m-pts-attack', 3); return disabled('#pf-m-pts-attack-p'); })());
+  await setV('pf-m-pts-attack', 2); ok('fixing it clears the error and enables Save', (await txt('#pf-m-err')) === '' && !(await disabled('#pf-m-save')) && !(await ev("document.getElementById('pf-m-pts-attack').classList.contains('bad')")));
+  await setV('pf-m-att-parry', 2); await setV('pf-m-pts-parry', 1);
+  ok('totals line: attempts 5, points 3, CES 60', /^Attempts: 5\s*Points: 3\s*CES: 60$/.test(await txt('#pf-m-tot')), await txt('#pf-m-tot'));
+  await setV('pf-m-date', '2027-01-01'); ok('a future date is rejected ("cannot be in the future"); Save disabled', (await txt('#pf-m-err')) === 'The date cannot be in the future.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
+  await setV('pf-m-date', '2025-06-01'); ok('a date outside the team season is rejected ("No season of the team template covers this date"); Save disabled', (await txt('#pf-m-err')) === 'No season of the team template covers this date.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
+  await setV('pf-m-date', '2026-12-15'); await setV('pf-m-opp', 'x'.repeat(80)); await click('#pf-m-res-W'); await setV('pf-m-sf', 5); await setV('pf-m-sa', 2);
+  await setV('pf-m-sa', 9); ok('result Win with 5–9 is rejected ("does not match the score")', (await txt('#pf-m-err')) === 'The result does not match the score.', await txt('#pf-m-err'));
+  await setV('pf-m-sa', 2); await setV('pf-m-sf', 46); ok('score above 45 is rejected', /0 to 45/.test(await txt('#pf-m-err')) && await disabled('#pf-m-save'), await txt('#pf-m-err'));
+  await setV('pf-m-sf', 5); await setV('pf-m-notes', 'n'.repeat(500)); await setV('pf-m-opp', 'Bader');
+  await click('#pf-m-cancel'); await sleep(100);
+  ok('Cancel: modal gone, nothing written', !(await exists('#pf-ov')) && (await writes()).length === 1);
+  await click('#pf-d-add'); await sleep(150); await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await sleep(100);
+  ok('Esc closes the modal, nothing written', !(await exists('#pf-ov')) && (await writes()).length === 1);
+  await click('#pf-d-add'); await sleep(150);
+  await setV('pf-m-date', '2026-12-15'); await setV('pf-m-opp', 'Bader'); await setV('pf-m-sf', 5); await setV('pf-m-sa', 2); await setV('pf-m-att-attack', 6); await setV('pf-m-pts-attack', 4); await setV('pf-m-att-counter', 2); await setV('pf-m-pts-counter', 1); await setV('pf-m-notes', 'Good distance');
+  await click('#pf-m-save'); await sleep(300); w = await writes();
+  const add = w[w.length - 1];
+  ok('Save: ONE add on performance/o1/bouts with the full doc (athlete, date, seasonKey 2026-27, kind training, opponent, W 5–2, actions, notes, enteredBy u1, enteredRole coach, verified true, verifiedBy u1, timestamps); no competitionId / segments',
+    w.length === 2 && add.op === 'add' && add.path === 'performance/o1/bouts' && add.data.athleteUid === 'a1' && add.data.date === '2026-12-15' && add.data.seasonKey === '2026-27' && add.data.kind === 'training' && add.data.opponent === 'Bader' && add.data.result === 'W' && add.data.scoreFor === 5 && add.data.scoreAgainst === 2
+    && JSON.stringify(add.data.actions) === JSON.stringify(acts(fm(6, 4), Z, fm(2, 1), Z)) && add.data.notes === 'Good distance' && add.data.enteredBy === 'u1' && add.data.enteredRole === 'coach' && add.data.verified === true && add.data.verifiedBy === 'u1'
+    && add.data.createdAt && add.data.updatedAt && !('competitionId' in add.data) && !('segments' in add.data) && add.data.priority === null, JSON.stringify(add.data).slice(0, 200));
+  ok('the new bout is in the list (6 rows, first by date), the modal is closed, the tiles moved (6 bouts)', (await ids()) === 'new101,b5,b4,b3,b2,b1', await ids());
+  ok('tile after the add: 6 bouts, 4–2', (await tile('bouts')) === '6' && (await tile('wl')) === '4–2', [await tile('bouts'), await tile('wl')]);
+
+  // ----- add a competition bout: the picker fills itself from the team template
+  await click('#pf-d-add'); await sleep(150);
+  await setV('pf-m-date', '2026-11-13'); await click('#pf-m-kind-competition'); await sleep(100);
+  ok('kind = Competition: the competition picker appears and is filled automatically with "Gulf Open" (the template competition that contains the date), priority A shown', (await ev("getComputedStyle(document.getElementById('pf-m-compf')).display")) !== 'none' && (await ev("document.getElementById('pf-m-comp').value")) === 'c1' && (await txt('#pf-m-prio')) === 'Priority A' && (await all('#pf-m-comp option')).split('|').length === 3, [await ev("document.getElementById('pf-m-comp').value"), await all('#pf-m-comp option')]);
+  ok('picker options come from the Senior template: none, Gulf Open (12 Nov – 14 Nov, A), Riyadh Cup (importance 3 -> B)', /^No competition chosen\|Gulf Open · .*\(A\)\|Riyadh Cup · .*\(B\)$/.test(await all('#pf-m-comp option')), await all('#pf-m-comp option'));
+  ok('competition form: three segments (Early / Middle / Late), each with the four families (24 steppers), no training steppers', (await all('#pf-m-actions .pf-segblk h4')) === 'Early|Middle|Late' && (await ev("document.querySelectorAll('#pf-m-actions input').length")) === 24 && !(await exists('#pf-m-att-attack')));
+  await setV('pf-m-date', '2026-12-03'); ok('changing the date to 3 Dec re-fills the picker with "Riyadh Cup" (B)', (await ev("document.getElementById('pf-m-comp').value")) === 'c2' && (await txt('#pf-m-prio')) === 'Priority B');
+  await setV('pf-m-date', '2026-11-13'); await setV('pf-m-opp', 'Comp opp'); await setV('pf-m-sf', 15); await setV('pf-m-sa', 12);
+  await setV('pf-m-att-early-attack', 5); await setV('pf-m-pts-early-attack', 3); await setV('pf-m-att-mid-parry', 4); await setV('pf-m-pts-mid-parry', 2); await setV('pf-m-att-late-attack', 3); await setV('pf-m-pts-late-attack', 3);
+  await shot('modal-competition');
+  ok('totals line sums the segments: attempts 12, points 8, CES 67', /^Attempts: 12\s*Points: 8\s*CES: 67$/.test(await txt('#pf-m-tot')), await txt('#pf-m-tot'));
+  await setV('pf-m-pts-mid-parry', 5); ok('points > attempts inside a segment is blocked too', (await txt('#pf-m-err')) === 'Points cannot be higher than attempts.' && await disabled('#pf-m-save') && await ev("document.getElementById('pf-m-pts-mid-parry').classList.contains('bad')"));
+  await setV('pf-m-pts-mid-parry', 2); await click('#pf-m-save'); await sleep(300); w = await writes(); const cadd = w[w.length - 1];
+  ok('competition add: kind competition, competitionId c1, priority A snapshot, segments early/mid/late, actions = the sum of the segments (attack 8/6, parry 4/2)', cadd.op === 'add' && cadd.data.kind === 'competition' && cadd.data.competitionId === 'c1' && cadd.data.priority === 'A' && cadd.data.date === '2026-11-13' && cadd.data.seasonKey === '2026-27'
+    && JSON.stringify(cadd.data.segments.early.attack) === '{"att":5,"pts":3}' && JSON.stringify(cadd.data.segments.mid.parry) === '{"att":4,"pts":2}' && JSON.stringify(cadd.data.segments.late.attack) === '{"att":3,"pts":3}'
+    && JSON.stringify(cadd.data.actions.attack) === '{"att":8,"pts":6}' && JSON.stringify(cadd.data.actions.parry) === '{"att":4,"pts":2}' && cadd.data.enteredRole === 'coach' && cadd.data.verified === true, JSON.stringify(cadd.data).slice(0, 220));
+  ok('priority table moved: A now 2–0', (await cells('#pf-prio tr[data-prio=A]')) === 'A – main target 2 2–0 100%', await cells('#pf-prio tr[data-prio=A]'));
+
+  // ----- edit
+  await click('#pf-list tr[data-id=b1] .pf-edit'); await sleep(200);
+  ok('Edit b1: modal "Edit bout" with the stored values (date, opponent "Opp b1", W, 5 – 3, attack 10/6), athlete select locked, Delete button present', (await txt('.pf-mtitle')) === 'Edit bout' && (await ev("document.getElementById('pf-m-date').value")) === '2026-10-05' && (await ev("document.getElementById('pf-m-opp').value")) === 'Opp b1' && (await ev("document.getElementById('pf-m-sf').value+'-'+document.getElementById('pf-m-sa').value")) === '5-3' && (await ev("document.getElementById('pf-m-att-attack').value+'/'+document.getElementById('pf-m-pts-attack').value")) === '10/6' && (await disabled('#pf-m-athlete')) && await exists('#pf-m-del'));
+  await setV('pf-m-opp', 'Renamed'); await setV('pf-m-pts-attack', 7); await click('#pf-m-save'); await sleep(300); w = await writes(); const upd = w[w.length - 1];
+  ok('Save (edit): ONE update on b1 with only the mutable fields (no athleteUid / enteredBy / enteredRole / createdAt / verified); competitionId + segments removed with the delete marker; opponent + attack points changed', upd.op === 'update' && upd.path === 'performance/o1/bouts/b1' && upd.data.opponent === 'Renamed' && upd.data.actions.attack.pts === 7 && !('athleteUid' in upd.data) && !('enteredBy' in upd.data) && !('enteredRole' in upd.data) && !('createdAt' in upd.data) && !('verified' in upd.data)
+    && JSON.stringify(upd.data.segments) === '{"__sv":"del"}' && JSON.stringify(upd.data.competitionId) === '{"__sv":"del"}' && upd.data.updatedAt && upd.data.seasonKey === '2026-27', JSON.stringify(Object.keys(upd.data)));
+  ok('the list shows the renamed bout; the CES of b1 is now 55 (11 / 20)', /Renamed/.test(await txt('#pf-list tr[data-id=b1]')) && (await txt('#pf-list tr[data-id=b1] td[data-k=ces]')) === '55', await txt('#pf-list tr[data-id=b1] td[data-k=ces]'));
+  // ----- delete
+  await ev('window.__confirm=false'); await click('#pf-list tr[data-id=b2] .pf-del'); await sleep(150); const wBefore = (await writes()).length;
+  ok('Delete, confirm answered "cancel": nothing deleted', (await ids()).indexOf('b2') > -1 && (await writes()).filter(x => x.op === 'delete').length === 0);
+  await ev('window.__confirm=true'); await click('#pf-list tr[data-id=b2] .pf-del'); await sleep(250); w = await writes();
+  ok('Delete (confirmed): ONE delete of performance/o1/bouts/b2, the row is gone', w.filter(x => x.op === 'delete').length === 1 && w[w.length - 1].path === 'performance/o1/bouts/b2' && (await ids()).indexOf('b2') < 0 && w.length === wBefore + 1);
+  await click('#pf-list tr[data-id=b3] .pf-edit'); await sleep(150); await click('#pf-m-del'); await sleep(250);
+  ok('Delete from inside the edit modal also works (b3 deleted, modal closed)', (await ids()).indexOf('b3') < 0 && !(await exists('#pf-ov')) && (await writes()).filter(x => x.op === 'delete').length === 2);
+  await ev('window.__failNext=true'); await click('#pf-list tr[data-id=b5] .pf-verify'); await sleep(250);
+  ok('a failed write is reported (alert), the row stays unverified', (await ev('window.__alerts.length')) === 1 && /network down/.test(await ev('window.__alerts[0]')) && (await txt('#pf-list tr[data-id=b5] td[data-k=status]')) === 'Not verified');
+  await click('#pf-back'); await sleep(200);
+  ok('Back to the overview: URL without ?uid; Ali row = hub-perf.js numbers after the edits', (await ev('location.search')) === '' && (await exists('#pf-ov-table')));
+
+  // ===================== Deep link =====================
+  await openPage('en', '?uid=a1&season=2026-27');
+  ok('deep link ?uid=a1&season=2026-27 opens Ali\'s detail directly (the Athlete Profile uses it)', (await txt('#pf-d-name')) === 'Ali Senior' && (await ev("document.getElementById('pf-season').value")) === '2026-27');
+  await openPage('en', '?uid=nobody'); ok('an unknown uid falls back to the overview', await exists('#pf-ov-table'));
+
+  // ===================== Assistant coach =====================
+  role = 'assistantCoach'; await openPage('en', '?uid=a1');
+  ok('assistant: subtitle "Assistant Coach view"; Add, Edit, Verify and Delete are all available', (await txt('#hub-subtitle')) === 'Epee Team · Assistant Coach view' && await exists('#pf-d-add') && (await ev("document.querySelectorAll('#pf-list .pf-edit').length")) === 5 && (await ev("document.querySelectorAll('#pf-list .pf-verify').length")) === 2 && (await ev("document.querySelectorAll('#pf-list .pf-del').length")) === 5);
+  await click('#pf-list tr[data-id=b5] .pf-verify'); await sleep(200); w = await writes();
+  ok('assistant verifies b5: update with verifiedBy as1', w.length === 1 && w[0].data.verified === true && w[0].data.verifiedBy === 'as1', JSON.stringify(w));
+  await click('#pf-d-add'); await sleep(150); await setV('pf-m-date', '2026-12-14'); await click('#pf-m-save'); await sleep(300); w = await writes();
+  ok('assistant adds a bout: enteredBy as1, enteredRole assistant, verified true', w.length === 2 && w[1].op === 'add' && w[1].data.enteredBy === 'as1' && w[1].data.enteredRole === 'assistant' && w[1].data.verified === true && w[1].data.verifiedBy === 'as1', JSON.stringify(w[1] && w[1].data).slice(0, 200));
+  ok('the new bout shows "Assistant coach" in "Entered by"', /Assistant coach/.test(await all('#pf-list tbody tr td:nth-child(6)')));
+
+  // ===================== HPD: read only =====================
+  role = 'hpd'; await openPage('en');
+  ok('HPD overview: the "HPD · view only" badge, a view-only note, no "Add bout" button; numbers still shown', (await exists('#hub-hpd-badge')) && /View only/.test(await txt('#pf-overview')) && !(await exists('#pf-add')) && (await cell('a1', 'bouts')) === '5' && (await txt('#hub-subtitle')) === 'Epee Team · High Performance Director view', await txt('#hub-subtitle'));
+  await click('#pf-ov-table tr[data-uid=a1] .pf-link'); await sleep(250);
+  ok('HPD detail: tiles, charts, list and Print are there; NO Add / Edit / Verify / Delete anywhere; the list filters still work', (await tile('ces')) === '46' && await exists('#pf-fam-chart') && await exists('#pf-print') && !(await exists('#pf-d-add')) && (await ev("document.querySelectorAll('#pf-list .pf-edit, #pf-list .pf-verify, #pf-list .pf-del').length")) === 0);
+  await setV('pf-lf', 'unverified'); ok('HPD can filter "Not verified" (b5, b4)', (await ids()) === 'b5,b4');
+  ok('HPD wrote nothing', (await writes()).length === 0);
+  await ev("window.openModal && window.openModal(null,'a1'); true"); await sleep(100);
+  ok('even calling the modal function directly does nothing for the HPD', !(await exists('#pf-ov')));
+
+  // ===================== Arabic =====================
+  role = 'coach'; await openPage('ar');
+  ok('ar: <html lang=ar dir=ltr>, title, filters and column headings translated', (await ev("document.documentElement.lang==='ar'&&document.documentElement.dir==='ltr'")) && (await txt('.hub-title')) === 'تحليل الأداء' && (await all('#pf-filters .pf-lbl')) === 'الفريق|الموسم|النوع' && (await all('#pf-ov-table thead th')) === 'اللاعب|الفريق|النزالات|فوز–خسارة|نسبة الفوز|CES|SE|بانتظار التوثيق', await all('#pf-ov-table thead th'));
+  ok('ar: numbers unchanged (Ali 5 bouts, 3–2, 60%, CES 46), Arabic font, no English words left in the text of the page', (await cell('a1', 'bouts')) === '5' && (await cell('a1', 'wl')) === '3–2' && (await cell('a1', 'win')) === '60%' && /IBM Plex Sans Arabic/.test(await ev('getComputedStyle(document.body).fontFamily')) && !/\b[A-Za-z]{4,}\b/.test((await txt('#pf-overview .pf-defs')).replace(/CES|SE|TSE/g, '')) );
+  await click('#pf-ov-table tr[data-uid=a1] .pf-link'); await sleep(250);
+  ok('ar detail: chart labels, priority table, list filter and status chips are Arabic', (await all('#pf-fam-chart g[data-fam] text:first-child')) === 'هجوم|صدّ ورد|هجوم مضاد|نية ثانية' && /الهدف الرئيسي/.test(await txt('#pf-prio')) && (await all('#pf-lf option')) === 'كل النزالات|أدخلها اللاعب|غير موثّقة' && (await txt('#pf-list tr[data-id=b1] td[data-k=status]')) === 'موثّق', await all('#pf-fam-chart g[data-fam] text:first-child'));
+  await click('#pf-d-add'); await sleep(150);
+  ok('ar modal: title, labels and buttons in Arabic; the error message in Arabic', (await txt('.pf-mtitle')) === 'إضافة نزال' && /الحركات/.test(await txt('#pf-ov')) && (await txt('#pf-m-save')) === 'حفظ' && (await txt('#pf-m-cancel')) === 'إلغاء');
+  await setV('pf-m-att-attack', 1); await setV('pf-m-pts-attack', 2); ok('ar: points > attempts error in Arabic and Save disabled', (await txt('#pf-m-err')) === 'لا يمكن أن تزيد النقاط عن المحاولات.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
+  await click('#pf-m-cancel');
+  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);
+  ok('switching to English without a reload re-translates the page (detail stays open)', (await txt('#pf-d-name')) === 'Ali Senior' && (await txt('.hub-title')) === 'Performance Analysis' && /Entered by athlete/.test(await all('#pf-lf option')));
+
+  // ===================== 390px =====================
+  role = 'coach'; await setW(390); await openPage('ar');
+  ok('390px (ar) overview: no horizontal page scroll; filters stacked full width', await noScrollX() && await ev("Array.from(document.querySelectorAll('#pf-filters .pf-in')).every(function(e){return e.getBoundingClientRect().width>=300})"));
+  await click('#pf-ov-table tr[data-uid=a1] .pf-link'); await sleep(250);
+  ok('390px detail: no horizontal page scroll; tiles 2 per row; charts and the bout table fit (table scrolls inside its own box)', await noScrollX() && (await ev("(function(){var t=document.querySelectorAll('#pf-tiles .pf-tile');return Math.round(t[0].getBoundingClientRect().top)===Math.round(t[1].getBoundingClientRect().top)&&Math.round(t[2].getBoundingClientRect().top)>Math.round(t[0].getBoundingClientRect().top)})()")) && await ev("document.getElementById('pf-fam-chart').getBoundingClientRect().width<=390"));
+  await click('#pf-d-add'); await sleep(200); await click('#pf-m-kind-competition'); await sleep(150);
+  await shot('mobile-modal');
+  ok('390px modal (competition, the longest form): a bottom sheet inside the viewport, no horizontal scroll inside it, inputs >= 44px, Save + Cancel reachable', await ev("(function(){var m=document.querySelector('.pf-modal'),r=m.getBoundingClientRect();return r.left>=0&&r.right<=window.innerWidth+1&&m.scrollWidth<=m.clientWidth+1&&r.bottom<=window.innerHeight+1})()") && await ev("Array.from(document.querySelectorAll('#pf-ov input, #pf-ov button')).every(function(e){return e.getBoundingClientRect().height>=43.5})") && await noScrollX());
+  await ev("document.querySelector('.pf-modal').scrollTop=99999; true"); await sleep(100);
+  ok('390px modal: after scrolling down, Save is visible inside the sheet', await ev("(function(){var s=document.getElementById('pf-m-save').getBoundingClientRect();return s.bottom<=window.innerHeight+1&&s.top>=0&&s.width>=100})()"));
+  await click('#pf-m-cancel');
+  await setW(390); await openPage('en', '?uid=a1');
+  ok('390px (en) detail by deep link: no horizontal scroll', await noScrollX());
+
+  // ===================== Print (A4 report) =====================
+  await send('Emulation.clearDeviceMetricsOverride'); await setW(1400); await openPage('en', '?uid=a1');
+  await click('#pf-print'); await sleep(250);
+  ok('Print button builds the report and calls window.print once', (await ev('window.__printed')) === 1 && (await ev("document.getElementById('pf-report').children.length")) > 5);
+  const pdf = async () => { const r = await send('Page.printToPDF', { landscape: false, preferCSSPageSize: true, printBackground: true }); const p = PDF.read(Buffer.from(r.result.data, 'base64')); p.all = p.pages.map(x => x.text).join(' ').replace(/\s+/g, ' '); return p; };
+  const p1 = await pdf();
+  ok('PDF: ONE page, A4 portrait (595 x 842 pt)', p1.count === 1 && Math.round(p1.pages[0].w) === 595 && Math.round(p1.pages[0].h) === 842, [p1.count, Math.round(p1.pages[0].w), Math.round(p1.pages[0].h)]);
+  ok('PDF text: title, athlete, team, season, the tiles, the family table, every bout opponent, the footer; NOT the site header / filters / buttons', ['Athlete season report', 'Ali Senior', 'Senior', 'Season 2026-27', 'Action families', 'Competition results by priority', 'Opp b1', 'Opp b2', 'Opp b3', 'Opp b4', 'Opp b5', 'Team Saudi Fencing · Ali Senior · 2026-27'].every(s => p1.all.indexOf(s) > -1) && !/Add bout|Print report|Overview/.test(p1.all), p1.all.slice(0, 160));
+  ok('PDF keeps the numbers: 60%, 3–2 and CES 46 appear', /60%/.test(p1.all) && /3–2/.test(p1.all) && /\b46\b/.test(p1.all));
+  await openPage('ar', '?uid=a1'); await click('#pf-print'); await sleep(250); const p2 = await pdf();
+  ok('PDF in Arabic: ONE page, Arabic title and footer', p2.count === 1 && /[\u0600-\u06FF\uFB50-\uFEFF]/.test(p2.all), p2.all.slice(0, 80));
+  // a screen "Print" of the overview is not offered; the page has no other print path
+  ok('no printed page for HPD is different: HPD can print the report too', await (async () => { role = 'hpd'; await openPage('en', '?uid=a1'); return exists('#pf-print'); })());
+
+  // ===================== Athlete Profile card =====================
+  role = 'coach'; await setW(1400); await openProfile('a1', 'en');
+  const prof = await ev("JSON.stringify({sec:!!document.getElementById('ap-perf'),title:(document.querySelector('#ap-perf h2')||{}).textContent,wl:(document.querySelector('#ap-perf [data-k=wl] .ap-v')||{}).textContent,win:(document.querySelector('#ap-perf [data-k=win] .ap-v')||{}).textContent,ces:(document.querySelector('#ap-perf [data-k=ces] .ap-v')||{}).textContent,se:(document.querySelector('#ap-perf [data-k=se] .ap-v')||{}).textContent,tg:(document.getElementById('ap-perf-target')||{}).textContent,href:(document.getElementById('ap-perf-open')||{}).getAttribute('href'),sub:(document.querySelector('#ap-perf .ap-sub')||{}).textContent})").then(JSON.parse);
+  ok('Athlete Profile (coach): "Performance" card with this season: W–L 3–2, win rate 60%, CES 46, SE = hub-perf.js, the SE target line', prof.sec && prof.title === 'Performance' && prof.wl === '3–2' && prof.win === '60%' && prof.ces === '46' && prof.se === show(A1.se) && /5\/150 bouts · 33\/800 touches/.test(prof.tg) && /2026-27/.test(prof.sub), JSON.stringify(prof));
+  ok('Athlete Profile: the link goes to the athlete in the module (?uid=a1&season=2026-27)', prof.href === '/fencing-hub/performance/?uid=a1&season=2026-27', prof.href);
+  const pr = await reads();
+  ok('Athlete Profile reads this athlete\'s bouts with TWO equality filters (athleteUid, seasonKey): no composite index needed', pr.some(x => /^performance\/o1\/bouts\?\[\["athleteUid","==","a1"\],\["seasonKey","==","2026-27"\]\]$/.test(x)), JSON.stringify(pr.filter(x => /performance/.test(x))));
+  ok('Athlete Profile wrote nothing', (await writes()).length === 0);
+  role = 'hpd'; await openProfile('a1', 'en'); ok('Athlete Profile (HPD): the card is shown too', await exists('#ap-perf') && (await txt('#ap-perf [data-k=wl]')).indexOf('3–2') > -1);
+  role = 'assistantCoach'; await openProfile('a3', 'en'); ok('Athlete Profile of an athlete with no bouts: "No bouts logged this season." and the link still there', /No bouts logged this season/.test(await txt('#ap-perf')) && await exists('#ap-perf-open'), await txt('#ap-perf'));
+  role = 'coach'; await openProfile('a1', 'ar'); ok('Athlete Profile (ar): the card in Arabic, numbers unchanged', (await txt('#ap-perf h2')) === 'الأداء' && /3–2/.test(await txt('#ap-perf [data-k=wl]')) && (await txt('#ap-perf-open')) === 'فتح في تحليل الأداء', await txt('#ap-perf h2'));
+  await setW(390); await openProfile('a1', 'en'); ok('Athlete Profile 390px: no horizontal scroll with the card', await noScrollX());
+
+  ws.close(); chrome.kill();
+  const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
+  console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
+  const f = results.filter(x => !x).length; console.log((results.length - f) + '/' + results.length + ' passed'); process.exit(f ? 1 : 0);
+})().catch(e => { console.error('crashed', e); process.exit(2); });

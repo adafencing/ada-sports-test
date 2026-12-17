@@ -34,9 +34,9 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
   const E = {
     en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Fencing Pool|DE Brackets|Team Relay',
-          tags: 'Open|Open|Coming soon|Open|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
+          tags: 'Open|Open|Coming soon|Open|Coming soon|Open', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
     ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|Fencing Pool|DE Brackets|Team Relay',
-          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
+          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|فتح', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
   for (const lang of ['en', 'ar']) {
     await open(lang); const x = E[lang];
     ok(lang + ' home: <html> lang set, dir stays ltr', await ev("document.documentElement.lang==='" + lang + "' && document.documentElement.dir==='ltr'"));
@@ -44,7 +44,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     ok(lang + ' home: section headings', (await txt('.hub-section-title')) === x.sec, await txt('.hub-section-title'));
     ok(lang + ' home: card titles', (await txt('.hub-card-title')) === x.cards, await txt('.hub-card-title'));
     ok(lang + ' home: module tags (Open / Coming soon)', (await txt('#hub-modules .hub-card-tag')) === x.tags, await txt('.hub-card-tag'));
-    ok(lang + ' home: no Competition Apps section, no placeholder cards (only the 3 modules without a page say Coming soon)', await ev("!document.getElementById('hub-comp-apps') && document.querySelectorAll('.hub-section').length===2 && document.querySelectorAll('.hub-card.soon, .hub-card-tag.soon').length===3 && document.querySelectorAll('#hub-training-apps .hub-card-tag.soon').length===0"));
+    ok(lang + ' home: no Competition Apps section, no placeholder cards (only the 2 modules without a page say Coming soon)', await ev("!document.getElementById('hub-comp-apps') && document.querySelectorAll('.hub-section').length===2 && document.querySelectorAll('.hub-card.soon, .hub-card-tag.soon').length===2 && document.querySelectorAll('#hub-training-apps .hub-card-tag.soon').length===0"));
     ok(lang + ' home: every card has a description, none left English in AR', lang === 'en' ? true : !/[A-Za-z]{4}/.test(await txt('.hub-card-desc')), await txt('.hub-card-desc'));
     ok(lang + ' home: toggle present, >= 44px, at the right of the bar (the Sign out button follows it, at the very right edge)', await ev("(function(){var b=Array.from(document.querySelectorAll('.hub-lang-btn')), h=document.querySelector('.hub-header-inner').getBoundingClientRect(), t=document.querySelector('.hub-lang').getBoundingClientRect(), so=document.getElementById('hub-signout'), sr=so?so.getBoundingClientRect():null; return b.length===2 && !!so && sr.left>=t.right-1 && sr.right>=h.right-24 && b.every(function(e){var r=e.getBoundingClientRect();return r.height>=44&&r.width>=44}) && t.right>=h.right-24-sr.width-16})()"));
     ok(lang + ' home: Arabic font only in AR', lang === 'ar' ? /IBM Plex Sans Arabic/.test(await ev('getComputedStyle(document.body).fontFamily')) : !/IBM Plex/.test(await ev('getComputedStyle(document.querySelector(".hub-title")).fontFamily')));
@@ -62,7 +62,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   await open('ar'); ok('390px (ar): no horizontal page scroll', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
   // cards link/disabled state unchanged by language
   await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
-  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,x');
+  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,/fencing-hub/performance/');
   // ---- "Open ADA Sports": head coach + assistant only; desktop page on desktop, mobile page on phones (width <= 768, ADA's own device check)
   const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
   const adaVisible = () => ev("(function(){var h=document.getElementById('hub-ada'),b=document.getElementById('hub-ada-btn');var r=b.getBoundingClientRect();return !h.hidden&&h.offsetParent!==null&&r.width>0&&r.height>=44})()");

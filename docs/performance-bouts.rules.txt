@@ -1,0 +1,108 @@
+    // ─────────────────────────────────────────────
+    // PERFORMANCE ANALYSIS BOUTS (fencing-hub Performance, step 1; athlete entry in step 2)
+    // performance/{orgId}/bouts/{boutId}
+    // Epee bouts, training or competition. Summaries (CES / SE / TSE / win rate) are
+    // computed on read; nothing derived is stored.
+    //   Staff (head coach + assistant of the org): read, create, update, delete, verify.
+    //   HPD: read only.
+    //   Athlete: reads own bouts only (queries must filter athleteUid == own uid); creates own
+    //   (athleteUid == uid, enteredRole 'athlete', verified false, verifiedBy null); updates /
+    //   deletes own ONLY while resource.verified == false; can never set verified / verifiedBy.
+    // Not enforced here: per-segment numbers, the segments-sum-to-actions check and that
+    // result agrees with the score - both validated in the page and in hub-perf.js.
+    // No composite index: every query is equality-only.
+    // ─────────────────────────────────────────────
+
+    match /performance/{orgId}/bouts/{boutId} {
+      function perfStaff() {
+        return (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      }
+      function perfOwnAthlete(d) {
+        return isAthlete() && myOrgId() == orgId && d.athleteUid == request.auth.uid;
+      }
+      function famOk(f) {
+        return f is map && f.keys().hasOnly(['att', 'pts'])
+               && f.att is int && f.pts is int
+               && f.att >= 0 && f.att <= 200 && f.pts >= 0 && f.pts <= f.att;
+      }
+      function actionsOk(a) {
+        return a is map && a.keys().hasOnly(['attack', 'parry', 'counter', 'second'])
+               && famOk(a.attack) && famOk(a.parry) && famOk(a.counter) && famOk(a.second);
+      }
+      // Shallow on purpose: validating all 12 segment families in full exceeds Firestore's
+      // 1000-expression evaluation limit per request (tested in the emulator). The totals in
+      // 'actions' are validated in full; per-segment values are validated in the page + hub-perf.js.
+      function segmentsOk(s) {
+        return s is map && s.keys().hasOnly(['early', 'mid', 'late'])
+               && s.early is map && s.mid is map && s.late is map
+               && s.early.keys().hasOnly(['attack', 'parry', 'counter', 'second'])
+               && s.mid.keys().hasOnly(['attack', 'parry', 'counter', 'second'])
+               && s.late.keys().hasOnly(['attack', 'parry', 'counter', 'second']);
+      }
+      function boutValid(d) {
+        return d.keys().hasOnly(['athleteUid', 'date', 'seasonKey', 'kind', 'competitionId', 'priority',
+                                 'opponent', 'result', 'scoreFor', 'scoreAgainst', 'actions', 'segments',
+                                 'notes', 'enteredBy', 'enteredRole', 'verified', 'verifiedBy',
+                                 'createdAt', 'updatedAt'])
+               && d.athleteUid is string
+               && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+               && d.seasonKey is string && d.seasonKey.matches('^[0-9]{4}-[0-9]{2}$')
+               && d.kind in ['training', 'competition']
+               && (d.get('competitionId', null) == null || (d.competitionId is string && d.competitionId.size() <= 80))
+               && (d.get('priority', null) == null || d.priority in ['A', 'B', 'C'])
+               && d.opponent is string && d.opponent.size() <= 80
+               && d.result in ['W', 'L']
+               && d.scoreFor is int && d.scoreFor >= 0 && d.scoreFor <= 45
+               && d.scoreAgainst is int && d.scoreAgainst >= 0 && d.scoreAgainst <= 45
+               && actionsOk(d.actions)
+               && (d.kind == 'training' ? !('segments' in d) : segmentsOk(d.segments))
+               && d.notes is string && d.notes.size() <= 500
+               && d.enteredBy is string
+               && d.enteredRole in ['coach', 'assistant', 'athlete']
+               && d.verified is bool
+               && d.createdAt is timestamp && d.updatedAt is timestamp;
+      }
+      function sameIdentity(n, o) {
+        return n.athleteUid == o.athleteUid && n.enteredBy == o.enteredBy
+               && n.enteredRole == o.enteredRole && n.createdAt == o.createdAt;
+      }
+
+      allow read: if ((isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId)
+                  || perfOwnAthlete(resource.data);
+
+      // boutValid is evaluated ONCE per request (Firestore stops at 1000 expressions).
+      allow create: if boutValid(request.resource.data)
+                       && request.resource.data.enteredBy == request.auth.uid
+                       && request.resource.data.createdAt == request.time
+                       && request.resource.data.updatedAt == request.time
+                       && (
+                         (perfStaff()
+                           && athleteOrgId(request.resource.data.athleteUid) == orgId
+                           && request.resource.data.enteredRole == (isCoach() ? 'coach' : 'assistant')
+                           && (request.resource.data.verified == false
+                               ? request.resource.data.get('verifiedBy', null) == null
+                               : request.resource.data.verifiedBy == request.auth.uid))
+                         || (perfOwnAthlete(request.resource.data)
+                           && request.resource.data.enteredRole == 'athlete'
+                           && request.resource.data.verified == false
+                           && request.resource.data.get('verifiedBy', null) == null)
+                       );
+
+      allow update: if boutValid(request.resource.data)
+                       && sameIdentity(request.resource.data, resource.data)
+                       && request.resource.data.updatedAt == request.time
+                       && (
+                         (perfStaff()
+                           && ((request.resource.data.verified == resource.data.verified
+                                && request.resource.data.get('verifiedBy', null) == resource.data.get('verifiedBy', null))
+                               || (request.resource.data.verified == true
+                                   && request.resource.data.verifiedBy == request.auth.uid)))
+                         || (perfOwnAthlete(resource.data) && resource.data.verified == false
+                           && request.resource.data.verified == false
+                           && request.resource.data.get('verifiedBy', null) == null)
+                       );
+
+      allow delete: if perfStaff()
+                    || perfOwnAthlete(resource.data) && resource.data.verified == false;
+    }
+

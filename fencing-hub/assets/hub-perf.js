@@ -1,0 +1,181 @@
+/* Team Saudi Fencing hub — Performance Analysis: shared logic (plain script, no DOM, no Firestore). Épée only.
+   Used by /fencing-hub/performance/, the Athlete Profile "Performance" card and (step 2) the ADA athlete page. Tested by scripts/test-perf-metrics.js
+   under TZ=UTC and TZ=Europe/Budapest.
+
+   A bout (performance/{orgId}/bouts/{boutId}) keeps COUNTS only; every metric below is computed on read, so a formula fix never needs a data migration.
+   Counts per action family: {att, pts} = attempts and points (touches scored). Families: attack, parry (parry-riposte), counter, second (second intention).
+   Dates are local YYYY-MM-DD strings, never toISOString().
+
+   Corrections against the old stand-alone app (audit 2026-12-17):  every efficiency is clamped to 0..1 (CES, per-bout CES and TSE alike);  TSE lives here;
+   dates are local;  SE is per season with per-team targets (HUB_PERF_TARGETS in hub-constants.js);  P > A is rejected by validateBout.
+   "No data" is null (zero attempts, zero bouts), never a made-up 0. */
+var HubPerf = (function () {
+  var FAMILIES = ['attack', 'parry', 'counter', 'second'];
+  var SEGMENTS = ['early', 'mid', 'late'];
+  var KINDS = ['training', 'competition'];
+  var PRIORITIES = ['A', 'B', 'C'];
+  var LIMITS = { att: 200, score: 45, opponent: 80, notes: 500 };
+  var NUM_WEEKS = 52, WEEK_START = 0;   // a season is 52 weeks from the Sunday on or before its start date (same as the Weekly plan, HubPlanned)
+
+  /* ───────── dates (local, DST-safe) ───────── */
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
+  function daysBetween(a, b) { return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000); }
+  function anchorOf(startISO) { var d = parseISO(startISO); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - WEEK_START + 7) % 7)); }
+
+  /* seasonKey 'YYYY-YY' of a season template start date (the hub's athlete plans use the same key): 2026-09-01 -> '2026-27'. */
+  function seasonKeyFor(startISO) { if (!isISO(startISO)) return null; var y = +startISO.slice(0, 4); return y + '-' + pad((y + 1) % 100); }
+  /* seasonKey(date, starts): the key of the season (template start date, or an array of them) whose 52 weeks contain the date; null when no season covers it. */
+  function seasonKey(dateISO, starts) {
+    if (!isISO(dateISO)) return null;
+    var list = Array.isArray(starts) ? starts : [starts], found = null;
+    list.forEach(function (s) {
+      if (!isISO(s)) return;
+      var w = Math.floor(daysBetween(anchorOf(s), parseISO(dateISO)) / 7);
+      if (w >= 0 && w < NUM_WEEKS && (found === null || s > found)) found = s;     // two seasons overlapping: the later start wins
+    });
+    return found === null ? null : seasonKeyFor(found);
+  }
+  function isSeasonKey(k) { return typeof k === 'string' && /^\d{4}-\d{2}$/.test(k) && (+k.slice(0, 4) + 1) % 100 === +k.slice(5); }
+
+  /* ───────── primitives ───────── */
+  function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function round0(x) { return Math.round(x + 1e-9); }                                   // half up, immune to 28.499999999999996
+  function pctOf(n, d) { return d > 0 ? Math.floor((200 * n + d) / (2 * d)) : null; }  // round(100 * n / d), integer arithmetic, null when d = 0
+  function isInt(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi; }
+  function fam(x) { return { att: x && isInt(x.att, 0, 1e9) ? x.att : 0, pts: x && isInt(x.pts, 0, 1e9) ? x.pts : 0 }; }
+  function empty() { var o = {}; FAMILIES.forEach(function (f) { o[f] = { att: 0, pts: 0 }; }); return o; }
+
+  /* Sum the four families over bouts' actions (or over one segment: pass seg = 'early'|'mid'|'late' to sum that segment of the bouts that have segments). */
+  function sumFamilies(bouts, seg) {
+    var t = empty();
+    (bouts || []).forEach(function (b) {
+      var src = seg ? (b && b.segments && b.segments[seg]) : (b && b.actions);
+      if (!src) return;
+      FAMILIES.forEach(function (f) { var x = fam(src[f]); t[f].att += x.att; t[f].pts += x.pts; });
+    });
+    return t;
+  }
+  function totalOf(families) { var a = 0, p = 0; FAMILIES.forEach(function (f) { a += families[f].att; p += families[f].pts; }); return { att: a, pts: p }; }
+
+  /* ───────── the metrics ───────── */
+  /* CES (Composite Efficiency Score) = round(clamp01(points / attempts over the four families) * 100); null when there are no attempts. */
+  function ces(families) { var t = totalOf(families); return t.att > 0 ? round0(clamp01(t.pts / t.att) * 100) : null; }
+  /* Per-bout CES: the same formula on the one bout (clamped, unlike the old app's stored value). */
+  function boutCes(b) { return ces(sumFamilies([b])); }
+  /* Win rate = round(wins / bouts * 100) over the bouts given; null when there are none. */
+  function winRate(bouts) { var r = record(bouts); return pctOf(r.w, r.w + r.l); }
+  function record(bouts) { var w = 0, l = 0; (bouts || []).forEach(function (b) { if (b && b.result === 'W') w++; else if (b && b.result === 'L') l++; }); return { w: w, l: l }; }
+  /* Touches made = all points scored over the four families. */
+  function touches(bouts) { return totalOf(sumFamilies(bouts)).pts; }
+  /* Workload factor = 0.6 + 0.6 * clamp01(count / target): 0.6 with no workload, 1.2 at (or past) the target. */
+  function workloadFactor(count, target) { return 0.6 + 0.6 * clamp01(target > 0 ? count / target : 0); }
+  /* SE (Season Efficiency) = round(min(1, winRate * workload) * 100), over ONE season's bouts (training + competition). workload = 4/7 * factor(bouts / target.bouts)
+     + 3/7 * factor(touches / target.touches): the old 0.4 / 0.3 / 0.3 weights without the lessons term (lessons are not logged here), re-scaled to add up to 1.
+     target = HUB_PERF_TARGETS[team] = {bouts, touches}; null when there are no bouts or no usable target. */
+  function se(bouts, target) {
+    var r = record(bouts), n = r.w + r.l;
+    if (n === 0 || !target || !(target.bouts > 0) || !(target.touches > 0)) return null;
+    var workload = (4 / 7) * workloadFactor(n, target.bouts) + (3 / 7) * workloadFactor(touches(bouts), target.touches);
+    return round0(Math.min(1, (r.w / n) * workload) * 100);
+  }
+  /* TSE (Time-segment Efficiency) over competition bouts that have segments: the mean of the clamped points / attempts of the early, mid and late segments,
+     skipping a segment with no attempts (it has no efficiency; the old app counted it as 0), * 100 rounded; null when no segment has attempts. */
+  function tse(bouts) {
+    var effs = [];
+    SEGMENTS.forEach(function (s) { var t = totalOf(sumFamilies((bouts || []).filter(function (b) { return b && b.kind === 'competition'; }), s)); if (t.att > 0) effs.push(clamp01(t.pts / t.att)); });
+    if (!effs.length) return null;
+    var sum = 0; effs.forEach(function (e) { sum += e; });
+    return round0(sum / effs.length * 100);
+  }
+  /* Action points share per family = round(family points / all points * 100) (attempts are ignored); every family null when no points were scored. */
+  function actionShare(families) {
+    var t = totalOf(families), o = {};
+    FAMILIES.forEach(function (f) { o[f] = pctOf(families[f].pts, t.pts); });
+    return o;
+  }
+  /* Competition results by priority: {A:{w,l}, B:{w,l}, C:{w,l}} over competition bouts that carry a priority snapshot. */
+  function byPriority(bouts) {
+    var o = { A: { w: 0, l: 0 }, B: { w: 0, l: 0 }, C: { w: 0, l: 0 } };
+    (bouts || []).forEach(function (b) { if (b && b.kind === 'competition' && o[b.priority]) { if (b.result === 'W') o[b.priority].w++; else if (b.result === 'L') o[b.priority].l++; } });
+    return o;
+  }
+  /* Efficiency trend: one point per bout (date order, then id) with its clamped CES; bouts without attempts are left out. */
+  function trend(bouts) {
+    return (bouts || []).map(function (b) { return { date: b.date, id: b.id || '', ces: boutCes(b) }; }).filter(function (p) { return p.ces !== null; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+  }
+  /* Everything one athlete's summary shows, from that athlete's bouts of ONE season. */
+  function summary(bouts, target) {
+    var fams = sumFamilies(bouts), r = record(bouts), comp = (bouts || []).filter(function (b) { return b.kind === 'competition'; });
+    return { bouts: r.w + r.l, w: r.w, l: r.l, winRate: winRate(bouts), ces: ces(fams), se: se(bouts, target), tse: tse(bouts), touches: touches(bouts), families: fams,
+             share: actionShare(fams), byPriority: byPriority(bouts), competitionBouts: comp.length, unverified: (bouts || []).filter(function (b) { return b.verified !== true; }).length };
+  }
+
+  /* ───────── bout validation ───────── */
+  /* validateBout(b, {today: 'YYYY-MM-DD'}) -> list of error codes ([] = valid); the page shows hubT('perf.err.' + code). Mirrors the proposed Firestore rules. */
+  function validateBout(b, opts) {
+    var e = [], today = opts && opts.today;
+    if (!b || typeof b !== 'object') return ['bout'];
+    if (!isISO(b.date)) e.push('date'); else if (today && b.date > today) e.push('dateFuture');
+    if (!isSeasonKey(b.seasonKey)) e.push('season');
+    if (KINDS.indexOf(b.kind) < 0) e.push('kind');
+    if (b.kind !== 'competition' && b.competitionId) e.push('competitionOnly');
+    if (b.competitionId != null && (typeof b.competitionId !== 'string' || b.competitionId.length < 1 || b.competitionId.length > 100)) e.push('competition');
+    if (b.priority != null && PRIORITIES.indexOf(b.priority) < 0) e.push('priority');
+    if (typeof b.opponent !== 'string' || b.opponent.length > LIMITS.opponent) e.push('opponent');
+    if (b.result !== 'W' && b.result !== 'L') e.push('result');
+    if (!isInt(b.scoreFor, 0, LIMITS.score)) e.push('scoreFor');
+    if (!isInt(b.scoreAgainst, 0, LIMITS.score)) e.push('scoreAgainst');
+    if ((b.result === 'W' && b.scoreFor < b.scoreAgainst) || (b.result === 'L' && b.scoreFor > b.scoreAgainst)) e.push('scoreResult');   // a tie is allowed: priority decides an épée bout
+    if (typeof b.notes !== 'string' || b.notes.length > LIMITS.notes) e.push('notes');
+    function famErrors(src) {                                   // returns codes for one {attack, parry, counter, second}
+      var out = [];
+      if (!src || typeof src !== 'object') return ['actions'];
+      FAMILIES.forEach(function (f) {
+        var x = src[f];
+        if (!x || !isInt(x.att, 0, LIMITS.att) || !isInt(x.pts, 0, LIMITS.att)) out.push('actions');
+        else if (x.pts > x.att) out.push('pointsOverAttempts');
+      });
+      return out;
+    }
+    famErrors(b.actions).forEach(function (c) { if (e.indexOf(c) < 0) e.push(c); });
+    if (b.kind === 'competition') {                             // a competition bout is entered per segment (early / mid / late); its totals are their sum
+      if (!b.segments || typeof b.segments !== 'object') e.push('segments');
+      else {
+        var sum = empty(), bad = false;
+        SEGMENTS.forEach(function (s) {
+          var seg = b.segments[s]; famErrors(seg).forEach(function (c) { if (e.indexOf(c) < 0) e.push(c); });
+          if (seg) FAMILIES.forEach(function (f) { var x = fam(seg[f]); sum[f].att += x.att; sum[f].pts += x.pts; });
+        });
+        FAMILIES.forEach(function (f) { if (!b.actions || !b.actions[f] || b.actions[f].att !== sum[f].att || b.actions[f].pts !== sum[f].pts) bad = true; });
+        if (bad) e.push('segmentsSum');                         // the stored totals are the sum of the three segments
+      }
+    } else if (b.segments != null) e.push('segmentsOnly');
+    return e;
+  }
+  /* The totals of a competition bout = the sum of its three segments (the form calls this on every change). */
+  function actionsFromSegments(segments) {
+    var t = empty();
+    SEGMENTS.forEach(function (s) { FAMILIES.forEach(function (f) { var x = fam(segments && segments[s] && segments[s][f]); t[f].att += x.att; t[f].pts += x.pts; }); });
+    return t;
+  }
+  /* A template competition's priority letter: its priority, else from importance 5-4 A, 3-2 B, else C (the hub's rule everywhere). */
+  function prioLetter(c) {
+    if (c && PRIORITIES.indexOf(c.priority) > -1) return c.priority;
+    var n = parseInt(c && c.importance, 10);
+    return n >= 4 ? 'A' : n >= 2 ? 'B' : 'C';
+  }
+  function emptyActions() { return empty(); }
+  function emptySegments() { var o = {}; SEGMENTS.forEach(function (s) { o[s] = empty(); }); return o; }
+
+  return {
+    FAMILIES: FAMILIES, SEGMENTS: SEGMENTS, KINDS: KINDS, PRIORITIES: PRIORITIES, LIMITS: LIMITS, NUM_WEEKS: NUM_WEEKS,
+    isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
+    sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, tse: tse,
+    actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
+    prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments
+  };
+})();
