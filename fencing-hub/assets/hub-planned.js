@@ -9,9 +9,118 @@
    Same logic as the Weekly plan in ADA (fencing/coach-desktop.html): the week anchor is the Sunday on or before startDate; a saved microcycle
    wins, otherwise buildWeekPlan(FENCING_WEEK_PATTERNS['5+1'], phase, weekStart, competitions). The pattern tables and buildWeekPlan below are copies of
    ADA's (the hub cannot import from an ADA page); scripts/test-planned-sessions.js compares them with ADA's own source, so a change in ADA fails the test.
+   INDIVIDUAL ADJUSTMENTS (athleteAdjustments/{org}/athletes/{uid}[/days/{date}], head coach writes): HubPlanned.getAthletePlan(db, org, uid, team, date) = the team day (getPlan) unless a day
+   document exists for that athlete, then its sessions, flagged individual:true. The pure part (effectiveCompetitions, competition-day suggestions) is AdjCore (above).
    Session keys are deterministic: <am|pm>_<fencing|sc> (a session without AM/PM is in the AM row: am_*), with _2, _3 added for a second identical slot in one day;
    old records {date}_day_* are an alias of am_* (recordIdFor). Attendance records keep the
    id attendance/{org}/records/{date}_{key}. */
+/* ADJ-CORE-BEGIN  (individual adjustments on top of the team plan: pure functions, NO Firestore, NO DOM.
+   The text between ADJ-CORE-BEGIN and ADJ-CORE-END is IDENTICAL in fencing-hub/assets/hub-planned.js, fencing/coach-desktop.html, fencing/coach-mobile.html and
+   fencing/athlete.html; scripts/test-adjustments.js fails when one copy differs. Data: athleteAdjustments/{org}/athletes/{uid} (addCompetitions, skipCompetitionIds)
+   and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day)). */
+var AdjCore = (function () {
+  var SESSION_TYPES = ['technical', 'tactical', 'strength', 'conditioning', 'match', 'competition', 'recovery'];
+  var COMP = {
+    competition: { type: 'competition', duration: 120, rpe: 10 },                 // label = "<name> (A/B/C)"
+    activation:  { type: 'technical', label: 'Activation', duration: 30, rpe: 5 }, // the day before the first competition day
+    recovery:    { type: 'recovery', label: 'Recovery', duration: 40, rpe: 2 }     // the day after the last competition day
+  };
+  var MAX_SPAN_DAYS = 14;
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
+  function isoPlus(iso, n) { var d = parseISO(iso); return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+  function spanDays(a, b) { var x = parseISO(a), y = parseISO(b); return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 86400000); }
+  function newId() { return Math.random().toString(36).substr(2, 6); }
+  function isPrio(p) { return p === 'A' || p === 'B' || p === 'C'; }
+  function prioOf(c) {                                  // no priority -> from importance 5-4 A, 3-2 B, else C (same rule as the hub's effPrio)
+    if (c && isPrio(c.priority)) return c.priority;
+    var n = parseInt(c && c.importance, 10);
+    return n >= 4 ? 'A' : n >= 2 ? 'B' : 'C';
+  }
+  function compKey(c) { return c && c.id ? String(c.id) : String(c && c.title) + '|' + String(c && c.startDate); }
+  /* an individually added competition ({id,name,date,endDate?,priority,location?}) in the team competition shape */
+  function addedAsTeam(a) {
+    return { id: a.id, title: a.name, startDate: a.date, endDate: a.endDate || a.date, priority: a.priority, location: a.location || '', individual: true };
+  }
+  /* team competitions - the skipped ones + the added ones, sorted by start date. adj = the athlete document (or null). */
+  function effectiveCompetitions(teamComps, adj) {
+    var skip = {}; ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).forEach(function (k) { skip[String(k)] = true; });
+    var out = (Array.isArray(teamComps) ? teamComps : []).filter(function (c) { return c && c.startDate && !skip[compKey(c)]; }).map(function (c) { return Object.assign({}, c, { individual: false }); });
+    ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) out.push(addedAsTeam(a)); });
+    return out.sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)) || String(a.title).localeCompare(String(b.title)); });
+  }
+  function mkSession(t, label) { return { id: newId(), type: t.type, label: label != null ? label : (t.label || ''), duration: t.duration || 0, rpe: t.rpe || 0, recommended: false }; }
+  /* "Apply competition days" for an individually added competition: the competition day(s), activation the day before, recovery the day after (the team's overrides).
+     -> [{date, kind: 'activation'|'competition'|'recovery', sessions: [session]}] in date order. */
+  function suggestCompetitionDays(a) {
+    var s = a.date, e = a.endDate && a.endDate >= a.date ? a.endDate : a.date, out = [], n = spanDays(s, e);
+    out.push({ date: isoPlus(s, -1), kind: 'activation', sessions: [mkSession(COMP.activation)] });
+    for (var i = 0; i <= n; i++) out.push({ date: isoPlus(s, i), kind: 'competition', sessions: [mkSession(COMP.competition, a.name + ' (' + prioOf(a) + ')')] });
+    out.push({ date: isoPlus(e, 1), kind: 'recovery', sessions: [mkSession(COMP.recovery)] });
+    return out;
+  }
+  /* "Skip a team competition": the days that competition drives (activation, competition days, recovery) get the recommended training of that weekday instead.
+     comp = the team competition, others = the other effective competitions of the athlete, recommendedFor(iso, comps) -> plan entries of that date (null = outside the season). */
+  function suggestSkipDays(comp, others, recommendedFor) {
+    var s = comp.startDate, e = comp.endDate && comp.endDate >= comp.startDate ? comp.endDate : comp.startDate, rest = (others || []).filter(function (c) { return compKey(c) !== compKey(comp); }), out = [], n = spanDays(s, e);
+    for (var i = -1; i <= n + 1; i++) {
+      var iso = isoPlus(s, i), entries = recommendedFor(iso, rest);
+      if (!Array.isArray(entries)) continue;
+      out.push({ date: iso, kind: i < 0 ? 'activation' : i > n ? 'recovery' : 'competition', sessions: entries.filter(function (x) { return x && x.type !== 'rest'; }).map(function (x) { return Object.assign({}, x, { id: newId(), recommended: false }); }) });
+    }
+    return out;
+  }
+  /* the sessions an adjustment day puts on the plan (rest placeholders dropped) */
+  function dayEntries(adjDay) { return (adjDay && Array.isArray(adjDay.sessions) ? adjDay.sessions : []).filter(function (x) { return x && x.type !== 'rest'; }); }
+  /* the day shown for an athlete: the adjusted sessions (flagged individual) when a day document exists, else the team entries */
+  function effectiveDay(teamEntries, adjDay) {
+    if (adjDay && Array.isArray(adjDay.sessions)) return { entries: dayEntries(adjDay), individual: true, reason: typeof adjDay.reason === 'string' ? adjDay.reason : '' };
+    return { entries: Array.isArray(teamEntries) ? teamEntries : [], individual: false, reason: '' };
+  }
+  function sessionSig(arr) {                            // what makes two days "the same": type, label, duration, rpe of the real sessions
+    return JSON.stringify((Array.isArray(arr) ? arr : []).filter(function (x) { return x && x.type !== 'rest'; }).map(function (x) { return [x.type, x.label || '', x.duration || 0, x.rpe || 0]; }));
+  }
+  function validateSession(s) {
+    if (!s || typeof s !== 'object') return false;
+    if (SESSION_TYPES.indexOf(s.type) < 0) return false;
+    if (typeof s.duration !== 'number' || !(s.duration >= 0) || s.duration > 600) return false;
+    if (typeof s.rpe !== 'number' || !(s.rpe >= 0) || s.rpe > 10) return false;
+    if (s.label != null && (typeof s.label !== 'string' || s.label.length > 300)) return false;
+    return true;
+  }
+  /* -> {ok, data:{sessions, reason}} | {ok:false, reason:'sessions'|'tooMany'|'reasonLong'} */
+  function buildDay(sessions, reason) {
+    var list = (Array.isArray(sessions) ? sessions : []).filter(function (x) { return x && x.type !== 'rest'; });
+    var r = String(reason == null ? '' : reason).replace(/\s+/g, ' ').trim();
+    if (list.length > 8) return { ok: false, reason: 'tooMany' };
+    if (r.length > 120) return { ok: false, reason: 'reasonLong' };
+    for (var i = 0; i < list.length; i++) if (!validateSession(list[i])) return { ok: false, reason: 'sessions' };
+    return { ok: true, data: { sessions: JSON.parse(JSON.stringify(list)), reason: r } };
+  }
+  /* -> {ok} | {ok:false, reason: 'id'|'name'|'date'|'end'|'span'|'priority'|'location'} */
+  function validateAdded(c) {
+    if (!c || typeof c.id !== 'string' || !c.id || c.id.length > 40) return { ok: false, reason: 'id' };
+    if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80) return { ok: false, reason: 'name' };
+    if (!isISO(c.date)) return { ok: false, reason: 'date' };
+    if (c.endDate != null && (!isISO(c.endDate) || c.endDate < c.date)) return { ok: false, reason: 'end' };
+    if (c.endDate != null && spanDays(c.date, c.endDate) + 1 > MAX_SPAN_DAYS) return { ok: false, reason: 'span' };
+    if (!isPrio(c.priority)) return { ok: false, reason: 'priority' };
+    if (c.location != null && (typeof c.location !== 'string' || c.location.length > 80)) return { ok: false, reason: 'location' };
+    return { ok: true };
+  }
+  /* the document written to athleteAdjustments/{org}/athletes/{uid} (without updatedBy / updatedAt): clean copies, no undefined */
+  function buildAthleteDoc(athleteUid, addCompetitions, skipIds) {
+    var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); return o; });
+    return { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String) };
+  }
+  return { SESSION_TYPES: SESSION_TYPES, COMP: COMP, MAX_SPAN_DAYS: MAX_SPAN_DAYS, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+    effectiveCompetitions: effectiveCompetitions, suggestCompetitionDays: suggestCompetitionDays, suggestSkipDays: suggestSkipDays, dayEntries: dayEntries, effectiveDay: effectiveDay,
+    sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId };
+})();
+/* ADJ-CORE-END */
+
 var HubPlanned = (function () {
   var NUM_WEEKS = 52;
   var WEEK_START = 0;   // getDay() value of the first day of the week: 0 = Sunday (fencing)
@@ -184,8 +293,9 @@ var HubPlanned = (function () {
   function PATTERNS_ACTIVE() { return FENCING_WEEK_PATTERNS[ACTIVE_WEEK_PATTERN]; }
 
   /* ───────── Firestore (read-only) with a per-page cache ───────── */
-  var cache = { templates: {}, micro: {} };
-  function clearCache() { cache = { templates: {}, micro: {} }; }
+  var cache = { templates: {}, micro: {}, adj: {}, days: {} };
+  function clearAdjCache() { cache.adj = {}; cache.days = {}; }
+  function clearCache() { cache = { templates: {}, micro: {}, adj: {}, days: {} }; }
   function loadTemplates(db, orgId) {
     if (!cache.templates[orgId]) {
       var p = db.collection('seasonTemplates').doc(orgId).collection('templates').get().then(function (snap) {
@@ -223,11 +333,45 @@ var HubPlanned = (function () {
       return { status: 'error', sessions: [], err: e };
     }
   }
+  /* ───────── individual adjustments (read-only here; the Weekly plan / Individual plans pages and ADA write them) ───────── */
+  function adjCol(db, orgId, uid) { return db.collection('athleteAdjustments').doc(orgId).collection('athletes').doc(uid); }
+  function loadAthleteDoc(db, orgId, uid) {         // null = no document (nothing individual)
+    var k = orgId + '|' + uid;
+    if (!cache.adj[k]) {
+      var p = adjCol(db, orgId, uid).get().then(function (s) { return s.exists ? (s.data() || {}) : null; });
+      cache.adj[k] = p; p.catch(function () { if (cache.adj[k] === p) delete cache.adj[k]; });
+    }
+    return cache.adj[k];
+  }
+  /* the day documents of one athlete between two dates (inclusive) -> {date: doc}; one single-field range query, cached per athlete + range */
+  function loadAthleteDays(db, orgId, uid, fromISO, toISO_) {
+    var k = orgId + '|' + uid + '|' + fromISO + '|' + toISO_;
+    if (!cache.days[k]) {
+      var p = adjCol(db, orgId, uid).collection('days').where('date', '>=', fromISO).where('date', '<=', toISO_).get().then(function (snap) {
+        var out = {}; snap.docs.forEach(function (d) { var x = d.data() || {}; out[x.date || d.id] = x; }); return out;
+      });
+      cache.days[k] = p; p.catch(function () { if (cache.days[k] === p) delete cache.days[k]; });
+    }
+    return cache.days[k];
+  }
+  /* the plan of one date for ONE athlete: the team day (getPlan) unless this athlete has a day document for that date -> its sessions, individual:true */
+  async function getAthletePlan(db, orgId, athleteUid, team, dateISO) {
+    var base = await getPlan(db, orgId, team, dateISO);
+    if (base.status !== 'ok') return base;
+    try {
+      var days = await loadAthleteDays(db, orgId, athleteUid, dateISO, dateISO), adj = days[dateISO];
+      if (adj && Array.isArray(adj.sessions)) {
+        var d = AdjCore.effectiveDay(null, adj);
+        return { status: 'ok', sessions: sessionsOfDay(d.entries), week: base.week, source: 'individual', templateId: base.templateId, individual: true, reason: d.reason };
+      }
+    } catch (e) { return { status: 'error', sessions: [], err: e }; }
+    return base;
+  }
   async function getPlannedSessions(db, orgId, team, dateISO) { return (await getPlan(db, orgId, team, dateISO)).sessions; }
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
-    sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, clearCache: clearCache
+    sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();

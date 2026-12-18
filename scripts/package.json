@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:rules": "firebase emulators:exec --only firestore --project demo-ada-rules --config ../firebase.json \"node test-rules.js\"",
     "test:rules-performance": "firebase emulators:exec --only firestore --project demo-ada-rules-perf --config ../firebase.json \"node test-rules-performance.js\"",
-    "test:rules-lessonlog": "firebase emulators:exec --only firestore --project demo-ada-rules-ll --config ../firebase.json \"node test-rules-lessonlog.js\""
+    "test:rules-lessonlog": "firebase emulators:exec --only firestore --project demo-ada-rules-ll --config ../firebase.json \"node test-rules-lessonlog.js\"",
+    "test:rules-adjustments": "firebase emulators:exec --only firestore --project demo-ada-rules-aa --config ../firebase.json \"node test-rules-adjustments.js\""
   },
   "keywords": [],
   "author": "",

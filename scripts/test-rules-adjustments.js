@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/**
+ * Emulator test of the PROPOSED rules for athleteAdjustments (docs/athlete-adjustments.rules.txt). firestore.rules is NOT edited: the block is inserted into
+ * an in-memory copy for the test (skipped when the file already carries it).
+ *   npm --prefix scripts run test:rules-adjustments        (demo project: cannot touch ada-sports-main or ada-handball)
+ */
+'use strict';
+const fs = require('fs'), path = require('path');
+const T = require('@firebase/rules-unit-testing'); const F = require('firebase/firestore');
+const { initializeTestEnvironment, assertSucceeds, assertFails } = T;
+const { doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, collection, query, where, serverTimestamp } = F;
+const ROOT = path.resolve(__dirname, '..');
+const norm = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
+const block = fs.readFileSync(path.join(ROOT, 'docs', 'athlete-adjustments.rules.txt'), 'utf8');
+const k = norm.lastIndexOf('  }\n}');
+const RULES = /match \/athleteAdjustments\/\{orgId\}\/athletes\//.test(norm) ? norm : norm.slice(0, k) + block + norm.slice(k);
+const hp = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
+let env, pass = 0, fail = 0;
+const dbOf = w => env.authenticatedContext(w).firestore();
+const D = (db, p) => doc(db, p);
+const A = 'athleteAdjustments/org1/athletes/ath1', DAY = A + '/days/2026-12-20';
+async function t(name, allowed, who, fn) {
+  let ok = false; try { await (allowed ? assertSucceeds : assertFails)(fn(dbOf(who))); ok = true; } catch (e) { ok = false; }
+  if (ok) pass++; else fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + (allowed ? 'allow ' : 'deny  ') + name);
+}
+const sess = [{ id: 'a1', type: 'technical', label: 'AM Technical', duration: 60, rpe: 5, recommended: false }];
+const day = (o) => Object.assign({ athleteUid: 'ath1', date: '2026-12-20', sessions: sess, reason: 'Injury', updatedBy: 'org1', updatedAt: serverTimestamp() }, o || {});
+const comp = (o) => Object.assign({ athleteUid: 'ath1', addCompetitions: [{ id: 'c1', name: 'Open', date: '2026-12-26', priority: 'B' }], skipCompetitionIds: ['t1'], updatedBy: 'org1', updatedAt: serverTimestamp() }, o || {});
+(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-ada-rules-aa', firestore: { rules: RULES, host: hp[0], port: +hp[1] } });
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async ctx => { const db = ctx.firestore(), S = (p, d) => setDoc(doc(db, p), d), now = new Date();
+    await S('users/org1', { role: 'coach', orgId: 'org1' }); await S('users/asst1', { role: 'assistantCoach', orgId: 'org1', coachId: 'org1' });
+    await S('users/hpd1', { role: 'hpd', orgId: 'org1' }); await S('users/ath1', { role: 'athlete', orgId: 'org1', team: 'Senior' }); await S('users/ath2', { role: 'athlete', orgId: 'org1' });
+    await S('users/orgB', { role: 'coach', orgId: 'orgB' }); await S('users/athB', { role: 'athlete', orgId: 'orgB' });
+    await S('users/coach2', { role: 'coach', orgId: 'org1' });                // a second "coach" doc in the org that is not the head coach (uid != orgId)
+    await S(A, { athleteUid: 'ath1', addCompetitions: [], skipCompetitionIds: [], updatedBy: 'org1', updatedAt: now });
+    await S(DAY, { athleteUid: 'ath1', date: '2026-12-20', sessions: [], reason: '', updatedBy: 'org1', updatedAt: now });
+    await S('athleteAdjustments/org1/athletes/ath2/days/2026-12-20', { athleteUid: 'ath2', date: '2026-12-20', sessions: [], reason: '', updatedBy: 'org1', updatedAt: now }); });
+  // ---- read
+  for (const [who, nm] of [['org1', 'head coach'], ['asst1', 'assistant'], ['hpd1', 'HPD']]) {
+    await t(nm + ' reads the athlete doc', true, who, db => getDoc(D(db, A)));
+    await t(nm + ' reads a day', true, who, db => getDoc(D(db, DAY)));
+    await t(nm + ' lists the days with a date range', true, who, db => getDocs(query(collection(db, A + '/days'), where('date', '>=', '2026-12-01'), where('date', '<=', '2026-12-31'))));
+  }
+  await t('athlete reads OWN doc', true, 'ath1', db => getDoc(D(db, A)));
+  await t('athlete reads OWN day', true, 'ath1', db => getDoc(D(db, DAY)));
+  await t('athlete lists OWN days', true, 'ath1', db => getDocs(query(collection(db, A + '/days'), where('date', '>=', '2026-12-01'))));
+  await t('athlete cannot read ANOTHER athlete\'s doc', false, 'ath2', db => getDoc(D(db, A)));
+  await t('athlete cannot read ANOTHER athlete\'s day', false, 'ath2', db => getDoc(D(db, DAY)));
+  await t('athlete cannot list ANOTHER athlete\'s days', false, 'ath2', db => getDocs(collection(db, A + '/days')));
+  await t('athlete of another org cannot read', false, 'athB', db => getDoc(D(db, A)));
+  await t('coach of another org cannot read the doc', false, 'orgB', db => getDoc(D(db, A)));
+  await t('coach of another org cannot read a day', false, 'orgB', db => getDoc(D(db, DAY)));
+  await t('an athlete may read their own doc that does not exist yet', true, 'ath2', db => getDoc(D(db, 'athleteAdjustments/org1/athletes/ath2')));
+  // ---- day writes
+  await t('head coach creates a day (id = date)', true, 'org1', db => setDoc(D(db, A + '/days/2026-12-21'), day({ date: '2026-12-21' })));
+  await t('head coach saves an individual REST day (sessions = [])', true, 'org1', db => setDoc(D(db, A + '/days/2026-12-22'), day({ date: '2026-12-22', sessions: [], reason: '' })));
+  await t('head coach updates (replaces) an existing day', true, 'org1', db => setDoc(D(db, DAY), day()));
+  await t('head coach deletes a day (Reset to team plan)', true, 'org1', db => deleteDoc(D(db, DAY)));
+  await t('the day id must equal its date', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-23'), day({ date: '2026-12-24' })));
+  await t('a bad date is refused', false, 'org1', db => setDoc(D(db, A + '/days/23-12-2026'), day({ date: '23-12-2026' })));
+  await t('athleteUid must equal the path uid', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', athleteUid: 'ath2' })));
+  await t('updatedBy must be the caller', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', updatedBy: 'someone' })));
+  await t('updatedAt must be the server time', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', updatedAt: new Date('2020-01-01') })));
+  await t('reason longer than 120 is refused', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', reason: 'x'.repeat(121) })));
+  await t('reason of exactly 120 is allowed', true, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', reason: 'x'.repeat(120) })));
+  await t('sessions must be a list', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', sessions: { a: 1 } })));
+  await t('more than 8 sessions is refused', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', sessions: new Array(9).fill(sess[0]) })));
+  await t('an unknown field is refused', false, 'org1', db => setDoc(D(db, A + '/days/2026-12-25'), day({ date: '2026-12-25', extra: 1 })));
+  await t('a missing field (reason) is refused', false, 'org1', db => { const d = day({ date: '2026-12-25' }); delete d.reason; return setDoc(D(db, A + '/days/2026-12-25'), d); });
+  await t('a day for an athlete of ANOTHER org is refused', false, 'org1', db => setDoc(D(db, 'athleteAdjustments/org1/athletes/athB/days/2026-12-25'), day({ date: '2026-12-25', athleteUid: 'athB' })));
+  await t('assistant cannot write a day', false, 'asst1', db => setDoc(D(db, A + '/days/2026-12-26'), day({ date: '2026-12-26', updatedBy: 'asst1' })));
+  await t('assistant cannot delete a day', false, 'asst1', db => deleteDoc(D(db, 'athleteAdjustments/org1/athletes/ath2/days/2026-12-20')));
+  await t('HPD cannot write a day', false, 'hpd1', db => setDoc(D(db, A + '/days/2026-12-26'), day({ date: '2026-12-26', updatedBy: 'hpd1' })));
+  await t('the athlete cannot write their own day', false, 'ath1', db => setDoc(D(db, A + '/days/2026-12-26'), day({ date: '2026-12-26', updatedBy: 'ath1' })));
+  await t('the athlete cannot delete their own day', false, 'ath1', db => deleteDoc(D(db, 'athleteAdjustments/org1/athletes/ath1/days/2026-12-21')));
+  await t('a second coach doc of the org (uid != orgId) cannot write', false, 'coach2', db => setDoc(D(db, A + '/days/2026-12-26'), day({ date: '2026-12-26', updatedBy: 'coach2' })));
+  await t('coach of another org cannot write here', false, 'orgB', db => setDoc(D(db, A + '/days/2026-12-26'), day({ date: '2026-12-26', updatedBy: 'orgB' })));
+  // ---- athlete (competitions) doc writes
+  await t('head coach writes the competitions doc', true, 'org1', db => setDoc(D(db, A), comp()));
+  await t('head coach writes an empty competitions doc', true, 'org1', db => setDoc(D(db, 'athleteAdjustments/org1/athletes/ath2'), comp({ athleteUid: 'ath2', addCompetitions: [], skipCompetitionIds: [] })));
+  await t('addCompetitions must be a list', false, 'org1', db => setDoc(D(db, A), comp({ addCompetitions: 'x' })));
+  await t('more than 30 added competitions is refused', false, 'org1', db => setDoc(D(db, A), comp({ addCompetitions: new Array(31).fill({ id: 'c', name: 'n', date: '2026-12-26', priority: 'A' }) })));
+  await t('more than 60 skipped ids is refused', false, 'org1', db => setDoc(D(db, A), comp({ skipCompetitionIds: new Array(61).fill('t') })));
+  await t('skipCompetitionIds must be a list', false, 'org1', db => setDoc(D(db, A), comp({ skipCompetitionIds: 'x' })));
+  await t('an unknown field on the competitions doc is refused', false, 'org1', db => setDoc(D(db, A), comp({ extra: 1 })));
+  await t('athleteUid must equal the path uid', false, 'org1', db => setDoc(D(db, A), comp({ athleteUid: 'ath2' })));
+  await t('updatedBy must be the caller', false, 'org1', db => setDoc(D(db, A), comp({ updatedBy: 'x' })));
+  await t('updatedAt must be the server time', false, 'org1', db => setDoc(D(db, A), comp({ updatedAt: new Date('2020-01-01') })));
+  await t('assistant cannot write the competitions doc', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1' })));
+  await t('HPD cannot write the competitions doc', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1' })));
+  await t('the athlete cannot write their competitions doc', false, 'ath1', db => setDoc(D(db, A), comp({ updatedBy: 'ath1' })));
+  await t('head coach deletes the competitions doc', true, 'org1', db => deleteDoc(D(db, A)));
+  await t('assistant cannot delete it', false, 'asst1', db => deleteDoc(D(db, 'athleteAdjustments/org1/athletes/ath2')));
+  await t('a collection-level path that is not covered stays closed (athleteAdjustments/{org} itself)', false, 'org1', db => setDoc(D(db, 'athleteAdjustments/org1'), { x: 1 }));
+  await env.cleanup();
+  console.log('\ntest-rules-adjustments: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('CRASH', e); process.exit(2); });
