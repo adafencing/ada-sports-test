@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0dfdc13b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=38a024ea"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -57,6 +57,13 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-ro{white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px;color:var(--ts-ink)}
 .ip-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .ip-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
+.ip-adjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--ts-border)}
+.ip-adjrow:last-child{border-bottom:0}
+.ip-adjrow .nm{flex:1 1 220px;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.ip-adjrow .sub{font-size:.8rem;color:var(--ts-muted);overflow-wrap:anywhere}
+.ip-apply{border:1px solid #DDD6FE;background:#F5F3FF;border-radius:10px;padding:10px 12px;margin:10px 0}
+.ip-apply label{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}
+.ip-apply input[type=checkbox]{width:22px;height:22px}
 .ip-item{border:1px solid var(--ts-border);border-radius:10px;padding:10px;margin-bottom:10px;background:#FBFCFB}
 .ip-itemhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-weight:700;font-size:.82rem;color:var(--ts-green)}
 .ip-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-green);font:600 .85rem var(--ts-body);cursor:pointer}
@@ -146,6 +153,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=c28f4027"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -449,6 +457,174 @@ async function loadInfo(a) {
   return { a: a, plan: plan, key: plan ? plan.key : null, doc: doc };
 }
 
+/* ───────── individual adjustments (this season): the athlete document (added / skipped competitions) + the day documents ───────── */
+async function loadAdjustments(a, plan, key) {
+  var out = { forked: !!(plan && plan.kind === 'fork'), doc: null, days: [], failed: false };
+  if (!plan || key !== plan.key || out.forked) return out;
+  try {
+    HubPlanned.clearAdjCache();
+    var to = AdjCore.isoPlus(plan.start, 7 * 52);
+    var r = await Promise.all([HubPlanned.loadAthleteDoc(window.db, user.orgId, a.id), HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, plan.start, to)]);
+    out.doc = r[0]; out.days = Object.keys(r[1]).sort().map(function (d) { return r[1][d]; });
+  } catch (e) { console.warn('[hub] individual adjustments failed', errText(e)); out.failed = true; }
+  return out;
+}
+function adjAthleteRef() { return window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(ed.a.id); }
+/* the athlete document: read it fresh, change ONE list, write it whole (the rules only allow these 5 fields) */
+async function writeAthleteDoc(mutate) {
+  var snap = await adjAthleteRef().get(), cur = snap.exists ? (snap.data() || {}) : {};
+  var add = Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip = Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [];
+  var next = mutate({ add: add, skip: skip });
+  var data = AdjCore.buildAthleteDoc(ed.a.id, next.add, next.skip); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  await adjAthleteRef().set(data);
+  return data;
+}
+async function refreshAdj() { ed.adj = await loadAdjustments(ed.a, ed.plan, ed.key); renderEditor(); }
+function adjMsg(kind, text) { var n = document.getElementById('ip-adj-msg'); if (!n) return; n.className = 'ip-st ' + kind; n.textContent = text; }
+function weekUrl(iso) { var w = HubPlanned.weekIndexForDate(ed.plan.start, iso); return '/fencing-hub/periodization/weeks/?cat=' + encodeURIComponent(ed.a.team) + '&athlete=' + encodeURIComponent(ed.a.id) + '#week-' + (Math.max(0, Math.min(NUM_WEEKS - 1, w)) + 1); }
+function dayText(d) { var n = AdjCore.dayEntries(d).length; return n === 0 ? hubT('per.adj.day.rest') : n === 1 ? hubT('per.adj.day.s1') : hubT('per.adj.day.sN', { n: n }); }
+function kindText(k) { return hubT('per.adj.kind.' + k); }
+function sessSummary(list) { return list.length ? list.map(function (x) { return (x.label || x.type) + ' ' + (x.duration || 0) + '′'; }).join(' · ') : hubT('per.adj.day.rest'); }
+/* a panel of suggested days with one checkbox each -> writes the ticked ones as day documents (one batch) */
+function suggestPanel(titleKey, subKey, days, onDone) {
+  var box = el('div', 'ip-apply'); box.id = 'ip-adj-apply';
+  box.appendChild(el('strong', null, hubT(titleKey))); box.appendChild(el('div', 'ip-sub', hubT(subKey)));
+  var boxes = [], existing = {}; ed.adj.days.forEach(function (d) { existing[d.date] = d; });
+  days.forEach(function (x, i) {
+    var lab = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.dataset.date = x.date; boxes.push(cb);
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(hubFmtDate(x.date, 'day') + ' · ' + kindText(x.kind) + ' · ' + sessSummary(x.sessions) + (existing[x.date] ? ' ' + hubT('per.adj.replaces') : '')));
+    box.appendChild(lab);
+  });
+  var act = el('div', 'ip-actions'), ok = el('button', 'ip-btn primary', hubT('per.adj.applyBtn')); ok.type = 'button'; ok.id = 'ip-adj-apply-ok';
+  var no = el('button', 'ip-btn', hubT('per.adj.notNow')); no.type = 'button'; no.id = 'ip-adj-apply-no';
+  no.addEventListener('click', function () { box.parentNode.removeChild(box); });
+  ok.addEventListener('click', async function () {
+    var chosen = days.filter(function (x, i) { return boxes[i].checked; });
+    if (!chosen.length) { box.parentNode.removeChild(box); return; }
+    ok.disabled = true;
+    try {
+      var b = window.db.batch(), ts = firebase.firestore.FieldValue.serverTimestamp(), ref = adjAthleteRef();
+      for (var i = 0; i < chosen.length; i++) {
+        var built = AdjCore.buildDay(chosen[i].sessions, String(onDone.reason || '').slice(0, 120));
+        if (!built.ok) throw new Error(built.reason);
+        b.set(ref.collection('days').doc(chosen[i].date), { athleteUid: ed.a.id, date: chosen[i].date, sessions: built.data.sessions, reason: built.data.reason, updatedBy: user.uid, updatedAt: ts });
+      }
+      await b.commit();
+      await refreshAdj(); adjMsg('saved', hubT('per.adj.saved'));
+    } catch (e) { ok.disabled = false; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+  });
+  act.appendChild(ok); act.appendChild(no); box.appendChild(act);
+  return box;
+}
+function renderAdjustments(root) {
+  var c = card(hubT('per.adj.secTitle'), hubT('per.adj.secSub'), 'adjustments'); c.id = 'ip-adj';
+  var msg = el('div', 'ip-st'); msg.id = 'ip-adj-msg'; c.appendChild(msg);
+  root.appendChild(c);
+  if (!ed.plan || ed.key !== ed.curKey) { c.appendChild(el('div', 'ip-sub', hubT('per.adj.otherSeason'))); return; }
+  if (ed.adj.forked) { var fk = el('div', 'ip-sub', hubT('per.adj.forkNote')); fk.id = 'ip-adj-fork'; c.appendChild(fk); return; }
+  if (ed.adj.failed) { c.appendChild(el('div', 'ip-st err', hubT('per.adj.loadErr'))); return; }
+  var edit = canEdit(), doc = ed.adj.doc || {}, added = Array.isArray(doc.addCompetitions) ? doc.addCompetitions : [], skipped = Array.isArray(doc.skipCompetitionIds) ? doc.skipCompetitionIds.map(String) : [];
+  if (!edit) c.appendChild(el('div', 'ip-sub', hubT('per.adj.readOnly')));
+  // individual days
+  c.appendChild(el('div', 'ip-sechead', hubT('per.adj.daysTitle')));
+  var dl = el('div'); dl.id = 'ip-adj-days';
+  ed.adj.days.forEach(function (d) {
+    var r = el('div', 'ip-adjrow'); r.dataset.date = d.date;
+    var nm = el('div', 'nm', hubFmtDate(d.date, 'day')); r.appendChild(nm);
+    r.appendChild(el('div', 'sub', dayText(d) + (d.reason ? ' · ' + d.reason : '')));
+    var a = el('a', 'ip-btn', hubT('per.adj.openWeek')); a.href = weekUrl(d.date); a.dataset.act = 'week'; r.appendChild(a);
+    if (edit) {
+      var rm = el('button', 'ip-btn danger', hubT('per.adj.removeDay')); rm.type = 'button'; rm.dataset.act = 'removeDay';
+      rm.addEventListener('click', async function () {
+        if (!window.confirm(hubT('per.adj.confirmDay', { date: hubFmtDate(d.date, 'day') }))) return;
+        try { await adjAthleteRef().collection('days').doc(d.date).delete(); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+      });
+      r.appendChild(rm);
+    }
+    dl.appendChild(r);
+  });
+  if (!ed.adj.days.length) dl.appendChild(el('div', 'ip-sub', hubT('per.adj.daysNone')));
+  c.appendChild(dl);
+  // individual competitions
+  c.appendChild(el('div', 'ip-sechead', hubT('per.adj.compsTitle')));
+  var cl = el('div'); cl.id = 'ip-adj-comps';
+  added.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
+    var r = el('div', 'ip-adjrow'); r.dataset.id = x.id;
+    var nm = el('div', 'nm'); nm.appendChild(el('span', 'ip-pri ' + x.priority, x.priority)); nm.appendChild(document.createTextNode(' ' + x.name)); r.appendChild(nm);
+    r.appendChild(el('div', 'sub', rangeLabel(x.date, x.endDate || x.date) + (x.location ? ' · ' + x.location : '')));
+    if (edit) {
+      var ap = el('button', 'ip-btn', hubT('per.adj.applyDays')); ap.type = 'button'; ap.dataset.act = 'applyDays';
+      ap.addEventListener('click', function () { var old = document.getElementById('ip-adj-apply'); if (old) old.parentNode.removeChild(old); c.insertBefore(suggestPanel('per.adj.applyTitle', 'per.adj.applySub', AdjCore.suggestCompetitionDays(x), { reason: x.name }), cl.nextSibling); });
+      r.appendChild(ap);
+      var rm = el('button', 'ip-btn danger', hubT('per.adj.removeComp')); rm.type = 'button'; rm.dataset.act = 'removeComp';
+      rm.addEventListener('click', async function () {
+        if (!window.confirm(hubT('per.adj.confirmComp', { name: x.name }))) return;
+        try { await writeAthleteDoc(function (s) { s.add = s.add.filter(function (y) { return y.id !== x.id; }); return s; }); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+      });
+      r.appendChild(rm);
+    }
+    cl.appendChild(r);
+  });
+  if (!added.length) cl.appendChild(el('div', 'ip-sub', hubT('per.adj.compsNone')));
+  c.appendChild(cl);
+  if (edit) {
+    var form = el('div', 'ip-item'); form.id = 'ip-adj-form'; form.appendChild(el('div', 'ip-itemhead', hubT('per.adj.addTitle')));
+    var inName = el('input', 'ip-in'); inName.type = 'text'; inName.maxLength = 80; inName.id = 'ip-adj-name'; inName.setAttribute('aria-label', hubT('per.adj.f.name'));
+    var inDate1 = el('input', 'ip-in'); inDate1.type = 'date'; inDate1.id = 'ip-adj-date'; inDate1.setAttribute('aria-label', hubT('per.adj.f.date'));
+    var inDate2 = el('input', 'ip-in'); inDate2.type = 'date'; inDate2.id = 'ip-adj-end'; inDate2.setAttribute('aria-label', hubT('per.adj.f.end'));
+    var inPri = el('select', 'ip-in'); inPri.id = 'ip-adj-pri'; ['A', 'B', 'C'].forEach(function (x) { var o = el('option', null, x + ' · ' + hubT('per.season.legend.' + x)); o.value = x; inPri.appendChild(o); }); inPri.value = 'B'; inPri.setAttribute('aria-label', hubT('per.adj.f.priority'));
+    var inLoc = el('input', 'ip-in'); inLoc.type = 'text'; inLoc.maxLength = 80; inLoc.id = 'ip-adj-loc'; inLoc.setAttribute('aria-label', hubT('per.adj.f.location'));
+    form.appendChild(fld(hubT('per.adj.f.name'), inName));
+    var g = el('div', 'ip-grid2'); g.appendChild(fld(hubT('per.adj.f.date'), inDate1)); g.appendChild(fld(hubT('per.adj.f.end'), inDate2)); form.appendChild(g);
+    var g2 = el('div', 'ip-grid2'); g2.appendChild(fld(hubT('per.adj.f.priority'), inPri)); g2.appendChild(fld(hubT('per.adj.f.location'), inLoc)); form.appendChild(g2);
+    var errs = el('div', 'ip-errs'); errs.id = 'ip-adj-errs';
+    var add = el('button', 'ip-btn primary', hubT('per.adj.addBtn')); add.type = 'button'; add.id = 'ip-adj-add';
+    add.addEventListener('click', async function () {
+      var item = { id: 'ind_' + Date.now().toString(36) + AdjCore.newId(), name: inName.value, date: inDate1.value, priority: inPri.value };
+      if (inDate2.value) item.endDate = inDate2.value; if (inLoc.value.trim()) item.location = inLoc.value.trim();
+      var v = AdjCore.validateAdded(Object.assign({}, item, { name: item.name.trim() }));
+      if (!v.ok) { errs.textContent = hubT('per.adj.v.' + v.reason); return; }
+      errs.textContent = ''; add.disabled = true;
+      try {
+        await writeAthleteDoc(function (st) { if (st.add.length >= 30) throw new Error(hubT('per.adj.v.tooMany')); st.add.push(Object.assign({}, item, { name: item.name.trim() })); return st; });
+        await refreshAdj(); adjMsg('saved', hubT('per.adj.saved'));
+        var again = (ed.adj.doc && ed.adj.doc.addCompetitions || []).filter(function (y) { return y.id === item.id; })[0];
+        if (again) { var host = document.getElementById('ip-adj-comps'); host.parentNode.insertBefore(suggestPanel('per.adj.applyTitle', 'per.adj.applySub', AdjCore.suggestCompetitionDays(again), { reason: again.name }), host.nextSibling); }
+      } catch (e) { add.disabled = false; errs.textContent = hubT('per.adj.saveFailed', { err: errText(e) }); }
+    });
+    form.appendChild(add); form.appendChild(errs); c.appendChild(form);
+  }
+  // team competitions: skip / restore
+  c.appendChild(el('div', 'ip-sechead', hubT('per.adj.teamTitle')));
+  var tl = el('div'); tl.id = 'ip-adj-team';
+  var teamComps = Array.isArray(ed.plan.data.competitions) ? ed.plan.data.competitions.filter(function (x) { return x && x.startDate; }).slice().sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)); }) : [];
+  teamComps.forEach(function (x) {
+    var key = AdjCore.compKey(x), isSkipped = skipped.indexOf(key) > -1, r = el('div', 'ip-adjrow'); r.dataset.key = key; if (isSkipped) r.dataset.skipped = '1';
+    var nm = el('div', 'nm'); nm.appendChild(el('span', 'ip-pri ' + AdjCore.prioOf(x), AdjCore.prioOf(x))); nm.appendChild(document.createTextNode(' ' + (x.title || ''))); r.appendChild(nm);
+    r.appendChild(el('div', 'sub', rangeLabel(x.startDate, x.endDate || x.startDate) + (isSkipped ? ' · ' + hubT('per.adj.skipped') : '')));
+    if (edit) {
+      var b = el('button', 'ip-btn' + (isSkipped ? '' : ' danger'), isSkipped ? hubT('per.adj.restore') : hubT('per.adj.skip')); b.type = 'button'; b.dataset.act = isSkipped ? 'restore' : 'skip';
+      b.addEventListener('click', async function () {
+        try {
+          await writeAthleteDoc(function (st) { st.skip = isSkipped ? st.skip.filter(function (k) { return String(k) !== key; }) : st.skip.concat([key]); return st; });
+          await refreshAdj(); adjMsg('saved', hubT('per.adj.saved'));
+          if (!isSkipped) {
+            var eff = AdjCore.effectiveCompetitions(teamComps, ed.adj.doc);
+            var days = AdjCore.suggestSkipDays(x, eff, function (iso, comps) {
+              var w = HubPlanned.weekIndexForDate(ed.plan.start, iso); if (w < 0 || w >= NUM_WEEKS) return null;
+              return HubPlanned.recommendedPlan(Object.assign({}, ed.plan.data, { competitions: comps }), w)[HubPlanned.dayKeyForDate(ed.plan.start, iso)] || null;
+            });
+            var host = document.getElementById('ip-adj-team'); if (host && days.length) host.parentNode.insertBefore(suggestPanel('per.adj.skipTitle', 'per.adj.skipSub', days, { reason: hubT('per.adj.skipReason', { name: x.title || '' }) }), host);
+          }
+        } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+      });
+      r.appendChild(b);
+    }
+    tl.appendChild(r);
+  });
+  if (!teamComps.length) tl.appendChild(el('div', 'ip-sub', hubT('per.ind.none')));
+  c.appendChild(tl);
+}
 /* ───────── list view ───────── */
 function renderChips() {
   var box = document.getElementById('ip-cats'); box.textContent = '';
@@ -535,7 +711,9 @@ async function loadEditor() {
   var key = isSeasonKey(qSeason) ? qSeason : curKey;
   if (!key) { setStatus(hubT('per.ind.noSeason', { name: a.name })); return; }
   var doc = byKey[key] || null;
-  ed = { a: a, plan: plan, curKey: curKey, key: key, keys: seasonKeys(Object.keys(byKey), curKey), doc: doc, exists: !!doc, status: doc ? statusOf(doc) : 'none', form: formFromDoc(doc), save: {}, appr: null };
+  var adj = await loadAdjustments(a, plan, key);
+  if (tok !== loadTok) return;
+  ed = { adj: adj, a: a, plan: plan, curKey: curKey, key: key, keys: seasonKeys(Object.keys(byKey), curKey), doc: doc, exists: !!doc, status: doc ? statusOf(doc) : 'none', form: formFromDoc(doc), save: {}, appr: null };
   setStatus(null);
   document.getElementById('ip-list').style.display = 'none';
   renderEditor();
@@ -791,6 +969,7 @@ function renderEditor() {
 
   // season at a glance (read-only, from the athlete's resolved plan)
   var c5 = card(hubT('per.ind.glance'), atPlan ? plan.name + ' · ' + ed.key : '', 'glance'); renderGlance(c5, atPlan); root.appendChild(c5);
+  renderAdjustments(root);
 }
 function renderGlance(c, atPlan) {
   if (!atPlan) { c.appendChild(el('div', 'ip-sub', hubT('per.ind.glanceOther'))); return; }

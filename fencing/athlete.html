@@ -1256,10 +1256,10 @@ var AdjCore = (function () {
   };
   var MAX_SPAN_DAYS = 14;
   function pad(n) { return String(n).padStart(2, '0'); }
-  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function coreISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
-  function isoPlus(iso, n) { var d = parseISO(iso); return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && coreISO(parseISO(s)) === s; }
+  function isoPlus(iso, n) { var d = parseISO(iso); return coreISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
   function spanDays(a, b) { var x = parseISO(a), y = parseISO(b); return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 86400000); }
   function newId() { return Math.random().toString(36).substr(2, 6); }
   function isPrio(p) { return p === 'A' || p === 'B' || p === 'C'; }
@@ -1354,6 +1354,7 @@ var seasonMinOffset=null; // earliest allowed weekOffset (set when season loads)
 var seasonMaxOffset=null; // latest allowed weekOffset
 var _seasonWeekAnchor=null; // Sunday of the season's first week (Date), set once season loads
 var _seasonBaseWeekIdx=0;  // weekIdx of "today" relative to _seasonWeekAnchor (clamped >=0)
+var _allAdjDays={};        // ISO date -> athleteAdjustments day doc (this athlete's individual days, read-only here); empty for a forked athlete
 var _allMicrocycles={};    // weekIdx -> plan object; whole season preloaded once so week nav is instant (no per-click Firestore read)
 var _allCheckins={};       // ISO date -> checkin doc data; whole season preloaded once alongside microcycles
 var _seasonWeekEvents={};  // cached weekEvents map from season doc (competitions/camps overlay)
@@ -1541,6 +1542,17 @@ async function loadWeekPlan(orgId,offset){
       _allMicrocycles[wIdx]=doc.data().plan||{};
     });
 
+    // Individual days (athleteAdjustments): the head coach's per-athlete changes on top of the team plan. A forked athlete ("own season plan") has none; a denied/failed read just
+    // leaves the team plan in place (e.g. rules not published yet) -- never an error for the athlete.
+    _allAdjDays={};
+    if(ADA_UID&&_seasonWeekAnchor&&seasonRef.path.indexOf('athleteSeasonOverrides/')!==0){
+      try{
+        const adjSnap=await window.db.collection('athleteAdjustments').doc(orgId).collection('athletes').doc(ADA_UID).collection('days')
+          .where('date','>=',checkinsStartISO).where('date','<=',checkinsEndISO).get();
+        adjSnap.forEach(function(doc){var x=doc.data()||{}; _allAdjDays[x.date||doc.id]=x;});
+      }catch(e){ console.warn('[ADA] individual days not available:',e.message); }
+    }
+
     // Preload ALL checkins across the season's date range in one query
     _allCheckins={};
     if(ADA_UID){
@@ -1570,10 +1582,11 @@ function renderWeek(offset){
   const plan=_allMicrocycles[weekIdx];
   if(plan){
     dayKeys.forEach(function(key,i){
-      const daySessions=plan[key]||[];
+      var adjDay=_allAdjDays[toISO(weekDates[i])]||null;
+      const daySessions=adjDay?AdjCore.dayEntries(adjDay):(plan[key]||[]);
       const nonRest=daySessions.filter(function(s){return s.type!=='rest'&&s.id!=='rest';});
       if(!nonRest.length){
-        sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:'Rest day',dur:0,rpe:0,tl:0,done:false,_planned:[]});
+        sessions.push({day:i,type:'rest',icon:'—',col:'#cbd5e1',name:adjDay?'Individual rest day':'Rest day',dur:0,rpe:0,tl:0,done:false,_planned:[],individual:!!adjDay,reason:adjDay&&adjDay.reason||''});
       } else {
         const s=nonRest[0];
         const t=sessTypeInfo(s.type);
@@ -1587,7 +1600,7 @@ function renderWeek(offset){
           return {type:ps.type,icon:pt.icon,col:pt.col,name:ps.label||pt.name,dur:pd,rpe:pr,tl:pd*pr,exercises:ps.exercises||[]};
         });
         sessions.push({day:i,type:s.type,icon:t.icon,col:t.col,
-          name:s.label||t.name,dur:dur,rpe:rpe,tl:dur*rpe,done:false,_planned:plannedAll});
+          name:s.label||t.name,dur:dur,rpe:rpe,tl:dur*rpe,done:false,_planned:plannedAll,individual:!!adjDay,reason:adjDay&&adjDay.reason||''});
       }
     });
   } else {
@@ -2053,7 +2066,7 @@ function renderPlan(){
       +'<div style="width:3px;border-radius:2px;background:'+ps.col+';align-self:stretch;flex-shrink:0;margin-top:2px"></div>'
       +'<div style="flex:1;min-width:0">'
       +'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px">'
-      +'<div style="font-size:0.88rem;font-weight:800">'+typeName+'</div>'
+      +'<div style="font-size:0.88rem;font-weight:800">'+typeName+(s.individual?' <span data-tag="individual" style="font-size:0.6rem;font-weight:700;padding:1px 6px;border-radius:8px;background:#EDE9FE;color:#5B21B6;vertical-align:middle" title="'+String(s.reason||'Individual plan').replace(/"/g,'&quot;')+'">Individual</span>':'')+'</div>'
       +'<span class="badge '+(isLogged?'bg':'bc')+'" style="font-size:0.6rem;padding:2px 6px;flex-shrink:0">'+(isLogged?'&#x2713; Logged':'Planned')+'</span>'
       +'</div>'
       +'<div style="font-size:0.78rem;color:'+(hasObjective?'var(--tm)':'var(--tl)')+';margin-bottom:4px'+(hasObjective?'':';font-style:italic')+'">'+(hasObjective?ps.name:'No objective set')+'</div>'

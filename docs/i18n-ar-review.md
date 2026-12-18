@@ -485,3 +485,80 @@ i18n check passed (no missing keys, placeholders match)
 | `menu.codeConfirm` | Generate a new assistant code? The current code will stop working for new sign-ups. | هل تريد إنشاء رمز جديد للمدرب المساعد؟ سيتوقف الرمز الحالي عن العمل في التسجيلات الجديدة. |
 | `menu.cancel` | Cancel | إلغاء |
 | `menu.generate` | Generate | إنشاء |
+
+## Individual adjustments (per.adj.*, att.individualTip, athl.profile.indiv*)
+
+Wording only; layout is not mirrored. Please review.
+
+| Key | English | Arabic |
+|---|---|---|
+| `per.adj.viewLabel` | View | العرض |
+| `per.adj.viewTeam` | Team | الفريق |
+| `per.adj.pill0` | Team plan | خطة الفريق |
+| `per.adj.pill1` | Team plan + 1 individual day | خطة الفريق + يوم فردي واحد |
+| `per.adj.pillN` | Team plan + {n} individual days | خطة الفريق + {n} أيام فردية |
+| `per.adj.fork` | This athlete follows their own season plan (forked in ADA). The team plan is shown; individual adjustments do not apply. | هذا اللاعب يتبع خطة موسم خاصة به (منفصلة في ADA). تُعرض خطة الفريق ولا تنطبق التعديلات الفردية. |
+| `per.adj.hint` | Editing {name}: changes are saved as individual days; everything else keeps following the team plan. | تعديل {name}: تُحفظ التغييرات كأيام فردية، وكل ما عداها يتبع خطة الفريق. |
+| `per.adj.loadErr` | Individual days could not be loaded. | تعذّر تحميل الأيام الفردية. |
+| `per.adj.tag` | Individual | فردي |
+| `per.adj.mark` | {n} individual | {n} فردي |
+| `per.adj.markTip` | Individual plan: {names} | خطة فردية: {names} |
+| `per.adj.resetDay` | Reset to team plan | العودة إلى خطة الفريق |
+| `per.adj.clearDay` | Individual rest day | يوم راحة فردي |
+| `per.adj.reasonTitle` | Reason for the individual days | سبب الأيام الفردية |
+| `per.adj.reasonPh` | Reason (optional, max 120 characters) | السبب (اختياري، 120 حرفاً كحد أقصى) |
+| `per.adj.invalid` | {day} cannot be saved: a session is not valid. | لا يمكن حفظ {day}: إحدى الجلسات غير صالحة. |
+| `per.adj.saveFailed` | Could not save the individual days: {err} | تعذّر حفظ الأيام الفردية: {err} |
+| `per.adj.saved` | Individual days saved | تم حفظ الأيام الفردية |
+| `per.adj.day.rest` | Individual rest day | يوم راحة فردي |
+| `per.adj.day.s1` | 1 session | جلسة واحدة |
+| `per.adj.day.sN` | {n} sessions | {n} جلسات |
+| `per.adj.kind.activation` | Activation | تنشيط |
+| `per.adj.kind.competition` | Competition | منافسة |
+| `per.adj.kind.recovery` | Recovery | استشفاء |
+| `per.adj.replaces` | (replaces an existing individual day) | (يستبدل يوماً فردياً قائماً) |
+| `per.adj.applyBtn` | Apply selected days | تطبيق الأيام المحددة |
+| `per.adj.notNow` | Not now | ليس الآن |
+| `per.adj.secTitle` | Adjustments | التعديلات |
+| `per.adj.secSub` | Individual days and competitions on top of the team plan. Everything else follows the team plan. | أيام ومنافسات فردية فوق خطة الفريق. كل ما عداها يتبع خطة الفريق. |
+| `per.adj.otherSeason` | Adjustments are available for the season of the current plan only. | التعديلات متاحة لموسم الخطة الحالية فقط. |
+| `per.adj.forkNote` | This athlete has their own season plan (forked in ADA). Individual adjustments do not apply. | لهذا اللاعب خطة موسم خاصة به (منفصلة في ADA). لا تنطبق التعديلات الفردية. |
+| `per.adj.readOnly` | Only the head coach can change individual days and competitions. | يمكن للمدرب الرئيسي فقط تغيير الأيام والمنافسات الفردية. |
+| `per.adj.daysTitle` | Individual days (this season) | الأيام الفردية (هذا الموسم) |
+| `per.adj.openWeek` | Open week | فتح الأسبوع |
+| `per.adj.removeDay` | Remove | إزالة |
+| `per.adj.confirmDay` | Remove this individual day? The athlete goes back to the team plan for {date}. | إزالة هذا اليوم الفردي؟ سيعود اللاعب إلى خطة الفريق ليوم {date}. |
+| `per.adj.daysNone` | No individual days. | لا توجد أيام فردية. |
+| `per.adj.compsTitle` | Individual competitions | المنافسات الفردية |
+| `per.adj.applyDays` | Apply competition days | تطبيق أيام المنافسة |
+| `per.adj.removeComp` | Remove | إزالة |
+| `per.adj.confirmComp` | Remove the competition "{name}" for this athlete? | إزالة المنافسة «{name}» لهذا اللاعب؟ |
+| `per.adj.compsNone` | No individual competitions. | لا توجد منافسات فردية. |
+| `per.adj.addTitle` | Add a competition for this athlete | إضافة منافسة لهذا اللاعب |
+| `per.adj.f.name` | Competition name | اسم المنافسة |
+| `per.adj.f.date` | Start date | تاريخ البداية |
+| `per.adj.f.end` | End date (optional) | تاريخ النهاية (اختياري) |
+| `per.adj.f.priority` | Priority | الأولوية |
+| `per.adj.f.location` | Location (optional) | المكان (اختياري) |
+| `per.adj.addBtn` | Add competition | إضافة منافسة |
+| `per.adj.v.id` | Invalid id. | معرّف غير صالح. |
+| `per.adj.v.name` | Enter the competition name (max 80 characters). | أدخل اسم المنافسة (80 حرفاً كحد أقصى). |
+| `per.adj.v.date` | Enter a valid start date. | أدخل تاريخ بداية صالحاً. |
+| `per.adj.v.end` | The end date cannot be before the start date. | تاريخ النهاية يجب ألا يسبق تاريخ البداية. |
+| `per.adj.v.span` | A competition cannot be longer than 14 days. | يجب ألا تتجاوز المنافسة 14 يوماً. |
+| `per.adj.v.priority` | Pick a priority. | اختر الأولوية. |
+| `per.adj.v.location` | The location is too long (max 80 characters). | المكان طويل جداً (80 حرفاً كحد أقصى). |
+| `per.adj.v.tooMany` | At most 30 individual competitions. | الحد الأقصى 30 منافسة فردية. |
+| `per.adj.teamTitle` | Team competitions | منافسات الفريق |
+| `per.adj.skipped` | Skipped | متخطاة |
+| `per.adj.restore` | Restore | استعادة |
+| `per.adj.skip` | Skip for this athlete | تخطي لهذا اللاعب |
+| `per.adj.applyTitle` | Apply competition days | تطبيق أيام المنافسة |
+| `per.adj.applySub` | Tick the days to add as individual days. A ticked day replaces the team day for this athlete only. | حدّد الأيام التي تُضاف كأيام فردية. اليوم المحدد يستبدل يوم الفريق لهذا اللاعب فقط. |
+| `per.adj.skipTitle` | Replace the days of the skipped competition | استبدال أيام المنافسة المتخطاة |
+| `per.adj.skipSub` | Tick the days that should follow the recommended training of their weekday instead. | حدّد الأيام التي تتبع التدريب الموصى به ليوم الأسبوع بدلاً منها. |
+| `per.adj.skipReason` | Skipped {name} | تخطي {name} |
+| `att.individualTip` | Individual plan for this day | خطة فردية لهذا اليوم |
+| `athl.profile.indivDays` | Individual days this season | أيام فردية هذا الموسم |
+| `athl.profile.ownSeason` | Own season plan | خطة موسم خاصة |
+| `athl.profile.indivOpen` | Open | فتح |

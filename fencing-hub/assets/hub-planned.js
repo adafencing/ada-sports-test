@@ -27,10 +27,10 @@ var AdjCore = (function () {
   };
   var MAX_SPAN_DAYS = 14;
   function pad(n) { return String(n).padStart(2, '0'); }
-  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function coreISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
-  function isoPlus(iso, n) { var d = parseISO(iso); return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && coreISO(parseISO(s)) === s; }
+  function isoPlus(iso, n) { var d = parseISO(iso); return coreISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
   function spanDays(a, b) { var x = parseISO(a), y = parseISO(b); return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 86400000); }
   function newId() { return Math.random().toString(36).substr(2, 6); }
   function isPrio(p) { return p === 'A' || p === 'B' || p === 'C'; }

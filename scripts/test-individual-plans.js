@@ -180,7 +180,7 @@ const FIELD = { objectives: 'competitionObjectives', priorities: 'devPriorities'
   /* source scan: the page can write nothing else */
   const code = scriptOf(indHtml, 'INDIVIDUAL PLANS');
   const writes = code.match(/\.(set|update|delete|add|commit)\s*\(/g) || [];
-  check('page source: exactly one write call (the set() in writePlan); no update / delete / add / batch / transaction', writes.length === 1 && writes[0].startsWith('.set') && !/\.batch\s*\(|runTransaction/.test(code), writes);
+  check('page source: the plan write (the set() in writePlan) plus the adjustments writes (athlete document set(); day documents in ONE batch: set + delete + commit); no update / add / transaction', writes.slice().sort().join() === ['.commit(', '.delete(', '.set(', '.set(', '.set('].join() && (code.match(/\.batch\s*\(/g) || []).length === 1 && !/runTransaction|\.update\s*\(|\.add\s*\(/.test(code), writes);
   check('page source: that set() goes through planDoc() = athletePlans/.../seasons/{key}; every other collection is only read', (code.match(/collection\('athletePlans'\)/g) || []).length === 2 && /function planDoc\(db, orgId, uid, seasonKey\)/.test(code) && /planDoc\(db, meta\.orgId, meta\.athleteUid, meta\.seasonKey\)\.set\(b\.data, \{ merge: true \}\)/.test(code));
   /* ───────── the PDF report page: same functions as the editor / Weekly plan / Season pages, and read-only ───────── */
   const printHtml = read('fencing-hub/periodization/individual/print/index.html');

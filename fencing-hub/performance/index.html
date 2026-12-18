@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0dfdc13b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=38a024ea"></script>
 <style>
 @page{size:A4;margin:12mm}
 .pf-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
@@ -181,7 +181,7 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=c28f4027"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=b6b82302"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -238,6 +238,13 @@ async function loadRoster() {
   else if (Array.isArray(assigned)) { var set = {}; assigned.forEach(function (x) { set[x] = true; }); rows = rows.filter(function (d) { return set[d.id] || set[d.data().uid]; }); }
   roster = rows.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
+var adjDocs = {};             // uid -> athleteAdjustments/{org}/athletes/{uid} (individually added / skipped competitions); a failed read = the team's competitions only
+async function loadAdjustmentDocs() {
+  adjDocs = {};
+  await Promise.all(roster.map(function (a) { return HubPlanned.loadAthleteDoc(window.db, user.orgId, a.id).then(function (d) { if (d) adjDocs[a.id] = d; }, function (e) { console.warn('[hub] individual competitions not available for', a.id, errText(e)); }); }));
+}
+/* the competitions of one athlete: the team template's - skipped + individually added (AdjCore.effectiveCompetitions) */
+function effComps(team, uid) { var t = tmplOf(team); return AdjCore.effectiveCompetitions(t ? t.competitions || [] : [], uid ? adjDocs[uid] : null); }
 async function loadTemplates() {
   var snap = await window.db.collection('seasonTemplates').doc(user.orgId).collection('templates').get();
   templates = snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, team: x.team || null, startDate: x.startDate || null, competitions: Array.isArray(x.competitions) ? x.competitions : [] }; });
@@ -461,7 +468,7 @@ function boutList(a, all) {
     var tr = el('tr'); tr.dataset.id = b.id;
     tr.appendChild(el('td', null, hubFmtDate(b.date, 'short')));
     var ct = el('td'); ct.appendChild(document.createTextNode(hubT('perf.kind.' + b.kind)));
-    if (b.kind === 'competition') { var c = compOf(a.team, b.competitionId); if (c || b.priority) { var sb = el('span', 'pf-sub', (c ? c.title : '') + (b.priority ? ' (' + b.priority + ')' : '')); ct.appendChild(sb); } }
+    if (b.kind === 'competition') { var c = compOf(a.team, b.competitionId, a.id); if (c || b.priority) { var sb = el('span', 'pf-sub', (c ? c.title : '') + (b.priority ? ' (' + b.priority + ')' : '')); ct.appendChild(sb); } }
     tr.appendChild(ct);
     tr.appendChild(el('td', null, b.opponent || '–'));
     var cr = el('td'); cr.appendChild(document.createTextNode((b.result === 'W' ? hubT('perf.win') : hubT('perf.loss')) + ' ')); cr.appendChild(num(b.scoreFor + '–' + b.scoreAgainst)); tr.appendChild(cr);
@@ -479,7 +486,8 @@ function boutList(a, all) {
   t.appendChild(tb); sc.appendChild(t); p.appendChild(sc);
   return p;
 }
-function compOf(team, id) { var t = tmplOf(team); return t && id ? (t.competitions || []).filter(function (c) { return c && c.id === id; })[0] || null : null; }
+/* a bout's competition: looked up among the athlete's effective competitions first, then the whole team template (a competition skipped later still names its old bouts) */
+function compOf(team, id, uid) { if (!id) return null; var hit = effComps(team, uid).filter(function (c) { return c && c.id === id; })[0]; if (hit) return hit; var t = tmplOf(team); return t ? (t.competitions || []).filter(function (c) { return c && c.id === id; })[0] || null : null; }
 
 /* ───────── write: verify / delete ───────── */
 async function verifyBout(b) {
@@ -508,8 +516,8 @@ function stepper(id, val, max, onChange) {
   w.appendChild(m); w.appendChild(inp); w.appendChild(p);
   return { node: w, input: inp, minus: m, plus: p, get: function () { var s = inp.value.trim(); return s === '' ? 0 : (/^\d+$/.test(s) ? Number(s) : NaN); } };
 }
-function compOptions(team) {
-  var t = tmplOf(team); return t ? (t.competitions || []).filter(function (c) { return c && c.id && c.startDate; }).sort(function (x, y) { return x.startDate < y.startDate ? -1 : 1; }) : [];
+function compOptions(team, uid) {
+  return effComps(team, uid).filter(function (c) { return c && c.id && c.startDate; }).sort(function (x, y) { return x.startDate < y.startDate ? -1 : 1; });
 }
 function compLabel(c) { var e = c.endDate && c.endDate !== c.startDate ? ' – ' + hubFmtDate(c.endDate, 'short') : ''; return (c.title || hubT('perf.competition')) + ' · ' + hubFmtDate(c.startDate, 'short') + e + ' (' + HubPerf.prioLetter(c) + ')'; }
 
@@ -584,11 +592,11 @@ function openModal(b, uid) {
 
   function team() { var a = athlete(st.athleteUid); return a ? a.team : null; }
   function autoComp() {           // the competition that contains the date (a competition bout "fills itself" from the team template)
-    var hit = compOptions(team()).filter(function (c) { return st.date >= c.startDate && st.date <= (c.endDate && c.endDate >= c.startDate ? c.endDate : c.startDate); })[0];
+    var hit = compOptions(team(), st.athleteUid).filter(function (c) { return st.date >= c.startDate && st.date <= (c.endDate && c.endDate >= c.startDate ? c.endDate : c.startDate); })[0];
     if (hit) st.competitionId = hit.id;
   }
   function paintComp() {
-    var opts = compOptions(team());
+    var opts = compOptions(team(), st.athleteUid);
     fillSelect(cSel, [['', hubT('perf.compNone')]].concat(opts.map(function (c) { return [c.id, compLabel(c)]; })), st.competitionId);
     if (st.competitionId && !opts.some(function (c) { return c.id === st.competitionId; })) { var o = el('option', null, st.competitionId); o.value = st.competitionId; cSel.appendChild(o); cSel.value = st.competitionId; }
     var c = opts.filter(function (x) { return x.id === st.competitionId; })[0];
@@ -611,7 +619,7 @@ function openModal(b, uid) {
     } else {
       actions = {}; HubPerf.FAMILIES.forEach(function (f) { actions[f] = { att: steppers['att-' + f] ? steppers['att-' + f].get() : 0, pts: steppers['pts-' + f] ? steppers['pts-' + f].get() : 0 }; });
     }
-    var comp = st.kind === 'competition' && st.competitionId ? compOptions(a ? a.team : null).filter(function (c) { return c.id === st.competitionId; })[0] : null;
+    var comp = st.kind === 'competition' && st.competitionId ? compOptions(a ? a.team : null, st.athleteUid).filter(function (c) { return c.id === st.competitionId; })[0] : null;
     var bout = {
       athleteUid: st.athleteUid, date: st.date, seasonKey: t && HubPerf.isISO(t.startDate) ? HubPerf.seasonKey(st.date, t.startDate) : null, kind: st.kind,
       priority: st.kind === 'competition' ? (comp ? HubPerf.prioLetter(comp) : (b && b.competitionId === st.competitionId && b.priority ? b.priority : null)) : null,
@@ -708,7 +716,7 @@ function buildReport() {
   host.appendChild(el('h2', null, hubT('perf.list')));
   var bt = el('table'), bh = el('tr'); ['perf.colDate', 'perf.colType', 'perf.colOpp', 'perf.colResult', 'perf.colCes', 'perf.colStatus'].forEach(function (k) { bh.appendChild(el('th', null, hubT(k))); }); var bth = el('thead'); bth.appendChild(bh); bt.appendChild(bth);
   var bb = el('tbody'); list.slice().sort(byDateDesc).forEach(function (b) {
-    var tr = el('tr'); tr.dataset.id = b.id; var c = b.kind === 'competition' ? compOf(a.team, b.competitionId) : null;
+    var tr = el('tr'); tr.dataset.id = b.id; var c = b.kind === 'competition' ? compOf(a.team, b.competitionId, a.id) : null;
     [hubFmtDate(b.date, 'short'), hubT('perf.kind.' + b.kind) + (c ? ' · ' + c.title : '') + (b.priority ? ' (' + b.priority + ')' : ''), b.opponent || '–', (b.result === 'W' ? hubT('perf.win') : hubT('perf.loss')) + ' ' + b.scoreFor + '–' + b.scoreAgainst, String(HubPerf.boutCes(b) == null ? '–' : HubPerf.boutCes(b)), hubT(b.verified === true ? 'perf.verified' : 'perf.unverified')].forEach(function (t) { tr.appendChild(el('td', null, t)); });
     bb.appendChild(tr);
   }); bt.appendChild(bb); host.appendChild(bt);
@@ -735,7 +743,7 @@ window.addEventListener('ada:ready', async function (e) {
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   setSubtitle(); document.getElementById('hub-user').style.visibility = 'visible';
   if (!u.orgId) { setStatus(hubT('common.noOrg')); return; }
-  try { await loadRoster(); await loadTemplates(); }
+  try { await loadRoster(); await loadTemplates(); await loadAdjustmentDocs(); }
   catch (ex) { console.error('[hub] performance setup failed', ex); showError(hubT('perf.loadError', { err: errText(ex) })); setStatus(null); return; }
   var q = new URLSearchParams(location.search).get('uid'); if (q && athlete(q)) view.uid = q;
   var qt = athlete(view.uid) ? athlete(view.uid).team : null; if (qt && F.team && F.team !== qt) F.team = '';

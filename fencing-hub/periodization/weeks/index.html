@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0dfdc13b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=38a024ea"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -168,6 +168,15 @@
 .wk-trow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ts-border)}
 .wk-trow .nm{flex:1 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .wk-printhead{display:none}
+/* individual adjustments (athlete view) */
+.wk-view{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.wk-view .wk-lbl{margin:0}
+.wk-view .wk-sel{min-width:200px;max-width:100%}
+.wk-pill.ind{background:#EDE9FE;color:#5B21B6}
+.wk-dayhead.indiv,.wk-cell.indiv{box-shadow:inset 0 0 0 2px #7C3AED}
+.wk-indtag{display:inline-block;margin-top:3px;padding:0 8px;border-radius:10px;background:#EDE9FE;color:#5B21B6;font-size:.7rem;font-weight:700;line-height:18px}
+.wk-indmark{display:inline-block;margin-top:3px;padding:0 8px;border-radius:10px;background:#F5F3FF;color:#6D28D9;border:1px solid #DDD6FE;font-size:.68rem;font-weight:700;line-height:16px;cursor:help}
+.wk-reason{display:block;font-size:.7rem;color:#6D28D9;margin-top:2px;overflow-wrap:anywhere}
 @media(max-width:420px){
   .wk-rgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
@@ -292,7 +301,7 @@
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=c28f4027"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
@@ -476,6 +485,7 @@ function withIds(plan) {
 }
 function recommendedWeek(tpl, w) { return finalizePlan(withIds(HubPlanned.recommendedPlan(tpl, w))); }   // tpl = the template document data
 function resetDay(plan, day, tpl, w) { var p = ensureDays(plan); p[day] = recommendedWeek(tpl, w)[day]; return p; }
+function resetToTeam(plan, teamPlan, day) { var p = ensureDays(plan); p[day] = clonePlan({ x: teamPlan[day] }).x; return p; }   // athlete view: the day goes back to the team's
 function copyWeek(srcPlan) {                   // like ADA's "copy plan": a deep copy, new ids, not recommended
   var p = finalizePlan(srcPlan);
   DAY_KEYS.forEach(function (d) { p[d] = p[d].map(function (s) { if (s.type === 'rest') return s; s.id = newId(); s.recommended = false; return s; }); });
@@ -614,6 +624,8 @@ var lastMsg = null;
 var noPlanShown = false;
 var dragSrc = null;         // {id} of the card being dragged
 var tplCache = null;        // my week templates (loaded when a menu needs them)
+var viewUid = null;         // null = Team view; an athlete uid = that athlete's effective plan (team plan + individual days)
+var adjOrderErr = null;
 
 function el(tag, cls, text) {
   var n = document.createElement(tag);
@@ -626,6 +638,8 @@ function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknow
 function tplCol() { return window.db.collection('seasonTemplates').doc(user.orgId).collection('templates'); }
 function microDoc(w) { return tplCol().doc(tpl.id).collection('microcycles').doc('week_' + w); }
 function canEdit() { return !!(user && user.role === 'coach'); }
+function viewAthlete() { return viewUid ? (athletes.filter(function (a) { return a.id === viewUid; })[0] || null) : null; }
+function editable() { return canEdit() && !(viewUid && wk && wk.forked); }     // a forked athlete has no individual days: read only
 function today() { return toISO(new Date()); }
 function setSubtitle() {
   var role = hubRoleLabel(user);
@@ -699,6 +713,33 @@ async function loadAttendance(from, to) {                 // every record of the
   } catch (e) { console.warn('[hub] attendance not available:', errText(e)); return null; }
 }
 
+/* Individual adjustments of the displayed week. Athlete view: that athlete's day documents (+ whether the athlete is forked). Team view: who has an adjusted day
+   on which date (for the small marker). A failed read never hides the team plan: it is reported (adjFailed) and the team plan is shown. */
+async function loadAdjustments(from, to, athlete) {
+  var out = { days: null, forked: false, failed: false, byDate: {} };
+  try {
+    if (athlete) {
+      var r = await Promise.all([HubPlanned.loadAthleteDays(window.db, user.orgId, athlete.id, from, to),
+        window.db.collection('athleteSeasonOverrides').doc(athlete.id).get().then(function (s) { return !!s.exists; })]);
+      out.days = r[0]; out.forked = r[1];
+    } else {
+      var roster = rosterOf(cat);
+      var all = await Promise.all(roster.map(function (a) { return HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, from, to).then(function (d) { return { a: a, d: d }; }, function (e) { console.warn('[hub] individual days failed for', a.id, errText(e)); out.failed = true; return null; }); }));
+      all.forEach(function (x) { if (!x) return; Object.keys(x.d).forEach(function (date) { (out.byDate[date] = out.byDate[date] || []).push(x.a.name); }); });
+    }
+  } catch (e) { console.warn('[hub] individual days failed', errText(e)); out.failed = true; out.days = athlete ? {} : null; }
+  return out;
+}
+/* the team plan with the athlete's adjusted days put in (a day document REPLACES the team day; no sessions = an individual rest day) */
+function effectivePlan(teamPlan, days, start, w) {
+  var p = clonePlan(teamPlan);
+  DAY_KEYS.forEach(function (d, i) {
+    var iso = toISO(new Date(weekStartDate(start, w).getFullYear(), weekStartDate(start, w).getMonth(), weekStartDate(start, w).getDate() + i)), adj = days[iso];
+    if (adj && Array.isArray(adj.sessions)) { var e = AdjCore.dayEntries(adj); p[d] = e.length ? withIds({ x: e }).x : restDay(); }
+  });
+  return p;
+}
+function indivDates() { var o = {}; if (!wk || !viewUid) return o; DAY_KEYS.forEach(function (d, i) { var iso = dayIso(i); if (wk.adjDays[iso]) o[iso] = wk.adjDays[iso]; }); return o; }
 function selectTemplate() { tpl = HubPlanned.pickTemplate(templates, cat); }
 function seasonStart() { return tpl && /^\d{4}-\d{2}-\d{2}$/.test(tpl.data.startDate || '') ? tpl.data.startDate : null; }
 
@@ -715,16 +756,19 @@ async function loadWeek(w) {
   catch (e) { if (tok !== loadTok) return; console.error('[hub] weekly plan load failed', e); status.textContent = hubT('per.weeks.loadError', { err: errText(e) }); return; }
   var d = snap.exists ? snap.data() : null;
   var savedPlan = d && d.plan && typeof d.plan === 'object' && Object.keys(d.plan).length ? d.plan : null;
-  var roster = rosterOf(cat), lastDay = from <= today() ? (to < today() ? to : today()) : null;
+  var athleteNow = viewAthlete(); if (viewUid && !athleteNow) viewUid = null;
+  var roster = athleteNow ? [athleteNow] : rosterOf(cat), lastDay = from <= today() ? (to < today() ? to : today()) : null;
   var extras = await Promise.all([
     loadAttendance(from, to),
     lastDay ? Promise.all(roster.map(function (a) { return loadCheckins(a.id, from, lastDay).then(function (r) { return r; }, function (e) { console.warn('[hub] checkins failed for', a.id, errText(e)); return null; }); })) : Promise.resolve([]),
-    noteDoc(window.db, user.orgId, tplTargetId(tpl.id), w).get().then(function (s) { return s.exists ? s.data() : {}; }, function (e) { console.warn('[hub] weekNotes failed', errText(e)); return null; })
+    noteDoc(window.db, user.orgId, tplTargetId(tpl.id), w).get().then(function (s) { return s.exists ? s.data() : {}; }, function (e) { console.warn('[hub] weekNotes failed', errText(e)); return null; }),
+    loadAdjustments(from, to, athleteNow)
   ]);
   if (tok !== loadTok) return;
   var rowsList = extras[1].filter(function (r) { return r; });
-  var initPlan = withIds(ensureDays(savedPlan || recommendedWeek(tpl.data, w)));
-  wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
+  var teamPlan = withIds(ensureDays(savedPlan || recommendedWeek(tpl.data, w)));
+  var adjInfo = extras[3], initPlan = athleteNow && adjInfo.days && !adjInfo.forked ? effectivePlan(teamPlan, adjInfo.days, start, w) : clonePlan(teamPlan);
+  wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), teamPlan: teamPlan, adjDays: adjInfo.forked ? {} : (adjInfo.days || {}), adjFailed: adjInfo.failed, forked: adjInfo.forked, indivByDate: adjInfo.byDate || {}, changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
          attendance: extras[0], roster: roster, ckFailed: extras[1].length - rowsList.length, dayTotals: rowsList.map(athleteDayTotals), weekTotals: rowsList.map(function (rr) { return athleteWeekTotals(rr, start); }),
          N: roster.length, notes: extras[2] || {}, notesFailed: extras[2] === null };
   var todayKey = null; DAY_KEYS.forEach(function (k, i) { if (dayIso(i) === today()) todayKey = k; });
@@ -744,7 +788,7 @@ function renderChips() {
   HUB_TEAMS.forEach(function (c) {
     var b = el('button', 'wk-chip' + (c === cat ? ' on' : ''), c); b.type = 'button';
     b.setAttribute('aria-pressed', c === cat ? 'true' : 'false');
-    b.addEventListener('click', function () { if (c === cat || !confirmDiscard()) return; cat = c; saveCat(); renderChips(); startCategory(null); });
+    b.addEventListener('click', function () { if (c === cat || !confirmDiscard()) return; cat = c; viewUid = null; saveCat(); renderChips(); startCategory(null); });
     box.appendChild(b);
   });
 }
@@ -794,6 +838,20 @@ function openMenu(btn, items) {
   document.addEventListener('mousedown', menuOutside, true); document.addEventListener('keydown', menuKey, true);
   var f = m.querySelector('.wk-mi:not(:disabled)'); if (f) f.focus();
 }
+function renderViewSwitch() {
+  var box = el('div', 'wk-view'); box.id = 'wk-viewbox';
+  var lab = el('label', 'wk-lbl', hubT('per.adj.viewLabel')); lab.setAttribute('for', 'wk-view'); box.appendChild(lab);
+  var opts = [['', hubT('per.adj.viewTeam')]].concat(rosterOf(cat).map(function (a) { return [a.id, a.name]; }));
+  var sel = selectOf(opts, viewUid || ''); sel.id = 'wk-view'; sel.setAttribute('aria-label', hubT('per.adj.viewLabel'));
+  sel.addEventListener('change', function () {
+    var v = sel.value || null;
+    if (v === viewUid) return;
+    if (!confirmDiscard()) { sel.value = viewUid || ''; return; }
+    viewUid = v; if (wk) wk.dirty = false; loadWeek(wk ? wk.w : 0);
+  });
+  box.appendChild(sel);
+  return box;
+}
 function renderTop() {
   var box = document.getElementById('wk-top'); box.textContent = '';
   var w = wk.w, start = seasonStart();
@@ -809,7 +867,7 @@ function renderTop() {
   var cw = weekIndexForDate(start, today());
   var tb = el('button', 'wk-btn ghost', hubT('per.wp.thisWeek')); tb.type = 'button'; tb.id = 'wk-thisweek'; tb.disabled = cw < 0 || cw >= NUM_WEEKS || cw === w;
   tb.addEventListener('click', function () { goWeek(cw); }); nav.appendChild(tb);
-  if (canEdit()) {
+  if (canEdit() && !viewUid) {
     var bb = el('button', 'wk-btn ghost', hubT('per.wp.build') + ' ▾'); bb.type = 'button'; bb.id = 'wk-build'; bb.setAttribute('aria-haspopup', 'menu'); bb.setAttribute('aria-expanded', 'false');
     bb.addEventListener('click', function () {
       openMenu(bb, [
@@ -824,6 +882,8 @@ function renderTop() {
     var mb = el('button', 'wk-btn ghost', '⋯'); mb.type = 'button'; mb.id = 'wk-more'; mb.setAttribute('aria-label', hubT('per.wp.moreMenu')); mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false');
     mb.addEventListener('click', function () { openMenu(mb, [{ id: 'print', label: hubT('per.wp.print'), fn: function () { window.print(); } }]); });
     acts.appendChild(mb);
+  } else if (canEdit()) {                    // athlete view: no Build menu (it rewrites a whole week); just Print
+    var pr0 = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr0.type = 'button'; pr0.id = 'wk-print'; pr0.addEventListener('click', function () { window.print(); }); acts.appendChild(pr0);
   } else {                                   // an assistant has no menus: just a Print button
     var pr = el('button', 'wk-btn ghost', hubT('per.wp.print')); pr.type = 'button'; pr.id = 'wk-print'; pr.addEventListener('click', function () { window.print(); }); acts.appendChild(pr);
   }
@@ -843,12 +903,20 @@ function renderTop() {
     var b = el('span', 'wk-camp', hubT('per.season.camp')); b.title = c.title || ''; b.dataset.ev = 'camp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });
   if (evs.firstChild) meta.appendChild(evs);
+  if (viewUid) {
+    var n = Object.keys(indivDates()).length, ip = el('span', 'wk-pill ind', n === 0 ? hubT('per.adj.pill0') : n === 1 ? hubT('per.adj.pill1') : hubT('per.adj.pillN', { n: n })); ip.id = 'wk-indpill'; ip.dataset.n = String(n); meta.appendChild(ip);
+  }
   if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; meta.appendChild(rb); }
   bar.appendChild(meta); bar.appendChild(nav); bar.appendChild(acts);
+  box.appendChild(renderViewSwitch());
   box.appendChild(bar);
+  if (viewUid && wk.forked) { var fn = el('div', 'wk-note', hubT('per.adj.fork')); fn.id = 'wk-forknote'; box.appendChild(fn); }
+  else if (viewUid && canEdit()) { var an = el('div', 'wk-note', hubT('per.adj.hint', { name: (viewAthlete() || {}).name || '' })); an.id = 'wk-adjhint'; box.appendChild(an); }
+  if (wk.adjFailed) { var fe = el('div', 'wk-note', hubT('per.adj.loadErr')); fe.id = 'wk-adjerr'; box.appendChild(fe); }
   if (!canEdit()) box.appendChild(el('div', 'wk-note', hubT('per.wp.viewOnly')));
+  else if (viewUid) { /* the hint above */ }
   else if (!wk.saved) box.appendChild(el('div', 'wk-note', hubT('per.wp.recHint')));
-  document.getElementById('wk-printhead').textContent = tpl.name + ' · ' + cat + ' · ' + hubT('per.season.wk', { n: w + 1 }) + ' · ' + rangeLabel(toISO(weekStartDate(start, w)), toISO(weekEndDate(start, w))) + ' · ' + phaseName(ph);
+  document.getElementById('wk-printhead').textContent = tpl.name + ' · ' + cat + (viewUid && viewAthlete() ? ' · ' + viewAthlete().name : '') + ' · ' + hubT('per.season.wk', { n: w + 1 }) + ' · ' + rangeLabel(toISO(weekStartDate(start, w)), toISO(weekEndDate(start, w))) + ' · ' + phaseName(ph);
 }
 
 /* ───────── summary strip, board, daily load bars ───────── */
@@ -890,7 +958,7 @@ function renderCard(day, s, i, iso, keys) {
   card.appendChild(meta);
   card.addEventListener('click', function () { openSessionModal(day, null, s.id); });
   card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSessionModal(day, null, s.id); } });
-  if (canEdit() && !isNarrow()) {
+  if (editable() && !isNarrow()) {
     card.draggable = true;
     card.addEventListener('dragstart', function (e) { dragSrc = { id: s.id }; card.classList.toggle('dragging', true); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'copyMove'; try { e.dataTransfer.setData('text/plain', s.id || ''); } catch (x) {} } });
     card.addEventListener('dragend', function () { dragSrc = null; card.classList.remove('dragging'); Array.prototype.forEach.call(document.querySelectorAll('.wk-cell.over'), function (c) { c.classList.remove('over'); }); });
@@ -899,7 +967,7 @@ function renderCard(day, s, i, iso, keys) {
 }
 function slotLabel(sl) { return sl === 'AM' ? hubT('per.wp.am') : hubT('per.wp.pm'); }
 function dropOn(day, slot, copy) {
-  var src = dragSrc; dragSrc = null; if (!src || !wk || !canEdit()) return;
+  var src = dragSrc; dragSrc = null; if (!src || !wk || !editable()) return;
   var f = findSession(wk.plan, src.id); if (!f) return;
   var cur = realSessions(wk.plan[f.day])[f.i];
   if (!copy && f.day === day && boardSlot(cur) === slot) return;
@@ -907,13 +975,14 @@ function dropOn(day, slot, copy) {
 }
 function renderBoard() {
   var grid = document.getElementById('wk-board'); grid.textContent = '';
-  var narrow = isNarrow(), todayIso = today(), slots = BOARD_SLOTS, edit = canEdit();
+  var narrow = isNarrow(), todayIso = today(), slots = BOARD_SLOTS, edit = editable();
   slots.forEach(function (sl, r) { var lab = el('div', 'wk-rowlab', slotLabel(sl)); lab.style.setProperty('--r', String(r + 2)); lab.dataset.slot = sl; grid.appendChild(lab); });
   DAY_KEYS.forEach(function (d, i) {
     var iso = dayIso(i), arr = wk.plan[d] || [], reals = realSessions(arr), keys = slotKeys(arr), isToday = iso === todayIso;
     var open = !narrow || !!openDays[d];
-    var col = el('section', 'wk-day' + (isToday ? ' today' : '') + (open ? '' : ' collapsed')); col.dataset.day = d; col.dataset.date = iso;
-    var head = el('div', 'wk-dayhead' + (isToday ? ' today' : '')); head.style.setProperty('--c', String(i + 2));
+    var adjDoc = viewUid ? wk.adjDays[iso] : null, dayEdited = viewUid && !wk.forked && JSON.stringify(realSessions(wk.plan[d])) !== JSON.stringify(realSessions(wk.orig[d])), indiv = dayEdited ? AdjCore.sessionSig(wk.plan[d]) !== AdjCore.sessionSig(wk.teamPlan[d]) : !!adjDoc, names = !viewUid ? (wk.indivByDate[iso] || []) : [];
+    var col = el('section', 'wk-day' + (isToday ? ' today' : '') + (open ? '' : ' collapsed') + (indiv ? ' indiv' : '')); col.dataset.day = d; col.dataset.date = iso; if (indiv) col.dataset.individual = '1';
+    var head = el('div', 'wk-dayhead' + (isToday ? ' today' : '') + (indiv ? ' indiv' : '')); head.style.setProperty('--c', String(i + 2));
     var hb = el('button', 'wk-dh'); hb.type = 'button'; hb.setAttribute('aria-expanded', open ? 'true' : 'false');
     hb.appendChild(el('span', 'wk-dayname', hubFmtDate(iso, 'day')));
     var dl = reals.length ? el('span', 'wk-dload', hubT('per.weeks.au', { v: fmtAU(dayLoad(arr)) })) : el('span', 'wk-dload restd', hubT('per.wp.rest')); dl.dataset.load = String(dayLoad(arr)); if (!reals.length) dl.dataset.rest = '1'; hb.appendChild(dl);
@@ -921,9 +990,19 @@ function renderBoard() {
       var ex = categoryDay(wk.dayTotals, iso, wk.N), xe = el('span', 'wk-dexec', ex.au == null ? hubT('per.wp.execNone') : hubT('per.wp.exec', { v: fmtAU(ex.au) }) + ' · ' + hubT('per.weeks.nLogged', { n: ex.n, N: ex.N }));
       xe.dataset.exec = ex.au == null ? '' : String(ex.au); hb.appendChild(xe);
     }
+    if (indiv) {
+      var tg = el('span', 'wk-indtag', hubT('per.adj.tag')); tg.dataset.tag = 'individual'; hb.appendChild(tg);
+      if (adjDoc && adjDoc.reason) { var rs = el('span', 'wk-reason', adjDoc.reason); rs.dataset.reason = '1'; hb.appendChild(rs); }
+    } else if (names.length) {
+      var mk = el('span', 'wk-indmark', hubT('per.adj.mark', { n: names.length })); mk.dataset.mark = String(names.length); mk.title = hubT('per.adj.markTip', { names: names.join(', ') }); hb.appendChild(mk);
+    }
     hb.addEventListener('click', function () { if (!isNarrow()) return; openDays[d] = !openDays[d]; renderBoard(); });
     head.appendChild(hb);
-    if (edit) {
+    if (edit && viewUid) {
+      var dm2 = el('button', 'wk-daymenu', '⋯'); dm2.type = 'button'; dm2.dataset.act = 'daymenu'; dm2.setAttribute('aria-label', hubT('per.wp.dayMenu')); dm2.setAttribute('aria-haspopup', 'menu'); dm2.setAttribute('aria-expanded', 'false');
+      dm2.addEventListener('click', function (e) { e.stopPropagation(); openMenu(dm2, [{ id: 'resetTeam', label: hubT('per.adj.resetDay'), disabled: AdjCore.sessionSig(wk.plan[d]) === AdjCore.sessionSig(wk.teamPlan[d]) && !wk.adjDays[iso], fn: function () { commit(resetToTeam(wk.plan, wk.teamPlan, d), 'resetDay'); } }, { id: 'clearDay', label: hubT('per.adj.clearDay'), fn: function () { commit(clearDay(wk.plan, d), 'clearDay'); }, danger: true }]); });
+      head.appendChild(dm2);
+    } else if (edit) {
       var dm = el('button', 'wk-daymenu', '⋯'); dm.type = 'button'; dm.dataset.act = 'daymenu'; dm.setAttribute('aria-label', hubT('per.wp.dayMenu')); dm.setAttribute('aria-haspopup', 'menu'); dm.setAttribute('aria-expanded', 'false');
       dm.addEventListener('click', function (e) { e.stopPropagation(); openMenu(dm, [{ id: 'resetDay', label: hubT('per.wp.resetDay'), fn: function () { commit(resetDay(wk.plan, d, tpl.data, wk.w), 'resetDay'); } }, { id: 'clearDay', label: hubT('per.wp.clearDay'), fn: function () { commit(clearDay(wk.plan, d), 'clearDay'); }, danger: true }]); });
       head.appendChild(dm);
@@ -931,7 +1010,7 @@ function renderBoard() {
     col.appendChild(head);
     slots.forEach(function (sl, r) {
       var inCell = sessionsInSlot(arr, sl);
-      var cell = el('div', 'wk-cell' + (isToday ? ' today' : '') + (inCell.length ? ' has' : '')); cell.dataset.day = d; cell.dataset.slot = sl; cell.style.setProperty('--r', String(r + 2)); cell.style.setProperty('--c', String(i + 2));
+      var cell = el('div', 'wk-cell' + (isToday ? ' today' : '') + (inCell.length ? ' has' : '') + (indiv ? ' indiv' : '')); cell.dataset.day = d; cell.dataset.slot = sl; cell.style.setProperty('--r', String(r + 2)); cell.style.setProperty('--c', String(i + 2));
       cell.appendChild(el('span', 'wk-cslot', slotLabel(sl)));
       inCell.forEach(function (x) { cell.appendChild(renderCard(d, x.s, x.i, iso, keys)); });
       if (edit) {
@@ -1004,7 +1083,7 @@ async function commitNote(field, text) {
 /* ───────── sticky save bar, undo toast, side panel ───────── */
 function paintDirty() {
   var b = document.getElementById('wk-dirtybar'); b.textContent = '';
-  var show = !!(wk && canEdit() && wk.dirty);
+  var show = !!(wk && editable() && wk.dirty);
   b.hidden = !show; if (!show) return;
   var n = Math.max(1, wk.changes);
   var t = el('span', null, n === 1 ? hubT('per.wp.changes1') : hubT('per.wp.changesN', { n: n })); t.id = 'wk-dirtytext'; b.appendChild(t);
@@ -1043,7 +1122,7 @@ function commit(plan, undoKey, params) {
 var RPE_COLORS = ['#94a3b8', '#4ade80', '#86efac', '#bef264', '#fde68a', '#fbbf24', '#f97316', '#fb923c', '#f87171', '#ef4444', '#dc2626'];   // ADA's RPE button colours
 function openSessionModal(day, slot, id) {
   closeMenu();
-  var edit = canEdit(), f = id ? findSession(wk.plan, id) : null, cur = f ? realSessions(wk.plan[f.day])[f.i] : null;
+  var edit = editable(), f = id ? findSession(wk.plan, id) : null, cur = f ? realSessions(wk.plan[f.day])[f.i] : null;
   if (id && !cur) return;
   var isNew = !cur, dayIdx = DAY_KEYS.indexOf(isNew ? day : f.day), iso = dayIso(dayIdx);
   var slotNow = isNew ? slot : boardSlot(cur);
@@ -1222,8 +1301,55 @@ async function openTemplateSave() {
 }
 
 /* ───────── save ───────── */
+/* Athlete view: every day that differs from the loaded one is written as a day adjustment, or its adjustment is deleted when the day equals the team day again. */
+function changedDays() {
+  var out = [];
+  DAY_KEYS.forEach(function (d, i) {
+    if (JSON.stringify(realSessions(wk.plan[d])) === JSON.stringify(realSessions(wk.orig[d]))) return;
+    var iso = dayIso(i), same = AdjCore.sessionSig(wk.plan[d]) === AdjCore.sessionSig(wk.teamPlan[d]);
+    out.push({ day: d, iso: iso, action: same ? 'delete' : 'set', existing: wk.adjDays[iso] || null });
+  });
+  return out;
+}
+function askReasons(list) {                   // -> Promise<{iso: reason} | null (cancelled)>
+  return new Promise(function (resolve) {
+    var body = el('div'), inputs = {};
+    list.filter(function (x) { return x.action === 'set'; }).forEach(function (x) {
+      var inp = el('input', 'wk-in'); inp.type = 'text'; inp.maxLength = 120; inp.value = x.existing && typeof x.existing.reason === 'string' ? x.existing.reason : ''; inp.placeholder = hubT('per.adj.reasonPh'); inp.dataset.iso = x.iso; inputs[x.iso] = inp;
+      body.appendChild(fld(hubFmtDate(x.iso, 'day'), inp));
+    });
+    var done = false, close = overlay(hubT('per.adj.reasonTitle'), body, function () { done = true; var o = {}; Object.keys(inputs).forEach(function (k) { o[k] = inputs[k].value; }); resolve(o); }, 'per.wp.save');
+    var ov = document.getElementById('wk-ov'); if (ov) ov.addEventListener('click', function () { setTimeout(function () { if (!done && !document.getElementById('wk-ov')) resolve(null); }, 0); });
+    var c = document.getElementById('wk-m-cancel'); if (c) c.addEventListener('click', function () { if (!done) resolve(null); });
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { document.removeEventListener('keydown', esc); if (!done) resolve(null); } });
+  });
+}
+async function saveIndividual() {
+  var list = changedDays(); if (!list.length) { wk.dirty = false; wk.changes = 0; renderAll(); return; }
+  var needReason = list.some(function (x) { return x.action === 'set'; }), reasons = needReason ? await askReasons(list) : {};
+  if (needReason && reasons === null) return;
+  var w = wk.w, uid = viewUid, aref = window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(uid), batch = window.db.batch(), ts = firebase.firestore.FieldValue.serverTimestamp(), written = {};
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i], ref = aref.collection('days').doc(x.iso);
+    if (x.action === 'delete') { batch.delete(ref); written[x.iso] = null; continue; }
+    var b = AdjCore.buildDay(realSessions(wk.plan[x.day]), reasons[x.iso]);
+    if (!b.ok) { showMsg('err', 'per.adj.invalid', { day: hubFmtDate(x.iso, 'day') }); return; }
+    var data = { athleteUid: uid, date: x.iso, sessions: b.data.sessions, reason: b.data.reason, updatedBy: user.uid, updatedAt: ts };
+    batch.set(ref, data); written[x.iso] = { athleteUid: uid, date: x.iso, sessions: b.data.sessions, reason: b.data.reason, updatedBy: user.uid };
+  }
+  wk.saving = true; paintDirty();
+  var err = null; try { await batch.commit(); } catch (e) { err = e; }
+  if (!wk || wk.w !== w || viewUid !== uid) return;
+  wk.saving = false;
+  if (err) { showMsg('err', 'per.adj.saveFailed', { err: errText(err) }); renderAll(); return; }
+  HubPlanned.clearAdjCache();
+  Object.keys(written).forEach(function (iso) { if (written[iso] === null) delete wk.adjDays[iso]; else wk.adjDays[iso] = written[iso]; });
+  wk.plan = effectivePlan(wk.teamPlan, wk.adjDays, seasonStart(), w); wk.orig = clonePlan(wk.plan); wk.dirty = false; wk.changes = 0; undoSnap = null; hideToast();
+  renderTop(); renderAll(); showMsg('ok', 'per.adj.saved');
+}
 async function saveWeek() {
-  if (!wk || !wk.dirty || !canEdit() || wk.saving) return;
+  if (!wk || !wk.dirty || !editable() || wk.saving) return;
+  if (viewUid) return saveIndividual();
   var w = wk.w, tplId = tpl.id, plan = finalizePlan(wk.plan), now = new Date().toISOString(), ref = microDoc(w);
   wk.saving = true; paintDirty();
   var r = wk.exists
@@ -1293,6 +1419,7 @@ window.addEventListener('ada:ready', async function (e) {
   var q = new URLSearchParams(window.location.search), qc = q.get('cat');
   var firstWithPlan = HUB_TEAMS.filter(function (c) { return HubPlanned.pickTemplate(templates, c); })[0];
   cat = HUB_TEAMS.indexOf(qc) > -1 ? qc : (loadCat() || firstWithPlan || HUB_TEAMS[0]);
+  var qa = q.get('athlete'); if (qa && rosterOf(cat).some(function (a) { return a.id === qa; })) viewUid = qa;
   renderChips();
   startCategory(weekFromHash());
 });

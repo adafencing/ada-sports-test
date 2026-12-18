@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0dfdc13b"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=38a024ea"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -53,6 +53,7 @@
 .at-cats{margin-bottom:14px}
 .at-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .at-tag{padding:0 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-muted)}
+.at-ath-i{display:inline-block;margin-inline-start:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:700;background:#EDE9FE;color:#5B21B6;vertical-align:1px}
 .at-ath-t{display:inline-block;margin-inline-start:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
 .at-ath{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .at-ath:last-child{border-bottom:0}
@@ -139,7 +140,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=c28f4027"></script>
 <script>
 /* ═══════════════════════════════════════
    CONSTANTS + STATE
@@ -159,6 +160,7 @@ var roster = [];            // [{id, name, team}]
 var curDate = '';
 var cat = 'All';            // 'All' | HUB_TEAMS[i]
 var dayRecs = [];           // [{recordId, rec}] the records saved for the date
+var indivDay = {};          // uid -> the athlete's individual day document for the date (athleteAdjustments); an athlete in it is tagged "Individual" (still markable)
 var planRes = {};           // team -> HubPlanned.getPlan() result for the date ({status, sessions})
 var dayItems = [];          // [{recordId, source:'record'|'planned'|'draft', rec, teams, planned}]  (planned = the plan slot, or null)
 var cur = null;             // working copy of the selected item
@@ -322,6 +324,15 @@ async function loadRoster(u) {
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
+/* Who has an individual day on the date (read-only; a failed read just leaves the tags out: attendance never depends on it). uid -> day document. */
+async function loadIndividual(date) {
+  var out = {};
+  await Promise.all(roster.map(function (a) {
+    return Promise.resolve().then(function () { return HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, date, date); }).then(function (d) { if (d[date]) out[a.id] = d[date]; }, function (e) { console.warn('[hub] individual day not available for', a.id, errText(e)); });
+  }));
+  return out;
+}
+
 /* The plan of every team for the date. Never rejects: a team whose plan cannot be read is simply "no plan" (the ad-hoc way still works). */
 async function loadPlans(date) {
   var out = {};
@@ -339,11 +350,11 @@ async function loadDay(keepRecordId) {
   list.textContent = '';
   list.appendChild(el('div', 'at-empty', hubT('common.loading')));
   cur = null; renderRight();
-  var snap, plans;
+  var snap, plans, indiv;
   try {
-    var pp = loadPlans(curDate);
+    var pp = loadPlans(curDate), ip = loadIndividual(curDate);
     snap = await recordsCol().where('date', '==', curDate).get();
-    plans = await pp;
+    plans = await pp; indiv = await ip;
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
@@ -353,7 +364,7 @@ async function loadDay(keepRecordId) {
   }
   if (tok !== loadTok) return;
   dayRecs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
-  planRes = plans;
+  planRes = plans; indivDay = indiv || {};
   dayItems = buildItems(false);
   renderList();
   var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId || (i.planned && curDate + '_' + i.planned.key === keepRecordId); })[0];
@@ -523,6 +534,7 @@ function renderAthletes() {
     var row = el('div', 'at-ath');
     var nm = el('div', 'at-ath-n', a.name);
     if (cat === 'All') nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
+    if (indivDay[a.id]) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (indivDay[a.id].reason ? ': ' + indivDay[a.id].reason : ''); nm.appendChild(ind); }
     row.appendChild(nm);
     var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', hubT('att.statusFor', { name: a.name }));
     var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = hubT('att.note');

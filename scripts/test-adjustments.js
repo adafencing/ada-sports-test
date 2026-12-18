@@ -190,3 +190,18 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   }
   console.log('test-adjustments (' + tz + '): ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('CRASH', e); process.exit(2); });
+
+/* ───────── AdjPanel (ADA coach desktop + mobile): identical copies, syntax, and the data it writes ───────── */
+{
+  const panelOf = src => { const a = src.indexOf('/* ADJ-PANEL-BEGIN'), b = src.indexOf('/* ADJ-PANEL-END */'); return a < 0 || b < 0 ? null : src.slice(a, b + '/* ADJ-PANEL-END */'.length); };
+  const d = panelOf(read('fencing/coach-desktop.html')), m = panelOf(read('fencing/coach-mobile.html'));
+  check('AdjPanel exists in coach-desktop and coach-mobile', !!d && !!m && /var AdjPanel = \(function/.test(d));
+  check('AdjPanel in coach-mobile is identical to coach-desktop', !!d && !!m && norm(d) === norm(m));
+  check('AdjPanel is not in athlete.html or any other vertical', !panelOf(read('fencing/athlete.html')) && ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].every(v => ['athlete', 'coach-desktop', 'coach-mobile'].every(f => !/AdjPanel|athleteAdjustments/.test(read(v + '/' + f + '.html')))));
+  let syn = true; try { new Function(AdjCoreOf() + d); } catch (e) { syn = false; }
+  check('AdjPanel parses', syn);
+  const ADA = ['openSessEditor', 'saveSessEditor', 'autoSaveMicro', 'saveSessionToFirestore'];
+  check('AdjPanel never calls the session editor / autosave / check-in save', !!d && ADA.every(n => d.indexOf(n) < 0));
+  check('AdjPanel writes only athleteAdjustments (no season / microcycle write)', !!d && !/seasonTemplates'\)[^;]*\.(set|update|delete)\(|microcycles[^;]*\.(set|update|delete)\(/.test(d) && /collection\('athleteAdjustments'\)/.test(d));
+  function AdjCoreOf() { return coreOf(read('fencing/coach-desktop.html')) + '\n'; }
+}
