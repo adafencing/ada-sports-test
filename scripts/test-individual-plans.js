@@ -6,7 +6,7 @@
  *
  * Runs the REAL pure functions extracted from the page under TZ=UTC and TZ=Europe/Budapest:
  *   - seasonKey derivation ('YYYY-YY' from the start date of the athlete's resolved plan) and the key list
- *   - plan resolution (fork -> templateId -> default) is the same function as the Weekly plan page's
+ *   - plan resolution (templateId -> default; no fork) is the same function as the Weekly plan page's
  *   - validation rules (max counts, text limits, dates and from <= to, whole numbers, choices)
  *   - status transitions (draft / approved, confirmation, who can approve)
  *   - every save writes ONLY its own section + orgId / athleteUid / seasonKey / status / updatedBy / updatedAt, with merge:true
@@ -53,9 +53,9 @@ check('season selector keys: existing + current, unique, newest first, junk igno
 /* ───────── plan resolution = the Weekly plan reference ───────── */
 const TPLS = [{ id: 'T1', isDefault: false }, { id: 'T2', isDefault: true }, { id: 'T3', isDefault: false }];
 let same = true, cases = 0;
-[true, false].forEach(fork => [null, 'T1', 'T3', 'GONE'].forEach(tid => [TPLS, [{ id: 'T1', isDefault: false }], []].forEach(tp => { cases++; if (j(I.athletePlanSource(fork, tid, tp)) !== j(W.athletePlanSource(fork, tid, tp))) same = false; })));
-check('plan resolution (fork -> templateId -> default) gives the same result as the Weekly plan reference (' + cases + ' cases)', same);
-check('resolution samples: fork wins; own templateId; default when none; deleted template -> null', j(I.athletePlanSource(true, 'T3', TPLS)) === j({ kind: 'fork', id: null }) && I.athletePlanSource(false, 'T3', TPLS).id === 'T3' && I.athletePlanSource(false, null, TPLS).kind === 'default' && I.athletePlanSource(false, 'GONE', TPLS) === null);
+[null, 'T1', 'T3', 'GONE'].forEach(tid => [TPLS, [{ id: 'T1', isDefault: false }], []].forEach(tp => { cases++; if (j(I.athletePlanSource(tid, tp)) !== j(W.athletePlanSource(false, tid, tp))) same = false; }));
+check('plan resolution (templateId -> default; no fork) gives the same result as the Weekly plan reference (' + cases + ' cases)', same);
+check('resolution samples: own templateId; default when none; deleted template -> null; never a fork', I.athletePlanSource('T3', TPLS).id === 'T3' && I.athletePlanSource(null, TPLS).kind === 'default' && I.athletePlanSource('GONE', TPLS) === null);
 // week mapping + mesocycles are the Season page's
 let wm = true;
 ['2026-03-02', '2026-03-04', '2026-03-29', '2026-10-25', '2026-12-30'].forEach(st => {
@@ -180,15 +180,15 @@ const FIELD = { objectives: 'competitionObjectives', priorities: 'devPriorities'
   /* source scan: the page can write nothing else */
   const code = scriptOf(indHtml, 'INDIVIDUAL PLANS');
   const writes = code.match(/\.(set|update|delete|add|commit)\s*\(/g) || [];
-  check('page source: the plan write (the set() in writePlan) plus the adjustments writes (athlete document set(); day documents in ONE batch: set + delete + commit); no update / add / transaction', writes.slice().sort().join() === ['.commit(', '.delete(', '.set(', '.set(', '.set('].join() && (code.match(/\.batch\s*\(/g) || []).length === 1 && !/runTransaction|\.update\s*\(|\.add\s*\(/.test(code), writes);
+  check('page source: the plan write (the set() in writePlan) plus the adjustments writes (athlete document set() when creating / editing; Remove: day documents deleted in batches, then the athlete document); no update / add / transaction, no write outside athletePlans + athleteAdjustments', writes.slice().sort().join() === ['.commit(', '.delete(', '.delete(', '.set(', '.set(', '.set('].join() && (code.match(/\.batch\s*\(/g) || []).length === 1 && !/runTransaction|\.update\s*\(|\.add\s*\(/.test(code), writes);
   check('page source: that set() goes through planDoc() = athletePlans/.../seasons/{key}; every other collection is only read', (code.match(/collection\('athletePlans'\)/g) || []).length === 2 && /function planDoc\(db, orgId, uid, seasonKey\)/.test(code) && /planDoc\(db, meta\.orgId, meta\.athleteUid, meta\.seasonKey\)\.set\(b\.data, \{ merge: true \}\)/.test(code));
   /* ───────── the PDF report page: same functions as the editor / Weekly plan / Season pages, and read-only ───────── */
   const printHtml = read('fencing-hub/periodization/individual/print/index.html');
   const R = pure(printHtml, 'INDIVIDUAL PLAN REPORT');
   check('print page: seasonKey / season-key validation / status / timestamps equal the editor\'s', ['2026-09-01', '2026-03-04', '2099-06-01', '', null, '2026-02-30'].every(d => R.seasonKeyFor(d) === I.seasonKeyFor(d)) && ['2026-27', '2099-00', '2026-28', 'x', null].every(k => R.isSeasonKey(k) === I.isSeasonKey(k)) &&
     [null, {}, { status: 'approved' }, { status: 'draft' }].every(d => R.statusOf(d) === I.statusOf(d)) && [null, '2026-05-01T10:00:00Z', { seconds: 1767225600 }, { toDate: () => new Date(2026, 0, 1) }].every(v => R.tsToISO(v) === I.tsToISO(v)));
-  let sameRes = true; [true, false].forEach(fork => [null, 'T1', 'T3', 'GONE'].forEach(tid => [TPLS, [], [{ id: 'T1', isDefault: false }]].forEach(tp => { if (j(R.athletePlanSource(fork, tid, tp)) !== j(I.athletePlanSource(fork, tid, tp))) sameRes = false; })));
-  check('print page: plan resolution (fork -> templateId -> default) equals the editor\'s', sameRes);
+  let sameRes = true; [null, 'T1', 'T3', 'GONE'].forEach(tid => [TPLS, [], [{ id: 'T1', isDefault: false }]].forEach(tp => { if (j(R.athletePlanSource(tid, tp)) !== j(I.athletePlanSource(tid, tp))) sameRes = false; }));
+  check('print page: plan resolution (templateId -> default; no fork) equals the editor\'s', sameRes);
   check('print page: formFromDoc gives the editor\'s form for a full plan, an empty plan and junk values', [FULL, null, {}, { devPriorities: [{ pillar: 'x', text: ' hi ', status: 'nope' }], availability: { lessonsPerWeek: '3', exams: [{ label: 5 }] }, pillars: { technical: { scope: 'zzz' } } }].every(d => j(R.formFromDoc(clone(d))) === j(I.formFromDoc(clone(d)))));
   let sameWeeks = true;
   ['2026-03-02', '2026-03-29', '2026-10-25', '2026-12-30'].forEach(st => { for (let w = 0; w < 52; w++) if (R.toISO(R.weekStartDate(st, w)) !== S.toISO(S.weekStartDate(st, w)) || R.toISO(R.weekEndDate(st, w)) !== S.toISO(S.weekEndDate(st, w))) sameWeeks = false; });

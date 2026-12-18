@@ -1,5 +1,5 @@
 // Real Chrome (CDP): Individual adjustments (athleteAdjustments) on the hub (Weekly plan athlete view, Individual plans, Athlete Profile, Attendance, Performance)
-// and in ADA fencing (coach-desktop + coach-mobile "Individual days" panel, athlete.html effective plan). Stubbed gate + one fake Firestore that APPLIES batch writes and records them.
+// and in ADA fencing (coach-desktop + coach-mobile "Individual plan" view, athlete.html effective plan + competition list). Fencing has no fork: a fork doc left in the data (a3) is ignored everywhere. Stubbed gate + one fake Firestore that APPLIES batch writes and records them.
 // Run with the repo served on :5500 (see home.js header). Head coach uid == orgId (u1), as in production (the rules compare them).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
@@ -35,7 +35,8 @@ function buildFixture() {
   docs['athleteAdjustments/u1/athletes/a1/days/' + wk(2, 1)] = { athleteUid: 'a1', date: wk(2, 1), sessions: [], reason: 'Knee', updatedBy: 'u1' };
   docs['athleteAdjustments/u1/athletes/a2/days/' + wk(2, 1)] = { athleteUid: 'a2', date: wk(2, 1), sessions: [{ id: 'x1', type: 'technical', label: 'AM Footwork', duration: 30, rpe: 4, recommended: false }], reason: '', updatedBy: 'u1' };
   docs['athleteAdjustments/u1/athletes/a1/days/' + wk(2, 2)] = { athleteUid: 'a1', date: wk(2, 2), sessions: [{ id: 'x2', type: 'recovery', label: 'PM Recovery', duration: 30, rpe: 2, recommended: false }], reason: 'Load', updatedBy: 'u1' };
-  docs['athleteAdjustments/u1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'ind1', name: 'Doha Masters', date: wk(8, 2), priority: 'B', location: 'Doha' }], skipCompetitionIds: [], updatedBy: 'u1' };
+  docs['athleteAdjustments/u1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'ind1', name: 'Doha Masters', date: wk(8, 2), priority: 'B', location: 'Doha' }], skipCompetitionIds: [], competitionPriority: { c2: 'A' }, updatedBy: 'u1' };
+  docs['users/a1'].templateId = 'T1';
   return { docs: docs, wk: wk, phases: phases };
 }
 const UIDS = { coach: 'u1', assistantCoach: 'u2', hpd: 'u3', athlete: 'a1' };
@@ -151,7 +152,7 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
 
   // forked athlete
   await ev("(function(){var s=document.getElementById('wk-view');s.value='a3';s.dispatchEvent(new Event('change'));return true})()"); await sleep(600);
-  ok('forked athlete: "Own season plan" note, team plan read-only (no add buttons), no individual days', (await count('#wk-forknote')) === 1 && (await count('#wk-board .wk-add')) === 0 && (await count('#wk-board .wk-day[data-individual="1"]')) === 0);
+  ok('athlete with a fork doc left in the data (Cesar): the fork is IGNORED - no "Own season plan" note, the team plan is editable (add buttons), no individual days', (await count('#wk-forknote')) === 0 && (await count('#wk-board .wk-add')) > 0 && (await count('#wk-board .wk-day[data-individual="1"]')) === 0 && /Strength/.test(await txt('#wk-board')));
 
   // assistant + hpd: view only
   for (const r of ['assistantCoach', 'hpd']) {
@@ -165,31 +166,32 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   ok('390px: no horizontal overflow in the athlete view', await ev("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"));
   await setW(1400, 1000);
 
-  // ===================== HUB: Individual plans =====================
+  // ===================== HUB: Individual plans (page of one athlete) =====================
   role = 'coach'; EXTRA = '';
-  const IND = '/fencing-hub/periodization/individual/?uid=a1', IREADY = "!!document.getElementById('ip-adj')";
-  ok('individual plans (head coach) shows the Adjustments section', await open(IND, 'en', IREADY));
+  const IND = '/fencing-hub/periodization/individual/?uid=a1', IREADY = "!!document.getElementById('ip-comps')";
+  ok('individual plan page (head coach): competitions table + individual days', await open(IND, 'en', IREADY));
   await sleep(300);
-  ok('Adjustments: lists the individual days (Knee/rest, Load...) with an "Open week" link to the weekly plan of that athlete', (await count('#ip-adj-days [data-date]')) >= 2 && /periodization\/weeks\/\?cat=Senior&athlete=a1#week-/.test(await ev("document.querySelector('#ip-adj-days a').getAttribute('href')")), await ev("document.querySelector('#ip-adj-days').textContent.slice(0,200)"));
-  ok('Adjustments: the individual competition "Doha Masters" is listed with the team ones (Alpha Open, Beta Cup)', /Doha Masters/.test(await txt('#ip-adj-comps')) && /Alpha Open/.test(await txt('#ip-adj-team')) && /Beta Cup/.test(await txt('#ip-adj-team')));
-  await setField('#ip-adj-name', 'Cairo Cup'); await setField('#ip-adj-date', wk(10, 3)); await setField('#ip-adj-pri', 'A'); await click('#ip-adj-add'); await sleep(500);
-  const adjDoc = await docAt('athleteAdjustments/u1/athletes/a1');
-  ok('adding a competition writes the athlete doc with ONLY the 5 fields and the new entry (valid id, name, date, priority A); the existing one is kept', !!adjDoc && eq(Object.keys(adjDoc).sort(), ['addCompetitions', 'athleteUid', 'skipCompetitionIds', 'updatedAt', 'updatedBy']) && adjDoc.addCompetitions.length === 2 && adjDoc.addCompetitions.some(c => c.name === 'Cairo Cup' && c.priority === 'A' && c.date === wk(10, 3) && /^[A-Za-z0-9_-]{1,40}$/.test(c.id)) && adjDoc.addCompetitions.some(c => c.id === 'ind1'), JSON.stringify(adjDoc));
-  ok('then "Apply competition days" is offered with three days (activation, competition, recovery), all ticked', (await count('#ip-adj-apply input[type=checkbox]')) === 3 && (await count('#ip-adj-apply input:checked')) === 3);
-  await click('#ip-adj-apply-ok'); await sleep(600);
-  const cdays = [wk(10, 2), wk(10, 3), wk(10, 4)];
-  const cd = await Promise.all(cdays.map(d => docAt('athleteAdjustments/u1/athletes/a1/days/' + d)));
-  ok('applying writes the 3 day docs: activation 30/5 the day before, competition 120/10, recovery 40/2 the day after', cd.every(Boolean) && cd[0].sessions[0].duration === 30 && cd[0].sessions[0].rpe === 5 && cd[1].sessions[0].duration === 120 && cd[1].sessions[0].rpe === 10 && cd[2].sessions[0].duration === 40 && cd[2].sessions[0].rpe === 2, JSON.stringify(cd).slice(0, 200));
-  await ev("(function(){var b=document.querySelector('#ip-adj-team [data-act=skip]');b.click();return true})()"); await sleep(500);
-  ok('skipping a team competition writes its key into skipCompetitionIds (c1) and keeps the added ones', (await docAt('athleteAdjustments/u1/athletes/a1')).skipCompetitionIds.indexOf('c1') > -1 && (await docAt('athleteAdjustments/u1/athletes/a1')).addCompetitions.length === 2);
-  role = 'assistantCoach'; ok('individual plans (assistant) is read-only: no add form, no remove/skip buttons', await open(IND, 'en', IREADY) && (await sleep(300), true) && (await count('#ip-adj-form')) === 0 && (await count('#ip-adj [data-act=removeDay], #ip-adj [data-act=skip], #ip-adj [data-act=removeComp]')) === 0);
-  role = 'coach'; ok('individual plans for the forked athlete: a note, no controls', await open('/fencing-hub/periodization/individual/?uid=a3', 'en', IREADY) && (await sleep(300), true) && (await count('#ip-adj-fork')) === 1 && (await count('#ip-adj-form')) === 0);
+  ok('individual days: chips for Monday + Tuesday of week 2, each linking to the weekly plan of that athlete', (await count('#ip-days a.ip-daychip')) >= 2 && /periodization\/weeks\/\?cat=Senior&athlete=a1#week-/.test(await ev("document.querySelector('#ip-days a').getAttribute('href')")), await ev("document.querySelector('#ip-days').textContent.slice(0,200)"));
+  ok('competitions: team Alpha Open + Beta Cup and the athlete\'s own Doha Masters in ONE table; Beta Cup team B shows the athlete label A with a "changed" chip', /Alpha Open/.test(await txt('#ip-comps')) && /Beta Cup/.test(await txt('#ip-comps')) && /Doha Masters/.test(await txt('#ip-comps')) && (await ev("document.querySelector('#ip-comps tr[data-key=c2] select.ip-prio').value")) === 'A' && (await count('#ip-comps tr[data-key=c2] .ip-changed')) === 1);
+  ok('no "Apply competition days", no suggestion panel and no skip-replacement offer anywhere on the page', (await count('#ip-adj-apply, #ip-adj-apply-ok, [data-act=apply]')) === 0 && !/Apply competition days|Replace the days|activation/i.test(await txt('#ip-editor')));
+  await setField('#ip-comps tr[data-key=c1] select.ip-prio', 'B'); await sleep(500);
+  let adjDoc = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('changing the athlete priority of Alpha Open to B writes competitionPriority {c1:B, c2:A} on the athlete document ONLY (own competition kept)', !!adjDoc && eq(Object.keys(adjDoc.competitionPriority).sort(), ['c1', 'c2']) && adjDoc.competitionPriority.c1 === 'B' && adjDoc.competitionPriority.c2 === 'A' && adjDoc.addCompetitions.length === 1 && eq(Object.keys(adjDoc).sort(), ['addCompetitions', 'athleteUid', 'competitionPriority', 'skipCompetitionIds', 'updatedAt', 'updatedBy']) && (await writes()).every(w => w.path === 'athleteAdjustments/u1/athletes/a1'), JSON.stringify(adjDoc));
+  await ev("(function(){var c=document.querySelector('#ip-comps tr[data-key=c1] input.ip-att');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));return true})()"); await sleep(500);
+  adjDoc = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('attends off on Alpha Open: its key is in skipCompetitionIds; NO day documents are written (nothing is replaced automatically)', adjDoc.skipCompetitionIds.indexOf('c1') > -1 && (await writes()).filter(w => /\/days\//.test(w.path)).length === 0);
+  await click('#ip-own-add'); await setField('#ip-adj-name', 'Cairo Cup'); await setField('#ip-adj-date', wk(10, 3)); await setField('#ip-adj-pri', 'A'); await click('#ip-adj-add'); await sleep(500);
+  adjDoc = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('own competition added: valid id, name, date, priority A; the existing own one is kept; STILL no day documents written (no automation)', adjDoc.addCompetitions.length === 2 && adjDoc.addCompetitions.some(c => c.name === 'Cairo Cup' && c.priority === 'A' && c.date === wk(10, 3) && /^[A-Za-z0-9_-]{1,40}$/.test(c.id)) && adjDoc.addCompetitions.some(c => c.id === 'ind1') && (await writes()).filter(w => /\/days\//.test(w.path)).length === 0 && (await count('#ip-adj-apply')) === 0);
+  role = 'assistantCoach'; ok('individual plan (assistant) is read-only: no priority selects, no attends toggles enabled, no add form, no edit / delete / remove buttons', await open(IND, 'en', IREADY) && (await sleep(300), true) && (await count('#ip-comps select.ip-prio, #ip-adj-form, #ip-own-add, #ip-remove, #ip-comps [data-act]')) === 0 && (await count('#ip-comps input.ip-att:not([disabled])')) === 0);
+  role = 'coach'; ok('individual plan for the athlete with a fork doc (Cesar): the team plan competitions, no fork note, nothing fork-related', await open('/fencing-hub/periodization/individual/?uid=a3', 'en', IREADY) && (await sleep(300), true) && (await count('#ip-comps tbody tr')) === 2 && !/fork|own season/i.test((await txt('#ip-editor')).replace(/Cesar Forked/g, '')));
 
   // ===================== HUB: Athlete Profile =====================
   ok('athlete profile opens', await open('/fencing-hub/athlete-profiles/athlete/?uid=a1', 'en', "!!document.getElementById('ap-follow')"));
   await sleep(500);
-  ok('Athlete Profile: "Individual days this season: N" with a link to the individual plan', (await ev("document.getElementById('ap-indiv').dataset.n")) !== undefined && /Individual days this season/.test(await txt('#ap-indiv')) && /periodization\/individual\/\?uid=a1/.test(await ev("document.getElementById('ap-indiv-link').getAttribute('href')")));
-  ok('Athlete Profile: for the forked athlete it says "Own season plan"', await open('/fencing-hub/athlete-profiles/athlete/?uid=a3', 'en', "!!document.getElementById('ap-follow')") && (await sleep(500), true) && /Own season plan/.test(await txt('#ap-indiv')));
+  ok('Athlete Profile: "Individual days this season: N" with a link to the individual plan; the competitions row counts the athlete\'s effective list (3: Alpha, Beta, own Doha Masters)', (await ev("document.getElementById('ap-indiv').dataset.n")) !== undefined && /Individual days this season/.test(await txt('#ap-indiv')) && /periodization\/individual\/\?uid=a1/.test(await ev("document.getElementById('ap-indiv-link').getAttribute('href')")) && (await ev("document.getElementById('ap-comps').dataset.n")) === '3');
+  ok('Athlete Profile: for the athlete with a fork doc (Cesar) there is no fork wording; the team plan applies', await open('/fencing-hub/athlete-profiles/athlete/?uid=a3', 'en', "!!document.getElementById('ap-follow')") && (await sleep(500), true) && !/Own season plan|fork/i.test((await txt('#ap-follow')).replace(/Cesar Forked/g, '')));
+
 
   // ===================== HUB: Attendance =====================
   ok('attendance opens on the Monday with individual days', await open('/fencing-hub/attendance/?date=' + MON + '&team=Senior', 'en', "!!document.getElementById('at-list')"));
@@ -199,37 +201,61 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   console.log(errors.length ? 'PAGE ERRORS: ' + errors.slice(0, 5).join(' | ') : 'no page errors');
   ok('no uncaught page errors', errors.length === 0, errors[0]);
 
-  // ===================== ADA fencing =====================
-  const DESK = '/fencing/coach-desktop.html', DREADY = "typeof AdjPanel !== 'undefined' && !!window.ADA_USER && document.querySelectorAll('.s-imp-cell').length>0";
+  // ===================== ADA fencing: "Individual plan" view =====================
+  const DESK = '/fencing/coach-desktop.html';
+  const openPlan = async (uid) => { await ev("IndPlan.open({athleteId:'" + uid + "'}); true"); await waitFor("!!document.querySelector('#adj-week')"); await sleep(300); };
   role = 'coach'; await setW(1400, 1000);
-  ok('ADA desktop (head coach) loads with the panel', await open(DESK, 'en', "typeof AdjPanel !== 'undefined'"));
+  ok('ADA desktop (head coach) loads with IndPlan (and no AdjPanel)', await open(DESK, 'en', "typeof IndPlan !== 'undefined'") && (await ev("typeof AdjPanel")) === 'undefined');
   await sleep(1500);
-  await ev("AdjPanel.open({athleteId:'a1'}); true"); await waitFor("!!document.querySelector('#adj-week')");
-  ok('ADA panel: this week listed with Monday + Tuesday marked Individual, pill "Team plan + 2 individual days"', (await count('#adj-overlay [data-individual="1"]')) >= 2 && /Team plan \+ \d individual day/.test(await txt('#adj-pill')), await txt('#adj-pill'));
-  const pillBefore = await ev("document.getElementById('adj-pill').dataset.n");
+  ok('ADA desktop: no "Fork to Custom Season", "Delete Custom Season" or "Edit This Athlete" anywhere in the page', !/Fork to Custom|Delete Custom Season|Edit This Athlete/.test(await ev("document.documentElement.outerHTML")) && (await ev("typeof forkAthleteToOverride + typeof deleteAthleteOverride + typeof switchToAthleteOverride + typeof doForkAthleteToOverride")) === 'undefinedundefinedundefinedundefined');
+  ok('ADA desktop: the Select Athlete banner action is "Individual plan"', /Individual plan/.test(await ev("document.getElementById('athlete-context-indiv-btn').textContent")) && (await count('#athlete-context-action-btn')) === 0);
+  await openPlan('a1');
+  ok('ADA Individual plan: three sections in order - 1 Competitions, 2 Individual days, 3 Objectives & priorities - and "based on the Senior team plan"', (await ev("Array.from(document.querySelectorAll('#adj-s1, #adj-s2, #adj-s3')).map(function(s){return s.firstChild.textContent}).join('|')")) === '1 · Competitions|2 · Individual days|3 · Objectives & priorities' && /Senior Plan/.test(await txt('#adj-based')), await txt('#adj-based'));
+  const rowsA = () => ev("JSON.stringify(Array.from(document.querySelectorAll('#adj-comps > div')).map(function(r){var s=r.querySelector('select.adj-prio'),c=r.querySelector('input.adj-att');return {key:r.dataset.key,kind:r.dataset.kind,sk:!!r.dataset.skipped,prio:s?s.value:null,att:c?c.checked:null,chg:!!r.querySelector('[data-changed]')}}))").then(JSON.parse);
+  let ra = await rowsA();
+  ok('ADA competitions: Alpha Open (team A), Beta Cup (team B, athlete label A, changed chip), own Doha Masters - one list in date order', ra.map(r => r.key).join() === 'c1,c2,ind1' && ra[0].prio === 'A' && ra[1].prio === 'A' && ra[1].chg === true && ra[2].kind === 'own', JSON.stringify(ra));
+  const wr0 = (await writes()).length;
+  await setField('#adj-comps > div[data-key=c1] select.adj-prio', 'C'); await sleep(600);
+  let ad = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('ADA: changing the athlete priority writes competitionPriority {c1:C, c2:A} on the athlete document ONLY', eq(Object.keys(ad.competitionPriority).sort(), ['c1', 'c2']) && ad.competitionPriority.c1 === 'C' && ad.competitionPriority.c2 === 'A' && (await writes()).slice(wr0).every(w => w.path === 'athleteAdjustments/u1/athletes/a1'), JSON.stringify(ad));
+  await ev("(function(){var c=document.querySelector('#adj-comps > div[data-key=c2] input.adj-att');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));return true})()"); await sleep(600);
+  ad = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('ADA: attends off on Beta Cup -> skipCompetitionIds [c2]; no day documents written (no competition-day automation)', eq(ad.skipCompetitionIds, ['c2']) && (await writes()).filter(w => /\/days\//.test(w.path)).length === 0);
+  await click('#adj-own-add'); await setField('#adj-c-name', 'Cairo Cup'); await setField('#adj-c-date', wk(10, 3)); await setField('#adj-c-pri', 'B'); await click('#adj-c-add'); await sleep(600);
+  ad = await docAt('athleteAdjustments/u1/athletes/a1');
+  ok('ADA: + Own competition adds it (valid id, B); the existing own one stays', ad.addCompetitions.length === 2 && ad.addCompetitions.some(c => c.name === 'Cairo Cup' && c.priority === 'B' && c.date === wk(10, 3)) && ad.addCompetitions.some(c => c.id === 'ind1'));
+  ok('ADA individual days: chips for the season (Monday + Tuesday of week 2), the pill says "Team plan + 2 individual days"', (await count('#adj-days button')) >= 2 && /Team plan \+ \d individual day/.test(await txt('#adj-pill')), await txt('#adj-pill'));
+  ok('ADA individual days: the week days are listed with Monday + Tuesday marked Individual', (await count('#adj-s2 [data-individual="1"]')) >= 2);
+  const pillBefore = await ev("document.getElementById('adj-pill').dataset.n"); const wr1 = (await writes()).length;
   await click('[id="adj-reset-' + MON + '"]'); await sleep(500);
-  ok('ADA panel: "Reset to team plan" deletes the day doc (and nothing else is written)', (await docAt('athleteAdjustments/u1/athletes/a1/days/' + MON)) === null && (await writes()).filter(w => w.op === 'delete').length === 1 && (await writes()).every(w => /^athleteAdjustments\//.test(w.path)) && (await ev("document.getElementById('adj-pill').dataset.n")) === String(pillBefore - 1));
+  ok('ADA: "Reset to team plan" deletes the day doc (and nothing else is written)', (await docAt('athleteAdjustments/u1/athletes/a1/days/' + MON)) === null && (await writes()).slice(wr1).filter(w => w.op === 'delete').length === 1 && (await writes()).slice(wr1).every(w => /^athleteAdjustments\//.test(w.path)) && (await ev("document.getElementById('adj-pill').dataset.n")) === String(pillBefore - 1));
   await click('[id="adj-edit-' + wk(2, 3) + '"]'); await sleep(200); await click('#adj-add-session'); await sleep(100);
   await setField('#adj-rows [data-f=duration]', 75); await setField('#adj-rows [data-f=rpe]', 7); await setField('#adj-rows [data-f=type]', 'strength'); await setField('#adj-reason', 'Camp prep'); await click('#adj-save'); await sleep(600);
   const ada = await docAt('athleteAdjustments/u1/athletes/a1/days/' + wk(2, 3));
-  ok('ADA panel: the day editor writes {athleteUid,date,sessions[strength 75/7],reason,updatedBy,updatedAt}', !!ada && ada.athleteUid === 'a1' && ada.date === wk(2, 3) && ada.reason === 'Camp prep' && ada.sessions.length === 1 && ada.sessions[0].type === 'strength' && ada.sessions[0].duration === 75 && ada.sessions[0].rpe === 7 && ada.updatedBy === 'u1', JSON.stringify(ada));
-  await setField('[id="adj-athlete"]', 'a3'); await sleep(600);
-  ok('ADA panel: a forked athlete shows "Own season plan" and no editor', (await count('#adj-fork')) === 1 && (await count('#adj-save')) === 0);
-  await ev("AdjPanel.close(); true");
-  ok('ADA desktop: the forbidden functions were never involved (no write outside athleteAdjustments)', (await writes()).every(w => /^athleteAdjustments\//.test(w.path)));
-  role = 'assistantCoach'; await open(DESK, 'en', "typeof AdjPanel !== 'undefined'"); await sleep(1500);
-  await ev("AdjPanel.open({athleteId:'a1'}); true"); await waitFor("!!document.querySelector('#adj-week')");
-  ok('ADA panel (assistant): view only - days listed, no Edit / Reset / Add competition / Skip', (await count('#adj-overlay [data-individual="1"]')) >= 2 && (await count('#adj-overlay button[id^="adj-edit-"], #adj-overlay button[id^="adj-reset-"], #adj-c-add, #adj-overlay button[id^="adj-skip-"]')) === 0);
-  await ev("AdjPanel.close(); true");
+  ok('ADA: the day editor writes {athleteUid,date,sessions[strength 75/7],reason,updatedBy,updatedAt}', !!ada && ada.athleteUid === 'a1' && ada.date === wk(2, 3) && ada.reason === 'Camp prep' && ada.sessions.length === 1 && ada.sessions[0].type === 'strength' && ada.sessions[0].duration === 75 && ada.sessions[0].rpe === 7 && ada.updatedBy === 'u1', JSON.stringify(ada));
+  ok('ADA objectives & priorities: read-only status chip + a link to the Hub; no inputs in that section', (await count('#adj-obj-status')) === 1 && /periodization\/individual\/\?uid=a1/.test(await ev("document.getElementById('adj-obj-link').getAttribute('href')")) && (await count('#adj-s3 input, #adj-s3 textarea, #adj-s3 select')) === 0);
+  // an athlete who has NO adjustments doc yet: saving the first individual day creates the doc too
+  await setField('[id="adj-athlete"]', 'a2'); await sleep(700);
+  await ev("(function(){var e=document.querySelector('[id^=\"adj-edit-\"]');e.click();return true})()"); await sleep(200);
+  await click('#adj-add-session'); await sleep(100); await setField('#adj-rows [data-f=duration]', 20); await setField('#adj-rows [data-f=rpe]', 3); await setField('#adj-reason', 'Check'); await click('#adj-save'); await sleep(700);
+  ok('ADA: the first individual day of an athlete with no individual plan also creates the athleteAdjustments athlete document (every athlete with days has a plan)', !!(await docAt('athleteAdjustments/u1/athletes/a2')) && (await docAt('athleteAdjustments/u1/athletes/a2')).addCompetitions.length === 0);
+  await setField('[id="adj-athlete"]', 'a3'); await sleep(700);
+  ok('ADA: the athlete with a fork doc (Cesar) shows the TEAM plan competitions and an editor; no fork note', (await count('#adj-fork')) === 0 && (await count('#adj-comps > div')) === 2 && (await count('#adj-own-add')) === 1);
+  await ev("IndPlan.close(); true");
+  ok('ADA desktop: nothing was written outside athleteAdjustments (no season, microcycle, athletePlans or checkin write)', (await writes()).every(w => /^athleteAdjustments\//.test(w.path)));
+  role = 'assistantCoach'; await open(DESK, 'en', "typeof IndPlan !== 'undefined'"); await sleep(1500);
+  await openPlan('a1');
+  ok('ADA Individual plan (assistant): view only - rows and chips shown, no priority select, no attends toggle enabled, no Own competition / Edit / Reset', (await count('#adj-s2 [data-individual="1"]')) >= 2 && (await count('#adj-comps select.adj-prio, #adj-own-add, #adj-s2 button[id^="adj-edit-"], #adj-s2 button[id^="adj-reset-"]')) === 0 && (await count('#adj-comps input.adj-att:not([disabled])')) === 0);
+  await ev("IndPlan.close(); true");
 
   const MOB = '/fencing/coach-mobile.html';
   role = 'coach'; await setW(390, 800);
-  ok('ADA mobile (head coach) loads with the Individual days button', await open(MOB, 'en', "typeof AdjPanel !== 'undefined' && !!document.getElementById('adj-open-btn')"));
+  ok('ADA mobile (head coach) loads with the Individual plan button (and no AdjPanel, no fork code)', await open(MOB, 'en', "typeof IndPlan !== 'undefined' && !!document.getElementById('adj-open-btn')") && (await ev("typeof AdjPanel")) === 'undefined' && /Individual plan/.test(await txt('#adj-open-btn')));
   await sleep(1500);
-  await ev("AdjPanel.open({athleteId:'a1'}); true"); await waitFor("!!document.querySelector('#adj-week')");
-  ok('ADA mobile: panel opens at 390px with no horizontal overflow and the athlete\'s individual days', (await count('#adj-overlay [data-individual="1"]')) >= 1 && await ev("(function(){var o=document.getElementById('adj-overlay');return o.scrollWidth<=o.clientWidth+1})()"));
-  ok('ADA mobile: controls are at least 40px tall', await ev("Array.from(document.querySelectorAll('#adj-overlay button')).every(function(b){return b.getBoundingClientRect().height>=39})"));
-  await ev("AdjPanel.close(); true");
+  await openPlan('a1');
+  ok('ADA mobile: the same three sections in the same order at 390px, no horizontal overflow', (await ev("Array.from(document.querySelectorAll('#adj-s1, #adj-s2, #adj-s3')).map(function(s){return s.firstChild.textContent}).join('|')")) === '1 · Competitions|2 · Individual days|3 · Objectives & priorities' && await ev("(function(){var o=document.getElementById('adj-overlay');return o.scrollWidth<=o.clientWidth+1})()"));
+  ok('ADA mobile: controls are at least 40px tall', await ev("Array.from(document.querySelectorAll('#adj-overlay button, #adj-overlay select')).every(function(b){return b.getBoundingClientRect().height>=39})"), await ev("Array.from(document.querySelectorAll('#adj-overlay button, #adj-overlay select')).filter(function(b){return b.getBoundingClientRect().height<39}).map(function(b){return (b.id||b.className||b.tagName)+':'+Math.round(b.getBoundingClientRect().height)}).join()"));
+  await ev("IndPlan.close(); true");
   await setW(1400, 1000);
 
   // ===================== athlete.html =====================
@@ -239,7 +265,13 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   ok('athlete.html: the athlete\'s own individual days replace the team day (Tuesday: Recovery, tagged Individual); Sunday is the team plan', await ev("(function(){var t=sessions[2],s=sessions[0];return !!t&&t.individual===true&&t.type==='recovery'&&s&&!s.individual&&s.type==='technical'})()"), await ev("JSON.stringify(sessions.map(function(s){return [s.type,!!s.individual]}))"));
   ok('athlete.html: Monday is a1\'s individual REST day (tagged, reason Knee), not the team Strength', await ev("(function(){var m=sessions[1];return !!m&&m.individual===true&&m.type==='rest'&&m.reason==='Knee'})()"));
   ok('athlete.html: planned load of an individual day comes from the individual session (Tuesday 30 x 2 = 60)', await ev("sessions[2].tl===60"));
-  await open(ATH, 'en', "typeof renderWeek === 'function'"); await sleep(300);
+  ok('athlete.html: "My competitions" lists the team competitions + the athlete\'s own with THEIR priority labels (Alpha A, Beta A [team B], Doha Masters B), never a fork', (await ev("Array.from(document.querySelectorAll('#my-comps [data-comp]')).map(function(r){return r.dataset.comp+':'+r.querySelector('.comp-prio').textContent}).join()")) === 'c1:A,c2:A,ind1:B' && !/fork/i.test(await ev("document.getElementById('my-comps').textContent")), await ev("document.getElementById('my-comps').textContent.slice(0,200)"));
+  // a fork doc must not change what the athlete sees: a3 has one, and the athlete page for a3 shows the TEAM plan
+  role = 'athlete'; EXTRA = "window.ADA_USER.uid='a3';";
+  await open(ATH, 'en', "typeof renderWeek === 'function'"); await sleep(2500);
+  ok('athlete.html ignores a fork doc: Cesar (fork all-competitive, no competitions) still sees the TEAM plan - Sunday Technical, Monday Strength - and the team competitions', await ev("(function(){var s=sessions[0],m=sessions[1];return !!s&&s.type==='technical'&&!!m&&m.type==='strength'&&!m.individual})()") && (await count('#my-comps [data-comp]')) === 2, await ev("JSON.stringify(sessions.map(function(s){return [s.type,!!s.individual]}))"));
+  EXTRA = '';
+
 
   console.log(results.filter(Boolean).length + '/' + results.length + ' passed');
   chrome.kill(); process.exit(results.every(Boolean) ? 0 : 1);

@@ -26,7 +26,11 @@ function buildFixture() {
     competitions: [{ id: 'c1', title: 'Gulf Open', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A' }, { id: 'c2', title: 'Riyadh Cup', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3 }],
     camps: [{ id: 'k1', title: 'Camp One', startDate: wk(6, 0), endDate: wk(6, 4) }] };
   docs['seasonTemplates/o1/templates/T2'] = { name: 'Default Plan', team: 'U20', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'prep'; }), competitions: [], camps: [] };
+  // a fork doc stays in the data on purpose: fencing ignores it
   docs['athleteSeasonOverrides/a3'] = { name: 'Cesar fork', startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'comp'; }), competitions: [], camps: [] };
+  docs['athleteAdjustments/o1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'own1', name: 'Home Open', date: wk(18, 2), endDate: wk(18, 3), priority: 'B', location: 'Amman' }], skipCompetitionIds: ['c2'], competitionPriority: { c1: 'B' }, updatedBy: 'u1' };
+  docs['athleteAdjustments/o1/athletes/a1/days/' + wk(4, 2)] = { athleteUid: 'a1', date: wk(4, 2), sessions: [], reason: 'Rest', updatedBy: 'u1' };
+  docs['athleteAdjustments/o1/athletes/a1/days/' + wk(5, 1)] = { athleteUid: 'a1', date: wk(5, 1), sessions: [{ type: 'technical', duration: 45, rpe: 5, label: 'Footwork' }], reason: 'Travel', updatedBy: 'u1' };
   var base = 'athletePlans/o1/athletes/';
   docs[base + 'a1/seasons/' + key] = { orgId: 'o1', athleteUid: 'a1', seasonKey: key, status: 'approved', approvedAt: { seconds: 1767225600 }, updatedAt: { seconds: 1767225600 }, updatedBy: 'u1',
     competitionObjectives: [{ text: 'Medal at the Gulf Open', competitionId: 'c1' }],
@@ -43,25 +47,26 @@ const FAKE_GATE = (role) => `
   var FX = buildFixture();
   window.__docs = JSON.parse(JSON.stringify(FX.docs));
   window.__writes = []; window.__failNext = false;
-  function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
+  function persist() { try { sessionStorage.setItem('__lastWrites', JSON.stringify(window.__writes)); } catch (e) {} }
+  function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, ref: mkdoc(p), data: function () { return JSON.parse(JSON.stringify(data)); } }; }
   function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
   function isSentinel(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 2 && /serverTimestamp/i.test(JSON.stringify(v)); }
   function plain(v) { if (isSentinel(v)) return { seconds: Math.floor(Date.now() / 1000) }; if (Array.isArray(v)) return v.map(plain); if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = plain(v[k]); }); return o; } return v; }
   function merge(a, b) { var o = Object.assign({}, a); Object.keys(b).forEach(function (k) { o[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
   function mkdoc(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
     get: function () { return Promise.resolve(snap(p, window.__docs[p] || null)); },
-    set: function (d, o) { window.__writes.push({ op: 'set', path: p, data: JSON.parse(JSON.stringify(d)), opts: o || null });
+    set: function (d, o) { window.__writes.push({ op: 'set', path: p, data: JSON.parse(JSON.stringify(d)), opts: o || null }); persist();
       if (window.__failNext) { window.__failNext = false; return Promise.reject(new Error('network down')); }
       window.__docs[p] = (o && o.merge) ? merge(window.__docs[p] || {}, plain(d)) : plain(d); return Promise.resolve(); },
     update: function (d) { window.__writes.push({ op: 'update', path: p, data: d }); return Promise.resolve(); },
-    delete: function () { window.__writes.push({ op: 'delete', path: p }); return Promise.resolve(); } }; }
+    delete: function () { window.__writes.push({ op: 'delete', path: p }); persist(); delete window.__docs[p]; return Promise.resolve(); } }; }
   function mkcol(p, wheres) { wheres = wheres || [];
     var q = { path: p, doc: function (id) { return mkdoc(p + '/' + id); }, add: function () { window.__writes.push({ op: 'add', path: p }); return Promise.resolve(); },
       where: function (f, op, v) { return mkcol(p, wheres.concat([[f, op, v]])); }, orderBy: function () { return q; }, limit: function () { return q; },
-      get: function () { var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { return w[1] === '==' ? x[w[0]] === w[2] : true; }); });
+      get: function () { var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { return w[1] === '==' ? x[w[0]] === w[2] : w[1] === '>=' ? x[w[0]] >= w[2] : w[1] === '<=' ? x[w[0]] <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { window.__writes.push({ op: 'batch' }); return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(['set', r, d, o]); }, update: function () { throw new Error('no update'); }, delete: function (r) { ops.push(['delete', r]); }, commit: function () { ops.forEach(function (x) { if (x[0] === 'set') x[1].set(x[2], x[3]); else x[1].delete(); }); window.__writes.push({ op: 'commit', n: ops.length }); persist(); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -91,14 +96,14 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   const stub = () => ev("window.__confirms=[]; window.__ans=true; window.confirm=function(m){window.__confirms.push(m);return window.__ans!==false}; true");
   const openList = async (lang, cat) => {
     await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
-    await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','" + (cat || 'Senior') + "'); true");
+    await ev("sessionStorage.removeItem('__lastWrites'); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','" + (cat || 'Senior') + "'); true");
     await send('Page.navigate', { url: URL }); await sleep(500);
-    await waitFor("document.querySelectorAll('#ip-rows .ip-row').length>0 || /No athletes/.test(document.getElementById('ip-rows').textContent)"); await sleep(200); await stub();
+    await waitFor("document.querySelectorAll('#ip-rows .ip-lrow[data-uid]').length>0 || /No .* athlete|has an individual plan yet/.test(document.getElementById('ip-rows').textContent)"); await sleep(200); await stub();
   };
   const openEditor = async (uid, season, lang, keepStore) => {
-    if (!keepStore) { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); }
+    if (!keepStore) { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("sessionStorage.removeItem('__lastWrites'); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); }
     await send('Page.navigate', { url: URL + '?uid=' + uid + (season ? '&season=' + season : '') }); await sleep(500);
-    await waitFor("document.querySelectorAll('#ip-editor section.ip-panel').length>=5 || /not found|No season/.test(document.getElementById('ip-status').textContent)"); await sleep(200); await stub();
+    await waitFor("!!document.getElementById('ip-comps-card') || /not found|No season/.test(document.getElementById('ip-status').textContent)"); await sleep(200); await stub();
   };
   const writes = () => ev('JSON.stringify(window.__writes)').then(JSON.parse);
   const stored = (p) => ev("JSON.stringify(window.__docs['" + p + "']||null)").then(JSON.parse);
@@ -118,27 +123,96 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await PAR.subnavAt(send, 'individual plans page sub-nav');
   ok('the three other Periodization pages link to the new page', await ev("Promise.all(['/fencing-hub/periodization/','/fencing-hub/periodization/season/','/fencing-hub/periodization/weeks/'].map(function(u){return fetch(u).then(function(r){return r.text()})})).then(function(a){return a.every(function(t){return t.indexOf('/fencing-hub/periodization/individual/')>-1})})"));
   ok('category chips with the remembered category (Senior) on', (await ev("Array.from(document.querySelectorAll('#ip-cats .ip-chip')).map(function(b){return b.textContent+(b.classList.contains('on')?'*':'')}).join('|')")) === 'Senior*|U20|U17|U14');
-  ok('summary line: Approved 1 / Draft 1 / Not started 1', (await txt('#ip-summary')) === 'Approved 1 / Draft 1 / Not started 1', await txt('#ip-summary'));
-  ok('one row per Senior athlete: name, plan (+ season key; the forked athlete shows the fork), status chip', (await ev("Array.from(document.querySelectorAll('#ip-rows .ip-row')).map(function(r){return r.children[0].textContent+'/'+r.children[1].textContent+'/'+r.children[2].dataset?'':''}).length")) === 3 &&
-    (await ev("Array.from(document.querySelectorAll('#ip-rows .ip-row')).map(function(r){return r.querySelector('.ip-name').textContent+' | '+r.querySelector('.ip-plan').textContent+' | '+r.querySelector('.ip-chipst').dataset.status}).join(' ## ')")) === 'Ali Senior | Senior Plan · ' + KEY + ' | approved ## Bader Senior | Senior Plan · ' + KEY + ' | draft ## Cesar Forked | Cesar fork · ' + KEY + ' | none');
-  ok('status chips: Approved (green) and Draft (orange) carry a date; Not started (grey) has none', await ev("(function(){var c=document.querySelectorAll('#ip-rows .ip-chipst');return /Approved/.test(c[0].textContent)&&/\\d/.test(c[0].textContent)&&/Draft/.test(c[1].textContent)&&/\\d/.test(c[1].textContent)&&/Not started/.test(c[2].textContent)&&!/\\d/.test(c[2].textContent)&&getComputedStyle(c[0]).color!==getComputedStyle(c[1]).color})()"));
-  ok('"Open" links: ?uid=<uid>&season=<key>; >= 44px', await ev("Array.from(document.querySelectorAll('#ip-rows a.ip-open')).every(function(a,i){var r=a.getBoundingClientRect();return a.getAttribute('href').indexOf('?uid=a'+(i+1)+'&season=" + KEY + "')>-1&&r.height>=43.5&&r.width>=43.5})"));
-  await ev("document.querySelectorAll('#ip-cats .ip-chip')[1].click(); true"); await waitFor("/Dina Junior/.test(document.getElementById('ip-rows').textContent)");
-  ok('U20: Dina follows the default plan; Approved 0 / Draft 0 / Not started 1; the category is remembered', /Default Plan · /.test(await txt('#ip-rows')) && (await txt('#ip-summary')) === 'Approved 0 / Draft 0 / Not started 1' && (await ev("localStorage.getItem('ts:periodization:seasonCategory')")) === 'U20');
+  ok('summary line: athletes with an individual plan: 2 (Ali has adjustments, Bader has a plan doc; Cesar\'s fork doc is ignored)', (await txt('#ip-summary')) === 'Athletes with an individual plan: 2', await txt('#ip-summary'));
+  ok('table: Athlete | Competitions | Individual days | Objectives; one row each for Ali and Bader, none for Cesar (follows the team plan)', (await ev("Array.from(document.querySelectorAll('#ip-rows .ip-lrow.ip-lhead > div')).map(function(d){return d.textContent}).join('|')")) === 'Athlete|Competitions|Individual days|Objectives|' && (await ev("Array.from(document.querySelectorAll('#ip-rows .ip-lrow[data-uid]')).map(function(r){return r.dataset.uid}).join()")) === 'a1,a2');
+  ok('Ali: 2 competitions, "1 own · 1 skipped · 1 priority changes", 2 individual days, Approved with a date', await ev("(function(){var r=document.querySelector('.ip-lrow[data-uid=a1]');var c=r.querySelector('[data-k=comps]');var s=c.querySelector('.ip-sum');return c.querySelector('b').textContent==='2'&&s.textContent==='1 own · 1 skipped · 1 priority changes'&&s.dataset.own==='1'&&s.dataset.skipped==='1'&&s.dataset.changed==='1'&&r.querySelector('[data-k=days]').textContent==='2'&&r.querySelector('[data-k=obj] .ip-chipst').dataset.status==='approved'&&/\\d/.test(r.querySelector('[data-k=obj]').textContent)})()"), await txt('.ip-lrow[data-uid=a1]'));
+  ok('Bader: 2 competitions "same as the team", 0 individual days, Draft', await ev("(function(){var r=document.querySelector('.ip-lrow[data-uid=a2]');return r.querySelector('[data-k=comps] b').textContent==='2'&&r.querySelector('.ip-sum').textContent==='same as the team'&&r.querySelector('[data-k=days]').textContent==='0'&&r.querySelector('[data-k=obj] .ip-chipst').dataset.status==='draft'})()"), await txt('.ip-lrow[data-uid=a2]'));
+  ok('line "1 other Senior athletes follow the team plan"', (await txt('#ip-others')) === '1 other Senior athletes follow the team plan', await txt('#ip-others'));
+  ok('season selector on the list; "Open" links: ?uid=<uid>&season=<key>; >= 44px', (await ev("document.getElementById('ip-lseason').value")) === KEY && await ev("Array.from(document.querySelectorAll('#ip-rows a.ip-open')).every(function(a,i){var r=a.getBoundingClientRect();return a.getAttribute('href').indexOf('?uid=a'+(i+1)+'&season=" + KEY + "')>-1&&r.height>=44})"));
+  await ev("document.querySelectorAll('#ip-cats .ip-chip')[1].click(); true"); await waitFor("/No U20 athlete has an individual plan yet/.test(document.getElementById('ip-rows').textContent)");
+  ok('U20: nobody has an individual plan yet, "1 other U20 athletes follow the team plan"; the category is remembered', /No U20 athlete has an individual plan yet/.test(await txt('#ip-rows')) && (await txt('#ip-summary')) === 'Athletes with an individual plan: 0' && /^1 other U20/.test(await txt('#ip-others')) && (await ev("localStorage.getItem('ts:periodization:seasonCategory')")) === 'U20');
   await ev("document.querySelectorAll('#ip-cats .ip-chip')[2].click(); true"); await sleep(300);
-  ok('U17: no athletes -> a message and Approved 0 / Draft 0 / Not started 0', /No athletes in U17/.test(await txt('#ip-rows')) && (await txt('#ip-summary')) === 'Approved 0 / Draft 0 / Not started 0');
+  ok('U17: no athletes -> the "none" message, 0 others, the Create button is disabled', /No U17 athlete has an individual plan yet/.test(await txt('#ip-rows')) && /^0 other U17/.test(await txt('#ip-others')) && (await ev("document.getElementById('ip-create').disabled")) === true);
+
   ok('reading wrote nothing', (await nW()) === 0);
+
+  // ---------- create an individual plan ----------
+  await ev("document.querySelectorAll('#ip-cats .ip-chip')[0].click(); true"); await waitFor("document.querySelectorAll('#ip-rows .ip-lrow[data-uid]').length===2");
+  ok('Create individual plan (head coach): the picker lists only the Senior athletes WITHOUT a plan (Cesar)', (await ev("document.getElementById('ip-create').disabled")) === false && (await ev("document.getElementById('ip-create-panel').style.display")) === 'none' && (await (async () => { await ev("document.getElementById('ip-create').click(); true"); return ev("Array.from(document.querySelectorAll('#ip-create-sel option')).map(function(o){return o.value+':'+o.textContent}).join()"); })()) === 'a3:Cesar Forked');
+  await ev("document.getElementById('ip-create-go').click(); true"); await waitFor("location.search.indexOf('uid=a3')>-1", 8000);
+  await sleep(300); let cw = await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')");
+  ok('Create: ONE write - the athleteAdjustments doc with EMPTY lists (no competitions, no skip, no priority map entries), then the plan page of Cesar opens', cw.length === 1 && cw[0].op === 'set' && cw[0].path === 'athleteAdjustments/o1/athletes/a3' && JSON.stringify(cw[0].data.addCompetitions) === '[]' && JSON.stringify(cw[0].data.skipCompetitionIds) === '[]' && cw[0].data.athleteUid === 'a3' && !Object.keys(cw[0].data.competitionPriority || {}).length && /\?uid=a3&season=/.test(await ev('location.search')), JSON.stringify(cw));
+
+
+  // ===================== editor: 1 Competitions, 2 Individual days =====================
+  const rowsInfo = () => ev("JSON.stringify(Array.from(document.querySelectorAll('#ip-comps tbody tr')).map(function(r){var s=r.querySelector('select.ip-prio'),c=r.querySelector('input.ip-att');return {key:r.dataset.key,kind:r.dataset.kind,sk:!!r.dataset.skipped,prio:s?s.value:null,att:c?c.checked:null,chg:!!r.querySelector('.ip-changed'),tp:r.querySelector('.tp').textContent.trim()}}))").then(JSON.parse);
+  const adjDoc = () => stored('athleteAdjustments/o1/athletes/a1');
+  await openEditor('a1', KEY, 'en');
+  let ri = await rowsInfo();
+  ok('competitions table: team Gulf Open, own Home Open and the skipped team Riyadh Cup, in date order; columns Date | Competition | Team priority | Athlete priority | Attends', ri.map(r => r.key).join() === 'c1,own1,c2' && (await ev("Array.from(document.querySelectorAll('#ip-comps thead th')).map(function(t){return t.textContent}).join('|')")) === 'Date|Competition|Team priority|Athlete priority|Attends|', JSON.stringify(ri));
+  ok('Gulf Open: team A, athlete label B with a "changed" chip; Riyadh Cup: skipped (not attending, no priority select); Home Open: own, label B, no select, no attends checkbox', ri[0].tp === 'A' && ri[0].prio === 'B' && ri[0].chg === true && ri[0].att === true && ri[2].sk === true && ri[2].att === false && ri[2].prio === null && ri[1].kind === 'own' && ri[1].att === null && ri[1].prio === null && /Home Open\s*Own/.test(await txt('#ip-comps tr[data-key=own1] .nm')), JSON.stringify(ri));
+  ok('reading wrote nothing', (await nW()) === 0);
+  const setPrioKey = async (key, v) => { const n0 = await nW(); await ev("(function(){var s=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"] select.ip-prio');s.value='" + v + "';s.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor('window.__writes.length===' + (n0 + 1)); await sleep(250); };
+  const setAtt = async (key, on) => { const n0 = await nW(); await ev("(function(){var c=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"] input.ip-att');c.checked=" + on + ";c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor('window.__writes.length===' + (n0 + 1)); await sleep(250); };
+  await setPrioKey('c1', 'A');
+  let d1 = await adjDoc(), w1 = await writes();
+  ok('athlete priority back to the team value (A): ONE set() of athleteAdjustments/o1/athletes/a1; the priority entry is removed; own competition and skip list kept; the "changed" chip is gone', w1.length === 1 && w1[0].op === 'set' && w1[0].path === 'athleteAdjustments/o1/athletes/a1' && !('c1' in (d1.competitionPriority || {})) && d1.addCompetitions.length === 1 && JSON.stringify(d1.skipCompetitionIds) === '["c2"]' && d1.athleteUid === 'a1' && d1.updatedBy === 'u1' && (await rowsInfo())[0].chg === false, JSON.stringify(d1));
+  await setPrioKey('c1', 'C');
+  d1 = await adjDoc(); ri = await rowsInfo();
+  ok('athlete priority C (team A): stored in competitionPriority {c1:"C"} (a label only), the row shows "changed"; the team competition itself is not written', JSON.stringify(d1.competitionPriority) === '{"c1":"C"}' && ri[0].prio === 'C' && ri[0].chg === true && (await writes()).every(x => x.path === 'athleteAdjustments/o1/athletes/a1'));
+  await setAtt('c2', true);
+  d1 = await adjDoc(); ri = await rowsInfo();
+  ok('attends toggle on the skipped Riyadh Cup: it is no longer skipped (skip list empty), the priority select appears with the team value B', JSON.stringify(d1.skipCompetitionIds) === '[]' && ri[2].sk === false && ri[2].att === true && ri[2].prio === 'B' && ri[2].chg === false, JSON.stringify(ri[2]));
+  await setAtt('c1', false);
+  d1 = await adjDoc(); ri = await rowsInfo();
+  ok('attends off on Gulf Open: skipped (skip list = [c1]); the row is greyed and has no select; the label C stays stored for when it is restored', JSON.stringify(d1.skipCompetitionIds) === '["c1"]' && ri[0].sk === true && ri[0].prio === null && d1.competitionPriority.c1 === 'C', JSON.stringify(d1));
+  // own competition: add / validate / edit / delete
+  await ev("document.getElementById('ip-own-add').click(); true"); await sleep(150);
+  const fillOwn = async (name, d1v, d2v, pri, loc) => { await ev("(function(){function s(id,v){var e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}s('ip-adj-name'," + JSON.stringify(name) + ");s('ip-adj-date'," + JSON.stringify(d1v) + ");s('ip-adj-end'," + JSON.stringify(d2v) + ");s('ip-adj-pri'," + JSON.stringify(pri) + ");s('ip-adj-loc'," + JSON.stringify(loc) + ")})(); true"); };
+  const nOwn0 = await nW();
+  await fillOwn('Bad Range', wk(30, 3), wk(30, 1), 'B', ''); await ev("document.getElementById('ip-adj-add').click(); true"); await sleep(250);
+  ok('+ Own competition: an end date before the start date is refused with a message and nothing is written', /\S/.test(await txt('#ip-adj-errs')) && (await nW()) === nOwn0, await txt('#ip-adj-errs'));
+  await fillOwn('Cairo Cup', wk(30, 1), wk(30, 2), 'C', 'Cairo'); await ev("document.getElementById('ip-adj-add').click(); true"); await waitFor('window.__writes.length===' + (nOwn0 + 1)); await sleep(250);
+  d1 = await adjDoc(); ri = await rowsInfo();
+  const cairo = (d1.addCompetitions || []).filter(x => x.name === 'Cairo Cup')[0];
+  ok('own competition saved: name, date, end date, priority C, location; an "ind_" id; shown in the table with the Own tag; 2 own now; skip list and priority map untouched', !!cairo && cairo.date === wk(30, 1) && cairo.endDate === wk(30, 2) && cairo.priority === 'C' && cairo.location === 'Cairo' && /^ind_/.test(cairo.id) && d1.addCompetitions.length === 2 && JSON.stringify(d1.skipCompetitionIds) === '["c1"]' && d1.competitionPriority.c1 === 'C' && ri.some(r => r.key === cairo.id && r.kind === 'own'), JSON.stringify(d1.addCompetitions));
+  await ev("document.querySelector('#ip-comps tr[data-key=\"" + (cairo ? cairo.id : 'x') + "\"] [data-act=editOwn]').click(); true"); await sleep(200);
+  ok('Edit own: the form opens filled with the saved values', (await ev("document.getElementById('ip-adj-name').value")) === 'Cairo Cup' && (await ev("document.getElementById('ip-adj-pri').value")) === 'C' && (await ev("document.getElementById('ip-adj-loc').value")) === 'Cairo');
+  const nE = await nW(); await fillOwn('Cairo Masters', wk(30, 1), wk(30, 3), 'A', 'Cairo'); await ev("document.getElementById('ip-adj-add').click(); true"); await waitFor('window.__writes.length===' + (nE + 1)); await sleep(250);
+  d1 = await adjDoc(); const edited = (d1.addCompetitions || []).filter(x => cairo && x.id === cairo.id)[0];
+  ok('Edit own saved: same id, new name / end date / priority; still 2 own competitions', !!edited && edited.name === 'Cairo Masters' && edited.endDate === wk(30, 3) && edited.priority === 'A' && d1.addCompetitions.length === 2);
+  await ev("window.__confirms=[]; window.__ans=false; true");
+  const nD = await nW(); await ev("document.querySelector('#ip-comps tr[data-key=\"" + (cairo ? cairo.id : 'x') + "\"] [data-act=deleteOwn]').click(); true"); await sleep(250);
+  ok('Delete own: asks to confirm; Cancel writes nothing', (await ev('window.__confirms.length')) === 1 && (await nW()) === nD, await ev('window.__confirms[0]'));
+  await ev("window.__ans=true; true"); await ev("document.querySelector('#ip-comps tr[data-key=\"" + (cairo ? cairo.id : 'x') + "\"] [data-act=deleteOwn]').click(); true"); await waitFor('window.__writes.length===' + (nD + 1)); await sleep(250);
+  d1 = await adjDoc();
+  ok('Delete own: OK removes only that competition (Home Open stays)', d1.addCompetitions.length === 1 && d1.addCompetitions[0].id === 'own1');
+  ok('every write above is the athleteAdjustments athlete document: no season, microcycle, athletePlans or day write', (await writes()).every(x => x.op === 'set' && x.path === 'athleteAdjustments/o1/athletes/a1'));
+  // individual days
+  const chips = await ev("JSON.stringify(Array.from(document.querySelectorAll('#ip-days a.ip-daychip')).map(function(a){return [a.dataset.date,a.getAttribute('href'),a.textContent.replace(/\\s+/g,' ').trim()]}))").then(JSON.parse);
+  ok('individual days: 2 chips (date, first session or rest, reason), oldest first; each opens that week in the Weekly plan, Athlete view of Ali', chips.length === 2 && chips[0][0] === wk(4, 2) && /Rest/.test(chips[0][2]) && /Individual rest day|rest/i.test(chips[0][2]) && chips[1][0] === wk(5, 1) && /Footwork 45/.test(chips[1][2]) && /Travel/.test(chips[1][2]) && chips.every(c => /^\/fencing-hub\/periodization\/weeks\/\?cat=Senior&athlete=a1#week-\d+$/.test(c[1])), JSON.stringify(chips));
+  ok('"Open in Weekly plan" link for the athlete', /^\/fencing-hub\/periodization\/weeks\/\?cat=Senior&athlete=a1#week-\d+$/.test(await ev("document.getElementById('ip-days-open').getAttribute('href')")));
+  // remove the individual plan (Ali has 2 day docs): confirm, days then the doc, the objectives doc stays
+  await ev("window.__confirms=[]; window.__ans=false; true"); const nR = await nW();
+  await ev("document.getElementById('ip-remove').click(); true"); await sleep(300);
+  ok('Remove individual plan: asks to confirm (names the athlete, says objectives are kept); Cancel writes nothing', (await ev('window.__confirms.length')) === 1 && /Ali Senior/.test(await ev('window.__confirms[0]')) && /objectives.*kept/i.test(await ev('window.__confirms[0]')) && (await nW()) === nR, await ev('window.__confirms[0]'));
+  await ev("window.__ans=true; true"); await ev("document.getElementById('ip-remove').click(); true"); await waitFor("location.pathname==='/fencing-hub/periodization/individual/' && !location.search", 8000);
+  await sleep(300); const rw2 = (await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')")).slice(nR);
+  ok('Remove: the two day documents are deleted in one batch, then the athlete document; the athletePlans (objectives) document is NOT touched; then back to the list', rw2.filter(x => x.op === 'delete').map(x => x.path).sort().join() === ['athleteAdjustments/o1/athletes/a1', 'athleteAdjustments/o1/athletes/a1/days/' + wk(4, 2), 'athleteAdjustments/o1/athletes/a1/days/' + wk(5, 1)].sort().join() && rw2.some(x => x.op === 'commit' && x.n === 2) && !rw2.some(x => /athletePlans/.test(x.path || '')) && (await ev("window.__docs['" + P1 + "']!==undefined")), JSON.stringify(rw2));
+
 
   // ===================== editor: an approved plan =====================
   await openEditor('a1', KEY, 'en');
-  ok('header: athlete, team, location, plan, season selector and the Approved status with a date', /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && /Team: Senior/.test(await txt('#ip-editor .ip-meta')) && /Location: Riyadh/.test(await txt('#ip-editor .ip-meta')) && /Plan: Senior Plan/.test(await txt('#ip-editor .ip-meta')) && (await ev("document.getElementById('ip-season').value")) === KEY && (await status()) === 'approved' && /\d/.test(await txt('#ip-status-chip')));
+  ok('header: athlete, team, location, "based on the Senior team plan: Senior Plan", season selector, the PDF button, "Remove individual plan" (head coach)', /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && /Team: Senior/.test(await txt('#ip-editor .ip-meta')) && /Location: Riyadh/.test(await txt('#ip-editor .ip-meta')) && (await txt('#ip-based')) === 'Based on the Senior team plan: Senior Plan' && (await ev("document.getElementById('ip-season').value")) === KEY && /Print/.test(await txt('#ip-print-one')) && (await ev("!!document.getElementById('ip-remove')")));
   ok('season selector: the available keys plus the current one (' + KEY + ', ' + PREV + ')', (await ev("Array.from(document.querySelectorAll('#ip-season option')).map(function(o){return o.value}).join()")) === KEY + ',' + PREV, await ev("Array.from(document.querySelectorAll('#ip-season option')).map(function(o){return o.value}).join()"));
   ok('a back link to the list', (await ev("document.querySelector('#ip-editor a.ip-back').getAttribute('href')")) === '/fencing-hub/periodization/individual/');
-  ok('cards: Competition objectives · Development priorities · Availability · Pillars · Season at a glance', (await ev("Array.from(document.querySelectorAll('#ip-editor section.ip-panel h2')).map(function(h){return h.textContent}).filter(Boolean).join('|')")) === 'Ali Senior|Competition objectives|Development priorities|Availability|Pillars|Season at a glance|Adjustments');
+  ok('three sections in order: 1 Competitions, 2 Individual days, 3 Objectives & priorities (collapsed); the four existing cards sit inside the third', (await ev("Array.from(document.querySelectorAll('#ip-editor > section.ip-panel h2, #ip-editor .ip-objt')).map(function(h){return h.textContent}).join('|')")) === 'Ali Senior|1 · Competitions|2 · Individual days|3 · Objectives & priorities' && (await ev("document.getElementById('ip-obj-det').open")) === false && (await ev("Array.from(document.querySelectorAll('#ip-obj-det section.ip-panel h2')).map(function(h){return h.textContent}).filter(Boolean).join('|')")) === 'Competition objectives|Development priorities|Availability|Pillars', await ev("Array.from(document.querySelectorAll('#ip-editor > section.ip-panel h2, #ip-editor .ip-objt')).map(function(h){return h.textContent}).join('|')+' :: '+document.getElementById('ip-obj-det').open+' :: '+Array.from(document.querySelectorAll('#ip-obj-det section.ip-panel h2')).map(function(h){return h.textContent}).join('|')"));
+  await ev("document.getElementById('ip-obj-det').open=true; true");
+
   ok('saved values are loaded (objective, priority, availability, pillars)', (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Medal at the Gulf Open' && (await ev(sec('priorities') + ".querySelectorAll('textarea')[0].value")) === 'Leg power' && (await ev(sec('availability') + ".querySelector('input[type=number]').value")) === '3' && (await ev(sec('pillars') + ".querySelector('textarea').value")) === 'Speed');
-  ok('objective competition dropdown lists this season\'s competitions with their A/B/C (derived B for the importance-3 one) and the saved one is selected', (await ev(sec('objectives') + ".querySelector('select').options.length")) === 3 && /Gulf Open \(A\)/.test(await ev(sec('objectives') + ".querySelector('select').options[1].textContent")) && /Riyadh Cup \(B\)/.test(await ev(sec('objectives') + ".querySelector('select').options[2].textContent")) && (await ev(sec('objectives') + ".querySelector('select').value")) === 'c1');
+  ok('objective competition dropdown lists the athlete\'s EFFECTIVE competitions with their own A/B/C label (Gulf Open B, not the team A; Riyadh Cup is skipped; own Home Open B) and the saved one is selected', (await ev(sec('objectives') + ".querySelector('select').options.length")) === 3 && /Gulf Open \(B\)/.test(await ev(sec('objectives') + ".querySelector('select').options[1].textContent")) && /Home Open \(B\)/.test(await ev(sec('objectives') + ".querySelector('select').options[2].textContent")) && !/Riyadh/.test(await ev(sec('objectives') + ".querySelector('select').textContent")) && (await ev(sec('objectives') + ".querySelector('select').value")) === 'c1');
+
   ok('Mental & life hygiene: read-only text "To be defined with SOTC"', /Mental and life hygiene/.test(await txt('#ip-editor')) && /To be defined with SOTC/.test(await txt(sec('pillars').replace(/^document\.querySelector\('/, '').replace(/'\)$/, '') + ' .ip-mental')) && (await ev(sec('pillars') + ".querySelector('.ip-mental').querySelectorAll('input,textarea,select').length")) === 0);
-  ok('Season at a glance: 52-cell phase strip, mesocycle codes, A/B/C competitions and camps of the athlete\'s plan; no weekly rows', (await ev("document.querySelectorAll('#ip-strip span').length")) === 52 && /OFF/.test(await txt('#ip-mesos')) && /GP-1/.test(await txt('#ip-mesos')) && (await ev("document.querySelectorAll('#ip-events .ip-pri.A, #ip-events .ip-pri.B').length")) === 2 && (await ev("document.querySelectorAll('#ip-events .ip-camp').length")) === 1 && (await ev("document.querySelectorAll('#ip-editor table').length")) === 0);
   ok('approved plan: no Approve button, an "approved" note; reading wrote nothing', (await ev("!document.getElementById('ip-approve')")) && /approved/i.test(await txt('#ip-approval')) && (await nW()) === 0);
 
   // ---------- edit an approved plan: confirmation, back to draft ----------
@@ -214,17 +288,17 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   // ---------- previous season, season selector ----------
   const nBefore = await nW();
   await openEditor('a1', PREV, 'en', true);
-  ok('another season (' + PREV + '): its saved plan is shown (Draft), "overview only for the current plan\'s season" instead of the glance, competition id kept as text', (await status()) === 'draft' && (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Last season goal' && /current plan/.test(await txt(sec('glance').replace(/^document\.querySelector\('/, '').replace(/'\)$/, ''))) && (await ev(sec('objectives') + ".querySelector('select').value")) === 'old1');
+  ok('another season (' + PREV + '): its saved plan is shown (Draft); competitions and days say they only exist for the current plan\'s season; the objective keeps its competition id as text', (await status()) === 'draft' && (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Last season goal' && /current plan|season/i.test(await txt('#ip-comps-card')) && (await ev('document.querySelectorAll("#ip-comps tbody tr").length')) === 0 && (await ev(sec('objectives') + ".querySelector('select').value")) === 'old1');
   ok('switching the season selector navigates to ?uid=a1&season=<key>', await ev("(function(){var s=document.getElementById('ip-season');return s.querySelectorAll('option').length===2})()"));
 
   // ---------- new plan (nothing saved yet), forked athlete ----------
   await openEditor('a3', '', 'en', true);
-  ok('a new plan (forked athlete Cesar): empty forms, status Not started, Approve not offered yet ("Save at least one section")', (await status()) === 'none' && (await ev("document.querySelectorAll('#ip-editor section[data-sec=objectives] textarea').length")) === 0 && !(await ev("!!document.getElementById('ip-approve')")) && /Save at least one section/.test(await txt('#ip-approval')) && /Cesar fork/.test(await txt('#ip-editor .ip-meta')));
-  ok('forked athlete: Season at a glance comes from the fork (all weeks Competitive); no competitions in the dropdown', /Competitive/.test(await txt('#ip-editor section[data-sec=glance]')) && (await ev("document.querySelectorAll('#ip-editor section[data-sec=glance] .ip-pri').length")) === 0);
+  ok('Cesar (no individual plan; the fork doc in the data is ignored): objectives form empty, status Not started, Approve not offered yet; based on the Senior team plan; no fork wording anywhere', (await status()) === 'none' && (await ev("document.querySelectorAll('#ip-editor section[data-sec=objectives] textarea').length")) === 0 && !(await ev("!!document.getElementById('ip-approve')")) && /Save at least one section/.test(await txt('#ip-approval')) && (await txt('#ip-based')) === 'Based on the Senior team plan: Senior Plan' && !/fork/i.test((await txt('#ip-editor')).replace(/Cesar Forked/g, '')), (await status()) + ' | ' + (await ev("document.querySelectorAll('#ip-editor section[data-sec=objectives] textarea').length")) + ' | ' + (await txt('#ip-approval')) + ' | ' + (await txt('#ip-based')) + ' | ' + /fork/i.test(await txt('#ip-editor')));
+  ok('Cesar: the competitions table is the team plan (2 competitions, same priorities, all attended, no changed chip); no own competitions', (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 2 && (await ev("document.querySelectorAll('#ip-comps .ip-changed, #ip-comps tr[data-skipped], #ip-comps tr[data-kind=own]').length")) === 0);
   await clickIn(sec('objectives'), '.ip-btn:not([data-save]):not(.danger)'); await sleep(150); await setIn(sec('objectives'), 0, 'Qualify for the Worlds');
   const n3 = await nW(); await saveSec('objectives'); await waitFor('window.__writes.length===' + (n3 + 1)); w = await writes();
   const P3 = 'athletePlans/o1/athletes/a3/seasons/' + KEY, lw = w[w.length - 1];
-  ok('first save of a new plan: creates the doc with status "draft" + the metadata (seasonKey from the FORK\'s start date)', lw.path === P3 && onlyKeys(lw.data, 'competitionObjectives') && lw.data.status === 'draft' && lw.data.seasonKey === KEY && (await ev('window.__confirms.length')) === 0 && (await status()) === 'draft' && !!(await ev("document.getElementById('ip-approve')!==null")));
+  ok('first save of a new plan: creates the doc with status "draft" + the metadata (seasonKey from the team plan\'s start date)', lw.path === P3 && onlyKeys(lw.data, 'competitionObjectives') && lw.data.status === 'draft' && lw.data.seasonKey === KEY && (await ev('window.__confirms.length')) === 0 && (await status()) === 'draft' && !!(await ev("document.getElementById('ip-approve')!==null")));
   ok('...and now Approve is offered', await ev("!!document.getElementById('ip-approve')"));
 
   // ---------- validation of limits in the UI ----------
@@ -237,20 +311,20 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
 
   // ===================== assistant: view only =====================
   role = 'assistantCoach'; await openList('en');
-  ok('assistant: list works (same summary), no editing', (await txt('#ip-summary')) === 'Approved 1 / Draft 1 / Not started 1' && (await ev("document.querySelectorAll('#ip-rows a.ip-open').length")) === 3);
+  ok('assistant: list works (same rows and summary), no Create button', (await txt('#ip-summary')) === 'Athletes with an individual plan: 2' && (await ev("document.querySelectorAll('#ip-rows a.ip-open').length")) === 2 && (await ev("!document.getElementById('ip-create')")));
   await openEditor('a1', KEY, 'en', true);
-  ok('assistant editor: all the values are shown as text, no inputs / selects / textareas, no Save, no Approve, no add/remove buttons; the view-only note', (await ev("document.querySelectorAll('#ip-editor textarea, #ip-editor input, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve').length")) === 0 && /Medal at the Gulf Open/.test(await txt('#ip-editor')) && /Leg power/.test(await txt('#ip-editor')) && /View only/.test(await txt('#ip-editor')), await ev("document.querySelectorAll('#ip-editor textarea, #ip-editor input, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve').length"));
+  ok('assistant editor: the competitions table shows the same rows with NO enabled input / select / textarea, no Save, no Approve, no add / edit / delete / Remove buttons; the view-only note', (await ev("document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove').length")) === 0 && (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 3 && (await ev("document.querySelectorAll('#ip-days a.ip-daychip').length")) === 2 && /Medal at the Gulf Open/.test(await txt('#ip-editor')) && /Leg power/.test(await txt('#ip-editor')) && /View only/.test(await txt('#ip-editor')), await ev("Array.from(document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove')).map(function(e){return e.id||e.className}).join()"));
   ok('assistant: the season selector still works (read-only navigation) and nothing was written', (await ev("!!document.getElementById('ip-season')")) && (await nW()) === 0);
 
   // ===================== Arabic parity =====================
   role = 'coach';
-  const listBoxes = ['#ip-cats', '#ip-cats .ip-chip', '#ip-summary', '#ip-rows', '#ip-rows .ip-row', '#ip-rows .ip-row .ip-name'];
-  const edBoxes = ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] textarea', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-strip', '#ip-mesos'];
+  const listBoxes = ['#ip-cats', '#ip-cats .ip-chip', '#ip-summary', '#ip-rows', '#ip-rows .ip-lrow[data-uid]', '#ip-rows .ip-lrow .ip-name'];
+  const edBoxes = ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] textarea', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-comps-card', '#ip-days-card'];
   for (const lang of ['en', 'ar']) {
     await openList(lang);
-    ok(lang + ' list: <html dir="ltr">, ' + (lang === 'ar' ? 'Arabic words (status chips, summary, Open)' : 'English words'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /معتمدة/.test(await txt('#ip-summary')) && /فتح/.test(await txt('#ip-rows')) : /Approved/.test(await txt('#ip-summary'))));
+    ok(lang + ' list: <html dir="ltr">, ' + (lang === 'ar' ? 'Arabic words (status chips, summary, Open)' : 'English words'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /خطة فردية/.test(await txt('#ip-summary')) && /فتح/.test(await txt('#ip-rows')) && /معتمد/.test(await txt('#ip-rows')) : /individual plan/.test(await txt('#ip-summary')) && /Approved/.test(await txt('#ip-rows'))));
     await PAR.grab('ind-list', lang, listBoxes);
-    await openEditor('a1', KEY, lang);
+    await openEditor('a1', KEY, lang); await ev("document.getElementById('ip-obj-det').open=true; true"); await sleep(150);
     ok(lang + ' editor: <html dir="ltr">; ' + (lang === 'ar' ? 'Arabic labels, Latin names, Western digits' : 'English labels'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /أهداف المنافسات/.test(await txt('#ip-editor')) && /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && !/[٠-٩]/.test(await txt('#ip-editor')) : /Competition objectives/.test(await txt('#ip-editor'))));
     await PAR.grab('ind-editor', lang, edBoxes);
   }
@@ -260,13 +334,13 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     await openList(lang);
     ok('390px ' + lang + ' list: no horizontal page scroll; rows stack (name/plan/status/Open); tap targets >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('.ip-chip,#ip-rows a.ip-open')).every(function(e){var r=e.getBoundingClientRect();return r.height>=43.5&&r.width>=43.5})"));
     ok('390px ' + lang + ' list: the sub-nav scrolls sideways instead of wrapping (one line, all five tabs reachable)', await ev("(function(){var n=document.querySelector('.hub-subnav'),t=document.querySelectorAll('.hub-tab');var top=t[0].getBoundingClientRect().top;return Array.from(t).every(function(x){return Math.abs(x.getBoundingClientRect().top-top)<2})&&n.scrollWidth>=n.clientWidth})()"));
-    await PAR.grab('ind-list-390', lang, ['#ip-cats', '#ip-summary', '#ip-rows .ip-row']);
-    await openEditor('a1', KEY, lang);
+    await PAR.grab('ind-list-390', lang, ['#ip-cats', '#ip-summary', '#ip-rows .ip-lrow[data-uid]']);
+    await openEditor('a1', KEY, lang); await ev("document.getElementById('ip-obj-det').open=true; true"); await sleep(150);
     ok('390px ' + lang + ' editor: no horizontal page scroll; cards stack to one column; inputs, selects and buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && (function(){var g=document.querySelector('#ip-editor section[data-sec=priorities] .ip-grid2');var k=g.children;return Math.abs(k[0].getBoundingClientRect().left-k[1].getBoundingClientRect().left)<2})() && Array.from(document.querySelectorAll('#ip-editor input:not([type=checkbox]),#ip-editor select,#ip-editor textarea,#ip-editor .ip-btn')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
-    await PAR.grab('ind-editor-390', lang, ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-strip']);
+    await PAR.grab('ind-editor-390', lang, ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]']);
   }
   await send('Emulation.clearDeviceMetricsOverride');
-  PAR.compare({ 'ind-list': ['#ip-cats', '#ip-rows', '#ip-rows .ip-row', '#ip-summary'], 'ind-editor': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-mesos'], 'ind-list-390': ['#ip-cats', '#ip-summary', '#ip-rows .ip-row'], 'ind-editor-390': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]'] });
+  PAR.compare({ 'ind-list': ['#ip-cats', '#ip-rows', '#ip-rows .ip-lrow[data-uid]', '#ip-summary', '#ip-rows .ip-lrow .ip-name'], 'ind-editor': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-comps-card', '#ip-days-card', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=pillars] textarea'], 'ind-list-390': ['#ip-cats', '#ip-summary', '#ip-rows .ip-lrow[data-uid]'], 'ind-editor-390': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]'] });
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

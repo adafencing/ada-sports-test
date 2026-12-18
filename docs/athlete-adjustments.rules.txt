@@ -1,14 +1,15 @@
     // ─────────────────────────────────────────────
     // ATHLETE ADJUSTMENTS (fencing: individual changes on top of the team plan)
     // athleteAdjustments/{orgId}/athletes/{athleteUid}
-    //     = {athleteUid, addCompetitions: [{id, name, date, endDate?, priority A/B/C, location?}], skipCompetitionIds: [team competition ids], updatedBy, updatedAt}
+    //     = {athleteUid, addCompetitions: [{id, name, date, endDate?, priority A/B/C, location?}], skipCompetitionIds: [team competition ids],
+    //        competitionPriority: {teamCompetitionId: 'A'|'B'|'C'} (the athlete's own priority LABEL; optional), updatedBy, updatedAt}
     // athleteAdjustments/{orgId}/athletes/{athleteUid}/days/{YYYY-MM-DD}
     //     = {athleteUid, date, sessions: [same shape as a microcycle plan day; [] = an individual rest day], reason (<= 120), updatedBy, updatedAt}
-    // The athlete follows the team plan; a day document REPLACES the team day for that athlete only. The fork (athleteSeasonOverrides) is a separate feature.
+    // The athlete follows the team plan; a day document REPLACES the team day for that athlete only. Fencing has no fork: the team plan + this individual plan are all an athlete follows.
     //   Write: the HEAD coach only (isCoach() && request.auth.uid == orgId), for an athlete of that org; updatedBy == caller; updatedAt == request.time;
     //          the day document id is its date. No assistant, no HPD, no athlete write.
     //   Read:  head coach, assistant coach and HPD of the org; an athlete reads only their OWN documents (path uid == auth uid).
-    // Rules cannot loop over a list, so each element of sessions / addCompetitions is validated by the writers (hub + ADA); here: list type, size and the other fields.
+    // Rules cannot loop over a list, so each element of sessions / addCompetitions and each A/B/C value of competitionPriority is validated by the writers (hub + ADA); here: list type, size and the other fields.
     // Indexes: none needed (the hub reads days with ONE single-field range on date per athlete).
     // ─────────────────────────────────────────────
 
@@ -21,10 +22,11 @@
         return isCoach() && request.auth.uid == orgId && myOrgId() == orgId && athleteOrgId(athleteUid) == orgId;
       }
       function aaDocValid(d) {
-        return d.keys().hasOnly(['athleteUid', 'addCompetitions', 'skipCompetitionIds', 'updatedBy', 'updatedAt'])
+        return d.keys().hasOnly(['athleteUid', 'addCompetitions', 'skipCompetitionIds', 'competitionPriority', 'updatedBy', 'updatedAt'])
                && d.athleteUid == athleteUid
                && d.addCompetitions is list && d.addCompetitions.size() <= 30
                && d.skipCompetitionIds is list && d.skipCompetitionIds.size() <= 60
+               && (!('competitionPriority' in d) || (d.competitionPriority is map && d.competitionPriority.size() <= 60))
                && d.updatedBy == request.auth.uid
                && d.updatedAt == request.time;
       }

@@ -37,10 +37,10 @@ const HP = ctx.HP, A = ctx.A;
   FILES.slice(1).forEach((f, i) => check('AdjCore in ' + f + ' is identical to the hub\'s', !!cores[0] && !!cores[i + 1] && norm(cores[0]) === norm(cores[i + 1])));
   const libs = FILES.map(f => coreOf(read(f)) ? load(read(f)) : null);
   const T = [{ id: 'c1', title: 'Riyadh Open', startDate: '2026-10-22', endDate: '2026-10-25', priority: 'A' }, { id: 'c2', title: 'Cup', startDate: '2026-11-05', importance: 3 }];
-  const adj = { addCompetitions: [{ id: 'x1', name: 'Open', date: '2026-12-03', endDate: '2026-12-04', priority: 'B', location: 'Doha' }], skipCompetitionIds: ['c2'] };
+  const adj = { competitionPriority: { c1: 'C' }, addCompetitions: [{ id: 'x1', name: 'Open', date: '2026-12-03', endDate: '2026-12-04', priority: 'B', location: 'Doha' }], skipCompetitionIds: ['c2'] };
   const rec = (iso, comps) => [{ type: 'technical', label: 'AM Technical ' + iso + ' ' + comps.length, duration: 60, rpe: 5 }];
-  const answers = libs.map(L => !L ? null : noIds({ e: L.effectiveCompetitions(T, adj), s: L.suggestCompetitionDays(adj.addCompetitions[0]), k: L.suggestSkipDays(T[0], L.effectiveCompetitions(T, adj), rec),
-    d: L.buildDay([{ id: 'a', type: 'technical', label: 'x', duration: 30, rpe: 4 }], '  because  '), v: L.validateAdded(adj.addCompetitions[0]), doc: L.buildAthleteDoc('u1', adj.addCompetitions, ['c2']), sig: L.sessionSig(rec('2026-01-01', [])) }));
+  const answers = libs.map(L => !L ? null : noIds({ e: L.effectiveCompetitions(T, adj), sm: L.summary(T, adj),
+    d: L.buildDay([{ id: 'a', type: 'technical', label: 'x', duration: 30, rpe: 4 }], '  because  '), v: L.validateAdded(adj.addCompetitions[0]), doc: L.buildAthleteDoc('u1', adj.addCompetitions, ['c2'], { c1: 'B', zz: 'X' }), sig: L.sessionSig(rec('2026-01-01', [])) }));
   answers.slice(1).forEach((a, i) => check('same answers as the hub: ' + FILES[i + 1], eq(a, answers[0]), [a && Object.keys(a)]));
 }
 
@@ -63,26 +63,19 @@ const TEAM = [
   check('the team array is not modified', TEAM.length === 3 && !('individual' in TEAM[0]));
   check('priority letter: given, else from importance', A.prioOf({ priority: 'B' }) === 'B' && A.prioOf({ importance: 5 }) === 'A' && A.prioOf({ importance: 2 }) === 'B' && A.prioOf({}) === 'C');
 
-  // competition-day suggestions
-  const one = A.suggestCompetitionDays({ id: 'x', name: 'Doha Open', date: '2026-12-03', priority: 'B' });
-  check('one-day competition: activation the day before, competition day, recovery the day after', eq(one.map(x => [x.date, x.kind]), [['2026-12-02', 'activation'], ['2026-12-03', 'competition'], ['2026-12-04', 'recovery']]), one.map(x => [x.date, x.kind]));
-  check('competition 120 min RPE 10 labelled "<name> (<priority>)"', eq(noIds(one[1].sessions[0]), { type: 'competition', label: 'Doha Open (B)', duration: 120, rpe: 10, recommended: false }), one[1].sessions);
-  check('activation 30 / 5 and recovery 40 / 2 (the team overrides)', one[0].sessions[0].duration === 30 && one[0].sessions[0].rpe === 5 && one[0].sessions[0].label === 'Activation' && one[2].sessions[0].duration === 40 && one[2].sessions[0].rpe === 2 && one[2].sessions[0].type === 'recovery');
-  const multi = A.suggestCompetitionDays({ id: 'x', name: 'Doha Open', date: '2026-10-23', endDate: '2026-10-26', priority: 'A' });
-  check('a 4-day competition over the DST fall-back (' + tz + '): one competition day per date, no gap or duplicate', eq(multi.map(x => x.date), ['2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27']), multi.map(x => x.date));
-  const spring = A.suggestCompetitionDays({ id: 'x', name: 'S', date: '2026-03-29', priority: 'C' });
-  check('spring-forward day (' + tz + ')', eq(spring.map(x => x.date), ['2026-03-28', '2026-03-29', '2026-03-30']), spring.map(x => x.date));
-  check('year end rolls over', eq(A.suggestCompetitionDays({ id: 'x', name: 'N', date: '2026-12-31', priority: 'A' }).map(x => x.date), ['2026-12-30', '2026-12-31', '2027-01-01']));
-  check('each suggested day has its own session ids', new Set(multi.map(x => x.sessions[0].id)).size === multi.length);
-
-  // skip suggestions
-  const rec = (iso, comps) => (iso === '2026-10-21' ? [{ type: 'technical', label: 'AM Technical', duration: 60, rpe: 5 }] : iso === '2026-10-26' ? null : comps.length ? [{ type: 'tactical', label: 'Tactical (other comp)', duration: 45, rpe: 6 }] : [{ type: 'rest', duration: 0, rpe: 0, label: '' }]);
-  const sk = A.suggestSkipDays(TEAM[0], A.effectiveCompetitions(TEAM, null), rec);
-  check('skip: the days start-1 .. end+1, a date outside the season (null) is left out', eq(sk.map(x => [x.date, x.kind]), [['2026-10-21', 'activation'], ['2026-10-22', 'competition'], ['2026-10-23', 'competition'], ['2026-10-24', 'competition'], ['2026-10-25', 'competition']]), sk.map(x => [x.date, x.kind]));
-  check('skip: the recommended sessions replace the day (the other competitions still count: the old no-id one + comp_2 are passed as "others")', sk[1].sessions.length === 1 && sk[1].sessions[0].label === 'Tactical (other comp)');
-  const sk2 = A.suggestSkipDays(TEAM[1], [TEAM[1]], (iso, comps) => [{ type: 'rest' }]);
-  check('skip with no other competition: a rest recommendation = an individual rest day (sessions [])', sk2.length === 3 && sk2.every(x => Array.isArray(x.sessions) && x.sessions.length === 0));
-  check('the skipped competition itself is never in "others"', A.suggestSkipDays(TEAM[1], [TEAM[1]], (iso, comps) => { check('others excludes the skipped competition', comps.length === 0); return []; }).length === 3);
+  // priority labels (a LABEL only) + summary
+  const pf = A.effectiveCompetitions(TEAM, { competitionPriority: { comp_1: 'C', comp_2: 'B', 'Old no-id|2026-09-01': 'A', nope: 'A' } });
+  const byId = Object.fromEntries(pf.map(c => [A.compKey(c), c]));
+  check('athlete priority label replaces the shown priority; the team one is kept in teamPriority', byId.comp_1.priority === 'C' && byId.comp_1.teamPriority === 'A' && byId.comp_1.priorityChanged === true, byId.comp_1);
+  check('a label equal to the team priority is not "changed"', byId.comp_2.priority === 'B' && byId.comp_2.priorityChanged === false);
+  check('a competition without an id is labelled by its title|start key; the team priority comes from importance', byId['Old no-id|2026-09-01'].priority === 'A' && byId['Old no-id|2026-09-01'].teamPriority === 'A' && byId['Old no-id|2026-09-01'].priorityChanged === false);
+  check('no label: priority unchanged, priorityChanged false, teamPriority from the team competition', A.effectiveCompetitions(TEAM, null).every(c => c.priorityChanged === false) && A.effectiveCompetitions(TEAM, null)[1].teamPriority === 'A');
+  check('an invalid label (X, lowercase, number, array map) is ignored', A.effectiveCompetitions(TEAM, { competitionPriority: { comp_1: 'X', comp_2: 'b' } }).filter(c => c.priorityChanged).length === 0 && A.effectiveCompetitions(TEAM, { competitionPriority: ['C'] }).length === 3);
+  check('a label for a SKIPPED competition does not bring it back', A.effectiveCompetitions(TEAM, { skipCompetitionIds: ['comp_1'], competitionPriority: { comp_1: 'C' } }).every(c => c.id !== 'comp_1'));
+  check('an own competition keeps its own priority, no teamPriority, never "changed"', (() => { const o = A.effectiveCompetitions([], { addCompetitions: [{ id: 'x', name: 'N', date: '2026-12-01', priority: 'B' }], competitionPriority: { x: 'C' } })[0]; return o.priority === 'B' && o.individual && o.teamPriority === undefined && !o.priorityChanged; })());
+  check('summary: own / skipped / changed', eq(A.summary(TEAM, { addCompetitions: [{ id: 'x', name: 'N', date: '2026-12-01', priority: 'B' }, { id: 'y', name: 'M', date: '2026-12-02', priority: 'B' }], skipCompetitionIds: ['comp_2', 'gone'], competitionPriority: { comp_1: 'C', comp_2: 'C', 'Old no-id|2026-09-01': 'A' } }), { own: 2, skipped: 1, changed: 1 }), A.summary(TEAM, null));
+  check('summary of nothing: zeros', eq(A.summary([], null), { own: 0, skipped: 0, changed: 0 }) && eq(A.summary(TEAM, {}), { own: 0, skipped: 0, changed: 0 }));
+  check('no competition-day automation remains in AdjCore (no suggest* functions, no COMP table)', !('suggestCompetitionDays' in A) && !('suggestSkipDays' in A) && !('COMP' in A) && !/suggestCompetitionDays|suggestSkipDays|Activation|Recovery', duration/.test(coreOf(hubSrc)));
 
   // validation
   const okDay = A.buildDay([{ id: 'a', type: 'technical', label: 'AM Technical', duration: 60, rpe: 5, recommended: false, exercises: [{ n: 1 }] }, { type: 'rest' }], '  Injury   knee ');
@@ -98,7 +91,8 @@ const TEAM = [
   bad({ id: '' }, 'id'); bad({ name: '  ' }, 'name'); bad({ name: 'x'.repeat(81) }, 'name'); bad({ date: '2026-13-01' }, 'date'); bad({ date: '2026-02-30' }, 'date'); bad({ endDate: '2026-12-02' }, 'end'); bad({ endDate: '2027-01-30' }, 'span'); bad({ priority: 'D' }, 'priority'); bad({ location: 'x'.repeat(81) }, 'location');
   check('validateAdded: no endDate / no location is fine', A.validateAdded({ id: 'a', name: 'N', date: '2026-12-03', priority: 'A' }).ok);
   const doc = A.buildAthleteDoc('u1', [{ id: 'a', name: ' N ', date: '2026-12-03', endDate: '2026-12-03', priority: 'A', location: '' }], ['c1', 5]);
-  check('buildAthleteDoc: clean copies (no endDate equal to the date, no empty location, ids as strings)', eq(doc, { athleteUid: 'u1', addCompetitions: [{ id: 'a', name: 'N', date: '2026-12-03', priority: 'A' }], skipCompetitionIds: ['c1', '5'] }), doc);
+  check('buildAthleteDoc: clean copies (no endDate equal to the date, no empty location, ids as strings)', eq(doc, { athleteUid: 'u1', addCompetitions: [{ id: 'a', name: 'N', date: '2026-12-03', priority: 'A' }], skipCompetitionIds: ['c1', '5'], competitionPriority: {} }), doc);
+  check('buildAthleteDoc keeps only valid A/B/C labels (and drops keys over 100 chars)', eq(A.buildAthleteDoc('u1', [], [], { c1: 'B', c2: 'X', c3: 'a', ['k'.repeat(101)]: 'A' }).competitionPriority, { c1: 'B' }));
   check('sessionSig ignores ids, rest placeholders and extra fields', A.sessionSig([{ id: 'a', type: 'technical', label: 'x', duration: 60, rpe: 5, extra: 1 }, { type: 'rest' }]) === A.sessionSig([{ id: 'zz', type: 'technical', label: 'x', duration: 60, rpe: 5 }]));
   check('effectiveDay: a day document replaces the team entries; none = the team entries', A.effectiveDay([{ type: 'technical' }], { sessions: [], reason: 'Rest' }).individual === true && A.effectiveDay([{ type: 'technical' }], { sessions: [], reason: 'Rest' }).entries.length === 0 && A.effectiveDay([{ type: 'technical' }], null).individual === false && A.effectiveDay([{ type: 'technical' }], null).entries.length === 1);
 }
@@ -191,17 +185,26 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   console.log('test-adjustments (' + tz + '): ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('CRASH', e); process.exit(2); });
 
-/* ───────── AdjPanel (ADA coach desktop + mobile): identical copies, syntax, and the data it writes ───────── */
+/* ───────── IndPlan (ADA coach desktop + mobile): identical copies, syntax, and the data it writes ───────── */
 {
-  const panelOf = src => { const a = src.indexOf('/* ADJ-PANEL-BEGIN'), b = src.indexOf('/* ADJ-PANEL-END */'); return a < 0 || b < 0 ? null : src.slice(a, b + '/* ADJ-PANEL-END */'.length); };
+  const panelOf = src => { const a = src.indexOf('/* IND-PLAN-BEGIN'), b = src.indexOf('/* IND-PLAN-END */'); return a < 0 || b < 0 ? null : src.slice(a, b + '/* IND-PLAN-END */'.length); };
   const d = panelOf(read('fencing/coach-desktop.html')), m = panelOf(read('fencing/coach-mobile.html'));
-  check('AdjPanel exists in coach-desktop and coach-mobile', !!d && !!m && /var AdjPanel = \(function/.test(d));
-  check('AdjPanel in coach-mobile is identical to coach-desktop', !!d && !!m && norm(d) === norm(m));
-  check('AdjPanel is not in athlete.html or any other vertical', !panelOf(read('fencing/athlete.html')) && ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].every(v => ['athlete', 'coach-desktop', 'coach-mobile'].every(f => !/AdjPanel|athleteAdjustments/.test(read(v + '/' + f + '.html')))));
-  let syn = true; try { new Function(AdjCoreOf() + d); } catch (e) { syn = false; }
-  check('AdjPanel parses', syn);
+  check('IndPlan exists in coach-desktop and coach-mobile', !!d && !!m && /var IndPlan = \(function/.test(d));
+  check('IndPlan in coach-mobile is identical to coach-desktop', !!d && !!m && norm(d) === norm(m));
+  check('IndPlan is not in athlete.html or any other vertical, and the old AdjPanel is gone', !panelOf(read('fencing/athlete.html')) && ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].every(v => ['athlete', 'coach-desktop', 'coach-mobile'].every(p => !/IndPlan|AdjPanel|athleteAdjustments/.test(read(v + '/' + p + '.html')))) && ['fencing/coach-desktop.html', 'fencing/coach-mobile.html'].every(p => !/AdjPanel/.test(read(p))));
+  let syn = true; try { new Function(coreOf(read('fencing/coach-desktop.html')) + '\n' + d); } catch (e) { syn = false; }
+  check('IndPlan parses', syn);
   const ADA = ['openSessEditor', 'saveSessEditor', 'autoSaveMicro', 'saveSessionToFirestore'];
-  check('AdjPanel never calls the session editor / autosave / check-in save', !!d && ADA.every(n => d.indexOf(n) < 0));
-  check('AdjPanel writes only athleteAdjustments (no season / microcycle write)', !!d && !/seasonTemplates'\)[^;]*\.(set|update|delete)\(|microcycles[^;]*\.(set|update|delete)\(/.test(d) && /collection\('athleteAdjustments'\)/.test(d));
-  function AdjCoreOf() { return coreOf(read('fencing/coach-desktop.html')) + '\n'; }
+  check('IndPlan never calls the session editor / autosave / check-in save', !!d && ADA.every(n => d.indexOf(n) < 0));
+  check('IndPlan writes only athleteAdjustments (no season / microcycle write)', !!d && !/seasonTemplates'\)[^;]*\.(set|update|delete)\(|microcycles[^;]*\.(set|update|delete)\(|athletePlans[^;]*\.(set|update|delete)\(/.test(d) && /collection\('athleteAdjustments'\)/.test(d));
+  check('IndPlan has no fork and no competition-day automation (no athleteSeasonOverrides, no suggest*, no "Apply competition days")', !!d && !/athleteSeasonOverrides|suggestCompetitionDays|suggestSkipDays|Apply competition days|Replace the days/.test(d));
+  check('IndPlan has the three sections in order: 1 Competitions, 2 Individual days, 3 Objectives & priorities', !!d && d.indexOf("'1 · Competitions'") > -1 && d.indexOf("'1 · Competitions'") < d.indexOf("'2 · Individual days'") && d.indexOf("'2 · Individual days'") < d.indexOf("'3 · Objectives & priorities'"));
+  // no fork and no competition-day automation anywhere in the fencing ADA pages / the hub
+  const anyFork = ['fencing/coach-desktop.html', 'fencing/coach-mobile.html'].filter(p => /Fork to Custom|Delete Custom Season|Edit This Athlete|forkAthleteToOverride|switchToAthleteOverride|deleteAthleteOverride/.test(read(p)));
+  check('fencing coach-desktop / coach-mobile: no "Fork to Custom Season", "Delete Custom Season" or "Edit This Athlete" (code removed)', anyFork.length === 0, anyFork);
+  check('other sports are untouched: squash / handball / individual-general / team-sport coach-desktop still have the fork buttons and their athlete.html still resolve athleteSeasonOverrides', ['squash', 'handball', 'individual-general', 'team-sport'].every(v => /Fork to Custom/.test(read(v + '/coach-desktop.html')) && /athleteSeasonOverrides/.test(read(v + '/athlete.html'))));
+  check('fencing athlete.html never reads athleteSeasonOverrides', !/athleteSeasonOverrides'\)/.test(read('fencing/athlete.html')));
+  const hubFiles = ['fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/athlete-profiles/index.html', 'fencing-hub/athlete-profiles/athlete/index.html'];
+  check('the hub pages never read athleteSeasonOverrides', hubFiles.every(p => !/collection\('athleteSeasonOverrides'\)/.test(read(p))), hubFiles.filter(p => /collection\('athleteSeasonOverrides'\)/.test(read(p))));
+  check('no "Apply competition days" / skip-replacement code in the hub or ADA', ['fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing/coach-desktop.html', 'fencing/coach-mobile.html', 'fencing/athlete.html', 'fencing-hub/assets/hub-planned.js'].every(p => !/suggestCompetitionDays|suggestSkipDays|suggestPanel|per\.adj\.apply|per\.adj\.skipTitle/.test(read(p))));
 }

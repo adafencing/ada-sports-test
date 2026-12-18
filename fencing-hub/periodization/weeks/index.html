@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=38a024ea"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=f147d752"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -301,7 +301,7 @@
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=c28f4027"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=10907780"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
@@ -639,7 +639,7 @@ function tplCol() { return window.db.collection('seasonTemplates').doc(user.orgI
 function microDoc(w) { return tplCol().doc(tpl.id).collection('microcycles').doc('week_' + w); }
 function canEdit() { return !!(user && user.role === 'coach'); }
 function viewAthlete() { return viewUid ? (athletes.filter(function (a) { return a.id === viewUid; })[0] || null) : null; }
-function editable() { return canEdit() && !(viewUid && wk && wk.forked); }     // a forked athlete has no individual days: read only
+function editable() { return canEdit(); }     // the head coach edits (assistants and the HPD view only); fencing has no fork
 function today() { return toISO(new Date()); }
 function setSubtitle() {
   var role = hubRoleLabel(user);
@@ -713,15 +713,14 @@ async function loadAttendance(from, to) {                 // every record of the
   } catch (e) { console.warn('[hub] attendance not available:', errText(e)); return null; }
 }
 
-/* Individual adjustments of the displayed week. Athlete view: that athlete's day documents (+ whether the athlete is forked). Team view: who has an adjusted day
+/* Individual adjustments of the displayed week. Athlete view: that athlete's day documents (+ the athlete's competition document). Team view: who has an adjusted day
    on which date (for the small marker). A failed read never hides the team plan: it is reported (adjFailed) and the team plan is shown. */
 async function loadAdjustments(from, to, athlete) {
-  var out = { days: null, forked: false, failed: false, byDate: {} };
+  var out = { days: null, doc: null, failed: false, byDate: {} };
   try {
     if (athlete) {
-      var r = await Promise.all([HubPlanned.loadAthleteDays(window.db, user.orgId, athlete.id, from, to),
-        window.db.collection('athleteSeasonOverrides').doc(athlete.id).get().then(function (s) { return !!s.exists; })]);
-      out.days = r[0]; out.forked = r[1];
+      var r = await Promise.all([HubPlanned.loadAthleteDays(window.db, user.orgId, athlete.id, from, to), HubPlanned.loadAthleteDoc(window.db, user.orgId, athlete.id).catch(function (e) { console.warn('[hub] competition list not available for', athlete.id, errText(e)); return null; })]);
+      out.days = r[0]; out.doc = r[1];
     } else {
       var roster = rosterOf(cat);
       var all = await Promise.all(roster.map(function (a) { return HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, from, to).then(function (d) { return { a: a, d: d }; }, function (e) { console.warn('[hub] individual days failed for', a.id, errText(e)); out.failed = true; return null; }); }));
@@ -767,8 +766,8 @@ async function loadWeek(w) {
   if (tok !== loadTok) return;
   var rowsList = extras[1].filter(function (r) { return r; });
   var teamPlan = withIds(ensureDays(savedPlan || recommendedWeek(tpl.data, w)));
-  var adjInfo = extras[3], initPlan = athleteNow && adjInfo.days && !adjInfo.forked ? effectivePlan(teamPlan, adjInfo.days, start, w) : clonePlan(teamPlan);
-  wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), teamPlan: teamPlan, adjDays: adjInfo.forked ? {} : (adjInfo.days || {}), adjFailed: adjInfo.failed, forked: adjInfo.forked, indivByDate: adjInfo.byDate || {}, changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
+  var adjInfo = extras[3], initPlan = athleteNow && adjInfo.days ? effectivePlan(teamPlan, adjInfo.days, start, w) : clonePlan(teamPlan);
+  wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), teamPlan: teamPlan, adjDays: adjInfo.days || {}, adjDoc: adjInfo.doc || null, adjFailed: adjInfo.failed, indivByDate: adjInfo.byDate || {}, changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
          attendance: extras[0], roster: roster, ckFailed: extras[1].length - rowsList.length, dayTotals: rowsList.map(athleteDayTotals), weekTotals: rowsList.map(function (rr) { return athleteWeekTotals(rr, start); }),
          N: roster.length, notes: extras[2] || {}, notesFailed: extras[2] === null };
   var todayKey = null; DAY_KEYS.forEach(function (k, i) { if (dayIso(i) === today()) todayKey = k; });
@@ -894,7 +893,9 @@ function renderTop() {
   var code = mesoCodes(Array.isArray(tpl.data.mesocycles) && tpl.data.mesocycles.length ? tpl.data.mesocycles : null, phases)[w];
   var mp = el('span', 'wk-pill', code ? hubT('per.wp.meso', { code: code }) : hubT('per.wp.noMeso')); mp.id = 'wk-meso'; meta.appendChild(mp);
   var evs = el('span', null); evs.id = 'wk-events';
-  (Array.isArray(tpl.data.competitions) ? tpl.data.competitions : []).forEach(function (c) {
+  var shownComps = Array.isArray(tpl.data.competitions) ? tpl.data.competitions : [];
+  if (viewUid) shownComps = AdjCore.effectiveCompetitions(shownComps, wk.adjDoc);   // the athlete's own list: team - skipped + own, with their priority labels
+  shownComps.forEach(function (c) {
     if (!c.startDate || weeksForRange(start, c.startDate, c.endDate || c.startDate).indexOf(w) < 0) return;
     var p = effPrio(c).p, b = el('span', 'wk-pri ' + p, p); b.title = (c.title || '') + ' · ' + hubT('per.season.legend.' + p); b.dataset.ev = 'comp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });
@@ -910,8 +911,7 @@ function renderTop() {
   bar.appendChild(meta); bar.appendChild(nav); bar.appendChild(acts);
   box.appendChild(renderViewSwitch());
   box.appendChild(bar);
-  if (viewUid && wk.forked) { var fn = el('div', 'wk-note', hubT('per.adj.fork')); fn.id = 'wk-forknote'; box.appendChild(fn); }
-  else if (viewUid && canEdit()) { var an = el('div', 'wk-note', hubT('per.adj.hint', { name: (viewAthlete() || {}).name || '' })); an.id = 'wk-adjhint'; box.appendChild(an); }
+  if (viewUid && canEdit()) { var an = el('div', 'wk-note', hubT('per.adj.hint', { name: (viewAthlete() || {}).name || '' })); an.id = 'wk-adjhint'; box.appendChild(an); }
   if (wk.adjFailed) { var fe = el('div', 'wk-note', hubT('per.adj.loadErr')); fe.id = 'wk-adjerr'; box.appendChild(fe); }
   if (!canEdit()) box.appendChild(el('div', 'wk-note', hubT('per.wp.viewOnly')));
   else if (viewUid) { /* the hint above */ }
@@ -980,7 +980,7 @@ function renderBoard() {
   DAY_KEYS.forEach(function (d, i) {
     var iso = dayIso(i), arr = wk.plan[d] || [], reals = realSessions(arr), keys = slotKeys(arr), isToday = iso === todayIso;
     var open = !narrow || !!openDays[d];
-    var adjDoc = viewUid ? wk.adjDays[iso] : null, dayEdited = viewUid && !wk.forked && JSON.stringify(realSessions(wk.plan[d])) !== JSON.stringify(realSessions(wk.orig[d])), indiv = dayEdited ? AdjCore.sessionSig(wk.plan[d]) !== AdjCore.sessionSig(wk.teamPlan[d]) : !!adjDoc, names = !viewUid ? (wk.indivByDate[iso] || []) : [];
+    var adjDoc = viewUid ? wk.adjDays[iso] : null, dayEdited = viewUid && JSON.stringify(realSessions(wk.plan[d])) !== JSON.stringify(realSessions(wk.orig[d])), indiv = dayEdited ? AdjCore.sessionSig(wk.plan[d]) !== AdjCore.sessionSig(wk.teamPlan[d]) : !!adjDoc, names = !viewUid ? (wk.indivByDate[iso] || []) : [];
     var col = el('section', 'wk-day' + (isToday ? ' today' : '') + (open ? '' : ' collapsed') + (indiv ? ' indiv' : '')); col.dataset.day = d; col.dataset.date = iso; if (indiv) col.dataset.individual = '1';
     var head = el('div', 'wk-dayhead' + (isToday ? ' today' : '') + (indiv ? ' indiv' : '')); head.style.setProperty('--c', String(i + 2));
     var hb = el('button', 'wk-dh'); hb.type = 'button'; hb.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1329,6 +1329,7 @@ async function saveIndividual() {
   var needReason = list.some(function (x) { return x.action === 'set'; }), reasons = needReason ? await askReasons(list) : {};
   if (needReason && reasons === null) return;
   var w = wk.w, uid = viewUid, aref = window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(uid), batch = window.db.batch(), ts = firebase.firestore.FieldValue.serverTimestamp(), written = {};
+  if (!wk.adjDoc) { var nd = AdjCore.buildAthleteDoc(uid, [], [], {}); nd.updatedBy = user.uid; nd.updatedAt = ts; batch.set(aref, nd); }   // an athlete with individual days always has an individual plan document
   for (var i = 0; i < list.length; i++) {
     var x = list[i], ref = aref.collection('days').doc(x.iso);
     if (x.action === 'delete') { batch.delete(ref); written[x.iso] = null; continue; }
@@ -1343,6 +1344,7 @@ async function saveIndividual() {
   wk.saving = false;
   if (err) { showMsg('err', 'per.adj.saveFailed', { err: errText(err) }); renderAll(); return; }
   HubPlanned.clearAdjCache();
+  if (!wk.adjDoc) wk.adjDoc = { athleteUid: uid, addCompetitions: [], skipCompetitionIds: [], competitionPriority: {} };
   Object.keys(written).forEach(function (iso) { if (written[iso] === null) delete wk.adjDays[iso]; else wk.adjDays[iso] = written[iso]; });
   wk.plan = effectivePlan(wk.teamPlan, wk.adjDays, seasonStart(), w); wk.orig = clonePlan(wk.plan); wk.dirty = false; wk.changes = 0; undoSnap = null; hideToast();
   renderTop(); renderAll(); showMsg('ok', 'per.adj.saved');

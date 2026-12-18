@@ -26,6 +26,7 @@ function buildFixture(nowMs) {
   docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
   docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
   docs['users/a3'] = { name: 'Cesar Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
+  docs['athleteAdjustments/o1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, updatedBy: 'u1' };   // Ali has an individual plan
   docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20' };
   // Senior has TWO templates: the decoy sorts first by name, the real one is the default
   docs['seasonTemplates/o1/templates/T0'] = { name: 'Aaa Senior (old)', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'trans'; }), competitions: [], camps: [] };
@@ -189,7 +190,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('hpd individual plans: the list works, the badge is shown', (await count('#ip-rows a.ip-open')) > 0 && (await txt('#hub-hpd-badge')) === 'HPD · view only' && await noError());
   const editHref = await ev("document.querySelector('#ip-rows a.ip-open').getAttribute('href')");
   await open('ind', 'en', { url: editHref, ready: "document.getElementById('ip-editor').style.display!=='none' && document.getElementById('ip-editor').children.length>0" });
-  ok('hpd individual plan editor: all values are text - no input / select / textarea / Save / Approve / add or remove buttons; the Comments button is there', (await ev("document.querySelectorAll('#ip-editor textarea, #ip-editor input, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve').length")) === 0 && !!(await ev("!!document.getElementById('hub-cm-btn')")));
+  ok('hpd individual plan editor: all values are text - no input / select / textarea / Save / Approve / add or remove buttons; the Comments button is there', (await ev("document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-create, #ip-own-add, #ip-remove, #ip-comps select.ip-prio').length")) === 0 && !!(await ev("!!document.getElementById('hub-cm-btn')")));
   const printHref = await ev("(document.getElementById('ip-print-one')||{getAttribute:function(){return ''}}).getAttribute('href')");
   ok('hpd: the Print PDF link of an individual plan is available', /\/periodization\/individual\/print\//.test(printHref), printHref);
   await open('ind', 'en', { url: printHref, ready: "document.body.innerText.indexOf('Ali Senior')>-1" });

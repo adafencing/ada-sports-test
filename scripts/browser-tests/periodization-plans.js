@@ -17,13 +17,12 @@ const FAKE_GATE = (role) => `
   ];
   var A = [
     ['s1','Sam Follows','Senior','T1'], ['s2','Dan Default','Senior',null], ['s3','Max Different','Senior','T2'], ['s4','Mia Missing','Senior','GONE'],
-    ['s5','Fay Fork','Senior','T3'], ['s6','Unk Check','Senior','T1'], ['u1','Uri Twenty','U20','T2'], ['u2','Ula Seventeen','U17',null], ['n1','Nora Nocat',null,null]
+    ['s5','Fay Other','Senior','T3'], ['s6','Sue Same','Senior','T1'], ['u1','Uri Twenty','U20','T2'], ['u2','Ula Seventeen','U17',null], ['n1','Nora Nocat',null,null]
   ];
-  var FORKS = { s5: true }; var FORKFAIL = { s6: true };
+  window.__forkReads = 0;
   window.__writes = [];
   function ref(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); }, get: function () {
-      var m = /^athleteSeasonOverrides\\/(.+)$/.exec(p);
-      if (m) { if (FORKFAIL[m[1]]) return Promise.reject(new Error('permission-denied')); return Promise.resolve({ exists: !!FORKS[m[1]] }); }
+      if (/^athleteSeasonOverrides/.test(p)) window.__forkReads++;   // the page must never read forks (fencing has none)
       return Promise.resolve({ exists: true, data: function () { return { assignedAthletes: null }; } }); } }; }
   function mkcol(p) { return { doc: function (id) { return ref(p + '/' + id); },
     where: function () { return { where: function () { return { get: function () { return Promise.resolve({ docs: A.map(function (a) { return { id: a[0], data: function () { return { name: a[1], team: a[2], templateId: a[3], role: 'athlete', orgId: 'o1' }; } }; }) }); } }; } }; },
@@ -72,8 +71,9 @@ const FAKE_GATE = (role) => `
   ok('status: no templateId -> Follows default (orange)', by('Dan Default')[1] === 'orange' && by('Dan Default')[2] === 'Follows default (General)', by('Dan Default'));
   ok('status: different plan (orange)', by('Max Different')[1] === 'orange' && by('Max Different')[2] === 'Different plan: U20 Plan', by('Max Different'));
   ok('status: missing plan (red)', by('Mia Missing')[1] === 'red' && by('Mia Missing')[2] === 'Missing plan', by('Mia Missing'));
-  ok('status: fork (blue)', by('Fay Fork')[1] === 'blue' && by('Fay Fork')[2] === 'Personal plan (fork)', by('Fay Fork'));
-  ok('status: fork check failed (grey, not guessed)', by('Unk Check')[1] === 'grey' && /Could not check/.test(by('Unk Check')[2]), by('Unk Check'));
+  ok('status: another plan (orange), no fork status any more', by('Fay Other')[1] === 'orange' && by('Fay Other')[2] === 'Different plan: General', by('Fay Other'));
+  ok('status: following (green)', by('Sue Same')[1] === 'green' && by('Sue Same')[2] === 'Follows Senior Plan', by('Sue Same'));
+  ok('the page never reads athleteSeasonOverrides', (await ev('window.__forkReads')) === 0);
   ok('U17 (no plan): athlete w/o templateId shows default (orange)', (await stat('U17'))[0][2] === 'Follows default (General)');
   ok('U14: empty state', /No athletes in this category/.test(await ev(card('U14') + ".textContent")));
   ok('no-category athletes counted with link', /1 athlete has no category/.test(await ev("document.getElementById('pl-foot').textContent")) && (await ev("document.querySelector('#pl-foot a').getAttribute('href')")) === '/fencing-hub/athlete-profiles/groups/');
@@ -81,16 +81,16 @@ const FAKE_GATE = (role) => `
   ok('buttons >= 44px', await ev("Array.from(document.querySelectorAll('.pl-btn, .pl-in')).every(function(b){var r=b.getBoundingClientRect();return r.height>=44})"));
   await shot('per-en');
 
-  // ---- Apply (Senior): targets = s2, s3, s4 (not s1 already following, not fork s5, not unchecked s6)
+  // ---- Apply (Senior): targets = s2, s3, s4, s5 (not s1 / s6 already following)
   await ev("Array.from(" + card('Senior') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Apply plan to athletes'})[0].click(); true");
   await waitFor("window.__writes.length===1");
-  ok('apply: confirm text with count', (await ev('window.__confirms[0]')) === 'Apply "Senior Plan" to 3 athletes in Senior? Personal plans (forks) are skipped.', await ev('window.__confirms[0]'));
+  ok('apply: confirm text with count', (await ev('window.__confirms[0]')) === 'Apply "Senior Plan" to 4 athletes in Senior?', await ev('window.__confirms[0]'));
   const w1 = await ev('JSON.stringify(window.__writes[0])').then(JSON.parse);
-  ok('apply: one batch, users/{id} update, templateId ONLY', w1.length === 3 && w1.every(o => /^users\/(s2|s3|s4)$/.test(o.path) && Object.keys(o.data).join() === 'templateId' && o.data.templateId === 'T1'), JSON.stringify(w1));
-  ok('apply: forks / unchecked / already-following NOT written', !w1.some(o => /s1|s5|s6/.test(o.path)));
+  ok('apply: one batch, users/{id} update, templateId ONLY', w1.length === 4 && w1.every(o => /^users\/(s2|s3|s4|s5)$/.test(o.path) && Object.keys(o.data).join() === 'templateId' && o.data.templateId === 'T1'), JSON.stringify(w1));
+  ok('apply: forks / unchecked / already-following NOT written', !w1.some(o => /s1|s6/.test(o.path)));
   const sen2 = await stat('Senior');
-  ok('apply: statuses re-render to green for written athletes', ['Dan Default', 'Max Different', 'Mia Missing'].every(n => sen2.filter(r => r[0] === n)[0][1] === 'green'));
-  ok('apply: result message + skipped forks line', /Applied to 3 athletes\./.test(await ev(card('Senior') + ".textContent")) && /Skipped 2 personal plans/.test(await ev(card('Senior') + ".textContent")));
+  ok('apply: statuses re-render to green for written athletes', ['Dan Default', 'Max Different', 'Mia Missing', 'Fay Other'].every(n => sen2.filter(r => r[0] === n)[0][1] === 'green'));
+  ok('apply: result message, no skipped-forks line', /Applied to 4 athletes\./.test(await ev(card('Senior') + ".textContent")) && !/Skipped/.test(await ev(card('Senior') + ".textContent")));
   ok('apply: button disabled when nothing left to apply', await ev("Array.from(" + card('Senior') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Apply plan to athletes'})[0].disabled"));
 
   // ---- cancel does not write
@@ -131,7 +131,7 @@ const FAKE_GATE = (role) => `
   await PAR.grab('plans', 'ar', ['.hub-header', '.hub-subnav', '#pl-grid', '.pl-card', '.pl-card .pl-ath']);
   ok('ar: dir stays ltr + Arabic heading', (await ev("document.documentElement.dir")) === 'ltr' && /خطط الفئات/.test(await ev("document.querySelector('.hub-title').textContent")));
   const sAr = await stat('Senior'); const byA = n => sAr.filter(r => r[0] === n)[0];
-  ok('ar: statuses translated', byA('Sam Follows')[2] === 'يتبع Senior Plan' && byA('Mia Missing')[2] === 'الخطة مفقودة' && byA('Fay Fork')[2] === 'خطة شخصية (نسخة مستقلة)' && byA('Dan Default')[2] === 'يتبع الخطة الافتراضية (General)', JSON.stringify(sAr.map(r => r[2])));
+  ok('ar: statuses translated', byA('Sam Follows')[2] === 'يتبع Senior Plan' && byA('Mia Missing')[2] === 'الخطة مفقودة' && byA('Fay Other')[2].indexOf('General') > -1 && byA('Dan Default')[2] === 'يتبع الخطة الافتراضية (General)', JSON.stringify(sAr.map(r => r[2])));
   ok('ar: team names stay Latin', (await ev("Array.from(document.querySelectorAll('.pl-card h2')).map(function(h){return h.textContent}).join()")) === 'Senior,U20,U17,U14');
   await shot('per-ar');
   await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);

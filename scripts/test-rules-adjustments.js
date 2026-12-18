@@ -12,8 +12,13 @@ const { doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, collection, query, w
 const ROOT = path.resolve(__dirname, '..');
 const norm = fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8').replace(/\r\n/g, '\n');
 const block = fs.readFileSync(path.join(ROOT, 'docs', 'athlete-adjustments.rules.txt'), 'utf8');
-const k = norm.lastIndexOf('  }\n}');
-const RULES = /match \/athleteAdjustments\/\{orgId\}\/athletes\//.test(norm) ? norm : norm.slice(0, k) + block + norm.slice(k);
+// the rules under test: firestore.rules when its athleteAdjustments block already allows competitionPriority; otherwise the block of docs/athlete-adjustments.rules.txt
+// replaces whatever athleteAdjustments block firestore.rules carries (or is appended to it). firestore.rules itself is never written.
+const hasBlock = /match \/athleteAdjustments\/\{orgId\}\/athletes\//.test(norm), repoReady = hasBlock && /competitionPriority/.test(norm);
+function stripBlock(s) { const i = s.indexOf('match /athleteAdjustments/'); if (i < 0) return s; const lineStart = s.lastIndexOf('\n', i) + 1; let d = 0, j = s.indexOf('{', s.indexOf('{athleteUid}', i) + 12); for (; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}') { d--; if (d === 0) break; } } return s.slice(0, lineStart) + s.slice(j + 1); }
+const base = hasBlock ? stripBlock(norm) : norm, kk = base.lastIndexOf('  }\n}');
+const RULES = repoReady ? norm : base.slice(0, kk) + block + base.slice(kk);
+console.log('rules under test: ' + (repoReady ? 'firestore.rules (already has competitionPriority)' : 'firestore.rules + docs/athlete-adjustments.rules.txt (firestore.rules has no competitionPriority yet)'));
 const hp = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085').split(':');
 let env, pass = 0, fail = 0;
 const dbOf = w => env.authenticatedContext(w).firestore();
@@ -91,6 +96,23 @@ const comp = (o) => Object.assign({ athleteUid: 'ath1', addCompetitions: [{ id: 
   await t('assistant cannot write the competitions doc', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1' })));
   await t('HPD cannot write the competitions doc', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1' })));
   await t('the athlete cannot write their competitions doc', false, 'ath1', db => setDoc(D(db, A), comp({ updatedBy: 'ath1' })));
+  // ---- competitionPriority (the athlete's own A/B/C label per team competition)
+  await t('head coach writes a valid competitionPriority map', true, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: { t1: 'A', t2: 'C' } })));
+  await t('competitionPriority may be an empty map', true, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: {} })));
+  await t('a doc without competitionPriority is still valid (older documents)', true, 'org1', db => setDoc(D(db, A), comp()));
+  const big = n => { const o = {}; for (let i = 0; i < n; i++) o['t' + i] = 'B'; return o; };
+  await t('exactly 60 competitionPriority entries is allowed', true, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: big(60) })));
+  await t('more than 60 competitionPriority entries is refused', false, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: big(61) })));
+  await t('competitionPriority must be a map (list refused)', false, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: ['A'] })));
+  await t('competitionPriority must be a map (string refused)', false, 'org1', db => setDoc(D(db, A), comp({ competitionPriority: 'A' })));
+  await t('assistant cannot write competitionPriority', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1', competitionPriority: { t1: 'A' } })));
+  await t('HPD cannot write competitionPriority', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1', competitionPriority: { t1: 'A' } })));
+  await t('the athlete cannot write competitionPriority', false, 'ath1', db => setDoc(D(db, A), comp({ updatedBy: 'ath1', competitionPriority: { t1: 'A' } })));
+  await t('a second coach doc (uid != orgId) cannot write competitionPriority', false, 'coach2', db => setDoc(D(db, A), comp({ updatedBy: 'coach2', competitionPriority: { t1: 'A' } })));
+  await t('coach of another org cannot write competitionPriority', false, 'orgB', db => setDoc(D(db, A), comp({ updatedBy: 'orgB', competitionPriority: { t1: 'A' } })));
+  await t('an athlete reads their OWN competitionPriority (the doc)', true, 'ath1', db => getDoc(D(db, A)));
+  await t('another athlete cannot read it', false, 'ath2', db => getDoc(D(db, A)));
+  await t('head coach writes it with the athlete of the path (athleteUid check still applies)', false, 'org1', db => setDoc(D(db, A), comp({ athleteUid: 'ath2', competitionPriority: { t1: 'A' } })));
   await t('head coach deletes the competitions doc', true, 'org1', db => deleteDoc(D(db, A)));
   await t('assistant cannot delete it', false, 'asst1', db => deleteDoc(D(db, 'athleteAdjustments/org1/athletes/ath2')));
   await t('a collection-level path that is not covered stays closed (athleteAdjustments/{org} itself)', false, 'org1', db => setDoc(D(db, 'athleteAdjustments/org1'), { x: 1 }));

@@ -98,8 +98,8 @@ check('"last 30 days" is the Reports\' range [today - 29, today] on every day of
 
 /* ───────── plan resolution, season key, status = the Individual plans page's ───────── */
 const TPLS = [{ id: 'T1', isDefault: false }, { id: 'T2', isDefault: true }, { id: 'T3', isDefault: false }];
-let sameRes = true; [true, false].forEach(f => [null, 'T1', 'T3', 'GONE'].forEach(t => [TPLS, [], [{ id: 'T1', isDefault: false }]].forEach(tp => { const e = j(I.athletePlanSource(f, t, tp)); if (j(R.athletePlanSource(f, t, tp)) !== e || j(P.athletePlanSource(f, t, tp)) !== e) sameRes = false; })));
-check('plan resolution (fork -> templateId -> default) is the Individual plans page\'s, on both pages', sameRes);
+let sameRes = true; [null, 'T1', 'T3', 'GONE'].forEach(t => [TPLS, [], [{ id: 'T1', isDefault: false }]].forEach(tp => { const e = j(I.athletePlanSource(t, tp)); if (j(R.athletePlanSource(t, tp)) !== e || j(P.athletePlanSource(t, tp)) !== e) sameRes = false; }));
+check('plan resolution (templateId -> default; no fork) is the Individual plans page\'s, on both pages', sameRes);
 check('seasonKey, status and timestamps are the Individual plans page\'s on both pages', ['2026-09-01', '2026-03-04', '2099-06-01', '', null, '2026-02-30'].every(d => R.seasonKeyFor(d) === I.seasonKeyFor(d) && P.seasonKeyFor(d) === I.seasonKeyFor(d)) &&
   [null, {}, { status: 'approved' }, { status: 'draft' }].every(d => R.statusOf(d) === I.statusOf(d) && P.statusOf(d) === I.statusOf(d)) && [null, '2026-05-01T10:00:00Z', { seconds: 1767225600 }, { toDate: () => new Date(2026, 0, 1) }].every(v => R.tsToISO(v) === I.tsToISO(v) && P.tsToISO(v) === I.tsToISO(v)) &&
   [0, 1, 4, 5, 3, 2, null].every(n => P.effPrio({ importance: n }).p === I.effPrio({ importance: n }).p) && P.effPrio({ priority: 'B', importance: 5 }).p === 'B');
