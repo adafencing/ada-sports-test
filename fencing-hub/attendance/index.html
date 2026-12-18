@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=e9d51b94">
-<script src="/fencing-hub/assets/hub-i18n.js?v=c990bb07"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=28dc0b5d"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -593,7 +593,17 @@ async function doSave() {
   var btn = document.getElementById('at-save');
   btn.disabled = true; setMsg(hubT('att.saving'));
   try {
-    await recordsCol().doc(item.recordId).set(data, { merge: true });
+    /* ONE batch: the record (the source of truth) + the lessonLog mirror, so a lesson tick and its mirror entry are saved or failed together.
+       lessonLog/{org}/entries/{recordId}_{uid} = {athleteUid, date, recordId, enteredBy, createdAt}: CREATED for a newly ticked athlete, DELETED for an un-ticked one
+       (an entry that already mirrors an unchanged tick is left alone: the rules allow create / delete only). Athletes read their own entries (step 2). */
+    var batch = window.db.batch(), logCol = window.db.collection('lessonLog').doc(user.orgId).collection('entries');
+    batch.set(recordsCol().doc(item.recordId), data, { merge: true });
+    Object.keys(lessons).forEach(function (k) {
+      var ref = logCol.doc(item.recordId + '_' + k);
+      if (lessons[k] === true) { if (!cur.origLessons[k]) batch.set(ref, { athleteUid: k, date: curDate, recordId: item.recordId, enteredBy: user.uid, createdAt: FV.serverTimestamp() }); }
+      else batch.delete(ref);
+    });
+    await batch.commit();
   } catch (e) {
     console.error('[hub] attendance save failed', e);
     btn.disabled = false;

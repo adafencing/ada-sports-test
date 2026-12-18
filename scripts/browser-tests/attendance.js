@@ -60,7 +60,7 @@ const FAKE_GATE = (role) => `
   function docs(filter) { return Object.keys(RECS).filter(function (id) { return filter(RECS[id]); }).map(function (id) { return { id: id, data: function () { return RECS[id]; } }; }); }
   function query(f) { var q = { w: function (field, op, v) { var p = f; return query(function (r) { return p(r) && (op === '==' ? r[field] === v : op === '>=' ? r[field] >= v : r[field] <= v); }); } };
     return { where: function (a, b, c) { return q.w(a, b, c); }, orderBy: function () { return this; }, get: function () { return Promise.resolve({ docs: docs(f) }); } }; }
-  window.db = { collection: function (name) {
+  window.db = { batch: function () { var ops = []; return { set: function (ref, d, o) { ops.push(function () { return ref.set(d, o); }); }, delete: function () {}, commit: function () { ops.forEach(function (x) { x(); }); return Promise.resolve(); } }; }, collection: function (name) {
     if (name === 'users') return { doc: function () { return { get: function () { return Promise.resolve({ exists: true, data: function () { return { assignedAthletes: null }; } }); } }; },
       where: function () { return { where: function () { return { get: function () { return Promise.resolve({ docs: ATH.map(function (a) { return { id: a[0], data: function () { return { name: a[1], team: a[2], location: a[3], programme: a[4], role: 'athlete', orgId: 'o1' }; } }; }) }); } }; } }; } };
     if (name === 'seasonTemplates') return planDb(name);

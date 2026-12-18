@@ -2,6 +2,7 @@
 // Run with the repo served on :5500 (see home.js header for the serve config).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
+const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed Wednesday: the fixtures (weekday-dependent planned sessions) behave the same on any day
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 9460; const BASE = 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -10,9 +11,9 @@ const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---- fixture: dates relative to today. Week index 10 (W11) is the current week; the season starts on a Sunday 70-76 days ago ----
-function buildFixture() {
+function buildFixture(nowMs) {
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  var now = new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
+  var now = nowMs ? new Date(nowMs) : new Date(); var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 70);
   var mon = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - t0.getDay());   // the SUNDAY on or before (fencing weeks start on Sunday)
   function wk(w, d) { return iso(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + w * 7 + (d || 0))); }
   var phases = []; function run(p, n) { for (var i = 0; i < n; i++) phases.push(p); }
@@ -70,7 +71,7 @@ const FAKE_GATE = (role) => `
     delete: function () { window.__writes.push({ op: 'delete', path: p }); delete window.__docs[p]; return Promise.resolve(); } }; }
   function mkcol(p, wheres) { wheres = wheres || [];
     var q = { path: p, doc: function (id) { return mkdoc(p + '/' + (id || ('auto' + (window.__auto = (window.__auto || 0) + 1)))); },
-      add: function (d) { var id = 'cm' + (window.__auto = (window.__auto || 0) + 1) + Date.now().toString(36); window.__writes.push({ op: 'add', path: p + '/' + id, data: JSON.parse(JSON.stringify(d)) }); window.__docs[p + '/' + id] = JSON.parse(JSON.stringify(d)); return Promise.resolve({ id: id }); },
+      add: function (d) { var id = 'cm' + (window.__auto = (window.__auto || 0) + 1) + Math.floor(performance.now() * 1000).toString(36); window.__writes.push({ op: 'add', path: p + '/' + id, data: JSON.parse(JSON.stringify(d)) }); window.__docs[p + '/' + id] = JSON.parse(JSON.stringify(d)); return Promise.resolve({ id: id }); },
       where: function (f, op, v) { return mkcol(p, wheres.concat([[f, op, v]])); },
       orderBy: function () { return q; }, limit: function () { return q; },
       get: function () { if (window.__denyAttendance && /attendance/.test(p)) return Promise.reject({ code: 'permission-denied' });
@@ -86,9 +87,9 @@ const FAKE_GATE = (role) => `
 })();`;
 
 // ---- expectations computed in node, independently of the page ----
-const FX = buildFixture(), D = FX.docs, wk = FX.wk;
+const FX = buildFixture(FROZEN_MS), D = FX.docs, wk = FX.wk;
 const CW = 10, DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const TODAY_KEY = DAYS[new Date().getDay()];
+const TODAY_KEY = DAYS[new Date(FROZEN_MS).getDay()];
 const D9 = 'seasonTemplates/o1/templates/T1/microcycles/week_9', D10 = 'seasonTemplates/o1/templates/T1/microcycles/week_10', D11 = 'seasonTemplates/o1/templates/T1/microcycles/week_11';
 const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t + s.duration * s.rpe, 0);
 
@@ -109,6 +110,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
   await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const setW = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h || 900, deviceScaleFactor: 1, mobile: w < 600 });
   const U = { home: '/fencing-hub/', plans: '/fencing-hub/periodization/', season: '/fencing-hub/periodization/season/', meso: '/fencing-hub/periodization/mesocycle/', weeks: '/fencing-hub/periodization/weeks/',
     ind: '/fencing-hub/periodization/individual/', roster: '/fencing-hub/athlete-profiles/', profile: '/fencing-hub/athlete-profiles/athlete/?uid=a1', groups: '/fencing-hub/athlete-profiles/groups/',
@@ -230,7 +232,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const targetOf = async (page, o, expected, tname) => {
     await open(page, 'en', o); await sleep(300);
     const before = (await writes()).length;
-    await click('#hub-cm-btn'); await waitFor("!!document.getElementById('hub-cm-new')");
+    await waitFor("!!document.getElementById('hub-cm-btn')"); await click('#hub-cm-btn'); await waitFor("!!document.getElementById('hub-cm-new')");
     await setVal('#hub-cm-new', 'note for ' + tname); await click('#hub-cm-send'); await waitFor("window.__writes.some(function(w){return w.op==='add'})");
     const w = (await writes()).filter(x => x.op === 'add')[0]; await keepComments();
     return !!w && w.data.targetType === tname && w.data.targetId === expected(w.data);

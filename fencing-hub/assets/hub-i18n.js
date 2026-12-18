@@ -1380,7 +1380,7 @@ var HUB_STRINGS = {
     'att.notInPlan': 'ليست في الخطة الحالية',
     'att.note': 'ملاحظة',
     'att.lesson': 'درس',
-    'att.lessonFor': 'درس لـ {name}',
+    'att.lessonFor': 'درس فردي لـ {name}',
     'att.noteFor': 'ملاحظة لـ {name}',
     'att.statusFor': 'حالة {name}',
     'att.markAria': '{mark} — {name}',

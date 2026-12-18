@@ -59,7 +59,10 @@ const FAKE_GATE = (uid, role) => `
       get: function () { var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); } };
+  var nb = 0;
+  window.db = { collection: function (c) { return mkcol(c); },
+    batch: function () { var ops = [], id = ++nb; return { set: function (ref, d, o) { ops.push({ op: 'set', path: ref.path, d: d, o: o }); }, delete: function (ref) { ops.push({ op: 'delete', path: ref.path }); },
+      commit: function () { ops.forEach(function (x) { if (x.op === 'set') { window.__writes.push({ op: 'set', path: x.path, merge: !!(x.o && x.o.merge), data: clone(x.d), batch: id }); window.__docs[x.path] = (x.o && x.o.merge) ? merge(window.__docs[x.path], x.d) : merge({}, x.d); } else { window.__writes.push({ op: 'delete', path: x.path, batch: id }); delete window.__docs[x.path]; } }); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: 'Tester', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -110,9 +113,12 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await click('#at-ath .at-ls[data-uid=a3]'); await click('#at-ath .at-ls[data-uid=a3]'); ok(label + ': a second click un-ticks', (await ls('a3')).on === 'false');
     await click('#at-ath .at-ls[data-uid=a3]');   // tick Dina for the save below
     // an UNTOUCHED record first would write no lessons: reload the page state by re-selecting is not needed; the baseline save is done in a fresh page below
-    await save(); let w = await writes(); const w1 = w[w.length - 1];
-    ok(label + ': save = ONE set(merge) on attendance/o1/records/<id> with lessons {a1: true, a3: true} (Ali kept, Dina added, Bader\'s stale tick removed with the delete marker)',
-      w.length === 1 && w1.op === 'set' && w1.merge === true && w1.path === 'attendance/o1/records/2026-12-16_x_one' && w1.data.lessons.a1 === true && w1.data.lessons.a3 === true && JSON.stringify(w1.data.lessons.a2) === '{"__sv":"del"}' && Object.keys(w1.data.lessons).sort().join() === 'a1,a2,a3', JSON.stringify(w1.data.lessons));
+    await save(); let w = await writes(); const w1 = w.filter(x => /^attendance\//.test(x.path))[0];
+    ok(label + ': save = ONE batch: the record set(merge) on attendance/o1/records/<id> with lessons {a1: true, a3: true} (Ali kept, Dina added, Bader\'s stale tick removed with the delete marker) + the lessonLog mirror',
+      w.length === 3 && new Set(w.map(x => x.batch)).size === 1 && w1.op === 'set' && w1.merge === true && w1.path === 'attendance/o1/records/2026-12-16_x_one' && w1.data.lessons.a1 === true && w1.data.lessons.a3 === true && JSON.stringify(w1.data.lessons.a2) === '{"__sv":"del"}' && Object.keys(w1.data.lessons).sort().join() === 'a1,a2,a3', JSON.stringify(w1.data.lessons));
+    const mir = w.filter(x => /^lessonLog\//.test(x.path));
+    ok(label + ': mirror, same batch: CREATE lessonLog/o1/entries/<recordId>_a3 = {athleteUid, date, recordId, enteredBy, createdAt} for the newly ticked Dina; Ali\'s unchanged tick is NOT rewritten; Bader\'s removed tick DELETES its entry',
+      mir.length === 2 && mir.some(x => x.op === 'set' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a3' && x.merge === false && JSON.stringify(Object.keys(x.data).sort()) === '["athleteUid","createdAt","date","enteredBy","recordId"]' && x.data.athleteUid === 'a3' && x.data.date === '2026-12-16' && x.data.recordId === '2026-12-16_x_one' && x.data.enteredBy === 'u1' && JSON.stringify(x.data.createdAt) === '{"__sv":"ts"}') && mir.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a2') && !mir.some(x => /_a1$/.test(x.path)), JSON.stringify(mir.map(x => x.op + ' ' + x.path)));
     ok(label + ': the saved record in the fake DB has lessons {a1, a3} and Bader\'s tick is gone', await ev("JSON.stringify(window.__docs['attendance/o1/records/2026-12-16_x_one'].lessons)") === '{"a1":true,"a3":true}');
     await sleep(300);
     ok(label + ': after the save the screen reloads from the record: Ali + Dina pressed', (await ls('a1')).on === 'true' && (await ls('a3')).on === 'true' && (await txt('#at-msg')).length > 0, await txt('#at-msg'));
@@ -120,8 +126,10 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     // ---- the save keeps every existing field unchanged: compare a save with a lesson against a save without any
     variant = 'none'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await markBtn('a2', 'P'); await save(); w = await writes(); const wB = w[0];
+    ok(label + ': a save with NO lesson anywhere writes the record only: no lessonLog write at all', w.length === 1 && /^attendance\//.test(w[0].path), JSON.stringify(w.map(x => x.path)));
     variant = 'none'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await markBtn('a2', 'P'); await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes(); const wA = w[0];
+    ok(label + ': ticking Ali writes the record + ONE mirror entry lessonLog/o1/entries/2026-12-16_x_one_a1 in the same batch', w.length === 2 && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     const fieldsA = Object.keys(wA.data).filter(k => k !== 'lessons').sort().join(), fieldsB = Object.keys(wB.data).sort().join();
     ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
       !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,teams,time,title,type,updatedAt,updatedBy', fieldsB);
@@ -132,14 +140,14 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     // ---- removing the last tick of a record: delete marker, and un-ticking by changing the mark
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes();
-    ok(label + ': un-ticking the only lesson writes lessons {a1: delete marker} (nothing else about lessons is touched)', w.length === 1 && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}', JSON.stringify(w[0] && w[0].data.lessons));
+    ok(label + ': un-ticking the only lesson writes lessons {a1: delete marker} and DELETES the mirror entry, in one batch (nothing else about lessons is touched)', w.length === 2 && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w[1].op === 'delete' && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await markBtn('a1', 'A'); await save(); w = await writes();
-    ok(label + ': marking a ticked athlete absent removes the tick on save (marks a1 = A, lessons a1 = delete marker)', w[0].data.marks.a1.s === 'A' && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}', JSON.stringify(w[0].data));
+    ok(label + ': marking a ticked athlete absent removes the tick on save (marks a1 = A, lessons a1 = delete marker) and deletes the mirror entry', w[0].data.marks.a1.s === 'A' && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a1'), JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     variant = 'base';
     // ---- Arabic + 390px
     await takeScreen(base, 'ar');
-    ok(label + ': Arabic label "درس" and an Arabic aria-label', (await txt('#at-ath .at-ls')) === 'درس' && /درس لـ/.test(await ev("document.querySelector('#at-ath .at-ls').getAttribute('aria-label')")));
+    ok(label + ': Arabic label "درس" and an Arabic aria-label', (await txt('#at-ath .at-ls')) === 'درس' && /درس فردي لـ/.test(await ev("document.querySelector('#at-ath .at-ls').getAttribute('aria-label')")));
     await setW(390); await takeScreen(base, 'en');
     ok(label + ': 390px: no horizontal scroll, the toggle stays >= 44px and inside the viewport', await noScrollX() && await ev("Array.from(document.querySelectorAll('#at-ath .at-ls')).filter(function(b){return b.style.display!=='none'}).every(function(b){var r=b.getBoundingClientRect();return r.height>=43.5&&r.left>=0&&r.right<=window.innerWidth+1})"));
     await setW(1400);
