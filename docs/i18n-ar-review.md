@@ -476,3 +476,12 @@ i18n check passed (no missing keys, placeholders match)
 | `menu.codeGenerate` | Generate new code | إنشاء رمز جديد |
 | `menu.codeError` | Error — try again | خطأ — حاول مرة أخرى |
 | `menu.codesLoadFail` | Could not load the codes. Close the menu and try again. | تعذر تحميل الرموز. أغلق القائمة وحاول مرة أخرى. |
+
+## Profile menu: sign-up link and confirm
+
+| Key | English | Arabic |
+|---|---|---|
+| `menu.copyLink` | Copy sign-up link | نسخ رابط التسجيل |
+| `menu.codeConfirm` | Generate a new assistant code? The current code will stop working for new sign-ups. | هل تريد إنشاء رمز جديد للمدرب المساعد؟ سيتوقف الرمز الحالي عن العمل في التسجيلات الجديدة. |
+| `menu.cancel` | Cancel | إلغاء |
+| `menu.generate` | Generate | إنشاء |

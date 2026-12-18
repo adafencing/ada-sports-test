@@ -276,9 +276,23 @@ function togglePw(id, btn){
   // in users/{uid}.role, so the two are never confused when read side by
   // side). Lands the visitor directly in the assistant flow with no extra
   // click needed.
-  var urlRole = new URLSearchParams(window.location.search).get('role');
+  var urlParams = new URLSearchParams(window.location.search);
+  var urlRole = urlParams.get('role');
+  // Shared sign-up links (the hub's Invite codes panel): ?role=athlete&code=XXXXXX opens the Athlete tab, ?role=assistant&code=XXXXXX opens Coach -> Assistant
+  // Coach, with the code prefilled (the user can still edit it; the lookup below runs exactly as if it had been typed). A code with no valid role, a role
+  // other than athlete|assistant, or a code that is not 6-8 letters / digits changes nothing. Applied in a timeout so the input listeners further down exist.
+  var urlCode = (urlParams.get('code') || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6,8}$/.test(urlCode)) urlCode = '';
+  function prefillCode(input) {
+    if (!urlCode) return;
+    setTimeout(function () { input.value = urlCode; input.dispatchEvent(new Event('input', { bubbles: true })); }, 0);
+  }
   if (urlRole === 'assistant') {
     setRole('assistantCoach');
+    prefillCode(assistantCodeInput);
+  } else if (urlRole === 'athlete') {
+    setRole('athlete');
+    prefillCode(codeInput);
   }
 
   function showError(msg){ formError.textContent = msg; formError.style.display = 'block'; }

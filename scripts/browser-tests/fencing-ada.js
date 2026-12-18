@@ -85,11 +85,23 @@ const FAKE_GATE = (role) => `
   const A = 'rgb(194, 65, 12)', B = 'rgb(32, 79, 53)', C = 'rgb(107, 122, 114)', W = 'rgb(255, 255, 255)';
   const FIX = buildFixture();
 
+  // "Generate New Code" (assistant invite code) asks first when there is a code to replace: Cancel does nothing, OK calls generateAssistantInviteCode ONCE with {regenerate:true}
+  const genConfirmTests = async (label) => {
+    const MSG = 'Generate a new assistant code? The current code will stop working for new sign-ups.';
+    await ev("window.__calls=[];window.__conf=[];window.__ans=false;firebase.app=function(){return{functions:function(r){return{httpsCallable:function(n){return function(d){window.__calls.push([r,n,d]);return Promise.resolve({data:{code:'NEWC0D'}})}}}}}};window.confirm=function(m){window.__conf.push(m);return window.__ans};window.ADA_USER.assistantInviteCode='XYZ789';true");
+    await ev("document.querySelector('[onclick=\"generateAssistantCode(true)\"]').click(); true"); await sleep(250);
+    ok(label + ': Generate New Code asks \"' + MSG + '\" first; Cancel -> the callable is NOT called and the code is unchanged', (await ev('JSON.stringify(window.__conf)')) === JSON.stringify([MSG]) && (await ev('window.__calls.length')) === 0 && (await ev("window.ADA_USER.assistantInviteCode")) === 'XYZ789');
+    await ev("window.__ans=true; document.querySelector('[onclick=\"generateAssistantCode(true)\"]').click(); true"); await sleep(300);
+    ok(label + ': OK -> generateAssistantInviteCode (asia-southeast1) is called ONCE with {regenerate:true}, the new code is shown and stored', (await ev('JSON.stringify(window.__calls)')) === '[["asia-southeast1","generateAssistantInviteCode",{"regenerate":true}]]' && (await ev("window.ADA_USER.assistantInviteCode")) === 'NEWC0D' && (await ev("document.getElementById('set-assistant-invite-code').textContent")) === 'NEWC0D' && (await ev('window.__conf.length')) === 2);
+    await ev("window.ADA_USER.assistantInviteCode=null; window.__ans=false; generateAssistantCode(true); true"); await sleep(250);
+    ok(label + ': a FIRST code (nothing to replace) is generated without a question', (await ev('window.__conf.length')) === 2 && (await ev('window.__calls.length')) === 2);
+  };
   for (const r of ['coach', 'assistantCoach']) {
     role = r;
     // ================= DESKTOP =================
     await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
     ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop.html', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
+    if (r === 'coach') await genConfirmTests('desktop');
     ok('desktop (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, visible in the top bar', await ev("(function(){var a=document.querySelector('.topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>0 && getComputedStyle(a).display!=='none'})()"));
     // ---- Sunday weeks (fencing): the week starts on the Sunday on/before the season start; Fri + Sat are the weekend ----
     ok('desktop (' + r + '): season week 0 starts on the Sunday on/before the start date; week 3 = Sunday + 21 days',
@@ -179,6 +191,7 @@ const FAKE_GATE = (role) => `
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     ok('mobile (' + r + ') loaded', await open('/fencing/coach-mobile.html', "typeof competitions !== 'undefined' && competitions.length===5"));
     await sleep(800);
+    if (r === 'coach') await genConfirmTests('mobile');
     ok('mobile (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, in the top bar', await ev("(function(){var a=document.querySelector('#layer-app .topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>=44 && r.right<=window.innerWidth})()"));
     ok('mobile (' + r + '): the top bar still fits the screen (no horizontal page scroll)', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
     ok('mobile (' + r + '): weekly strip shows Sun..Sat; Fri + Sat are shaded as the weekend (only those two); the first day is a Sunday',

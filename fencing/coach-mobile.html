@@ -3727,6 +3727,8 @@ function copyAssistantInviteCode(btn){
 // check as the athlete invite code.
 async function generateAssistantCode(regenerate){
   if (!window.ADA_USER || window.ADA_USER.role !== 'coach') return;
+  // Replacing an existing code ends it for new sign-ups: ask first (a first-ever code has nothing to replace, so no question).
+  if (regenerate && window.ADA_USER.assistantInviteCode && !confirm('Generate a new assistant code? The current code will stop working for new sign-ups.')) return;
   var el = document.getElementById('set-assistant-invite-code');
   if (el) el.textContent = '…';
   try {

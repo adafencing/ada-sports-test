@@ -225,35 +225,52 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   let cd = await codes();
   ok('Invite codes: an "Invite codes" item opens the panel (Back + title), with the Athlete code and the Assistant coach code exactly as ADA has them for this coach (inviteCode ABC123, assistantInviteCode XYZ789 = ADA_USER)', cd.back && cd.title === 'Invite codes' && cd.a === 'ABC123' && cd.s === 'XYZ789' && cd.ada === '["ABC123","XYZ789"]' && JSON.stringify(cd.lbls) === '["Athlete code","Assistant coach code"]', JSON.stringify(cd));
   ok('Invite codes: the helper line under each code, the codes in a monospace font and large (>= 24px), a Copy button on each', JSON.stringify(cd.helps) === JSON.stringify(['Fencers sign up as Athlete with this code', 'Assistant coaches sign up as Coach → Assistant Coach with this code']) && /mono|Consolas|Courier/i.test(cd.font) && cd.size >= 24 && cd.ca.t === 'Copy' && cd.cs.t === 'Copy' && !cd.ca.dis && !cd.cs.dis, JSON.stringify(cd));
-  ok('Invite codes: no sign-up-link button (signup.html has no ?code= prefill)', (await count('#hub-user-menu [id*=link], #hub-user-menu button')) > 0 && !/link/i.test(await txt('#hub-user-menu')));
+  ok('Invite codes: a "Copy sign-up link" button under each code (enabled)', (await txt('#hub-link-athlete')) === 'Copy sign-up link' && (await txt('#hub-link-assistant')) === 'Copy sign-up link' && (await ev("document.getElementById('hub-link-athlete').disabled||document.getElementById('hub-link-assistant').disabled")) === false);
   await click('#hub-copy-athlete'); await sleep(80);
   ok('Copy (athlete): the code is on the clipboard and the button says "Copied", then goes back to "Copy"', (await ev('JSON.stringify(window.__clip)')) === '["ABC123"]' && (await txt('#hub-copy-athlete')) === 'Copied' && (await (async () => { await sleep(1700); return (await txt('#hub-copy-athlete')) === 'Copy'; })()));
   await click('#hub-copy-assistant'); await sleep(80);
   ok('Copy (assistant): the assistant code is on the clipboard', (await ev('JSON.stringify(window.__clip)')) === '["ABC123","XYZ789"]');
-  await ev("localStorage.removeItem('fake.calls'); true"); await click('#hub-code-gen'); await sleep(80);
+  const ORIGIN = await ev('location.origin');
+  await click('#hub-link-athlete'); await sleep(80);
+  ok('Copy sign-up link (athlete): <current origin>/signup.html?role=athlete&code=ABC123 on the clipboard, button says "Copied" then "Copy sign-up link"', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/signup.html?role=athlete&code=ABC123' && (await txt('#hub-link-athlete')) === 'Copied' && (await (async () => { await sleep(1700); return (await txt('#hub-link-athlete')) === 'Copy sign-up link'; })()), await ev('window.__clip.slice(-1)[0]'));
+  await click('#hub-link-assistant'); await sleep(80);
+  ok('Copy sign-up link (assistant): <current origin>/signup.html?role=assistant&code=XYZ789', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/signup.html?role=assistant&code=XYZ789' && (await ev('window.__clip.length')) === 4);
+  // Generate new code asks first
+  await ev("localStorage.removeItem('fake.calls'); true"); await click('#hub-code-gen'); await sleep(120);
+  ok('Generate new code (a code exists): asks "Generate a new assistant code? The current code will stop working for new sign-ups." with [Cancel] [Generate]; Cancel is focused; nothing was called yet; the old code is still shown', (await txt('#hub-code-confirm .hub-code-confirm-t')) === 'Generate a new assistant code? The current code will stop working for new sign-ups.' && (await txt('#hub-code-cancel')) === 'Cancel' && (await txt('#hub-code-ok')) === 'Generate' && (await ev('document.activeElement.id')) === 'hub-code-cancel' && (await ev("localStorage.getItem('fake.calls')")) === null && (await codes()).s === 'XYZ789' && (await ev("document.getElementById('hub-code-gen').disabled")) === true);
+  await click('#hub-code-cancel'); await sleep(80);
+  ok('Cancel: the question goes away, NO call, the code is unchanged, the focus is back on "Generate new code"', (await count('#hub-code-confirm')) === 0 && (await ev("localStorage.getItem('fake.calls')")) === null && (await codes()).s === 'XYZ789' && (await ev('document.activeElement.id')) === 'hub-code-gen');
+  await click('#hub-code-gen'); await sleep(80); await key('Escape', 'Escape', 27);
+  ok('Esc on the question cancels only the question (the menu stays open, no call)', (await count('#hub-code-confirm')) === 0 && !(await menuInfo()).hidden && (await ev("localStorage.getItem('fake.calls')")) === null);
+  await click('#hub-code-gen'); await sleep(80); await click('#hub-code-ok'); await sleep(80);
   const busy = await codes();
-  ok('Generate new code: same callable as ADA (generateAssistantInviteCode in asia-southeast1, {regenerate:true}), NO confirm (ADA has none), shows "…" while it works', (await ev("localStorage.getItem('fake.calls')")) === '[["asia-southeast1:generateAssistantInviteCode",{"regenerate":true}]]' && busy.s === '…' && busy.gen.dis === true && (await ev('window.__confirms.length')) === 0, JSON.stringify(busy));
+  ok('Generate (confirmed): ONE call to the same callable as ADA (generateAssistantInviteCode in asia-southeast1, {regenerate:true}), the question is gone, shows "…" while it works', (await ev("localStorage.getItem('fake.calls')")) === '[["asia-southeast1:generateAssistantInviteCode",{"regenerate":true}]]' && busy.s === '…' && busy.gen.dis === true && (await count('#hub-code-confirm')) === 0, JSON.stringify(busy));
   await sleep(500); cd = await codes();
   ok('Generate new code: the new code replaces the old one in the panel and in ADA_USER (like ADA); the athlete code is untouched; the button works again', cd.s === 'NEWC0D' && cd.a === 'ABC123' && cd.ada === '["ABC123","NEWC0D"]' && cd.gen.dis === false);
   await click('#hub-copy-assistant'); ok('Copy after generating copies the NEW code', (await ev('JSON.stringify(window.__clip.slice(-1))')) === '["NEWC0D"]');
-  await ev("window.__failGen=true; true"); await click('#hub-code-gen'); await sleep(500);
+  await ev("window.__failGen=true; true"); await click('#hub-code-gen'); await click('#hub-code-ok'); await sleep(500);
   ok('Generate new code failing: the old code stays, "Error — try again" is shown', (await codes()).s === 'NEWC0D' && (await txt('#hub-code-gen-err')) === 'Error — try again');
   await click('#hub-menu-back');
   ok('Back returns to the menu (focus on the Invite codes item); Esc then closes the menu; re-opening starts at the main view', (await txt('.hub-menu-role')) === 'Head coach' && (await ev('document.activeElement.id')) === 'hub-menu-codes' && await (async () => { await key('Escape', 'Escape', 27); await click('#hub-user-btn'); return (await count('#hub-code-athlete')) === 0 && (await count('#hub-menu-codes')) === 1; })());
   // the codes ADA shows for another coach / missing assistant code
   EXTRA = { 'users/u1': { name: 'Head Coach', role: 'coach', orgId: 'o1', inviteCode: 'QQQ222' } }; await open(PAGES.home, 'en'); await ev(CLIP); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
-  ok('a coach with NO assistant code yet: the panel shows "——" like ADA (Copy disabled, nothing fabricated), the athlete code is QQQ222', cd.a === 'QQQ222' && cd.s === '——' && cd.cs.dis === true && cd.ada === '["QQQ222",null]', JSON.stringify(cd));
+  ok('a coach with NO assistant code yet: the panel shows "——" like ADA (Copy and Copy sign-up link disabled for it, nothing fabricated), the athlete code is QQQ222', cd.a === 'QQQ222' && cd.s === '——' && cd.cs.dis === true && cd.ada === '["QQQ222",null]' && (await ev("document.getElementById('hub-link-assistant').disabled")) === true && (await ev("document.getElementById('hub-link-athlete').disabled")) === false);
+  await ev("localStorage.removeItem('fake.calls'); true"); await click('#hub-code-gen'); await sleep(500);
+  ok('a FIRST assistant code (nothing to replace) is generated at once, without a question', (await count('#hub-code-confirm')) === 0 && (await ev("localStorage.getItem('fake.calls')")) === '[["asia-southeast1:generateAssistantInviteCode",{"regenerate":true}]]' && (await codes()).s === 'NEWC0D');
   EXTRA = { 'users/u1': { name: 'Head Coach', role: 'coach', orgId: 'o1' } }; await open(PAGES.home, 'en'); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
   ok('a coach with no codes at all: both show "——", both Copy buttons disabled, no clipboard write', cd.a === '——' && cd.s === '——' && cd.ca.dis && cd.cs.dis);
   EXTRA = {};
   // keyboard inside the panel
   await open(PAGES.home, 'en'); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250);
-  const kseq = [(await ev('document.activeElement.id'))]; for (let i = 0; i < 4; i++) { await key('ArrowDown', 'ArrowDown', 40); kseq.push(await ev('document.activeElement.id')); }
-  ok('keyboard in the panel: focus starts on Back, ArrowDown walks Back > Copy > Copy > Generate and wraps', JSON.stringify(kseq) === JSON.stringify(['hub-menu-back', 'hub-copy-athlete', 'hub-copy-assistant', 'hub-code-gen', 'hub-menu-back']), JSON.stringify(kseq));
+  const kseq = [(await ev('document.activeElement.id'))]; for (let i = 0; i < 6; i++) { await key('ArrowDown', 'ArrowDown', 40); kseq.push(await ev('document.activeElement.id')); }
+  ok('keyboard in the panel: focus starts on Back, ArrowDown walks Back > Copy > Copy link > Copy > Copy link > Generate and wraps', JSON.stringify(kseq) === JSON.stringify(['hub-menu-back', 'hub-copy-athlete', 'hub-link-athlete', 'hub-copy-assistant', 'hub-link-assistant', 'hub-code-gen', 'hub-menu-back']), JSON.stringify(kseq));
   // Arabic
   await open(PAGES.home, 'ar'); await ev(CLIP); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
   ok('ar: the panel is Arabic (wording only), the codes stay Latin / monospace / ltr, the layout does not mirror', cd.title === 'رموز الدعوة' && JSON.stringify(cd.lbls) === JSON.stringify(['رمز اللاعب', 'رمز المدرب المساعد']) && cd.helps[0] === 'يسجّل اللاعبون كلاعبين بهذا الرمز' && cd.helps[1] === 'يسجّل المدربون المساعدون كمدرب ← مدرب مساعد بهذا الرمز' && cd.ca.t === 'نسخ' && cd.gen.t === 'إنشاء رمز جديد' && cd.a === 'ABC123' && (await ev("document.documentElement.dir")) === 'ltr' && (await txt('#hub-menu-back')) === 'رجوع', JSON.stringify(cd));
-  await click('#hub-copy-athlete'); await sleep(80);
+  ok('ar: "Copy sign-up link" and the confirm wording are Arabic', (await txt('#hub-link-athlete')) === 'نسخ رابط التسجيل' && await (async () => { await click('#hub-code-gen'); await sleep(100); const t = await txt('#hub-code-confirm .hub-code-confirm-t'), c = await txt('#hub-code-cancel'), g = await txt('#hub-code-ok'); await click('#hub-code-cancel'); return t === 'هل تريد إنشاء رمز جديد للمدرب المساعد؟ سيتوقف الرمز الحالي عن العمل في التسجيلات الجديدة.' && c === 'إلغاء' && g === 'إنشاء'; })());
+  await click('#hub-link-assistant'); await sleep(80);
+  ok('ar: the sign-up link copied is the same URL (code and role in Latin)', (await ev('window.__clip.slice(-1)[0]')) === (await ev('location.origin')) + '/signup.html?role=assistant&code=XYZ789');
+  await ev('window.__clip=[]; true'); await click('#hub-copy-athlete'); await sleep(80);
   ok('ar: Copy shows "تم النسخ" and copies the code', (await txt('#hub-copy-athlete')) === 'تم النسخ' && (await ev('JSON.stringify(window.__clip)')) === '["ABC123"]');
   // hidden for assistant, HPD, and the standalone app
   for (const r of ['assistantCoach', 'hpd']) { role = r; await open(PAGES.home, 'en'); await click('#hub-user-btn'); ok(r + ': no "Invite codes" item (and no codes anywhere in the menu)', (await count('#hub-menu-codes')) === 0 && !/Invite|ABC123|XYZ789/.test(await txt('#hub-user-menu'))); }
@@ -265,6 +282,8 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   for (const lang of ['en', 'ar']) {
     await open(PAGES.home, lang); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250);
     ok(lang + ' 390px: the codes panel fits the screen, the codes are not cut off, every button >= 44px, no horizontal scroll', await ev("(function(){var m=document.getElementById('hub-user-menu'),r=m.getBoundingClientRect(),vw=document.documentElement.clientWidth,v=document.getElementById('hub-code-assistant').getBoundingClientRect();return !m.hidden&&r.left>=0&&r.right<=vw&&r.bottom<=window.innerHeight&&v.right<=r.right&&document.getElementById('hub-code-assistant').scrollWidth<=document.getElementById('hub-code-assistant').clientWidth+1&&Math.min.apply(null,Array.from(m.querySelectorAll('button')).map(function(x){return x.getBoundingClientRect().height}))>=43.5&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
+    await click('#hub-code-gen'); await sleep(150);
+    ok(lang + ' 390px: with the question open the whole panel still fits (both buttons >= 44px, inside the menu, no sideways scroll)', await ev("(function(){var m=document.getElementById('hub-user-menu').getBoundingClientRect(),a=document.getElementById('hub-code-cancel').getBoundingClientRect(),b=document.getElementById('hub-code-ok').getBoundingClientRect();return a.height>=43.5&&b.height>=43.5&&a.left>=m.left&&b.right<=m.right&&b.bottom<=m.bottom+1&&m.bottom<=window.innerHeight&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
   }
   await send('Emulation.clearDeviceMetricsOverride'); role = 'coach';
 
