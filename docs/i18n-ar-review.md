@@ -460,3 +460,19 @@ i18n check passed (no missing keys, placeholders match)
 | `menu.pwFail` | Could not send the email. Check your connection and try again. | تعذر إرسال البريد الإلكتروني. تحقق من الاتصال وحاول مرة أخرى. |
 
 `common.signOut` (تسجيل الخروج) is unchanged; it now labels the menu item.
+
+## Profile menu: Invite codes (head coach only)
+
+| Key | English | Arabic |
+|---|---|---|
+| `menu.codes` | Invite codes | رموز الدعوة |
+| `menu.back` | Back | رجوع |
+| `menu.codeAthlete` | Athlete code | رمز اللاعب |
+| `menu.codeAssistant` | Assistant coach code | رمز المدرب المساعد |
+| `menu.codeAthleteHelp` | Fencers sign up as Athlete with this code | يسجّل اللاعبون كلاعبين بهذا الرمز |
+| `menu.codeAssistHelp` | Assistant coaches sign up as Coach → Assistant Coach with this code | يسجّل المدربون المساعدون كمدرب ← مدرب مساعد بهذا الرمز |
+| `menu.copy` | Copy | نسخ |
+| `menu.copied` | Copied | تم النسخ |
+| `menu.codeGenerate` | Generate new code | إنشاء رمز جديد |
+| `menu.codeError` | Error — try again | خطأ — حاول مرة أخرى |
+| `menu.codesLoadFail` | Could not load the codes. Close the menu and try again. | تعذر تحميل الرموز. أغلق القائمة وحاول مرة أخرى. |

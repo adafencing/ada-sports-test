@@ -284,6 +284,17 @@ var HUB_STRINGS = {
     'menu.pwSent': 'Check your email',
     'menu.pwSentSub': 'We sent a password reset link to {email}.',
     'menu.pwFail': 'Could not send the email. Check your connection and try again.',
+    'menu.codes': 'Invite codes',
+    'menu.back': 'Back',
+    'menu.codeAthlete': 'Athlete code',
+    'menu.codeAssistant': 'Assistant coach code',
+    'menu.codeAthleteHelp': 'Fencers sign up as Athlete with this code',
+    'menu.codeAssistHelp': 'Assistant coaches sign up as Coach → Assistant Coach with this code',
+    'menu.copy': 'Copy',
+    'menu.copied': 'Copied',
+    'menu.codeGenerate': 'Generate new code',
+    'menu.codeError': 'Error — try again',
+    'menu.codesLoadFail': 'Could not load the codes. Close the menu and try again.',
     'common.unsavedLeave': 'You have unsaved changes. Sign out anyway?',
     'common.signOutFailed': 'Could not sign out. Check your connection and try again.',
     'common.unmarked': 'Unmarked',
@@ -1340,6 +1351,17 @@ var HUB_STRINGS = {
     'menu.pwSent': 'تحقق من بريدك الإلكتروني',
     'menu.pwSentSub': 'أرسلنا رابط إعادة تعيين كلمة المرور إلى {email}.',
     'menu.pwFail': 'تعذر إرسال البريد الإلكتروني. تحقق من الاتصال وحاول مرة أخرى.',
+    'menu.codes': 'رموز الدعوة',
+    'menu.back': 'رجوع',
+    'menu.codeAthlete': 'رمز اللاعب',
+    'menu.codeAssistant': 'رمز المدرب المساعد',
+    'menu.codeAthleteHelp': 'يسجّل اللاعبون كلاعبين بهذا الرمز',
+    'menu.codeAssistHelp': 'يسجّل المدربون المساعدون كمدرب ← مدرب مساعد بهذا الرمز',
+    'menu.copy': 'نسخ',
+    'menu.copied': 'تم النسخ',
+    'menu.codeGenerate': 'إنشاء رمز جديد',
+    'menu.codeError': 'خطأ — حاول مرة أخرى',
+    'menu.codesLoadFail': 'تعذر تحميل الرموز. أغلق القائمة وحاول مرة أخرى.',
     'common.unsavedLeave': 'لديك تغييرات غير محفوظة. هل تريد تسجيل الخروج على أي حال؟',
     'common.signOutFailed': 'تعذر تسجيل الخروج. تحقق من الاتصال وحاول مرة أخرى.',
     'common.unmarked': 'غير مسجَّل',
@@ -2263,10 +2285,12 @@ function hubSignOut() {
 /* "Open ADA Sports": the same device check ADA itself uses (width <= 768 = the mobile coach app). One source for the Home button and the menu item. */
 function hubAdaHref() { return window.innerWidth <= 768 ? '/fencing/coach-mobile.html' : '/fencing/coach-desktop.html'; }
 
-var HUB_MENU = { user: null, open: false, headName: null, headFor: null, pw: null };   // pw: null | 'sending' | 'sent' | 'fail'
+var HUB_MENU = { user: null, open: false, headName: null, headFor: null, pw: null, view: 'main', codes: null };   // pw: null | 'sending' | 'sent' | 'fail'
 var HUB_ICON_SVG = function (inner) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>'; };
 var HUB_MENU_ICONS = {
   chevron: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  codes: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h2M7 14h2M12 10h5M12 14h5"/>',
   ada: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M16 7l3 3"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
@@ -2275,13 +2299,75 @@ function hubMenuRoleLabel(u) { return u.role === 'hpd' ? hubT('menu.roleHpd') : 
 function hubMenuEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function hubMenuItems() { var p = document.getElementById('hub-user-menu'); return p ? Array.prototype.slice.call(p.querySelectorAll('[data-mi]')).filter(function (x) { return !x.disabled && x.offsetParent !== null; }) : []; }
 
+/* Invite codes (head coach only; never the standalone app). A second view inside the same dropdown. It shows what ADA's Settings show, from the same
+   fields of the head coach's OWN users/{uid} doc (read fresh when the view opens; the rules let an owner read their own doc): `inviteCode` (the
+   athlete link code, created at signup, no regenerate in ADA) and `assistantInviteCode` (set by the generateAssistantInviteCode Cloud Function).
+   "Generate new code" is ADA's own action for the assistant code only: the same callable (region asia-southeast1) with {regenerate: true}, no confirm
+   (ADA asks for none), placeholder '——' while empty, and ADA_USER.assistantInviteCode updated like ADA does. signup.html has no ?code= prefill
+   (only ?role=assistant, which lands in the assistant flow without a code), so there is no "copy sign-up link". */
+function hubCopyText(btn, text) {
+  if (!text || text === '——') return;
+  var done = function () { btn.textContent = hubT('menu.copied'); clearTimeout(btn._t); btn._t = setTimeout(function () { btn.textContent = hubT('menu.copy'); }, 1500); };
+  try { navigator.clipboard.writeText(text).then(done, function () {}); } catch (e) {}
+}
+function hubLoadCodes() {
+  var u = HUB_MENU.user; HUB_MENU.codes = { state: 'loading', athlete: null, assistant: null };
+  var fail = function (e) { console.error('[hub] invite codes load failed', e); HUB_MENU.codes.state = 'error'; if (HUB_MENU.view === 'codes') hubRenderUserMenu(); };
+  try {
+    window.db.collection('users').doc(u.uid).get().then(function (s) {
+      var d = s && s.exists ? s.data() : null;
+      if (!d) return fail(new Error('no users doc'));
+      HUB_MENU.codes = { state: 'ok', athlete: d.inviteCode || null, assistant: d.assistantInviteCode || null };
+      if (HUB_MENU.view === 'codes') hubRenderUserMenu();
+    }, fail);
+  } catch (e) { fail(e); }
+}
+function hubGenerateAssistantCode() {
+  var u = HUB_MENU.user; if (!u || u.role !== 'coach' || !HUB_MENU.codes) return;
+  HUB_MENU.codes.busy = true; hubRenderUserMenu(); var g = document.getElementById('hub-code-gen'); if (g) g.focus();
+  var end = function (code, err) {
+    HUB_MENU.codes.busy = false; HUB_MENU.codes.genErr = !!err;
+    if (code) { HUB_MENU.codes.assistant = code; HUB_MENU.codes.genErr = false; window.ADA_USER = window.ADA_USER || u; window.ADA_USER.assistantInviteCode = code; }
+    hubRenderUserMenu(); var g2 = document.getElementById('hub-code-gen'); if (g2 && HUB_MENU.open) g2.focus();
+  };
+  try {
+    firebase.app().functions('asia-southeast1').httpsCallable('generateAssistantInviteCode')({ regenerate: true }).then(function (r) { var c = r && r.data && r.data.code; end(c || null, !c); }, function (e) { console.error('generateAssistantInviteCode failed:', e); end(null, true); });
+  } catch (e) { console.error('generateAssistantInviteCode failed:', e); end(null, true); }
+}
+function hubRenderCodesView(p) {
+  var c = HUB_MENU.codes || { state: 'loading' };
+  var top = hubMenuEl('div', 'hub-menu-codes-top');
+  var back = hubMenuEl('button', 'hub-menu-back'); back.type = 'button'; back.id = 'hub-menu-back'; back.setAttribute('data-mi', 'back'); back.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.back) + '<span></span>'; back.lastChild.textContent = hubT('menu.back');
+  back.addEventListener('click', function () { HUB_MENU.view = 'main'; hubRenderUserMenu(); var k = document.getElementById('hub-menu-codes'); if (k) k.focus(); });
+  top.appendChild(back); top.appendChild(hubMenuEl('div', 'hub-menu-codes-title', hubT('menu.codes'))); p.appendChild(top);
+  if (c.state === 'error') { var er = hubMenuEl('div', 'hub-menu-status err', hubT('menu.codesLoadFail')); er.id = 'hub-codes-error'; er.setAttribute('role', 'status'); p.appendChild(er); return; }
+  var block = function (id, label, help, val, gen) {
+    var b = hubMenuEl('div', 'hub-code-block'); b.appendChild(hubMenuEl('div', 'hub-code-lbl', label));
+    var row = hubMenuEl('div', 'hub-code-row');
+    var shown = c.state === 'loading' || (gen && c.busy) ? '…' : (val || '——');
+    var v = hubMenuEl('div', 'hub-code-val', shown); v.id = 'hub-code-' + id; row.appendChild(v);
+    var cp = hubMenuEl('button', 'hub-code-copy', hubT('menu.copy')); cp.type = 'button'; cp.id = 'hub-copy-' + id; cp.setAttribute('data-mi', 'copy'); cp.disabled = !val || (gen && c.busy) || c.state === 'loading';
+    cp.setAttribute('aria-label', hubT('menu.copy') + ': ' + label); cp.addEventListener('click', function () { hubCopyText(cp, val); }); row.appendChild(cp); b.appendChild(row);
+    b.appendChild(hubMenuEl('div', 'hub-code-help', help));
+    if (gen) {
+      var g = hubMenuEl('button', 'hub-menu-item hub-code-gen', hubT('menu.codeGenerate')); g.type = 'button'; g.id = 'hub-code-gen'; g.setAttribute('data-mi', 'gen'); g.disabled = c.state === 'loading' || !!c.busy; g.addEventListener('click', hubGenerateAssistantCode); b.appendChild(g);
+      if (c.genErr) { var ge = hubMenuEl('div', 'hub-menu-status err', hubT('menu.codeError')); ge.id = 'hub-code-gen-err'; ge.setAttribute('role', 'status'); b.appendChild(ge); }
+    }
+    p.appendChild(b);
+  };
+  block('athlete', hubT('menu.codeAthlete'), hubT('menu.codeAthleteHelp'), c.athlete, false);
+  block('assistant', hubT('menu.codeAssistant'), hubT('menu.codeAssistHelp'), c.assistant, true);
+}
+
 function hubRenderUserMenu() {
   var u = HUB_MENU.user, p = document.getElementById('hub-user-menu'), btn = document.getElementById('hub-user-btn');
   if (!u || !p || !btn) return;
   var name = u.name || hubT('common.coach');
   btn.setAttribute('aria-label', hubT('menu.account', { name: name }));
   p.setAttribute('aria-label', hubT('menu.account', { name: name }));
+  var keepId = p.contains(document.activeElement) ? document.activeElement.id : '';
   p.textContent = '';
+  if (HUB_MENU.view === 'codes' && u.role === 'coach' && !window.ADA_APP_HOME) { hubRenderCodesView(p); hubPlaceUserMenu(); if (keepId) { var kk = document.getElementById(keepId); if (kk && !kk.disabled) kk.focus(); } return; }
   var head = hubMenuEl('div', 'hub-menu-id');
   head.appendChild(hubMenuEl('div', 'hub-menu-name', name));
   if (u.email) { var em = hubMenuEl('div', 'hub-menu-email', u.email); em.id = 'hub-menu-email'; head.appendChild(em); }
@@ -2302,6 +2388,12 @@ function hubRenderUserMenu() {
     a.addEventListener('click', function () { a.href = hubAdaHref(); });
     p.appendChild(a);
   }
+  if (u.role === 'coach' && !window.ADA_APP_HOME) {
+    var ci = hubMenuEl('button', 'hub-menu-item'); ci.type = 'button'; ci.id = 'hub-menu-codes'; ci.setAttribute('role', 'menuitem'); ci.setAttribute('data-mi', 'codes');
+    ci.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.codes) + '<span></span>'; ci.lastChild.textContent = hubT('menu.codes');
+    ci.addEventListener('click', function () { HUB_MENU.view = 'codes'; hubLoadCodes(); hubRenderUserMenu(); var b0 = document.getElementById('hub-menu-back'); if (b0) b0.focus(); });
+    p.appendChild(ci);
+  }
   var pw = hubMenuEl('button', 'hub-menu-item'); pw.type = 'button'; pw.id = 'hub-menu-pw'; pw.setAttribute('role', 'menuitem'); pw.setAttribute('data-mi', 'pw');
   pw.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.key) + '<span></span>'; pw.lastChild.textContent = HUB_MENU.pw === 'sending' ? hubT('menu.pwSending') : hubT('menu.changePw'); pw.disabled = HUB_MENU.pw === 'sending';
   pw.addEventListener('click', hubChangePassword); p.appendChild(pw);
@@ -2313,6 +2405,7 @@ function hubRenderUserMenu() {
   var so = hubMenuEl('button', 'hub-menu-item'); so.type = 'button'; so.id = 'hub-menu-signout'; so.setAttribute('role', 'menuitem'); so.setAttribute('data-mi', 'out');
   so.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.out) + '<span></span>'; so.lastChild.textContent = hubT('common.signOut');
   so.disabled = !!window.ADA_SIGNING_OUT; so.addEventListener('click', function () { hubCloseUserMenu(false); hubSignOut(); }); p.appendChild(so);
+  if (keepId) { var k2 = document.getElementById(keepId); if (k2 && !k2.disabled) k2.focus(); }
 }
 function hubChangePassword() {
   var u = HUB_MENU.user; if (!u || HUB_MENU.pw === 'sending') return;
@@ -2343,7 +2436,7 @@ function hubLookupHeadName() {
 }
 function hubOpenUserMenu(focusFirst) {
   var p = document.getElementById('hub-user-menu'), b = document.getElementById('hub-user-btn'); if (!p || !b) return;
-  HUB_MENU.open = true; HUB_MENU.pw = null; hubRenderUserMenu(); p.hidden = false; b.setAttribute('aria-expanded', 'true'); hubPlaceUserMenu(); hubLookupHeadName();
+  HUB_MENU.open = true; HUB_MENU.pw = null; HUB_MENU.view = 'main'; HUB_MENU.codes = null; hubRenderUserMenu(); p.hidden = false; b.setAttribute('aria-expanded', 'true'); hubPlaceUserMenu(); hubLookupHeadName();
   if (focusFirst) { var it = hubMenuItems(); if (it.length) it[0].focus(); }
 }
 function hubCloseUserMenu(refocus) {

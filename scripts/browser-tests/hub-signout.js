@@ -21,7 +21,7 @@ function buildFixture(nowMs) {
   run('off', 2); run('prep', 8); run('phys', 5); run('precomp', 3); run('comp', 5); run('trans', 2); while (phases.length < 52) phases.push('none');
   var REST = function () { return [{ id: 'rest', type: 'rest', duration: 0, rpe: 0, label: '', recommended: true }]; };
   var docs = {};
-  docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
+  docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null, inviteCode: 'ABC123', assistantInviteCode: 'XYZ789' };
   docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
   docs['users/hp1'] = { name: 'Director', role: 'hpd', orgId: 'o1' };
   docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
@@ -65,7 +65,8 @@ const FIREBASE_STUB = `(function(){
     signInWithEmailAndPassword: function () { return Promise.reject({ code: 'auth/user-not-found' }); } };
   var db = { enablePersistence: function () { return Promise.resolve(); }, collection: function () { return { doc: function () { return { get: function () { var u = sess() || {}; return Promise.resolve({ exists: true, data: function () { return { role: u.role, discipline: 'fencing', orgId: 'o1', name: 'X' }; } }); } }; } }; } };
   var fs = function () { return db; }; fs.FieldValue = { serverTimestamp: function () { return {}; }, delete: function () { return {}; } };
-  window.firebase = { initializeApp: function () {}, auth: function () { return auth; }, firestore: fs, apps: [], functions: function () { return {}; } };
+  var calls = function (n, d) { var a = JSON.parse(localStorage.getItem('fake.calls') || '[]'); a.push([n, d]); localStorage.setItem('fake.calls', JSON.stringify(a)); };
+  window.firebase = { app: function () { return { functions: function (region) { return { httpsCallable: function (n) { return function (d) { calls(region + ':' + n, d); return new Promise(function (res, rej) { setTimeout(function () { if (window.__failGen) rej(new Error('x')); else res({ data: { code: 'NEWC0D' } }); }, 300); }); }; } }; } }; }, initializeApp: function () {}, auth: function () { return auth; }, firestore: fs, apps: [], functions: function () { return {}; } };
 })();`;                                  // comments carried from one page load to the next (the fake Firestore is rebuilt on every load)
 const UIDS = { coach: 'u1', assistantCoach: 'as1', hpd: 'hp1' };
 const FAKE_GATE = (role) => `
@@ -96,7 +97,7 @@ const FAKE_GATE = (role) => `
         return staged.reduce(function (pr, x) { return pr.then(function () { return x[0] === 'update' ? x[1].update(x[2]) : x[1].set(x[2]); }); }, Promise.resolve()); }); },
     collection: function (c) { return mkcol(c); }, batch: function () { window.__writes.push({ op: 'batch' }); return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; } };
   ${STANDALONE ? "window.ADA_APP_HOME = '/fencing-hub/attendance/';" : ''}
-  window.ADA_USER = { uid: '${UIDS[role]}', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
+  window.ADA_USER = { uid: '${UIDS[role]}', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null, inviteCode: ((window.__docs['users/${UIDS[role]}'] || {}).inviteCode) || null, assistantInviteCode: ((window.__docs['users/${UIDS[role]}'] || {}).assistantInviteCode) || null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
 
@@ -180,8 +181,8 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('keyboard: Space opens it too', !mi.hidden);
   await key('Escape', 'Escape', 27); await ev("document.getElementById('hub-user-btn').focus(); true"); await key('ArrowDown', 'ArrowDown', 40); mi = await menuInfo();
   ok('keyboard: ArrowDown on the closed button opens it and focuses the first item (EN)', !mi.hidden && mi.active === 'en', JSON.stringify(mi));
-  const seq = []; for (let i = 0; i < 5; i++) { await key('ArrowDown', 'ArrowDown', 40); seq.push((await menuInfo()).active); }
-  ok('keyboard: ArrowDown walks the items (EN > AR > Open ADA > Change password > Sign out) and wraps to the first', JSON.stringify(seq) === JSON.stringify(['ar', 'hub-menu-ada', 'hub-menu-pw', 'hub-menu-signout', 'en']), JSON.stringify(seq));
+  const seq = []; for (let i = 0; i < 6; i++) { await key('ArrowDown', 'ArrowDown', 40); seq.push((await menuInfo()).active); }
+  ok('keyboard: ArrowDown walks the items (EN > AR > Open ADA > Invite codes > Change password > Sign out) and wraps to the first', JSON.stringify(seq) === JSON.stringify(['ar', 'hub-menu-ada', 'hub-menu-codes', 'hub-menu-pw', 'hub-menu-signout', 'en']), JSON.stringify(seq));
   await key('ArrowUp', 'ArrowUp', 38); ok('keyboard: ArrowUp goes back (wraps to Sign out)', (await menuInfo()).active === 'hub-menu-signout');
   await key('Home', 'Home', 36); const hm = (await menuInfo()).active; await key('End', 'End', 35); const en = (await menuInfo()).active;
   ok('keyboard: Home / End jump to the first / last item', hm === 'en' && en === 'hub-menu-signout', hm + ' ' + en);
@@ -196,7 +197,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     const it = await ev(ITEMS).then(JSON.parse); const adaNow = await ev(ADA_NOW);
     const exp = { coach: { role: 'Head coach', team: null, ada: true }, assistantCoach: { role: 'Assistant coach', team: 'Team of Head Coach', ada: true }, hpd: { role: 'HPD', team: 'Team of Head Coach', ada: false } }[r];
     ok(r + ': header = name, email, role' + (exp.team ? ', "' + exp.team + '"' : ' (no team line for the head coach)'), it.name === 'Coach' && it.email === 'c@x' && it.role === exp.role && it.team === exp.team, JSON.stringify(it));
-    ok(r + ': items in order: language (EN* | عربي), ' + (exp.ada ? '"Open ADA Sports" (the device-aware link), ' : 'NO "Open ADA Sports", ') + '"Change password", divider, "Sign out"; no password fields; every item >= 44px', JSON.stringify(it.langBtns) === JSON.stringify(['EN*', 'عربي']) && (exp.ada ? it.ada === adaNow && it.adaText === 'Open ADA Sports' : it.ada === null) && it.pw === 'Change password' && it.out === 'Sign out' && it.inputs === 0 && it.order === 'id>row' + (exp.ada ? '>item' : '') + '>item>status>sep>item' && it.minH >= 43.5, JSON.stringify(it));
+    ok(r + ': items in order: language (EN* | عربي), ' + (exp.ada ? '"Open ADA Sports" (the device-aware link), ' : 'NO "Open ADA Sports", ') + (r === 'coach' ? '"Invite codes", ' : 'NO "Invite codes", ') + '"Change password", divider, "Sign out"; no password fields; every item >= 44px', JSON.stringify(it.langBtns) === JSON.stringify(['EN*', 'عربي']) && (exp.ada ? it.ada === adaNow && it.adaText === 'Open ADA Sports' : it.ada === null) && it.pw === 'Change password' && it.out === 'Sign out' && (await count('#hub-menu-codes')) === (r === 'coach' ? 1 : 0) && it.inputs === 0 && it.order === 'id>row' + (exp.ada ? '>item' : '') + (r === 'coach' ? '>item' : '') + '>item>status>sep>item' && it.minH >= 43.5, JSON.stringify(it));
   }
   role = 'coach'; await open(PAGES.home, 'en'); await click('#hub-user-btn');
   ok('"Open ADA Sports" follows the device at the moment of the click (the link is re-read on click, like the Home button)', await ev("(function(){var a=document.getElementById('hub-menu-ada');a.setAttribute('href','/stale');a.addEventListener('click',function(e){e.preventDefault()},{once:true});a.click();return a.getAttribute('href')===" + ADA_NOW + "})()"));
@@ -216,6 +217,56 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('Change password failing: a clear error in the menu, nothing says "Check your email", the item is usable again', /Could not send the email/.test(await txt('#hub-menu-status')) && !/Check your email/.test(await txt('#hub-menu-status')) && (await ev("document.getElementById('hub-menu-pw').disabled")) === false);
   await open(PAGES.home, 'ar'); await click('#hub-user-btn'); await ev("localStorage.removeItem('fake.resets'); true"); await click('#hub-menu-pw'); await sleep(550);
   ok('ar: Change password -> "تحقق من بريدك الإلكتروني" + the sentence with the address', (await ev("localStorage.getItem('fake.resets')")) === '["c@x"]' && /^تحقق من بريدك الإلكتروني أرسلنا رابط إعادة تعيين كلمة المرور إلى c@x\.$/.test(await txt('#hub-menu-status')), await txt('#hub-menu-status'));
+
+  // ---------- Invite codes (head coach only) ----------
+  const CLIP = "window.__clip=[]; Object.defineProperty(navigator,'clipboard',{value:{writeText:function(t){window.__clip.push(t);return Promise.resolve()}},configurable:true}); true";
+  const codes = () => ev("(function(){var g=function(i){var e=document.getElementById(i);return e?e.textContent.trim():null};var q=function(i){var e=document.getElementById(i);return e?{dis:e.disabled,t:e.textContent.trim()}:null};return JSON.stringify({a:g('hub-code-athlete'),s:g('hub-code-assistant'),ca:q('hub-copy-athlete'),cs:q('hub-copy-assistant'),gen:q('hub-code-gen'),title:g('hub-menu-codes')||(document.querySelector('.hub-menu-codes-title')||{}).textContent,helps:Array.from(document.querySelectorAll('.hub-code-help')).map(function(x){return x.textContent}),lbls:Array.from(document.querySelectorAll('.hub-code-lbl')).map(function(x){return x.textContent}),back:!!document.getElementById('hub-menu-back'),font:getComputedStyle(document.getElementById('hub-code-athlete')).fontFamily,size:parseFloat(getComputedStyle(document.getElementById('hub-code-athlete')).fontSize),ada:JSON.stringify([window.ADA_USER.inviteCode,window.ADA_USER.assistantInviteCode])})})()").then(JSON.parse);
+  role = 'coach'; EXTRA = {}; await open(PAGES.home, 'en'); await ev(CLIP); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250);
+  let cd = await codes();
+  ok('Invite codes: an "Invite codes" item opens the panel (Back + title), with the Athlete code and the Assistant coach code exactly as ADA has them for this coach (inviteCode ABC123, assistantInviteCode XYZ789 = ADA_USER)', cd.back && cd.title === 'Invite codes' && cd.a === 'ABC123' && cd.s === 'XYZ789' && cd.ada === '["ABC123","XYZ789"]' && JSON.stringify(cd.lbls) === '["Athlete code","Assistant coach code"]', JSON.stringify(cd));
+  ok('Invite codes: the helper line under each code, the codes in a monospace font and large (>= 24px), a Copy button on each', JSON.stringify(cd.helps) === JSON.stringify(['Fencers sign up as Athlete with this code', 'Assistant coaches sign up as Coach → Assistant Coach with this code']) && /mono|Consolas|Courier/i.test(cd.font) && cd.size >= 24 && cd.ca.t === 'Copy' && cd.cs.t === 'Copy' && !cd.ca.dis && !cd.cs.dis, JSON.stringify(cd));
+  ok('Invite codes: no sign-up-link button (signup.html has no ?code= prefill)', (await count('#hub-user-menu [id*=link], #hub-user-menu button')) > 0 && !/link/i.test(await txt('#hub-user-menu')));
+  await click('#hub-copy-athlete'); await sleep(80);
+  ok('Copy (athlete): the code is on the clipboard and the button says "Copied", then goes back to "Copy"', (await ev('JSON.stringify(window.__clip)')) === '["ABC123"]' && (await txt('#hub-copy-athlete')) === 'Copied' && (await (async () => { await sleep(1700); return (await txt('#hub-copy-athlete')) === 'Copy'; })()));
+  await click('#hub-copy-assistant'); await sleep(80);
+  ok('Copy (assistant): the assistant code is on the clipboard', (await ev('JSON.stringify(window.__clip)')) === '["ABC123","XYZ789"]');
+  await ev("localStorage.removeItem('fake.calls'); true"); await click('#hub-code-gen'); await sleep(80);
+  const busy = await codes();
+  ok('Generate new code: same callable as ADA (generateAssistantInviteCode in asia-southeast1, {regenerate:true}), NO confirm (ADA has none), shows "…" while it works', (await ev("localStorage.getItem('fake.calls')")) === '[["asia-southeast1:generateAssistantInviteCode",{"regenerate":true}]]' && busy.s === '…' && busy.gen.dis === true && (await ev('window.__confirms.length')) === 0, JSON.stringify(busy));
+  await sleep(500); cd = await codes();
+  ok('Generate new code: the new code replaces the old one in the panel and in ADA_USER (like ADA); the athlete code is untouched; the button works again', cd.s === 'NEWC0D' && cd.a === 'ABC123' && cd.ada === '["ABC123","NEWC0D"]' && cd.gen.dis === false);
+  await click('#hub-copy-assistant'); ok('Copy after generating copies the NEW code', (await ev('JSON.stringify(window.__clip.slice(-1))')) === '["NEWC0D"]');
+  await ev("window.__failGen=true; true"); await click('#hub-code-gen'); await sleep(500);
+  ok('Generate new code failing: the old code stays, "Error — try again" is shown', (await codes()).s === 'NEWC0D' && (await txt('#hub-code-gen-err')) === 'Error — try again');
+  await click('#hub-menu-back');
+  ok('Back returns to the menu (focus on the Invite codes item); Esc then closes the menu; re-opening starts at the main view', (await txt('.hub-menu-role')) === 'Head coach' && (await ev('document.activeElement.id')) === 'hub-menu-codes' && await (async () => { await key('Escape', 'Escape', 27); await click('#hub-user-btn'); return (await count('#hub-code-athlete')) === 0 && (await count('#hub-menu-codes')) === 1; })());
+  // the codes ADA shows for another coach / missing assistant code
+  EXTRA = { 'users/u1': { name: 'Head Coach', role: 'coach', orgId: 'o1', inviteCode: 'QQQ222' } }; await open(PAGES.home, 'en'); await ev(CLIP); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
+  ok('a coach with NO assistant code yet: the panel shows "——" like ADA (Copy disabled, nothing fabricated), the athlete code is QQQ222', cd.a === 'QQQ222' && cd.s === '——' && cd.cs.dis === true && cd.ada === '["QQQ222",null]', JSON.stringify(cd));
+  EXTRA = { 'users/u1': { name: 'Head Coach', role: 'coach', orgId: 'o1' } }; await open(PAGES.home, 'en'); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
+  ok('a coach with no codes at all: both show "——", both Copy buttons disabled, no clipboard write', cd.a === '——' && cd.s === '——' && cd.ca.dis && cd.cs.dis);
+  EXTRA = {};
+  // keyboard inside the panel
+  await open(PAGES.home, 'en'); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250);
+  const kseq = [(await ev('document.activeElement.id'))]; for (let i = 0; i < 4; i++) { await key('ArrowDown', 'ArrowDown', 40); kseq.push(await ev('document.activeElement.id')); }
+  ok('keyboard in the panel: focus starts on Back, ArrowDown walks Back > Copy > Copy > Generate and wraps', JSON.stringify(kseq) === JSON.stringify(['hub-menu-back', 'hub-copy-athlete', 'hub-copy-assistant', 'hub-code-gen', 'hub-menu-back']), JSON.stringify(kseq));
+  // Arabic
+  await open(PAGES.home, 'ar'); await ev(CLIP); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250); cd = await codes();
+  ok('ar: the panel is Arabic (wording only), the codes stay Latin / monospace / ltr, the layout does not mirror', cd.title === 'رموز الدعوة' && JSON.stringify(cd.lbls) === JSON.stringify(['رمز اللاعب', 'رمز المدرب المساعد']) && cd.helps[0] === 'يسجّل اللاعبون كلاعبين بهذا الرمز' && cd.helps[1] === 'يسجّل المدربون المساعدون كمدرب ← مدرب مساعد بهذا الرمز' && cd.ca.t === 'نسخ' && cd.gen.t === 'إنشاء رمز جديد' && cd.a === 'ABC123' && (await ev("document.documentElement.dir")) === 'ltr' && (await txt('#hub-menu-back')) === 'رجوع', JSON.stringify(cd));
+  await click('#hub-copy-athlete'); await sleep(80);
+  ok('ar: Copy shows "تم النسخ" and copies the code', (await txt('#hub-copy-athlete')) === 'تم النسخ' && (await ev('JSON.stringify(window.__clip)')) === '["ABC123"]');
+  // hidden for assistant, HPD, and the standalone app
+  for (const r of ['assistantCoach', 'hpd']) { role = r; await open(PAGES.home, 'en'); await click('#hub-user-btn'); ok(r + ': no "Invite codes" item (and no codes anywhere in the menu)', (await count('#hub-menu-codes')) === 0 && !/Invite|ABC123|XYZ789/.test(await txt('#hub-user-menu'))); }
+  STANDALONE = true; role = 'coach'; await open(PAGES.att, 'en'); await click('#hub-user-btn');
+  ok('standalone attendance app: no "Invite codes" item for the head coach either', (await count('#hub-menu-codes')) === 0 && (await count('#hub-menu-pw')) === 1);
+  STANDALONE = false;
+  // 390px
+  await setW(390, 900); role = 'coach';
+  for (const lang of ['en', 'ar']) {
+    await open(PAGES.home, lang); await click('#hub-user-btn'); await click('#hub-menu-codes'); await sleep(250);
+    ok(lang + ' 390px: the codes panel fits the screen, the codes are not cut off, every button >= 44px, no horizontal scroll', await ev("(function(){var m=document.getElementById('hub-user-menu'),r=m.getBoundingClientRect(),vw=document.documentElement.clientWidth,v=document.getElementById('hub-code-assistant').getBoundingClientRect();return !m.hidden&&r.left>=0&&r.right<=vw&&r.bottom<=window.innerHeight&&v.right<=r.right&&document.getElementById('hub-code-assistant').scrollWidth<=document.getElementById('hub-code-assistant').clientWidth+1&&Math.min.apply(null,Array.from(m.querySelectorAll('button')).map(function(x){return x.getBoundingClientRect().height}))>=43.5&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
+  }
+  await send('Emulation.clearDeviceMetricsOverride'); role = 'coach';
 
   // ---------- language inside the menu ----------
   role = 'coach'; await open(PAGES.home, 'en'); await click('#hub-user-btn');
