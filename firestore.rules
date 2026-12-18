@@ -704,5 +704,44 @@ service cloud.firestore {
                     || perfOwnAthlete(resource.data) && resource.data.verified == false;
     }
 
+
+    // ─────────────────────────────────────────────
+    // LESSON LOG (mirror of the ticked attendance lessons; read by Performance Analysis SE and, in step 2, by the athlete app)
+    // lessonLog/{orgId}/entries/{recordId}_{uid} = {athleteUid, date, recordId, enteredBy, createdAt}
+    // Attendance (attendance/{orgId}/records/{recordId}.lessons = {uid: true}) stays the source of truth: the Attendance screen writes the record
+    // and the entry in ONE batch (create for a newly ticked athlete, delete for an un-ticked one). scripts/backfill-lesson-log.js (Admin SDK) rebuilds it.
+    //   Staff (head coach + assistant of the org): read, create, delete. No update: an entry is never rewritten.
+    //   HPD: read only.
+    //   Athlete: reads only entries with athleteUid == own uid (queries must filter athleteUid == own uid); never writes.
+    // The entry id must be recordId + '_' + athleteUid, and recordId must start with the entry date ({date}_{sessionKey}).
+    // Indexes: none needed (hub: ONE single-field range on date; athlete / profile: ONE equality on athleteUid).
+    // ─────────────────────────────────────────────
+
+    match /lessonLog/{orgId}/entries/{entryId} {
+      function llStaff() {
+        return (isCoach() || isAssistantCoach()) && myOrgId() == orgId;
+      }
+      function llEntryValid(d) {
+        return d.keys().hasOnly(['athleteUid', 'date', 'recordId', 'enteredBy', 'createdAt'])
+               && d.athleteUid is string && d.athleteUid.size() > 0 && d.athleteUid.size() <= 128
+               && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+               && d.recordId is string && d.recordId.size() > 0 && d.recordId.size() <= 200
+               && d.recordId.split('_')[0] == d.date
+               && entryId == d.recordId + '_' + d.athleteUid
+               && d.enteredBy is string
+               && d.createdAt is timestamp;
+      }
+
+      allow read: if ((isCoach() || isAssistantCoach() || isHpd()) && myOrgId() == orgId)
+                  || (isAthlete() && myOrgId() == orgId && resource.data.athleteUid == request.auth.uid);
+
+      allow create: if llStaff() && llEntryValid(request.resource.data)
+                       && athleteOrgId(request.resource.data.athleteUid) == orgId
+                       && request.resource.data.enteredBy == request.auth.uid
+                       && request.resource.data.createdAt == request.time;
+
+      allow delete: if llStaff();
+    }
+
   }
 }
