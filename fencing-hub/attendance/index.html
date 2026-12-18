@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=e9d51b94">
-<script src="/fencing-hub/assets/hub-i18n.js?v=2dbcee70"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=c990bb07"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -65,6 +65,9 @@
 .at-st.on.I{background:#7c3aed;border-color:#7c3aed;color:#fff}
 .at-st.on.A{background:#dc2626;border-color:#dc2626;color:#fff}
 :lang(ar) .at-st{padding:0 8px}   /* Arabic labels are words, not letters: trim padding so the row wraps exactly like English */
+.at-ls{height:44px;min-width:44px;padding:0 12px;white-space:nowrap;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-muted);font:700 .85rem var(--ts-body);cursor:pointer}
+.at-ls.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
+.at-ls:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .at-nt{flex:1 1 180px;min-width:140px}
 .at-nt:disabled{background:var(--ts-bg)}
 .at-legend{font-size:.78rem;color:var(--ts-muted);margin-bottom:6px}
@@ -135,7 +138,7 @@
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=ef013be9"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=465d534b"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -363,7 +366,8 @@ async function loadDay(keepRecordId) {
 function makeCur(item) {
   var r = item.rec;
   var marks = {};
-  var orig = {};
+  var orig = {}, lessons = {}, origLessons = {};
+  if (r && r.lessons) Object.keys(r.lessons).forEach(function (k) { if (r.lessons[k] === true) { lessons[k] = true; origLessons[k] = true; } });   // lessons: {uid: true}; kept as loaded
   if (r && r.marks) Object.keys(r.marks).forEach(function (k) {
     var m = r.marks[k] || {};
     marks[k] = { s: m.s, note: m.note || '' };
@@ -376,7 +380,7 @@ function makeCur(item) {
     time: r ? (r.time || '') : '',
     location: r ? (r.location || '') : 'Dammam',
     teams: r ? (Array.isArray(r.teams) ? r.teams.slice() : []) : item.teams.slice(),   // not editable; shown only as tags
-    marks: marks, origMarks: orig
+    marks: marks, origMarks: orig, lessons: lessons, origLessons: origLessons
   };
 }
 function selectItem(item, force) {
@@ -524,8 +528,13 @@ function renderAthletes() {
     var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = hubT('att.note');
     note.setAttribute('aria-label', hubT('att.noteFor', { name: a.name }));
     var btns = [];
+    var ls = el('button', 'at-ls', hubT('att.lesson')); ls.type = 'button'; ls.dataset.uid = a.id;
+    ls.setAttribute('aria-label', hubT('att.lessonFor', { name: a.name }));
     var paint = function () {
       var m = cur.marks[a.id];
+      var canLesson = !!m && (m.s === 'P' || m.s === 'L');   // a lesson can only be given to an athlete who was there
+      ls.style.display = canLesson ? '' : 'none';
+      var lOn = canLesson && !!cur.lessons[a.id]; ls.className = 'at-ls' + (lOn ? ' on' : ''); ls.setAttribute('aria-pressed', lOn ? 'true' : 'false');
       btns.forEach(function (b) { var on = !!m && m.s === b.code; b.el.className = 'at-st ' + b.code + (on ? ' on' : ''); b.el.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       note.disabled = !m;
       note.value = m ? m.note : '';
@@ -537,13 +546,15 @@ function renderAthletes() {
         var m = cur.marks[a.id];
         if (m && m.s === code) delete cur.marks[a.id];    // tap again to unmark
         else cur.marks[a.id] = { s: code, note: m ? m.note : '' };   // the STORED value is always P/L/E/I/A
+        if (!cur.marks[a.id] || (code !== 'P' && code !== 'L')) delete cur.lessons[a.id];   // lessons only with P / L
         touch(); paint();
       });
       btns.push({ code: code, el: b });
       sts.appendChild(b);
     });
     note.addEventListener('input', function () { if (cur.marks[a.id]) { cur.marks[a.id].note = note.value; touch(); } });
-    row.appendChild(sts); row.appendChild(note);
+    ls.addEventListener('click', function () { if (cur.lessons[a.id]) delete cur.lessons[a.id]; else cur.lessons[a.id] = true; touch(); paint(); });
+    row.appendChild(sts); row.appendChild(ls); row.appendChild(note);
     paint();
     box.appendChild(row);
   });
@@ -567,6 +578,9 @@ async function doSave() {
   var marks = {};
   Object.keys(cur.marks).forEach(function (k) { marks[k] = { s: cur.marks[k].s, note: cur.marks[k].note || '' }; });
   Object.keys(cur.origMarks).forEach(function (k) { if (!cur.marks[k]) marks[k] = FV.delete(); });
+  var lessons = {}, anyLesson = false;                    // lessons: {uid: true} for athletes marked P / L and ticked; a removed tick is sent as FieldValue.delete()
+  Object.keys(cur.lessons).forEach(function (k) { var m = cur.marks[k]; if (cur.lessons[k] && m && (m.s === 'P' || m.s === 'L')) { lessons[k] = true; anyLesson = true; } });
+  Object.keys(cur.origLessons).forEach(function (k) { if (!lessons[k]) { lessons[k] = FV.delete(); anyLesson = true; } });
   var teams = cur.teams.slice();                          // a planned session also records the team(s) whose plan it came from
   if (item.planned) item.planned.teams.forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
   var data = {
@@ -574,6 +588,7 @@ async function doSave() {
     location: cur.location || '', teams: teams, marks: marks,
     updatedBy: user.uid, updatedAt: FV.serverTimestamp()
   };
+  if (anyLesson) data.lessons = lessons;                   // no lessons at all: the field is not written (records stay exactly as before)
   if (cur.isNew) { data.takenBy = user.uid; data.sourceRef = null; }   // existing records keep whatever sourceRef they have
   var btn = document.getElementById('at-save');
   btn.disabled = true; setMsg(hubT('att.saving'));

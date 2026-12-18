@@ -10,7 +10,8 @@
     //   deletes own ONLY while resource.verified == false; can never set verified / verifiedBy.
     // Not enforced here: per-segment numbers, the segments-sum-to-actions check and that
     // result agrees with the score - both validated in the page and in hub-perf.js.
-    // No composite index: every query is equality-only.
+    // No composite index: the hub reads bouts with ONE single-field range query (date >= ...), the Athlete Profile with ONE equality filter (athleteUid).
+    // Step 2 (athlete app): query athleteUid == own uid only and filter dates client-side (equality + range on different fields would need a composite index).
     // ─────────────────────────────────────────────
 
     match /performance/{orgId}/bouts/{boutId} {

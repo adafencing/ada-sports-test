@@ -7,7 +7,7 @@
    Dates are local YYYY-MM-DD strings, never toISOString().
 
    Corrections against the old stand-alone app (audit 2026-12-17):  every efficiency is clamped to 0..1 (CES, per-bout CES and TSE alike);  TSE lives here;
-   dates are local;  SE is per season with per-team targets (HUB_PERF_TARGETS in hub-constants.js);  P > A is rejected by validateBout.
+   dates are local;  SE is a ROLLING 365-day value (Szepesi load + success, Milisic efficiency) with per-team targets (HUB_PERF_TARGETS in hub-constants.js);  P > A is rejected by validateBout.
    "No data" is null (zero attempts, zero bouts), never a made-up 0. */
 var HubPerf = (function () {
   var FAMILIES = ['attack', 'parry', 'counter', 'second'];
@@ -72,14 +72,41 @@ var HubPerf = (function () {
   function touches(bouts) { return totalOf(sumFamilies(bouts)).pts; }
   /* Workload factor = 0.6 + 0.6 * clamp01(count / target): 0.6 with no workload, 1.2 at (or past) the target. */
   function workloadFactor(count, target) { return 0.6 + 0.6 * clamp01(target > 0 ? count / target : 0); }
-  /* SE (Season Efficiency) = round(min(1, winRate * workload) * 100), over ONE season's bouts (training + competition). workload = 4/7 * factor(bouts / target.bouts)
-     + 3/7 * factor(touches / target.touches): the old 0.4 / 0.3 / 0.3 weights without the lessons term (lessons are not logged here), re-scaled to add up to 1.
-     target = HUB_PERF_TARGETS[team] = {bouts, touches}; null when there are no bouts or no usable target. */
-  function se(bouts, target) {
-    var r = record(bouts), n = r.w + r.l;
-    if (n === 0 || !target || !(target.bouts > 0) || !(target.touches > 0)) return null;
-    var workload = (4 / 7) * workloadFactor(n, target.bouts) + (3 / 7) * workloadFactor(touches(bouts), target.touches);
-    return round0(Math.min(1, (r.w / n) * workload) * 100);
+  /* ───────── SE: rolling 365 days ───────── */
+  /* SE(D) = round(min(1, winRate * workload) * 100) over the bouts dated D-364 .. D (365 days, both ends in; D defaults to today, local).
+     winRate = W / (W + L) over ALL bouts (training + competition), not rounded.  workload = 0.4 * f(bouts) + 0.3 * f(lessons) + 0.3 * f(touches), f = workloadFactor
+     (0.6 .. 1.2), same weights, factor range and min(1, ...) cap as the old app so values stay comparable.  bouts = W + L in the window; touches = points scored in the window;
+     lessons = attendance records in the window ticked 'Lesson' for the athlete (lessonDates = one ISO date per ticked record).
+     target = HUB_PERF_TARGETS[team] = {bouts, lessons, touches}; null when there are no bouts in the window or no usable target. */
+  var WINDOW_DAYS = 365;
+  function addDaysISO(iso, n) { var d = parseISO(iso); return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+  function todayISO() { return toISO(new Date()); }
+  function windowFrom(D) { return addDaysISO(D, -(WINDOW_DAYS - 1)); }
+  function inWindow(date, D) { return isISO(date) && date >= windowFrom(D) && date <= D; }
+  function lessonCount(lessonDates, D) { var n = 0; (lessonDates || []).forEach(function (d) { if (inWindow(d, D)) n++; }); return n; }
+  function targetOk(t) { return !!t && t.bouts > 0 && t.lessons > 0 && t.touches > 0; }
+  /* the formula alone, from window counts: w wins, n bouts, lessons, touches */
+  function seFrom(w, n, lessons, touchesN, target) {
+    if (!(n > 0) || !targetOk(target)) return null;
+    var workload = 0.4 * workloadFactor(n, target.bouts) + 0.3 * workloadFactor(lessons, target.lessons) + 0.3 * workloadFactor(touchesN, target.touches);
+    return round0(Math.min(1, (w / n) * workload) * 100);
+  }
+  /* everything the SE tile shows, for the window ending on D */
+  function rolling(bouts, lessonDates, target, D) {
+    D = D || todayISO();
+    var inw = (bouts || []).filter(function (b) { return b && inWindow(b.date, D); });
+    var r = record(inw), n = r.w + r.l, rc = record(inw.filter(function (b) { return b.kind === 'competition'; })), les = lessonCount(lessonDates, D), tch = touches(inw);
+    return { from: windowFrom(D), to: D, bouts: n, w: r.w, l: r.l, touches: tch, lessons: les, winRate: pctOf(r.w, n), compBouts: rc.w + rc.l, compWinRate: pctOf(rc.w, rc.w + rc.l),
+             se: seFrom(r.w, n, les, tch, target) };
+  }
+  function se(bouts, lessonDates, target, D) { return rolling(bouts, lessonDates, target, D).se; }
+  /* The 52 Saturdays of a season (the Weekly plan's Sunday-Saturday weeks): the last day of each week. */
+  function seasonSaturdays(startISO) { var a = anchorOf(startISO), out = []; for (var i = 0; i < NUM_WEEKS; i++) out.push(toISO(new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * i + 6))); return out; }
+  /* SE trend: the rolling value at each given date (Saturdays), dates after today and dates without an SE (no bouts in that window) left out. */
+  function seTrend(bouts, lessonDates, target, dates, today) {
+    today = today || todayISO(); var out = [];
+    (dates || []).forEach(function (d) { if (d > today) return; var v = se(bouts, lessonDates, target, d); if (v !== null) out.push({ date: d, se: v }); });
+    return out;
   }
   /* TSE (Time-segment Efficiency) over competition bouts that have segments: the mean of the clamped points / attempts of the early, mid and late segments,
      skipping a segment with no attempts (it has no efficiency; the old app counted it as 0), * 100 rounded; null when no segment has attempts. */
@@ -108,9 +135,9 @@ var HubPerf = (function () {
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
   }
   /* Everything one athlete's summary shows, from that athlete's bouts of ONE season. */
-  function summary(bouts, target) {
+  function summary(bouts) {
     var fams = sumFamilies(bouts), r = record(bouts), comp = (bouts || []).filter(function (b) { return b.kind === 'competition'; });
-    return { bouts: r.w + r.l, w: r.w, l: r.l, winRate: winRate(bouts), ces: ces(fams), se: se(bouts, target), tse: tse(bouts), touches: touches(bouts), families: fams,
+    return { bouts: r.w + r.l, w: r.w, l: r.l, winRate: winRate(bouts), ces: ces(fams), tse: tse(bouts), touches: touches(bouts), families: fams,
              share: actionShare(fams), byPriority: byPriority(bouts), competitionBouts: comp.length, unverified: (bouts || []).filter(function (b) { return b.verified !== true; }).length };
   }
 
@@ -174,7 +201,7 @@ var HubPerf = (function () {
   return {
     FAMILIES: FAMILIES, SEGMENTS: SEGMENTS, KINDS: KINDS, PRIORITIES: PRIORITIES, LIMITS: LIMITS, NUM_WEEKS: NUM_WEEKS,
     isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
-    sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, tse: tse,
+    sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, seFrom: seFrom, rolling: rolling, seTrend: seTrend, seasonSaturdays: seasonSaturdays, windowFrom: windowFrom, inWindow: inWindow, lessonCount: lessonCount, addDaysISO: addDaysISO, WINDOW_DAYS: WINDOW_DAYS, tse: tse,
     actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
     prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments
   };

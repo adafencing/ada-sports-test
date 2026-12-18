@@ -191,6 +191,9 @@ async function attendance() {
     await allow('attendance: the ' + label + ' reads a record', who, db => getDoc(D(db, P + '2026-09-08_am_fencing')), 'need');
     await allow('attendance: the ' + label + ' lists a day (where date == ...)', who, db => getDocs(query(collection(db, 'attendance/coachA/records'), where('date', '==', '2026-09-08'))), 'need');
     await allow('attendance: the ' + label + ' creates a record (orgId, type, marks map, takenBy = updatedBy = self) with merge set, as the page does', who, (db, w) => setDoc(D(db, P + id), rec(w), { merge: true }), 'need');
+    await allow('attendance: a record with a lessons map {uid: true} is accepted (Performance SE lessons; no rules change needed)', who, (db, w) => setDoc(D(db, P + id), rec(w, { lessons: { ath1: true } }), { merge: true }), 'need');
+    await allow('attendance: a lesson tick is removed with deleteField() on an existing record', who, (db, w) => setDoc(D(db, P + '2026-09-08_am_fencing'), { orgId: 'coachA', type: 'fencing', marks: { ath1: { s: 'P', note: '' } }, lessons: { ath1: deleteField() }, updatedBy: w, updatedAt: serverTimestamp() }, { merge: true }), 'need');
+    await allow('attendance: lessons ticked on an existing record (merge set, takenBy kept)', who, (db, w) => setDoc(D(db, P + '2026-09-08_am_fencing'), { orgId: 'coachA', type: 'fencing', marks: { ath1: { s: 'P', note: '' } }, lessons: { ath1: true }, updatedBy: w, updatedAt: serverTimestamp() }, { merge: true }), 'need');
     await allow('attendance: type sc is allowed', who, (db, w) => setDoc(D(db, P + id), rec(w, { type: 'sc' })));
     await deny('attendance: another type is denied', who, (db, w) => setDoc(D(db, P + id), rec(w, { type: 'sparring' })));
     await deny('attendance: marks that is not a map', who, (db, w) => setDoc(D(db, P + id), rec(w, { marks: ['P'] })));

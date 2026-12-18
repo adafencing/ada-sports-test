@@ -63,21 +63,65 @@ eq('win rate all won = 100', P.winRate(wl(4, 0)), 100);
 eq('touches = all points', P.touches([bout({ actions: acts(F(5, 3), F(2, 1), Z, F(1, 1)) }), bout({ actions: acts(Z, Z, F(4, 2), Z) })]), 7);
 eq('touches of nothing = 0', P.touches([]), 0);
 
-// ---- SE = round(min(1, winRate * workload) * 100); workload = 4/7 f(bouts/T.bouts) + 3/7 f(touches/T.touches); f(r) = 0.6 + 0.6 clamp01(r)
-const T = { bouts: 10, touches: 40 };
-const six = wl(6, 4); six[0].actions = acts(F(30, 20), Z, Z, Z);                       // 20 touches
-eq('SE: 6 wins of 10, touches 20/40: 0.6 * (4/7*1.2 + 3/7*0.9) = 0.6429 -> 64', P.se(six, T), 64);
-const full = wl(10, 0); full[0].actions = acts(F(120, 100), Z, Z, Z);                  // 100 touches, ratio 2.5 -> clamped
-eq('SE clamp: all won, workload 1.2 -> min(1, 1.2) = 100', P.se(full, T), 100);
-const one = wl(1, 0);
-eq('SE: 1 win, 0 touches, target 100/100: 4/7*0.606 + 3/7*0.6 = 0.6034 -> 60 (the floor 0.6 is kept)', P.se(one, { bouts: 100, touches: 100 }), 60);
-const over = wl(300, 0); over[0].actions = acts(F(900, 900), Z, Z, Z);
-eq('SE: workload past the target stops at factor 1.2', P.se(over, { bouts: 150, touches: 800 }), P.se(wl(150, 0).map((b, i) => i === 0 ? bout({ actions: acts(F(900, 900), Z, Z, Z) }) : b), { bouts: 150, touches: 800 }));
-eq('SE: no bouts = null', P.se([], T), null);
-eq('SE: missing / zero target = null', [P.se(six, null), P.se(six, { bouts: 0, touches: 40 }), P.se(six, { bouts: 10 })], [null, null, null]);
-eq('SE: all lost = 0', P.se(wl(0, 5), T), 0);
+// ---- SE(D) = round(min(1, winRate * workload) * 100), rolling 365 days D-364..D; workload = 0.4 f(bouts) + 0.3 f(lessons) + 0.3 f(touches); f(x) = 0.6 + 0.6 clamp01(x / target)
+const T = { bouts: 10, lessons: 4, touches: 40 };
+const D0 = '2026-12-18';                                                                   // a fixed 'today' for every window test
+const inD = (o) => bout(Object.assign({ date: '2026-12-01' }, o));                         // a bout inside the window ending D0
+const wlD = (w, l) => wl(w, l).map(b => Object.assign(b, { date: '2026-12-01' }));
+const lesD = (n) => Array.from({ length: n }, () => '2026-12-02');
+// the worked example of the old app: 40 bouts, 300 touches, 12 lessons, targets 150 / 30 / 800
+// f(bouts) = 0.6 + 0.6 * 40/150 = 0.76; f(lessons) = 0.6 + 0.6 * 12/30 = 0.84; f(touches) = 0.6 + 0.6 * 300/800 = 0.825; workload = 0.304 + 0.252 + 0.2475 = 0.8035
+const TG = { bouts: 150, lessons: 30, touches: 800 };
+function example(wins) { const b = wlD(wins, 40 - wins); b[0].actions = acts(F(400, 300), Z, Z, Z); return b; }
+eq('worked example: win rate 50% -> 0.5 * 0.8035 = 0.40175 -> 40', P.se(example(20), lesD(12), TG, D0), 40);
+eq('worked example: win rate 60% -> 0.4821 -> 48', P.se(example(24), lesD(12), TG, D0), 48);
+eq('worked example: win rate 75% -> 0.602625 -> 60', P.se(example(30), lesD(12), TG, D0), 60);
+eq('seFrom (counts only) gives the same: 20 of 40, 12 lessons, 300 touches', P.seFrom(20, 40, 12, 300, TG), 40);
+eq('worked example: the window counts are 40 bouts, 12 lessons, 300 touches, win 50%', (r => [r.bouts, r.lessons, r.touches, r.winRate, r.se])(P.rolling(example(20), lesD(12), TG, D0)), [40, 12, 300, 50, 40]);
+const six = wlD(6, 4); six[0].actions = acts(F(30, 20), Z, Z, Z);                           // 20 touches
+eq('SE: 6 wins of 10, 2 lessons, touches 20/40 (target 10/4/40): 0.6 * (0.4*1.2 + 0.3*0.9 + 0.3*0.9) = 0.6 * 1.02 = 0.612 -> 61', P.se(six, lesD(2), T, D0), 61);
+const full = wlD(10, 0); full[0].actions = acts(F(120, 100), Z, Z, Z);                      // 100 touches, ratio 2.5 -> clamped
+eq('SE clamp: all won, workload 1.2 -> min(1, 1.2) = 100', P.se(full, lesD(9), T, D0), 100);
+eq('SE: 1 win, no lessons, 0 touches, target 100/100/100: 0.4*0.606 + 0.3*0.6 + 0.3*0.6 = 0.6024 -> 60 (the 0.6 floor is kept)', P.se(wlD(1, 0), [], { bouts: 100, lessons: 100, touches: 100 }, D0), 60);
+const over = wlD(300, 0); over[0].actions = acts(F(900, 900), Z, Z, Z);
+eq('SE: workload past every target stops at factor 1.2', P.se(over, lesD(99), { bouts: 150, lessons: 30, touches: 800 }, D0), 100);
+eq('SE: no bouts = null (even with lessons)', [P.se([], lesD(5), T, D0), P.se([inD({ date: '2020-01-01' })], lesD(5), T, D0)], [null, null]);
+eq('SE: missing / zero / incomplete target = null', [P.se(six, [], null, D0), P.se(six, [], { bouts: 0, lessons: 4, touches: 40 }, D0), P.se(six, [], { bouts: 10, touches: 40 }, D0), P.se(six, [], { bouts: 10, lessons: 4 }, D0)], [null, null, null, null]);
+eq('SE: all lost = 0', P.se(wlD(0, 5), lesD(1), T, D0), 0);
 eq('workload factor: 0 -> 0.6, half -> 0.9, full / over -> 1.2, target 0 -> 0.6', [P.workloadFactor(0, 10), P.workloadFactor(5, 10), P.workloadFactor(10, 10), P.workloadFactor(99, 10), P.workloadFactor(5, 0)].map(x => Math.round(x * 1000) / 1000), [0.6, 0.9, 1.2, 1.2, 0.6]);
-eq('HUB_PERF_TARGETS has a bouts + touches target for every team', ['Senior', 'U20', 'U17', 'U14'].map(t => TARGETS[t] && TARGETS[t].bouts > 0 && TARGETS[t].touches > 0), [true, true, true, true]);
+eq('HUB_PERF_TARGETS: 150 / 30 / 800 for every team', ['Senior', 'U20', 'U17', 'U14'].map(t => TARGETS[t]), [0, 1, 2, 3].map(() => ({ bouts: 150, lessons: 30, touches: 800 })));
+eq('win rate for SE is NOT rounded first: 7 of 12 = 0.58333 (not 0.58)', P.seFrom(7, 12, 4, 40, { bouts: 12, lessons: 4, touches: 40 }), 70);   // 0.58333 * 1.2 = 0.7
+
+// ---- the window: 365 days D-364 .. D, both ends in
+eq('window from D 2026-12-18 = 2025-12-19 (364 days back)', P.windowFrom('2026-12-18'), '2025-12-19');
+eq('window edges: D-364 in, D-365 out, D in, D+1 out', ['2025-12-19', '2025-12-18', '2026-12-18', '2026-12-19'].map(d => P.inWindow(d, D0)), [true, false, true, false]);
+eq('window edges on bouts: only the bout dated D-364 counts (the one dated D-365 does not)', P.rolling([inD({ date: '2025-12-19' }), inD({ date: '2025-12-18', result: 'L', scoreFor: 1, scoreAgainst: 5 })], [], TG, D0).bouts, 1);
+eq('window edges on lessons: D-364 counts, D-365 does not', P.lessonCount(['2025-12-19', '2025-12-18', '2026-12-18', '2026-12-19', 'bad'], D0), 2);
+// leap year: window ending 2028-03-01 (2028 is a leap year, Feb 29 exists): 365 days back = 2027-03-03 .. 2028-03-01
+eq('leap year: D = 2028-03-01 -> from 2027-03-03 (Feb 29 2028 is inside)', [P.windowFrom('2028-03-01'), P.inWindow('2027-03-03', '2028-03-01'), P.inWindow('2027-03-02', '2028-03-01'), P.inWindow('2028-02-29', '2028-03-01')], ['2027-03-03', true, false, true]);
+eq('leap year: D = 2028-12-31 -> from 2028-01-02 (366-day year, so Jan 1 is out)', [P.windowFrom('2028-12-31'), P.inWindow('2028-01-01', '2028-12-31'), P.inWindow('2028-01-02', '2028-12-31')], ['2028-01-02', false, true]);
+eq('window across both DST changes: D = 2026-11-01 -> 2025-11-02, exactly 364 calendar days', [P.windowFrom('2026-11-01'), Math.round((Date.UTC(2026, 10, 1) - Date.UTC(2025, 10, 2)) / 86400000)], ['2025-11-02', 364]);
+eq('window crosses a DST change (D = 2026-03-30, Budapest spring-forward on 29 Mar): from 2025-03-31', P.windowFrom('2026-03-30'), '2025-03-31');
+eq('default D is today (local): a bout dated today is in the window', P.rolling([bout({ date: P.toISO(new Date()) })], [], TG).bouts, 1);
+
+// ---- win rates next to SE: all bouts, and competition only
+const mix = [inD({ result: 'W' }), inD({ result: 'W' }), inD({ result: 'L', scoreFor: 1, scoreAgainst: 5 }), inD({ kind: 'competition', result: 'W' }), inD({ kind: 'competition', result: 'L', scoreFor: 1, scoreAgainst: 5 }), inD({ kind: 'competition', result: 'L', scoreFor: 1, scoreAgainst: 5 })];
+eq('win rate all bouts 3 of 6 = 50, competition 1 of 3 = 33', (r => [r.bouts, r.winRate, r.compBouts, r.compWinRate])(P.rolling(mix, [], TG, D0)), [6, 50, 3, 33]);
+eq('competition win rate with no competition bout = null (not 0)', P.rolling([inD()], [], TG, D0).compWinRate, null);
+
+// ---- lessons: a list of dates, one per ticked record (a record counts once; attendance rules are tested in the browser suite)
+eq('lessons: three ticked records = 3, whatever the athlete did in them', P.lessonCount(['2026-12-01', '2026-12-01', '2026-12-05'], D0), 3);
+eq('lessons: none = 0, undefined = 0', [P.lessonCount([], D0), P.lessonCount(undefined, D0)], [0, 0]);
+
+// ---- SE trend: the rolling value at each Saturday of the season
+const sats = P.seasonSaturdays('2026-09-02');            // start Wed 2026-09-02 -> anchor Sun 2026-08-30 -> first Saturday 2026-09-05
+eq('season Saturdays: 52, first 2026-09-05, last 2027-08-28, all Saturdays (getDay 6) in both zones', [sats.length, sats[0], sats[51], sats.every(d => P.parseISO(d).getDay() === 6)], [52, '2026-09-05', '2027-08-28', true]);
+const tb = [inD({ date: '2026-09-10', result: 'W' }), inD({ date: '2026-10-10', result: 'L', scoreFor: 1, scoreAgainst: 5 })];
+const trd = P.seTrend(tb, [], { bouts: 2, lessons: 1, touches: 1 }, sats, '2026-10-17');
+eq('SE trend: no point before the first bout (2026-09-05, 09-12 .. ), none after today; Saturday 2026-09-12 = 1 win of 1: 1 * (0.4*0.9 + 0.3*0.6 + 0.3*0.6) = 0.72 -> 72', trd[0], { date: '2026-09-12', se: 72 });
+eq('SE trend: last point is the Saturday on or before today (2026-10-17), after the loss: 1 of 2 -> 0.5 * (0.4*1.2 + 0.3*0.6 + 0.3*0.6) = 0.42 -> 42', trd[trd.length - 1], { date: '2026-10-17', se: 42 });
+eq('SE trend: the Saturday 2026-10-10 itself includes the bout of that day (a Saturday is the last day of its window)', trd.filter(p => p.date === '2026-10-10')[0].se, 42);
+eq('SE trend: a date after today is never returned', trd.every(p => p.date <= '2026-10-17'), true);
 
 // ---- TSE: mean of the clamped efficiency of early / mid / late over competition bouts
 const seg = (e, m, l) => ({ early: acts(e, Z, Z, Z), mid: acts(m, Z, Z, Z), late: acts(l, Z, Z, Z) });
@@ -99,9 +143,9 @@ eq('by priority: competition bouts only, A 1-1, B 0-1, C untouched, training ign
   bout({ kind: 'training', priority: 'A' }), bout({ kind: 'competition', priority: null })]), { A: { w: 1, l: 1 }, B: { w: 0, l: 1 }, C: { w: 0, l: 0 } });
 eq('trend: sorted by date, bouts without attempts left out', P.trend([bout({ id: 'b', date: '2026-10-05', actions: acts(F(4, 2), Z, Z, Z) }), bout({ id: 'a', date: '2026-10-01', actions: acts(F(2, 2), Z, Z, Z) }), bout({ id: 'z', date: '2026-10-03' })]),
   [{ date: '2026-10-01', id: 'a', ces: 100 }, { date: '2026-10-05', id: 'b', ces: 50 }]);
-const s = P.summary(six.concat([bout({ verified: false })]), T);
+const s = P.summary(six.concat([bout({ verified: false })]));
 eq('summary: 11 bouts (7 W, 4 L), 1 unverified, touches 20', [s.bouts, s.w, s.l, s.unverified, s.touches], [11, 7, 4, 1, 20]);
-eq('summary of nothing: nulls, not zeros', (x => [x.bouts, x.winRate, x.ces, x.se, x.tse, x.touches])(P.summary([], T)), [0, null, null, null, null, 0]);
+eq('summary of nothing: nulls, not zeros', (x => [x.bouts, x.winRate, x.ces, x.tse, x.touches, x.se])(P.summary([])), [0, null, null, null, 0, undefined]);
 
 // ---- seasonKey (52 weeks from the Sunday on or before the template start; key from the start year)
 eq('seasonKeyFor 2026-09-01 / 2026-03-04 / 2099-01-01', [P.seasonKeyFor('2026-09-01'), P.seasonKeyFor('2026-03-04'), P.seasonKeyFor('2099-01-01'), P.seasonKeyFor('nope')], ['2026-27', '2026-27', '2099-00', null]);
