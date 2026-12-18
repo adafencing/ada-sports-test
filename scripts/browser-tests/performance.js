@@ -61,6 +61,8 @@ function fixtureDocs() {
   Object.keys(RECS).forEach(id => { docs['attendance/o1/records/' + id] = RECS[id]; });   // the source of truth (the pages must NOT read it any more)
   // the lessonLog mirror the Attendance save writes: one entry per ticked record + athlete, only while the mark is P / L (what scripts/backfill-lesson-log.js derives)
   Object.keys(RECS).forEach(id => { const r = RECS[id]; Object.keys(r.lessons || {}).forEach(u => { const m = r.marks[u]; if (r.lessons[u] === true && m && (m.s === 'P' || m.s === 'L')) docs['lessonLog/o1/entries/' + id + '_' + u] = { athleteUid: u, date: r.date, recordId: id, enteredBy: 'u1', createdAt: '2026-12-01T00:00:00.000Z' }; }); });
+  // Bader (a2): one individually added competition + the team's Riyadh Cup (c2) skipped for him; Ali (a1) has no adjustments document
+  docs['athleteAdjustments/o1/athletes/a2'] = { athleteUid: 'a2', addCompetitions: [{ id: 'ind1', name: 'Dubai Masters', date: '2026-12-12', endDate: '2026-12-13', priority: 'B', location: 'Dubai' }], skipCompetitionIds: ['c2'], updatedBy: 'u1' };
   docs['athletePlans/o1/athletes/a1/seasons/2026-27'] = { orgId: 'o1', athleteUid: 'a1', seasonKey: '2026-27', status: 'approved', updatedBy: 'u1' };
   return docs;
 }
@@ -297,6 +299,21 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   await click('#pf-m-cancel');
   await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);
   ok('switching to English without a reload re-translates the page (detail stays open)', (await txt('#pf-d-name')) === 'Ali Senior' && (await txt('.hub-title')) === 'Performance Analysis' && /Entered by athlete/.test(await all('#pf-lf option')));
+
+  // ===================== individual competitions in the bout picker =====================
+  role = 'coach'; await openPage('en', '?uid=a2');
+  await click('#pf-d-add'); await sleep(200); await click('#pf-m-kind-competition'); await sleep(150);
+  const opts2 = await all('#pf-m-comp option');
+  ok('individual competitions: Bader (individual "Dubai Masters" added, team "Riyadh Cup" skipped) - the picker lists none, Gulf Open and Dubai Masters, and NOT Riyadh Cup', /Gulf Open/.test(opts2) && /Dubai Masters/.test(opts2) && !/Riyadh Cup/.test(opts2) && opts2.split('|').length === 3, opts2);
+  await setV('pf-m-date', '2026-12-12'); await sleep(100);
+  ok('individual competitions: the date 12 Dec fills the picker with the individual competition (id ind1), priority B', (await ev("document.getElementById('pf-m-comp').value")) === 'ind1' && (await txt('#pf-m-prio')) === 'Priority B', await ev("document.getElementById('pf-m-comp').value"));
+  await setV('pf-m-date', '2026-12-03'); await sleep(100);
+  ok('individual competitions: the skipped team competition is NOT filled in on its dates (3 Dec)', (await ev("document.getElementById('pf-m-comp').value")) !== 'c2');
+  await click('#pf-m-cancel'); await sleep(100);
+  await openPage('en', '?uid=a1'); await click('#pf-d-add'); await sleep(200); await click('#pf-m-kind-competition'); await sleep(150);
+  const opts1 = await all('#pf-m-comp option');
+  ok('individual competitions: Ali (no adjustments) still gets the team list - Gulf Open and Riyadh Cup, no Dubai Masters', /Gulf Open/.test(opts1) && /Riyadh Cup/.test(opts1) && !/Dubai Masters/.test(opts1), opts1);
+  await click('#pf-m-cancel'); await sleep(100);
 
   // ===================== 390px =====================
   role = 'coach'; await setW(390); await openPage('ar');
