@@ -33,10 +33,10 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
   const E = {
-    en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps', cards: 'Athlete Profiles|Periodization|Strength & Conditioning|Attendance|Physiotherapy|Fencing Performance Analysis|Fencing Pool|DE Brackets|Team Relay',
-          tags: 'Open|Open|Coming soon|Open|Coming soon|Open', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
-    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب', cards: 'ملفات اللاعبين|التخطيط الدوري|القوة والتكييف|الحضور|العلاج الطبيعي|تحليل أداء المبارزة|Fencing Pool|DE Brackets|Team Relay',
-          tags: 'فتح|فتح|قريبًا|فتح|قريبًا|فتح', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
+    en: { title: 'Team Saudi Fencing', sec: 'Modules|Training apps', cards: 'Athlete Profiles|Periodization|Fencing Performance Analysis|Attendance|Physiotherapy|Strength & Conditioning|Fencing Pool|DE Brackets|Team Relay',
+          tags: 'Open|Open|Open|Open|Coming soon|Coming soon', sub: 'Epee Team · Head Coach view', doc: 'Team Saudi Fencing – Epee Team' },
+    ar: { title: 'فريق السعودية للمبارزة', sec: 'الوحدات|تطبيقات التدريب', cards: 'ملفات اللاعبين|التخطيط الدوري|تحليل أداء المبارزة|الحضور|العلاج الطبيعي|القوة والتكييف|Fencing Pool|DE Brackets|Team Relay',
+          tags: 'فتح|فتح|فتح|فتح|قريبًا|قريبًا', sub: 'فريق الإيبيه · عرض المدرب الرئيسي', doc: 'فريق السعودية للمبارزة – فريق الإيبيه' } };
   for (const lang of ['en', 'ar']) {
     await open(lang); const x = E[lang];
     ok(lang + ' home: <html> lang set, dir stays ltr', await ev("document.documentElement.lang==='" + lang + "' && document.documentElement.dir==='ltr'"));
@@ -60,9 +60,10 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   ok('assistant (en): subtitle by role', (await txt('#hub-subtitle')) === 'Epee Team · Assistant Coach view');
   role = 'coach'; await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
   await open('ar'); ok('390px (ar): no horizontal page scroll', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
+  ok('390px (ar): the module cards are stacked in the new order (Performance Analysis third, Strength & Conditioning last), top to bottom', await ev("(function(){var c=Array.from(document.querySelectorAll('#hub-modules .hub-card'));var t=c.map(function(a){return a.getBoundingClientRect().top});return c.length===6&&t.every(function(v,i){return i===0||v>t[i-1]})&&c[2].getAttribute('href')==='/fencing-hub/performance/'&&c[5].getAttribute('aria-disabled')==='true'&&c[5].querySelector('.hub-card-title').textContent==='القوة والتكييف'})()"));
   // cards link/disabled state unchanged by language
   await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
-  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,x,/fencing-hub/attendance/,x,/fencing-hub/performance/');
+  ok('card links unchanged in AR (ready cards link, others disabled)', (await ev("Array.from(document.querySelectorAll('#hub-modules .hub-card')).map(function(a){return a.getAttribute('aria-disabled')==='true'?'x':a.getAttribute('href')}).join()")) === '/fencing-hub/athlete-profiles/,/fencing-hub/periodization/,/fencing-hub/performance/,/fencing-hub/attendance/,x,x');
   // ---- "Open ADA Sports": head coach + assistant only; desktop page on desktop, mobile page on phones (width <= 768, ADA's own device check)
   const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
   const adaVisible = () => ev("(function(){var h=document.getElementById('hub-ada'),b=document.getElementById('hub-ada-btn');var r=b.getBoundingClientRect();return !h.hidden&&h.offsetParent!==null&&r.width>0&&r.height>=44})()");
