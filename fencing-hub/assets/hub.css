@@ -29,13 +29,35 @@ a{color:inherit;text-decoration:none}
 .hub-user{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9rem;color:var(--ts-tint)}
 .hub-user-dot{width:34px;height:34px;border-radius:50%;background:var(--ts-mint);color:var(--ts-ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;flex-shrink:0}
 .hub-user-name{font-weight:600;color:#fff}
-.hub-signout{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-left:auto;min-width:144px;min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.4);border-radius:10px;background:transparent;color:#fff;font:600 .85rem var(--ts-body);cursor:pointer;flex-shrink:0;white-space:nowrap}
-.hub-signout:hover{background:rgba(255,255,255,.12)}
-.hub-signout:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.hub-signout:disabled{opacity:.6;cursor:wait}
-.hub-signout svg{display:block;flex-shrink:0}
-@media(max-width:700px){.hub-signout{min-width:44px;padding:0}.hub-signout-t{display:none}}
-@media print{.hub-signout{display:none!important}}
+.hub-user{position:relative}
+.hub-user-btn{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px 0 4px;border:0;border-radius:22px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.hub-user-btn:hover,.hub-user-btn[aria-expanded="true"]{background:rgba(255,255,255,.12)}
+.hub-user-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hub-user-chev{display:inline-flex;color:#fff;transition:transform .15s}
+.hub-user-btn[aria-expanded="true"] .hub-user-chev{transform:rotate(180deg)}
+.hub-menu{position:fixed;z-index:1000;box-sizing:border-box;padding:6px 0;background:#fff;color:var(--ts-ink,#17302a);border:1px solid var(--ts-border,#d6ddd8);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:.9rem;text-align:left}
+.hub-menu[hidden]{display:none}
+.hub-menu-id{padding:10px 16px 12px;border-bottom:1px solid var(--ts-border,#e3e8e4)}
+.hub-menu-name{font-weight:700;font-size:1rem;overflow-wrap:anywhere}
+.hub-menu-email{color:#5b6b64;font-size:.85rem;overflow-wrap:anywhere;direction:ltr;unicode-bidi:plaintext}
+.hub-menu-role{margin-top:4px;font-weight:600;color:var(--ts-green,#204F35);font-size:.85rem}
+.hub-menu-team{color:#5b6b64;font-size:.82rem;margin-top:2px;overflow-wrap:anywhere}
+.hub-menu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 16px}
+.hub-menu-lbl{font-weight:600}
+.hub-menu-seg{display:inline-flex;border:1px solid var(--ts-border,#c9d3cd);border-radius:10px;overflow:hidden}
+.hub-menu-lang-btn{min-height:44px;min-width:56px;padding:0 12px;border:0;background:#fff;color:inherit;font:600 .85rem 'Inter','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer}
+.hub-menu-lang-btn.on{background:var(--ts-mint,#67C29A);color:var(--ts-ink,#17302a)}
+.hub-menu-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:44px;padding:0 16px;border:0;background:transparent;color:inherit;font:600 .9rem 'Inter','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+.hub-menu-item:hover{background:#f1f5f2}
+.hub-menu-item:disabled{opacity:.6;cursor:wait}
+.hub-menu-item svg{flex-shrink:0}
+.hub-menu-lang-btn:focus-visible,.hub-menu-item:focus-visible{outline:2px solid var(--ts-green,#204F35);outline-offset:-2px;background:#f1f5f2}
+.hub-menu-status{margin:2px 16px 6px;padding:8px 10px;border-radius:8px;background:#E8F5EE;color:#1b4d33;font-size:.85rem;overflow-wrap:anywhere}
+.hub-menu-status[hidden]{display:none}
+.hub-menu-status.err{background:#FDECEA;color:#8a1f17}
+.hub-menu-sep{height:1px;margin:6px 0;background:var(--ts-border,#e3e8e4)}
+@media(max-width:700px){.hub-user-name,.hub-user-chev{display:none}.hub-user-btn{padding:0;min-width:44px;justify-content:center;border-radius:22px}}
+@media print{.hub-menu,.hub-user-chev{display:none!important}}
 /* Timeline | Calendar switch (Season, Mesocycle) */
 .hub-viewbar{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 12px}
 .hub-seg{display:inline-flex;border:1px solid var(--ts-border);border-radius:10px;overflow:hidden;background:#fff}

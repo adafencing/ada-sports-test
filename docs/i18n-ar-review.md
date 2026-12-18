@@ -442,3 +442,21 @@ i18n check passed (no missing keys, placeholders match)
 ## Wording decision (lesson)
 
 "Lesson" is **درس** everywhere (the Attendance toggle, the Reports column, the CSV headers, the SE labels and tooltip); the per-athlete toggle's accessible label means an individual lesson, so it reads **درس فردي لـ {name}** (`att.lessonFor`). The word سرد is not used for it.
+
+## Profile menu (header)
+
+| Key | English | Arabic |
+|---|---|---|
+| `menu.account` | Account menu: {name} | قائمة الحساب: {name} |
+| `menu.roleHead` | Head coach | المدرب الرئيسي |
+| `menu.roleAssistant` | Assistant coach | المدرب المساعد |
+| `menu.roleHpd` | HPD | مدير الأداء العالي |
+| `menu.teamOf` | Team of {name} | فريق {name} |
+| `menu.openAda` | Open ADA Sports | فتح ADA Sports |
+| `menu.changePw` | Change password | تغيير كلمة المرور |
+| `menu.pwSending` | Sending… | جارٍ الإرسال… |
+| `menu.pwSent` | Check your email | تحقق من بريدك الإلكتروني |
+| `menu.pwSentSub` | We sent a password reset link to {email}. | أرسلنا رابط إعادة تعيين كلمة المرور إلى {email}. |
+| `menu.pwFail` | Could not send the email. Check your connection and try again. | تعذر إرسال البريد الإلكتروني. تحقق من الاتصال وحاول مرة أخرى. |
+
+`common.signOut` (تسجيل الخروج) is unchanged; it now labels the menu item.

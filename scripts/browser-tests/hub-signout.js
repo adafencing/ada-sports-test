@@ -1,4 +1,4 @@
-// Real Chrome (CDP): the hub's Sign out button (every page, three roles, the standalone Attendance app): signs out via a STUBBED firebase.auth() (the session is a localStorage key,
+// Real Chrome (CDP): the hub's user PROFILE MENU (every page, three roles, the standalone Attendance app): open / close (click, outside click, Esc, keyboard), the items per role, Change password (STUBBED sendPasswordResetEmail), language, and Sign out via the menu: signs out via a STUBBED firebase.auth() (the session is a localStorage key,
 // 'fake.session', so the real login.html can be loaded afterwards and show whether it forwards back into the app), unsaved-changes guards, Arabic, 390px. and a fake Firestore (transactions, range queries) that records every write.
 // Run with the repo served on :5500 (see home.js header for the serve config).
 const { spawn } = require('child_process');
@@ -61,6 +61,7 @@ const FIREBASE_STUB = `(function(){
   var auth = { get currentUser() { return sess(); }, onAuthStateChanged: function (cb) { setTimeout(function () { cb(sess()); }, 0); return function () {}; },
     signOut: function () { localStorage.setItem('fake.signouts', String(+(localStorage.getItem('fake.signouts') || 0) + 1));
       return new Promise(function (res, rej) { setTimeout(function () { if (window.__failSignOut) return rej(new Error('network')); localStorage.removeItem(S); res(); }, 400); }); },
+    sendPasswordResetEmail: function (e) { var a = JSON.parse(localStorage.getItem('fake.resets') || '[]'); a.push(e); localStorage.setItem('fake.resets', JSON.stringify(a)); return new Promise(function (res, rej) { setTimeout(function () { if (window.__failReset) rej(new Error('network')); else res(); }, 300); }); },
     signInWithEmailAndPassword: function () { return Promise.reject({ code: 'auth/user-not-found' }); } };
   var db = { enablePersistence: function () { return Promise.resolve(); }, collection: function () { return { doc: function () { return { get: function () { var u = sess() || {}; return Promise.resolve({ exists: true, data: function () { return { role: u.role, discipline: 'fencing', orgId: 'o1', name: 'X' }; } }); } }; } }; } };
   var fs = function () { return db; }; fs.FieldValue = { serverTimestamp: function () { return {}; }, delete: function () { return {}; } };
@@ -136,25 +137,92 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   async function open(url, lang, o) {
     o = o || {};
     await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(200);
-    await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); localStorage.setItem('ts:periodization:weeklyWeek','{\"tpl\":\"T1\",\"w\":9}'); localStorage.setItem('fake.session', " + JSON.stringify(SESSION(role)) + "); localStorage.removeItem('fake.signouts'); true");
+    await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); localStorage.setItem('ts:periodization:weeklyWeek','{\"tpl\":\"T1\",\"w\":9}'); localStorage.setItem('fake.session', " + JSON.stringify(SESSION(role)) + "); localStorage.removeItem('fake.resets'); localStorage.removeItem('fake.signouts'); true");
     await send('Page.navigate', { url: BASE + url + (o.hash || '') }); await sleep(400);
-    return waitFor(o.ready || "!!document.getElementById('hub-signout')", 20000);
+    return waitFor(o.ready || "!!document.getElementById('hub-user-btn')", 20000);
   }
+  const signOutMenu = () => ev("(function(){var m=document.getElementById('hub-user-menu');if(m.hidden)document.getElementById('hub-user-btn').click();document.getElementById('hub-menu-signout').click();return true})()");
   const where = () => ev('location.pathname + location.search');
   const prefs = () => ev("JSON.stringify([localStorage.getItem('hub.lang'), localStorage.getItem('ts:periodization:seasonCategory'), localStorage.getItem('ts:periodization:weeklyWeek')])");
 
-  // ---------- the button is on every hub page for all three roles ----------
+  // ---------- the menu trigger is on every hub page for all three roles; the separate Sign out button is gone ----------
+  const IDINFO = "(function(){var b=document.getElementById('hub-user-btn'),h=document.querySelector('.hub-header-inner'),m=document.getElementById('hub-user-menu'),r=b.getBoundingClientRect();return JSON.stringify({one:document.querySelectorAll('#hub-user-btn').length,inUser:!!b.closest('.hub-user')&&b.closest('.hub-user').parentElement===h,dot:!!b.querySelector('#hub-user-initials'),name:!!b.querySelector('#hub-user-name'),nameTxt:b.querySelector('#hub-user-name').textContent,ini:b.querySelector('#hub-user-initials').textContent,chev:!!b.querySelector('.hub-user-chev svg'),popup:b.getAttribute('aria-haspopup'),exp:b.getAttribute('aria-expanded'),ctl:b.getAttribute('aria-controls')===m.id,aria:b.getAttribute('aria-label'),hidden:m.hidden,h:r.height,vis:r.width>0&&getComputedStyle(b.closest('.hub-user')).visibility==='visible',inView:r.right<=document.documentElement.clientWidth&&r.left>=0,old:document.querySelectorAll('#hub-signout,.hub-signout,#hub-menu-signout:not([id])').length,headBtns:Array.from(h.children).filter(function(c){return c.tagName==='BUTTON'}).length})})()";
   for (const r of ['coach', 'assistantCoach', 'hpd']) {
     role = r;
     for (const pg of Object.keys(PAGES)) {
       const ready = await open(PAGES[pg], 'en');
-      const info = ready ? await ev("(function(){var b=document.getElementById('hub-signout'),h=document.querySelector('.hub-header-inner'),k=Array.from(h.children);var lang=h.querySelector('.hub-lang'),rr=b.getBoundingClientRect(),lr=lang.getBoundingClientRect();return JSON.stringify({one:document.querySelectorAll('#hub-signout').length,last:k[k.length-1]===b,afterLang:k.indexOf(b)>k.indexOf(lang),right:rr.right>=lr.right,text:b.querySelector('.hub-signout-t').textContent,aria:b.getAttribute('aria-label'),icon:!!b.querySelector('svg'),h:rr.height,vis:getComputedStyle(b.querySelector('.hub-signout-t')).display!=='none',inView:rr.right<=document.documentElement.clientWidth+1})})()").then(JSON.parse) : null;
-      ok(r + ' / ' + pg + ': one "Sign out" button, the LAST item of the top bar (after the language toggle), icon + text, aria-label, 44px tall', !!info && info.one === 1 && info.last && info.afterLang && info.right && info.text === 'Sign out' && info.aria === 'Sign out' && info.icon && info.h >= 43.5 && info.vis && info.inView, JSON.stringify(info));
+      const info = ready ? await ev(IDINFO).then(JSON.parse) : null;
+      ok(r + ' / ' + pg + ': ONE profile button in the top bar (avatar initials + name + chevron, aria-haspopup=menu, collapsed, 44px tall), the menu is closed, and there is NO separate Sign out button', !!info && info.one === 1 && info.inUser && info.dot && info.name && info.chev && info.popup === 'menu' && info.exp === 'false' && info.ctl && info.hidden && info.h >= 43.5 && info.vis && info.inView && info.nameTxt === 'Coach' && info.ini === 'C' && info.old === 0 && info.headBtns === 0 && /Account menu: Coach/.test(info.aria), JSON.stringify(info));
     }
   }
   role = 'hpd'; await open(PAGES.home, 'en');
-  ok('hpd: the button comes after the "HPD · view only" badge and the language toggle', await ev("(function(){var h=document.querySelector('.hub-header-inner'),k=Array.from(h.children),b=document.getElementById('hub-signout');return !!document.querySelector('.hub-user #hub-hpd-badge')&&k.indexOf(b)>k.indexOf(h.querySelector('.hub-user'))&&k.indexOf(b)>k.indexOf(h.querySelector('.hub-lang'))})()"));
-  ok('the existing header markup is untouched (logo, titles, user, language toggle are all still there)', (await count('.hub-header-inner > .hub-logo, .hub-header-inner > .hub-titles, .hub-header-inner > .hub-user, .hub-header-inner > .hub-lang')) === 4);
+  ok('hpd: the "HPD · view only" badge stays, before the profile button, in the same block', await ev("(function(){var u=document.querySelector('.hub-user'),k=Array.from(u.children),b=document.getElementById('hub-user-btn');return !!document.querySelector('.hub-user #hub-hpd-badge')&&k.indexOf(document.getElementById('hub-hpd-badge'))<k.indexOf(b)})()"));
+  ok('the existing header markup is still there (logo, titles, user, language toggle) and the header language toggle is kept', (await count('.hub-header-inner > .hub-logo, .hub-header-inner > .hub-titles, .hub-header-inner > .hub-user, .hub-header-inner > .hub-lang')) === 4 && (await count('.hub-header-inner > .hub-lang .hub-lang-btn')) === 2);
+  ok('no source file still carries the old header Sign out button (hub pages, hub assets, standalone app)', await (async () => { const fsx = require('fs'), px = require('path'); const root = px.resolve(__dirname, '..', '..'); const bad = []; const walk = d => { for (const n of fsx.readdirSync(d)) { const p = px.join(d, n); const st = fsx.statSync(p); if (st.isDirectory()) { if (n !== 'dist' && n !== 'node_modules') walk(p); } else if (/\.(html|js|css)$/.test(n) && /hub-signout|hubPaintSignOut|HUB_SIGNOUT_ICON/.test(fsx.readFileSync(p, 'utf8'))) bad.push(px.relative(root, p)); } }; walk(px.join(root, 'fencing-hub')); walk(px.join(root, 'apps', 'attendance')); return bad.length === 0 ? true : bad.join(','); })());
+
+  // ---------- open / close: click, outside click, Esc, keyboard ----------
+  const menuInfo = () => ev("(function(){var m=document.getElementById('hub-user-menu'),b=document.getElementById('hub-user-btn');return JSON.stringify({hidden:m.hidden,exp:b.getAttribute('aria-expanded'),active:document.activeElement&&document.activeElement.id||document.activeElement&&document.activeElement.getAttribute('data-lang')||''})})()").then(JSON.parse);
+  const key = async (k, code, vk, text) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); await sleep(120); };
+  role = 'coach'; await open(PAGES.home, 'en');
+  await click('#hub-user-btn'); let mi = await menuInfo();
+  ok('click on the profile button opens the menu (visible, aria-expanded=true, role=menu with an accessible name)', !mi.hidden && mi.exp === 'true' && (await ev("document.getElementById('hub-user-menu').getAttribute('role')")) === 'menu' && /Account menu/.test(await ev("document.getElementById('hub-user-menu').getAttribute('aria-label')")) && (await ev("getComputedStyle(document.getElementById('hub-user-menu')).display")) !== 'none');
+  await click('#hub-user-btn'); mi = await menuInfo();
+  ok('a second click on the button closes it again', mi.hidden && mi.exp === 'false');
+  await click('#hub-user-btn'); await ev("document.querySelector('.hub-title').dispatchEvent(new MouseEvent('click',{bubbles:true})); true"); mi = await menuInfo();
+  ok('a click outside (on the page title) closes it', mi.hidden && mi.exp === 'false');
+  await click('#hub-user-btn'); await ev("document.getElementById('hub-user-menu').querySelector('.hub-menu-name').dispatchEvent(new MouseEvent('click',{bubbles:true})); true"); mi = await menuInfo();
+  ok('a click INSIDE the menu on a non-item (the name) keeps it open', !mi.hidden);
+  await key('Escape', 'Escape', 27); mi = await menuInfo();
+  ok('Esc closes it and the focus goes back to the profile button', mi.hidden && mi.active === 'hub-user-btn', JSON.stringify(mi));
+  await ev("document.getElementById('hub-user-btn').focus(); true"); await key('Enter', 'Enter', 13, '\r'); mi = await menuInfo();
+  ok('keyboard: Enter on the focused button opens the menu', !mi.hidden && mi.exp === 'true', JSON.stringify(mi));
+  await key('Escape', 'Escape', 27); await ev("document.getElementById('hub-user-btn').focus(); true"); await key(' ', 'Space', 32, ' '); mi = await menuInfo();
+  ok('keyboard: Space opens it too', !mi.hidden);
+  await key('Escape', 'Escape', 27); await ev("document.getElementById('hub-user-btn').focus(); true"); await key('ArrowDown', 'ArrowDown', 40); mi = await menuInfo();
+  ok('keyboard: ArrowDown on the closed button opens it and focuses the first item (EN)', !mi.hidden && mi.active === 'en', JSON.stringify(mi));
+  const seq = []; for (let i = 0; i < 5; i++) { await key('ArrowDown', 'ArrowDown', 40); seq.push((await menuInfo()).active); }
+  ok('keyboard: ArrowDown walks the items (EN > AR > Open ADA > Change password > Sign out) and wraps to the first', JSON.stringify(seq) === JSON.stringify(['ar', 'hub-menu-ada', 'hub-menu-pw', 'hub-menu-signout', 'en']), JSON.stringify(seq));
+  await key('ArrowUp', 'ArrowUp', 38); ok('keyboard: ArrowUp goes back (wraps to Sign out)', (await menuInfo()).active === 'hub-menu-signout');
+  await key('Home', 'Home', 36); const hm = (await menuInfo()).active; await key('End', 'End', 35); const en = (await menuInfo()).active;
+  ok('keyboard: Home / End jump to the first / last item', hm === 'en' && en === 'hub-menu-signout', hm + ' ' + en);
+  await key('Tab', 'Tab', 9); mi = await menuInfo();
+  ok('keyboard: Tab leaves the menu and closes it', mi.hidden);
+
+  // ---------- the items per role ----------
+  const ITEMS = "(function(){var p=document.getElementById('hub-user-menu');return JSON.stringify({name:(p.querySelector('.hub-menu-name')||{}).textContent,email:(p.querySelector('.hub-menu-email')||{}).textContent,role:(p.querySelector('.hub-menu-role')||{}).textContent,team:p.querySelector('#hub-menu-team')&&!p.querySelector('#hub-menu-team').hidden?p.querySelector('#hub-menu-team').textContent:null,langBtns:Array.from(p.querySelectorAll('.hub-menu-lang-btn')).map(function(b){return b.textContent+(b.classList.contains('on')?'*':'')}),ada:p.querySelector('#hub-menu-ada')?p.querySelector('#hub-menu-ada').getAttribute('href'):null,adaText:p.querySelector('#hub-menu-ada')?p.querySelector('#hub-menu-ada').textContent.trim():null,pw:p.querySelector('#hub-menu-pw')&&p.querySelector('#hub-menu-pw').textContent.trim(),out:p.querySelector('#hub-menu-signout')&&p.querySelector('#hub-menu-signout').textContent.trim(),inputs:p.querySelectorAll('input,textarea').length,order:Array.from(p.children).map(function(c){return c.className.replace('hub-menu-','').split(' ')[0]}).join('>'),minH:Math.min.apply(null,Array.from(p.querySelectorAll('[data-mi]')).map(function(x){return x.getBoundingClientRect().height}))})})()";
+  const ADA_NOW = "(window.innerWidth<=768?'/fencing/coach-mobile.html':'/fencing/coach-desktop.html')";
+  for (const r of ['coach', 'assistantCoach', 'hpd']) {
+    role = r; await open(PAGES.att, 'en', { ready: "!!document.getElementById('hub-user-btn')" }); await click('#hub-user-btn'); await sleep(500);
+    const it = await ev(ITEMS).then(JSON.parse); const adaNow = await ev(ADA_NOW);
+    const exp = { coach: { role: 'Head coach', team: null, ada: true }, assistantCoach: { role: 'Assistant coach', team: 'Team of Head Coach', ada: true }, hpd: { role: 'HPD', team: 'Team of Head Coach', ada: false } }[r];
+    ok(r + ': header = name, email, role' + (exp.team ? ', "' + exp.team + '"' : ' (no team line for the head coach)'), it.name === 'Coach' && it.email === 'c@x' && it.role === exp.role && it.team === exp.team, JSON.stringify(it));
+    ok(r + ': items in order: language (EN* | عربي), ' + (exp.ada ? '"Open ADA Sports" (the device-aware link), ' : 'NO "Open ADA Sports", ') + '"Change password", divider, "Sign out"; no password fields; every item >= 44px', JSON.stringify(it.langBtns) === JSON.stringify(['EN*', 'عربي']) && (exp.ada ? it.ada === adaNow && it.adaText === 'Open ADA Sports' : it.ada === null) && it.pw === 'Change password' && it.out === 'Sign out' && it.inputs === 0 && it.order === 'id>row' + (exp.ada ? '>item' : '') + '>item>status>sep>item' && it.minH >= 43.5, JSON.stringify(it));
+  }
+  role = 'coach'; await open(PAGES.home, 'en'); await click('#hub-user-btn');
+  ok('"Open ADA Sports" follows the device at the moment of the click (the link is re-read on click, like the Home button)', await ev("(function(){var a=document.getElementById('hub-menu-ada');a.setAttribute('href','/stale');a.addEventListener('click',function(e){e.preventDefault()},{once:true});a.click();return a.getAttribute('href')===" + ADA_NOW + "})()"));
+
+  // ---------- Change password: sendPasswordResetEmail(own email), then "Check your email" ----------
+  role = 'coach'; await open(PAGES.home, 'en'); await click('#hub-user-btn');
+  await ev("localStorage.removeItem('fake.resets'); true"); await click('#hub-menu-pw'); await sleep(60);
+  const sending = await ev("document.getElementById('hub-menu-pw').disabled");
+  await sleep(450);
+  const st = await ev("(function(){var s=document.getElementById('hub-menu-status');return JSON.stringify({t:s.textContent.replace(/\\s+/g,' ').trim(),hid:s.hidden,role:s.getAttribute('role'),open:!document.getElementById('hub-user-menu').hidden,inputs:document.getElementById('hub-user-menu').querySelectorAll('input').length,focus:document.activeElement.id})})()").then(JSON.parse);
+  ok('Change password: calls firebase.auth().sendPasswordResetEmail ONCE with the user\'s own email (c@x), the item is disabled while sending', (await ev("localStorage.getItem('fake.resets')")) === '["c@x"]' && sending === true);
+  ok('Change password: then "Check your email" (+ where it was sent), in a polite live region; the menu stays open, no password fields appear', st.t === 'Check your email We sent a password reset link to c@x.' && !st.hid && st.role === 'status' && st.open && st.inputs === 0 && st.focus === 'hub-menu-pw', JSON.stringify(st));
+  ok('Change password: nothing else was called (no sign out, no Firestore write)', (await ev("localStorage.getItem('fake.signouts')")) === null && (await ev('window.__writes.length')) === 0);
+  await click('#hub-user-btn'); await click('#hub-user-btn');
+  ok('closing and re-opening the menu clears the "Check your email" message', await ev("document.getElementById('hub-menu-status').hidden") === true);
+  await ev("window.__failReset=true; localStorage.removeItem('fake.resets'); true"); await click('#hub-menu-pw'); await sleep(500);
+  ok('Change password failing: a clear error in the menu, nothing says "Check your email", the item is usable again', /Could not send the email/.test(await txt('#hub-menu-status')) && !/Check your email/.test(await txt('#hub-menu-status')) && (await ev("document.getElementById('hub-menu-pw').disabled")) === false);
+  await open(PAGES.home, 'ar'); await click('#hub-user-btn'); await ev("localStorage.removeItem('fake.resets'); true"); await click('#hub-menu-pw'); await sleep(550);
+  ok('ar: Change password -> "تحقق من بريدك الإلكتروني" + the sentence with the address', (await ev("localStorage.getItem('fake.resets')")) === '["c@x"]' && /^تحقق من بريدك الإلكتروني أرسلنا رابط إعادة تعيين كلمة المرور إلى c@x\.$/.test(await txt('#hub-menu-status')), await txt('#hub-menu-status'));
+
+  // ---------- language inside the menu ----------
+  role = 'coach'; await open(PAGES.home, 'en'); await click('#hub-user-btn');
+  await ev("document.querySelector('#hub-user-menu .hub-menu-lang-btn[data-lang=\"ar\"]').click(); true"); await sleep(250);
+  ok('language in the menu: عربي switches the page (lang=ar, dir stays ltr, saved), the header toggle follows, the menu stays open and is now Arabic', (await ev("document.documentElement.lang")) === 'ar' && (await ev("document.documentElement.dir")) === 'ltr' && (await ev("localStorage.getItem('hub.lang')")) === 'ar' && (await ev("document.querySelector('.hub-header-inner > .hub-lang .hub-lang-btn.on').getAttribute('data-lang')")) === 'ar' && !(await menuInfo()).hidden && (await txt('#hub-menu-pw')) === 'تغيير كلمة المرور' && (await txt('#hub-menu-signout')) === 'تسجيل الخروج' && (await ev("document.querySelector('#hub-user-menu .hub-menu-lang-btn.on').getAttribute('data-lang')")) === 'ar');
+  await ev("document.querySelector('.hub-header-inner > .hub-lang .hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(250);
+  ok('the header toggle still works and the open menu follows it (back to English)', (await txt('#hub-menu-pw')) === 'Change password' && (await ev("document.querySelector('#hub-user-menu .hub-menu-lang-btn.on').getAttribute('data-lang')")) === 'en');
 
   // ---------- control: with a session the login page forwards into the app (so "does not redirect back" below is a real test) ----------
   role = 'coach'; await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(200);
@@ -167,9 +235,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     role = r; await open(PAGES[pg], 'ar');
     const before = await prefs();
     await ev("window.__confirms=[]; true");
-    await click('#hub-signout');
+    await signOutMenu();
     await sleep(100);
-    ok(r + ' / ' + pg + ': nothing happens before the sign-out finishes (no early navigation, no confirm dialog), the button is disabled meanwhile', (await where()).indexOf(PAGES[pg].split('?')[0]) === 0 && (await ev('window.__confirms.length')) === 0 && (await ev("document.getElementById('hub-signout').disabled")) === true, await where());
+    ok(r + ' / ' + pg + ': nothing happens before the sign-out finishes (no early navigation, no confirm dialog), the button is disabled meanwhile', (await where()).indexOf(PAGES[pg].split('?')[0]) === 0 && (await ev('window.__confirms.length')) === 0 && (await ev("document.getElementById('hub-menu-signout').disabled")) === true, await where());
     const landed = await waitFor("location.pathname==='/login.html'", 8000);
     await sleep(1800);
     ok(r + ' / ' + pg + ': firebase.auth().signOut() ran ONCE, then the browser is on /login.html - and STAYS there (the login page does not auto-redirect back into the hub)', landed && (await where()) === '/login.html' && (await ev("localStorage.getItem('fake.signouts')")) === '1' && (await ev("localStorage.getItem('fake.session')")) === null, await where() + ' signouts=' + await ev("localStorage.getItem('fake.signouts')"));
@@ -179,74 +247,81 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // a failing sign-out keeps you on the page, enables the button again and says so
   role = 'coach'; await open(PAGES.home, 'en');
   await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(m)}; window.__failSignOut=true; true");
-  await click('#hub-signout'); await sleep(700);
-  ok('a failed sign-out: stays on the hub, the button is enabled again, a message is shown (nothing navigates)', (await where()) === '/fencing-hub/' && (await ev("document.getElementById('hub-signout').disabled")) === false && (await ev('window.__alerts.length')) === 1 && /Could not sign out/.test(await ev('window.__alerts[0]')) && (await ev('window.ADA_SIGNING_OUT')) === false);
+  await signOutMenu(); await sleep(700);
+  ok('a failed sign-out: stays on the hub, the button is enabled again, a message is shown (nothing navigates)', (await where()) === '/fencing-hub/' && (await ev("document.getElementById('hub-menu-signout').disabled")) === false && (await ev('window.__alerts.length')) === 1 && /Could not sign out/.test(await ev('window.__alerts[0]')) && (await ev('window.ADA_SIGNING_OUT')) === false);
 
   // ---------- the unsaved-changes guards ----------
   role = 'coach';
   const dialogs = []; ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.method === 'Page.javascriptDialogOpening') { dialogs.push(m.params.type + ':' + m.params.message); send('Page.handleJavaScriptDialog', { accept: true }); } });
-  await open(PAGES.weeks, 'en', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-signout')" });
+  await open(PAGES.weeks, 'en', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-user-btn')" });
   await click('#wk-board .wk-cell[data-day="Tue"][data-slot="AM"] .wk-add'); await waitFor("!!document.getElementById('wk-sess-ov')"); await click('#wk-m-ok'); await sleep(200);
   ok('weekly plan: after an edit the sticky "unsaved changes" bar is shown', (await ev("document.getElementById('wk-dirtybar').hidden")) === false);
   await ev("window.__confirms=[]; window.__confirmAnswer=false; window.__alerts=[]; true");
-  await click('#hub-signout'); await sleep(300);
-  ok('weekly plan: Sign out asks the page\'s own guard first ("unsaved changes to this week"); "Cancel" -> nothing signed out, still on the page with the edit', (await ev('window.__confirms.length')) === 1 && /unsaved changes to this week/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null && (await where()).indexOf('/fencing-hub/periodization/weeks/') === 0 && (await ev("document.getElementById('wk-dirtybar').hidden")) === false && (await ev("document.getElementById('hub-signout').disabled")) === false && (await ev('window.ADA_SIGNING_OUT')) !== true);
+  await signOutMenu(); await sleep(300);
+  ok('weekly plan: Sign out asks the page\'s own guard first ("unsaved changes to this week"); "Cancel" -> nothing signed out, still on the page with the edit', (await ev('window.__confirms.length')) === 1 && /unsaved changes to this week/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null && (await where()).indexOf('/fencing-hub/periodization/weeks/') === 0 && (await ev("document.getElementById('wk-dirtybar').hidden")) === false && (await ev("document.getElementById('hub-menu-signout').disabled")) === false && (await ev('window.ADA_SIGNING_OUT')) !== true);
   await ev("window.__confirmAnswer=true; window.__confirms=[]; true");
-  await click('#hub-signout');
+  await signOutMenu();
   const landedW = await waitFor("location.pathname==='/login.html'", 8000); await sleep(600);
   ok('weekly plan: after "OK" it signs out and lands on /login.html - and the browser\'s own "Leave site?" prompt is NOT shown a second time', landedW && dialogs.length === 0, JSON.stringify(dialogs));
   // season: the edit guard (beforeunload) is asked with a synthetic event
-  await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-signout')" });
+  await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-user-btn')" });
   await ev("window.__confirms=[]; window.__confirmAnswer=false; editing = true; changedCount = function () { return 2; }; true");
-  await click('#hub-signout'); await sleep(300);
+  await signOutMenu(); await sleep(300);
   ok('season: with unsaved edits Sign out asks "You have unsaved changes. Sign out anyway?"; "Cancel" keeps the session', (await ev('window.__confirms.length')) === 1 && /unsaved changes\. Sign out anyway/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null && (await where()).indexOf('/fencing-hub/periodization/season/') === 0);
-  await ev("window.__confirmAnswer=true; true"); await click('#hub-signout');
+  await ev("window.__confirmAnswer=true; true"); await signOutMenu();
   ok('season: "OK" signs out and goes to /login.html', await waitFor("location.pathname==='/login.html'", 8000) && dialogs.length === 0);
-  await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-signout')" });
-  await ev("window.__confirms=[]; true"); await click('#hub-signout');
+  await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-user-btn')" });
+  await ev("window.__confirms=[]; true"); await signOutMenu();
   ok('season: with NOTHING unsaved there is no question at all', await waitFor("location.pathname==='/login.html'", 8000) && true);
   // attendance: its own guard
-  await open(PAGES.att, 'en', { ready: "document.querySelectorAll('#at-list .at-item').length>0 && !!document.getElementById('hub-signout')" });
+  await open(PAGES.att, 'en', { ready: "document.querySelectorAll('#at-list .at-item').length>0 && !!document.getElementById('hub-user-btn')" });
   await click('#at-list .at-item'); await waitFor("!!document.getElementById('at-ath')");
-  await ev("window.__confirms=[]; window.__confirmAnswer=false; cur.dirty = true; true"); await click('#hub-signout'); await sleep(300);
+  await ev("window.__confirms=[]; window.__confirmAnswer=false; cur.dirty = true; true"); await signOutMenu(); await sleep(300);
   ok('attendance: an unsaved record -> the attendance guard ("unsaved changes for this session") is asked first; "Cancel" keeps the session', (await ev('window.__confirms.length')) === 1 && /unsaved changes for this session/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null);
   // mesocycle: guard asked with the synthetic event too
-  await open(PAGES.meso, 'en', { ready: "document.querySelectorAll('.ms-card').length>0 && !!document.getElementById('hub-signout')" });
+  await open(PAGES.meso, 'en', { ready: "document.querySelectorAll('.ms-card').length>0 && !!document.getElementById('hub-user-btn')" });
   ok('no confirm and no sign-out call just from loading a page', (await ev("localStorage.getItem('fake.signouts')")) === null);
 
   // ---------- the standalone Attendance app: same button, its own /login.html ----------
   STANDALONE = true; role = 'coach';
-  await open(PAGES.att, 'en', { ready: "!!window.ADA_APP_HOME && !!document.getElementById('hub-signout')" });
-  ok('standalone attendance (ADA_APP_HOME set): the same button is in its top bar', (await ev('window.ADA_APP_HOME')) === '/fencing-hub/attendance/' && (await txt('#hub-signout')) === 'Sign out' && await ev("(function(){var h=document.querySelector('.hub-header-inner'),k=Array.from(h.children);return k[k.length-1]===document.getElementById('hub-signout')})()"));
-  await click('#hub-signout');
+  await open(PAGES.att, 'en', { ready: "!!window.ADA_APP_HOME && !!document.getElementById('hub-user-btn')" });
+  await click('#hub-user-btn');
+  ok('standalone attendance (ADA_APP_HOME set): the same profile menu is in its top bar, WITHOUT "Open ADA Sports", with language, Change password and Sign out', (await ev('window.ADA_APP_HOME')) === '/fencing-hub/attendance/' && (await count('#hub-user-menu #hub-menu-ada')) === 0 && (await txt('#hub-menu-pw')) === 'Change password' && (await txt('#hub-menu-signout')) === 'Sign out' && (await count('#hub-user-menu .hub-menu-lang-btn')) === 2 && (await txt('.hub-menu-role')) === 'Head coach');
+  await ev("localStorage.removeItem('fake.resets'); true"); await click('#hub-menu-pw'); await sleep(550);
+  ok('standalone attendance: Change password sends the reset email to the user\'s address and says "Check your email"', (await ev("localStorage.getItem('fake.resets')")) === '["c@x"]' && /^Check your email/.test(await txt('#hub-menu-status')));
+  await signOutMenu();
   ok('standalone attendance: signs out and lands on its login.html, which stays', await waitFor("location.pathname==='/login.html'", 8000) && (await (async () => { await sleep(1500); return (await where()) === '/login.html' && (await ev("localStorage.getItem('fake.session')")) === null; })()));
   STANDALONE = false;
-  ok('the standalone build ships the button: dist copies of hub-i18n.js and hub.css contain it', await (async () => { const fsx = require('fs'), px = require('path'); const d = px.resolve(__dirname, '..', '..', 'apps', 'attendance', 'dist', 'fencing-hub', 'assets'); try { return /hub-signout/.test(fsx.readFileSync(px.join(d, 'hub-i18n.js'), 'utf8')) && /\.hub-signout/.test(fsx.readFileSync(px.join(d, 'hub.css'), 'utf8')); } catch (e) { return 'no dist: ' + e.message; } })());
+  ok('the standalone build ships the menu: dist copies of hub-i18n.js and hub.css contain it', await (async () => { const fsx = require('fs'), px = require('path'); const d = px.resolve(__dirname, '..', '..', 'apps', 'attendance', 'dist', 'fencing-hub', 'assets'); try { return /hub-user-menu/.test(fsx.readFileSync(px.join(d, 'hub-i18n.js'), 'utf8')) && /\.hub-menu/.test(fsx.readFileSync(px.join(d, 'hub.css'), 'utf8')) && !/hub-signout/.test(fsx.readFileSync(px.join(d, 'hub-i18n.js'), 'utf8')); } catch (e) { return 'no dist: ' + e.message; } })());
 
   // ---------- Arabic ----------
   role = 'coach';
   const enH = await (async () => { await open(PAGES.home, 'en'); return ev("document.querySelector('.hub-header').getBoundingClientRect().height"); })();
-  await open(PAGES.home, 'ar');
-  ok('ar: the button reads "تسجيل الخروج" (text and aria-label), is still the last item at the right of the top bar, and the header is as tall as in English', (await txt('#hub-signout')) === 'تسجيل الخروج' && (await ev("document.getElementById('hub-signout').getAttribute('aria-label')")) === 'تسجيل الخروج' && await ev("(function(){var h=document.querySelector('.hub-header-inner'),k=Array.from(h.children),b=document.getElementById('hub-signout');return k[k.length-1]===b&&b.getBoundingClientRect().left>h.querySelector('.hub-lang').getBoundingClientRect().left&&document.documentElement.dir==='ltr'})()") && Math.abs((await ev("document.querySelector('.hub-header').getBoundingClientRect().height")) - enH) <= 4);
-  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(250);
-  ok('switching language re-translates the button without a reload', (await txt('#hub-signout')) === 'Sign out');
-  role = 'hpd'; await open(PAGES.home, 'ar');
-  ok('ar / hpd: badge + button both Arabic', (await txt('#hub-hpd-badge')) === 'مدير الأداء العالي · للعرض فقط' && (await txt('#hub-signout')) === 'تسجيل الخروج');
-  await ev("window.__confirms=[]; true");
-  await open(PAGES.weeks, 'ar', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-signout')" });
-  ok('ar: the hub:lang repaint keeps ONE button', (await count('#hub-signout')) === 1);
+  await open(PAGES.home, 'ar'); await click('#hub-user-btn');
+  const ar1 = await ev(ITEMS).then(JSON.parse);
+  ok('ar: the profile button, the header and the items are Arabic (wording only: language row, Open ADA Sports, Change password, Sign out, role "المدرب الرئيسي"), the layout stays ltr and the header is as tall as in English', (await ev("document.getElementById('hub-user-btn').getAttribute('aria-label')")) === 'قائمة الحساب: Coach' && ar1.role === 'المدرب الرئيسي' && ar1.adaText === 'فتح ADA Sports' && ar1.pw === 'تغيير كلمة المرور' && ar1.out === 'تسجيل الخروج' && (await ev("document.documentElement.dir")) === 'ltr' && Math.abs((await ev("document.querySelector('.hub-header').getBoundingClientRect().height")) - enH) <= 2, JSON.stringify(ar1));
+  role = 'assistantCoach'; await open(PAGES.home, 'ar'); await click('#hub-user-btn'); await sleep(400);
+  ok('ar / assistant: role "المدرب المساعد" and "فريق Head Coach"', (await txt('.hub-menu-role')) === 'المدرب المساعد' && (await txt('#hub-menu-team')) === 'فريق Head Coach');
+  role = 'hpd'; await open(PAGES.home, 'ar'); await click('#hub-user-btn'); await sleep(400);
+  ok('ar / hpd: the badge and the menu role are Arabic, no "Open ADA Sports"', (await txt('#hub-hpd-badge')) === 'مدير الأداء العالي · للعرض فقط' && (await txt('.hub-menu-role')) === 'مدير الأداء العالي' && (await count('#hub-menu-ada')) === 0);
+  await open(PAGES.weeks, 'ar', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-user-btn')" });
+  ok('ar: the hub:lang repaint keeps ONE profile button and ONE menu', (await count('#hub-user-btn')) === 1 && (await count('#hub-user-menu')) === 1);
 
-  // ---------- 390px: icon only ----------
+  // ---------- 390px: avatar only ----------
   await setW(390, 900); role = 'coach';
   for (const lang of ['en', 'ar']) {
     await open(PAGES.home, lang);
-    ok(lang + ' 390px: icon-only button (the text is hidden, the aria-label stays), 44 x 44, inside the screen, no horizontal scroll', await ev("(function(){var b=document.getElementById('hub-signout'),r=b.getBoundingClientRect(),t=b.querySelector('.hub-signout-t');return getComputedStyle(t).display==='none'&&!!b.querySelector('svg')&&!!b.getAttribute('aria-label')&&r.width>=43.5&&r.height>=43.5&&r.right<=document.documentElement.clientWidth&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
-    ok(lang + ' 390px: it is still the last item of the top bar and on the right side of the screen', await ev("(function(){var h=document.querySelector('.hub-header-inner'),k=Array.from(h.children),b=document.getElementById('hub-signout');return k[k.length-1]===b&&b.getBoundingClientRect().left>document.documentElement.clientWidth/2})()"));
+    ok(lang + ' 390px: avatar only (the name and chevron are hidden), 44 x 44 at least, aria-label kept, inside the screen, no horizontal scroll', await ev("(function(){var b=document.getElementById('hub-user-btn'),r=b.getBoundingClientRect();return getComputedStyle(document.getElementById('hub-user-name')).display==='none'&&getComputedStyle(b.querySelector('.hub-user-chev')).display==='none'&&!!b.getAttribute('aria-label')&&r.width>=43.5&&r.height>=43.5&&r.right<=document.documentElement.clientWidth&&document.documentElement.scrollWidth<=window.innerWidth+1&&getComputedStyle(document.getElementById('hub-user-initials')).display!=='none'})()"));
+    await click('#hub-user-btn'); await sleep(200);
+    ok(lang + ' 390px: the open menu fits the screen (inside both edges), every item >= 44px, the header toggle is still reachable', await ev("(function(){var m=document.getElementById('hub-user-menu'),r=m.getBoundingClientRect(),vw=document.documentElement.clientWidth;return !m.hidden&&r.left>=0&&r.right<=vw&&r.width>=250&&Math.min.apply(null,Array.from(m.querySelectorAll('[data-mi]')).map(function(x){return x.getBoundingClientRect().height}))>=43.5&&document.documentElement.scrollWidth<=window.innerWidth+1&&m.getBoundingClientRect().bottom<=window.innerHeight})()"));
+    await key('Escape', 'Escape', 27);
   }
-  await open(PAGES.weeks, 'en', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-signout')" });
-  ok('390px weekly plan: the header still fits (no horizontal scroll) with the button', await ev("document.documentElement.scrollWidth<=window.innerWidth+1"));
+  await open(PAGES.weeks, 'en', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-user-btn')" });
+  ok('390px weekly plan: the header still fits (no horizontal scroll) with the profile button', await ev("document.documentElement.scrollWidth<=window.innerWidth+1"));
   role = 'hpd'; await open(PAGES.home, 'en');
-  ok('390px hpd: badge + icon button fit in the header', (await ev("document.documentElement.scrollWidth<=window.innerWidth+1")) && (await txt('#hub-hpd-badge')) === 'HPD · view only');
+  ok('390px hpd: badge + avatar button fit in the header', (await ev("document.documentElement.scrollWidth<=window.innerWidth+1")) && (await txt('#hub-hpd-badge')) === 'HPD · view only');
+  role = 'coach'; await open(PAGES.att, 'en', { ready: "!!document.getElementById('hub-user-btn')" });
+  ok('390px attendance: the avatar button sits in the top bar and the page does not scroll sideways', await ev("document.documentElement.scrollWidth<=window.innerWidth+1 && document.getElementById('hub-user-btn').getBoundingClientRect().right<=document.documentElement.clientWidth"));
   await send('Emulation.clearDeviceMetricsOverride');
 
   ws.close(); chrome.kill();
