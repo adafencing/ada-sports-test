@@ -242,6 +242,8 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 .add-match-btn:active{transform:scale(0.98)}
 /* ── SEASON TIMELINE ── */
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;position:relative;}
+.ath-team-tgt{color:#9CA3AF;font-style:italic;}
+.ath-chg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
 .ath-reset{position:absolute;top:2px;right:2px;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;font-size:15px;text-align:center;cursor:pointer;}
 .tl-week{display:flex;align-items:center;margin-bottom:3px;border-radius:9px;overflow:hidden;cursor:pointer;border:1px solid transparent;transition:opacity 0.12s;min-height:38px}
 .tl-week:active{opacity:0.7}
@@ -1590,8 +1592,10 @@ var TARGET_RESULT_OPTIONS = [
   ['Round 16','R16 – Round 16'], ['Round 32','R32 – Round 32'], ['Round 64','R64 – Round 64'],
   ['Round 96','R96 – Round 96'], ['Round 128','R128 – Round 128'], ['Round 256','R256 – Round 256']
 ];
-function targetOptionsHtml(selected) {
-  var html = '<option value="">— Select —</option>';
+function targetOptionsHtml(selected, teamTarget) {
+  // athlete mode: the empty option reads 'Team: <target>' (the team's target as the greyed fallback)
+  var tl = teamTarget ? (TARGET_RESULT_OPTIONS.filter(function(p){ return p[0] === teamTarget; })[0] || [0, teamTarget])[1] : '';
+  var html = '<option value="">' + (tl ? 'Team: ' + tl : '— Select —') + '</option>';
   TARGET_RESULT_OPTIONS.forEach(function(pair) {
     html += '<option value="'+pair[0]+'"'+(selected===pair[0]?' selected':'')+'>'+pair[1]+'</option>';
   });
@@ -2964,12 +2968,14 @@ var AdjCore = (function () {
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
-  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. An entry REPLACES the competition's own trio for that athlete (resultChanged). */
+  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. The target falls back to the team's (teamTarget); result and notes are only ever the athlete's own. */
   function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
   function withResult(c, key, rm, own) {
-    var r = rm[key];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return c;
-    return Object.assign({}, c, { target: typeof r.target === 'string' ? r.target : '', result: typeof r.result === 'string' ? r.result : '', notes: typeof r.notes === 'string' ? r.notes : '', resultChanged: !own });
+    var r = rm[key]; if (!r || typeof r !== 'object' || Array.isArray(r)) r = null;
+    var tt = own || typeof c.target !== 'string' ? '' : c.target;                 // the team's target (grey fallback)
+    var ot = r && typeof r.target === 'string' ? r.target : '', rs = r && typeof r.result === 'string' ? r.result : '', nt = r && typeof r.notes === 'string' ? r.notes : '';
+    // target = the athlete's own, else the team's; result and notes are ALWAYS the athlete's own (never inherited from the team)
+    return Object.assign({}, c, { teamTarget: tt, ownTarget: ot, target: ot || tt, result: rs, notes: nt, resultChanged: !own && !!(ot || rs || nt) });
   }
   /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
   function buildResult(target, result, notes) {
@@ -3819,6 +3825,8 @@ function athTeamComp(key) { var l = seasonMode.team.comps; for (var i = 0; i < l
 function athModalComp(c) {
   var o = Object.assign({}, c); o.title = o.title || ''; o.endDate = o.endDate || o.startDate; o.location = o.location || '';
   if (COMP_PRIORITY[o.priority]) o.importance = COMP_PRIORITY[o.priority].imp;
+  if ('ownTarget' in o) o.target = o.ownTarget || '';        // c.target = the athlete's OWN target only; the team's is c.teamTarget (the greyed fallback)
+  o.teamTarget = o.teamTarget || '';
   return o;
 }
 function athDayISO(w, i) { var d = weekAnchorOf(seasonStartDate); d.setDate(d.getDate() + w * 7 + i); return toISO(d); }
@@ -3891,14 +3899,13 @@ function saveAthleteSeason() {
   var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return Promise.resolve();
   var t = m.team, prio = {}, add = [], skip = [], results = {}, keys = {}, present = {}, bad = null;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
-  var trio = function (c) { return [String(c.target || ''), String(c.result || ''), String(c.notes || '')]; };
   competitions.forEach(function (c) {
     var k = AdjCore.compKey(c), tc = keys[k], res = AdjCore.buildResult(c.target, c.result, c.notes);
     if (!res.ok) { bad = res.reason === 'notesLong' ? 'Notes: at most 1000 characters.' : 'Target / result: at most 100 characters.'; return; }
     if (tc) {
       present[k] = true;
       if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) prio[k] = c.priority;
-      if (JSON.stringify(trio(c)) !== JSON.stringify(trio(tc))) results[k] = res.data;
+      if (res.data.target || res.data.result || res.data.notes) results[k] = res.data;     // an entry exists only while the athlete has something of their own
     } else {
       var a = { id: String(c.id), name: c.title, date: c.startDate, priority: c.priority, location: c.location || '' }; if (c.endDate && c.endDate !== c.startDate) a.endDate = c.endDate;
       var v = AdjCore.validateAdded(a); if (!v.ok) { bad = 'Check the competition "' + (c.title || '') + '": ' + v.reason; return; }
@@ -3934,12 +3941,12 @@ function saveAthleteDay(iso) {
 function athResetPhase(w) { if (!isAthleteMode() || seasonMode.readOnly) return; weekPhases[w] = seasonMode.team.phases[w]; saveSeasonToFirestore(); renderSeason(); }
 function athResetComp(id) {
   var c = competitions.filter(function (x) { return x.id === id; })[0], tc = c && athTeamComp(AdjCore.compKey(c)); if (!c || !tc || seasonMode.readOnly) return;
-  c.priority = AdjCore.prioOf(tc); c.importance = COMP_PRIORITY[c.priority].imp; c.target = tc.target || ''; c.result = tc.result || ''; c.notes = tc.notes || '';
+  c.priority = AdjCore.prioOf(tc); c.importance = COMP_PRIORITY[c.priority].imp; c.target = ''; c.result = ''; c.notes = '';
   syncCompetitionEvents(); saveSeasonToFirestore(); renderSeason(); renderCompetitionsList();
 }
 function athRestoreComp(key) {
   var tc = athTeamComp(key); if (!tc || seasonMode.readOnly) return;
-  competitions.push(athModalComp(tc)); syncCompetitionEvents(); saveSeasonToFirestore(); renderSeason(); athRenderBanner();
+  competitions.push(athModalComp(Object.assign({}, tc, { teamTarget: tc.target || '', ownTarget: '', target: '', result: '', notes: '' }))); syncCompetitionEvents(); saveSeasonToFirestore(); renderSeason(); athRenderBanner();
 }
 function athResetWeekDays(w) {
   var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return;
@@ -3951,7 +3958,7 @@ function athDiffs() {
   var m = seasonMode, t = m.team, ph = 0, pr = 0, rs = 0, own = 0, keys = {};
   for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
-  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if ((c.target || '') !== (tc.target || '') || (c.result || '') !== (tc.result || '') || (c.notes || '') !== (tc.notes || '')) rs++; });
+  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target || c.result || c.notes) rs++; });
   var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k; }); });
   return { ph: ph, pr: pr, rs: rs, own: own, skipped: skipped, days: Object.keys(m.days).length };
 }
@@ -3962,7 +3969,7 @@ function athDecorateSeason() {
     var comp = getCompetitionForWeek(w), tc = comp && athTeamComp(AdjCore.compKey(comp));
     if (weekPhases[w] !== m.team.phases[w]) mark = 'phase';
     else if (comp && !tc) mark = 'own';
-    else if (comp && tc && ((/^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) || (comp.target || '') !== (tc.target || '') || (comp.result || '') !== (tc.result || '') || (comp.notes || '') !== (tc.notes || ''))) mark = 'comp';
+    else if (comp && tc && ((/^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) || comp.target || comp.result || comp.notes)) mark = 'comp';
     if (!mark) return;
     row.classList.add('ath-diff'); row.setAttribute('data-ath-diff', mark);
     if (m.readOnly || mark === 'own') return;
@@ -4054,7 +4061,7 @@ function athInstallHooks() {
       var tc = athTeamComp(AdjCore.compKey(c)), panel = document.getElementById('comp-edit-mob-' + c.id); if (!tc || !panel) return;
       panel.querySelectorAll('input').forEach(function (i) { i.disabled = true; i.title = 'Set by the team plan'; });
       var del = document.getElementById('comp-del-' + c.id); if (del) del.title = 'Remove from this athlete (the team plan keeps it)';
-      var changed = (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) || (c.target || '') !== (tc.target || '') || (c.result || '') !== (tc.result || '') || (c.notes || '') !== (tc.notes || '');
+      var changed = (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) || c.target || c.result || c.notes;
       if (changed && !seasonMode.readOnly) { var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'ath-reset-comp'; rb.setAttribute('data-reset-comp', c.id); rb.textContent = '\u21BA Reset to team'; rb.style.cssText = 'min-height:40px;margin-top:6px;padding:0 12px;border:1px solid #c4b5fd;background:#fff;border-radius:8px;font-weight:700'; rb.addEventListener('click', function () { athResetComp(c.id); }); panel.appendChild(rb); }
     });
     return r;
@@ -4345,7 +4352,7 @@ function renderCompetitionsList() {
       return '<div style="border:1px solid var(--bdr);border-radius:9px;margin-bottom:6px;overflow:hidden">'
         +'<div onclick="toggleCompEditMob(\x27'+c.id+'\x27)" style="display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer">'
         +'<div style="flex:1"><div style="font-size:0.78rem;font-weight:700">'+c.title+'</div>'
-        +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-top:2px">'+dateLabel+(c.location?' · '+c.location:'')+(c.target?' · '+c.target:'')+'</div></div>'
+        +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-top:2px">'+dateLabel+(c.location?' · '+c.location:'')+(c.target?' · '+c.target:(c.teamTarget?' · <span class="ath-team-tgt">Team: '+c.teamTarget+'</span>':''))+(c.target&&isAthleteMode()&&athTeamComp(AdjCore.compKey(c))?' <span class="ath-chg">changed</span>':'')+'</div></div>'
         +'<span title="'+imp.title+'" style="font-family:var(--mono);font-size:0.72rem;font-weight:700;color:#fff;background:'+imp.color+';padding:3px 9px;border-radius:6px;white-space:nowrap">'+imp.p+'</span>'
         +'<button id="comp-del-'+c.id+'" onclick="event.stopPropagation();confirmDeleteCompMob(this,\x27'+c.id+'\x27)" style="background:none;border:none;color:var(--tl);cursor:pointer;font-size:0.8rem;padding:3px 6px;border-radius:4px;flex-shrink:0">✕</button>'
         +'</div>'
@@ -4359,7 +4366,7 @@ function renderCompetitionsList() {
         +'<div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:5px">PRIORITY'+(imp.derived?' <span style="text-transform:none">(from importance — saved when you pick one)</span>':'')+'</div>'
         +'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">'+editPills+'</div>'
         +'<div style="font-family:var(--mono);font-size:0.6rem;color:var(--tl);margin-bottom:8px">A – primary performance target · B – preparation / assessment · C – development exposure</div>'
-        +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">TARGET</div><select class="sf-input" style="padding:7px 9px;font-size:0.8rem" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27target\x27,this.value)">'+targetOptionsHtml(c.target||'')+'</select></div>'
+        +'<div><div style="font-family:var(--mono);font-size:0.65rem;color:var(--tl);margin-bottom:3px">TARGET</div><select class="sf-input" style="padding:7px 9px;font-size:0.8rem'+(c.teamTarget&&!c.target?';color:#9CA3AF':'')+'" onchange="editCompFieldMob(\x27'+c.id+'\x27,\x27target\x27,this.value)">'+targetOptionsHtml(c.target||'', c.teamTarget||'')+'</select></div>'
         +'</div></div>';
     }).join('');
   }

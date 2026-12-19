@@ -23,7 +23,7 @@ function buildFixture() {
   docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'o1', team: 'Senior', location: 'Riyadh', templateId: 'T1' };
   docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', location: 'Dammam', templateId: null };
   docs['seasonTemplates/o1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, updatedAt: '2026-01-01T00:00:00.000Z',
-    competitions: [{ id: 'c1', title: 'Gulf Open', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A' }, { id: 'c2', title: 'Riyadh Cup', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3 }],
+    competitions: [{ id: 'c1', title: 'Gulf Open', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A', target: 'Top 8', result: 'Top 4' }, { id: 'c2', title: 'Riyadh Cup', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3 }],
     camps: [{ id: 'k1', title: 'Camp One', startDate: wk(6, 0), endDate: wk(6, 4) }] };
   docs['seasonTemplates/o1/templates/T2'] = { name: 'Default Plan', team: 'U20', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'prep'; }), competitions: [], camps: [] };
   // a fork doc stays in the data on purpose: fencing ignores it
@@ -149,9 +149,35 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   const adjDoc = () => stored('athleteAdjustments/o1/athletes/a1');
   await openEditor('a1', KEY, 'en');
   let ri = await rowsInfo();
-  ok('competitions table: team Gulf Open, own Home Open and the skipped team Riyadh Cup, in date order; columns Date | Competition | Team priority | Athlete priority | Attends', ri.map(r => r.key).join() === 'c1,own1,c2' && (await ev("Array.from(document.querySelectorAll('#ip-comps thead th')).map(function(t){return t.textContent}).join('|')")) === 'Date|Competition|Team priority|Athlete priority|Attends|', JSON.stringify(ri));
+  ok('competitions table: team Gulf Open, own Home Open and the skipped team Riyadh Cup, in date order; columns Date | Competition | Team priority | Athlete priority | Target | Result | Attends', ri.map(r => r.key).join() === 'c1,own1,c2' && (await ev("Array.from(document.querySelectorAll('#ip-comps thead th')).map(function(t){return t.textContent}).join('|')")) === 'Date|Competition|Team priority|Athlete priority|Target|Result|Attends|', JSON.stringify(ri));
   ok('Gulf Open: team A, athlete label B with a "changed" chip; Riyadh Cup: skipped (not attending, no priority select); Home Open: own, label B, no select, no attends checkbox', ri[0].tp === 'A' && ri[0].prio === 'B' && ri[0].chg === true && ri[0].att === true && ri[2].sk === true && ri[2].att === false && ri[2].prio === null && ri[1].kind === 'own' && ri[1].att === null && ri[1].prio === null && /Home Open\s*Own/.test(await txt('#ip-comps tr[data-key=own1] .nm')), JSON.stringify(ri));
   ok('reading wrote nothing', (await nW()) === 0);
+  // ---- Target / Result columns (competitionResults of THIS athlete; the team target is only a grey fallback) ----
+  const TK = "#ip-comps tr[data-key=\"c1\"]";
+  const tgtInfo = (key) => ev("(function(){var r=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"]'),t=r.querySelector('select.ip-tgt'),s=r.querySelector('select.ip-res'),n=r.querySelector('input.ip-resnote');return JSON.stringify({t:t?t.value:null,tFirst:t?t.options[0].textContent:null,tGrey:t?t.classList.contains('ip-teamtgt'):null,r:s?s.value:null,n:n?n.value:null,chg:!!r.querySelector('td.tg .ip-changed')})})()").then(JSON.parse);
+  const setCtl = async (key, sel, v, evt) => { const n0 = await nW(); await ev("(function(){var e=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"] " + sel + "');e.value=" + JSON.stringify(v) + ";e.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor('window.__writes.length===' + (n0 + 1)); await sleep(250); };
+  let ti = await tgtInfo('c1');
+  ok('no own target: the select shows the team target greyed as "Team: T8 – Top 8" (empty value); the result is NOT inherited from the team (empty); no changed chip', ti.t === '' && ti.tFirst === 'Team: T8 – Top 8' && ti.tGrey === true && ti.r === '' && ti.n === '' && ti.chg === false, JSON.stringify(ti));
+  ok('Home Open (own competition): no team target to fall back to (empty option "–"), not greyed', (await tgtInfo('own1')).tFirst === '–' && (await tgtInfo('own1')).tGrey === false);
+  await setCtl('c1', 'select.ip-tgt', 'Final');
+  let dT = await adjDoc(), wT = await writes(); ti = await tgtInfo('c1');
+  ok('own target Final: ONE set() of the athlete document; competitionResults {c1:{target:Final,result:"",notes:""}}; skip list, priority label and own competition kept; the row shows it normally (not grey) with a changed chip', wT.length === 1 && wT[0].op === 'set' && wT[0].path === 'athleteAdjustments/o1/athletes/a1' && JSON.stringify(dT.competitionResults) === '{"c1":{"target":"Final","result":"","notes":""}}' && JSON.stringify(dT.skipCompetitionIds) === '["c2"]' && dT.competitionPriority.c1 === 'B' && dT.addCompetitions.length === 1 && ti.t === 'Final' && ti.tGrey === false && ti.chg === true, JSON.stringify(dT));
+  ok('the team plan is unchanged: the team template still has target Top 8 / result Top 4 and was never written', (await stored('seasonTemplates/o1/templates/T1')).competitions[0].target === 'Top 8' && (await stored('seasonTemplates/o1/templates/T1')).competitions[0].result === 'Top 4' && wT.every(x => x.path === 'athleteAdjustments/o1/athletes/a1'));
+  await setCtl('c1', 'select.ip-res', 'Top 4'); await setCtl('c1', 'input.ip-resnote', 'Lost in the semi');
+  dT = await adjDoc(); ti = await tgtInfo('c1');
+  ok('own result Top 4 + notes: the SAME entry holds target, result and notes; the target is kept', JSON.stringify(dT.competitionResults.c1) === '{"target":"Final","result":"Top 4","notes":"Lost in the semi"}' && ti.r === 'Top 4' && ti.n === 'Lost in the semi', JSON.stringify(dT.competitionResults));
+  await setCtl('c1', 'select.ip-tgt', '');
+  dT = await adjDoc(); ti = await tgtInfo('c1');
+  ok('own target cleared: the entry keeps result + notes, the target is "" and the team target (Team: T8 – Top 8) shows again, greyed, no changed chip', JSON.stringify(dT.competitionResults.c1) === '{"target":"","result":"Top 4","notes":"Lost in the semi"}' && ti.t === '' && ti.tGrey === true && ti.tFirst === 'Team: T8 – Top 8' && ti.chg === false && ti.r === 'Top 4', JSON.stringify(dT.competitionResults));
+  await setCtl('c1', 'select.ip-res', ''); await setCtl('c1', 'input.ip-resnote', '');
+  dT = await adjDoc();
+  ok('everything cleared: the entry is removed (no empty entry, no competitionResults map); the rest of the document is intact', !('competitionResults' in dT) && JSON.stringify(dT.skipCompetitionIds) === '["c2"]' && dT.competitionPriority.c1 === 'B' && dT.addCompetitions.length === 1, JSON.stringify(dT));
+  await setCtl('own1', 'select.ip-tgt', 'Top 8'); await setCtl('own1', 'select.ip-res', 'Round 16');
+  dT = await adjDoc();
+  ok('own competition Home Open: target + result stored under its own id', JSON.stringify(dT.competitionResults) === '{"own1":{"target":"Top 8","result":"Round 16","notes":""}}', JSON.stringify(dT.competitionResults));
+  // the same values in the ADA season grid: AdjCore of the hub page resolves what ADA's athlete mode shows
+  ok('the Hub resolver (AdjCore.effectiveCompetitions) agrees: Home Open target Top 8 / result Round 16; Gulf Open target = team Top 8, result empty', await ev("(function(){var d=window.__docs['athleteAdjustments/o1/athletes/a1'],t=window.__docs['seasonTemplates/o1/templates/T1'].competitions,e=AdjCore.effectiveCompetitions(t,d),o=e.filter(function(x){return x.id==='own1'})[0],g=e.filter(function(x){return x.id==='c1'})[0];return o.target==='Top 8'&&o.result==='Round 16'&&g.target==='Top 8'&&g.teamTarget==='Top 8'&&g.ownTarget===''&&g.result===''})()"));
+  await openEditor('a1', KEY, 'en');
   const setPrioKey = async (key, v) => { const n0 = await nW(); await ev("(function(){var s=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"] select.ip-prio');s.value='" + v + "';s.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor('window.__writes.length===' + (n0 + 1)); await sleep(250); };
   const setAtt = async (key, on) => { const n0 = await nW(); await ev("(function(){var c=document.querySelector('#ip-comps tr[data-key=\"" + key + "\"] input.ip-att');c.checked=" + on + ";c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor('window.__writes.length===' + (n0 + 1)); await sleep(250); };
   await setPrioKey('c1', 'A');

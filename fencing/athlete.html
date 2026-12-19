@@ -1274,12 +1274,14 @@ var AdjCore = (function () {
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
-  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. An entry REPLACES the competition's own trio for that athlete (resultChanged). */
+  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. The target falls back to the team's (teamTarget); result and notes are only ever the athlete's own. */
   function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
   function withResult(c, key, rm, own) {
-    var r = rm[key];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return c;
-    return Object.assign({}, c, { target: typeof r.target === 'string' ? r.target : '', result: typeof r.result === 'string' ? r.result : '', notes: typeof r.notes === 'string' ? r.notes : '', resultChanged: !own });
+    var r = rm[key]; if (!r || typeof r !== 'object' || Array.isArray(r)) r = null;
+    var tt = own || typeof c.target !== 'string' ? '' : c.target;                 // the team's target (grey fallback)
+    var ot = r && typeof r.target === 'string' ? r.target : '', rs = r && typeof r.result === 'string' ? r.result : '', nt = r && typeof r.notes === 'string' ? r.notes : '';
+    // target = the athlete's own, else the team's; result and notes are ALWAYS the athlete's own (never inherited from the team)
+    return Object.assign({}, c, { teamTarget: tt, ownTarget: ot, target: ot || tt, result: rs, notes: nt, resultChanged: !own && !!(ot || rs || nt) });
   }
   /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
   function buildResult(target, result, notes) {

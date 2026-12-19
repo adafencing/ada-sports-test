@@ -132,6 +132,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 /* #1 — cell height doubled (52 → 104px), same width */
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;}
 .ath-own{box-shadow:inset 0 0 0 2px #c4b5fd;}
+.ath-team-tgt{color:#9CA3AF;font-style:italic;}
+.ath-chg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
 .ath-reset{position:absolute;top:1px;left:1px;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;font-size:11px;text-align:center;cursor:pointer;}
 .s-week-block{height:116px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:filter 0.15s;border:1.5px solid transparent;gap:3px;}
 .s-week-block:hover{filter:brightness(1.1);}
@@ -1511,12 +1513,14 @@ var AdjCore = (function () {
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
-  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. An entry REPLACES the competition's own trio for that athlete (resultChanged). */
+  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. The target falls back to the team's (teamTarget); result and notes are only ever the athlete's own. */
   function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
   function withResult(c, key, rm, own) {
-    var r = rm[key];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return c;
-    return Object.assign({}, c, { target: typeof r.target === 'string' ? r.target : '', result: typeof r.result === 'string' ? r.result : '', notes: typeof r.notes === 'string' ? r.notes : '', resultChanged: !own });
+    var r = rm[key]; if (!r || typeof r !== 'object' || Array.isArray(r)) r = null;
+    var tt = own || typeof c.target !== 'string' ? '' : c.target;                 // the team's target (grey fallback)
+    var ot = r && typeof r.target === 'string' ? r.target : '', rs = r && typeof r.result === 'string' ? r.result : '', nt = r && typeof r.notes === 'string' ? r.notes : '';
+    // target = the athlete's own, else the team's; result and notes are ALWAYS the athlete's own (never inherited from the team)
+    return Object.assign({}, c, { teamTarget: tt, ownTarget: ot, target: ot || tt, result: rs, notes: nt, resultChanged: !own && !!(ot || rs || nt) });
   }
   /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
   function buildResult(target, result, notes) {
@@ -2522,7 +2526,7 @@ function renderCompetitionsList() {
         <div class="comp-list-header" onclick="toggleCompEdit('${c.id}')">
           <div class="comp-info">
             <div class="comp-title">${c.title}</div>
-            <div class="comp-meta">${dateLabel}${c.location?' &nbsp;·&nbsp; '+c.location:''}${c.target?' &nbsp;·&nbsp; '+c.target:''}</div>
+            <div class="comp-meta">${dateLabel}${c.location?' &nbsp;·&nbsp; '+c.location:''}${c.target?' &nbsp;·&nbsp; '+c.target:(c.teamTarget?' &nbsp;·&nbsp; <span class="ath-team-tgt">Team: '+c.teamTarget+'</span>':'')}</div>
           </div>
           <div class="comp-imp-badge" style="background:${pr.color};color:#fff;" title="${pr.title}">${pr.p}</div>
           <div class="comp-del-btn" onclick="event.stopPropagation();confirmDeleteComp(this,'${c.id}')" title="Remove">&#10005;</div>
@@ -2544,8 +2548,8 @@ function renderCompetitionsList() {
           <div class="comp-imp-pills">${pillsHtml}</div>
           <div style="font-size:0.66rem;color:var(--muted);margin-top:4px;">A – primary performance target · B – preparation / assessment · C – development exposure</div>
           <div style="margin-top:8px"><div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-bottom:4px">TARGET</div>
-            <select class="modal-input" style="font-size:0.82rem;padding:6px 9px" onchange="editCompField('${c.id}','target',this.value)">
-              <option value="">— Select —</option>
+            <select class="modal-input" style="font-size:0.82rem;padding:6px 9px${c.teamTarget && !c.target ? ';color:#9CA3AF' : ''}" onchange="editCompField('${c.id}','target',this.value)">
+              <option value=""${c.teamTarget && !c.target ? ' style="color:#9CA3AF"' : ''}>${c.teamTarget ? 'Team: ' + (TARGET_RESULT_OPTIONS.filter(p => p[0] === c.teamTarget)[0] || [0, c.teamTarget])[1] : '— Select —'}</option>
               ${TARGET_RESULT_OPTIONS.map(([v,l]) => `<option value="${v}" ${c.target===v?'selected':''}>${l}</option>`).join('')}
             </select>
           </div>
@@ -2798,7 +2802,7 @@ function renderSeason() {
       const outcome = getCompResultOutcome(comp);
       const txt = comp.result || '+ Result';
       const tip = comp.result
-        ? comp.result + (comp.target ? ' (target: ' + comp.target + ')' : '') + (comp.notes ? ' — ' + comp.notes : '')
+        ? comp.result + (comp.target ? ' (target: ' + comp.target + ')' : comp.teamTarget ? ' (team target: ' + comp.teamTarget + ')' : '') + (comp.notes ? ' — ' + comp.notes : '')
         : 'Add result';
       html += `<div class="s-result-cell ${outcome}"
         style="width:${CARD_W}px;flex-shrink:0;margin-right:${CARD_GAP}px;"
@@ -3073,9 +3077,10 @@ const TARGET_RESULT_OPTIONS = [
 const RESULT_RANK = TARGET_RESULT_OPTIONS.map(pair => pair[0]);
 function getCompResultOutcome(comp) {
   if (!comp.result) return 'empty';
-  if (!comp.target) return 'unrated';
+  const tgt = comp.target || comp.teamTarget;
+  if (!tgt) return 'unrated';
   const ri = RESULT_RANK.indexOf(comp.result);
-  const ti = RESULT_RANK.indexOf(comp.target);
+  const ti = RESULT_RANK.indexOf(tgt);
   if (ri === -1 || ti === -1) return 'unrated';
   return ri <= ti ? 'achieved' : 'missed';
 }
@@ -4140,6 +4145,8 @@ function athTeamComp(key) { var l = seasonMode.team.comps; for (var i = 0; i < l
 function athModalComp(c) {
   var o = Object.assign({}, c); o.title = o.title || ''; o.endDate = o.endDate || o.startDate; o.location = o.location || '';
   if (COMP_PRIORITY[o.priority]) o.importance = COMP_PRIORITY[o.priority].imp;
+  if ('ownTarget' in o) o.target = o.ownTarget || '';        // c.target = the athlete's OWN target only; the team's is c.teamTarget (shown greyed as the fallback)
+  o.teamTarget = o.teamTarget || '';
   return o;
 }
 function athApplyEffective() {
@@ -4215,14 +4222,13 @@ function saveAthleteSeason() {
   var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return Promise.resolve();
   var t = m.team, prio = {}, add = [], skip = [], results = {}, keys = {}, present = {}, bad = null;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
-  var trio = function (c) { return [String(c.target || ''), String(c.result || ''), String(c.notes || '')]; };
   competitions.forEach(function (c) {
     var k = AdjCore.compKey(c), tc = keys[k], res = AdjCore.buildResult(c.target, c.result, c.notes);
     if (!res.ok) { bad = res.reason === 'notesLong' ? 'Notes: at most 1000 characters.' : 'Target / result: at most 100 characters.'; return; }
     if (tc) {
       present[k] = true;
       if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) prio[k] = c.priority;
-      if (JSON.stringify(trio(c)) !== JSON.stringify(trio(tc))) results[k] = res.data;
+      if (res.data.target || res.data.result || res.data.notes) results[k] = res.data;     // an entry exists only while the athlete has something of their own
     } else {
       var a = { id: String(c.id), name: c.title, date: c.startDate, priority: c.priority, location: c.location || '' }; if (c.endDate && c.endDate !== c.startDate) a.endDate = c.endDate;
       var v = AdjCore.validateAdded(a); if (!v.ok) { bad = 'Check the competition "' + (c.title || '') + '": ' + v.reason; return; }
@@ -4269,11 +4275,11 @@ function athResetPrio(id) {
 }
 function athResetResult(id) {
   var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
-  c.target = tc.target || ''; c.result = tc.result || ''; c.notes = tc.notes || ''; renderSeason(); autoSaveSeason();
+  c.target = ''; c.result = ''; c.notes = ''; renderSeason(); autoSaveSeason();    // back to the team target (greyed); the result is always the athlete's own
 }
 function athRestoreComp(key) {
   var tc = athTeamComp(key); if (!tc || seasonMode.readOnly) return;
-  competitions.push(athModalComp(Object.assign({}, tc, { individual: false }))); syncCompetitionEvents(); renderSeason(); athRenderBanner(); autoSaveSeason();
+  competitions.push(athModalComp(Object.assign({}, tc, { individual: false, teamTarget: tc.target || '', ownTarget: '', target: '', result: '', notes: '' }))); syncCompetitionEvents(); renderSeason(); athRenderBanner(); autoSaveSeason();
 }
 function athResetWeekDays(w) {   // the week back to the team's: drop this athlete's day documents of week w
   var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return;
@@ -4283,7 +4289,7 @@ function athDiffs() {
   var m = seasonMode, t = m.team, ph = 0, pr = 0, rs = 0, own = 0, sk = 0, keys = {};
   for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
-  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if ((c.target || '') !== (tc.target || '') || (c.result || '') !== (tc.result || '') || (c.notes || '') !== (tc.notes || '')) rs++; });
+  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target || c.result || c.notes) rs++; });
   var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k; }); });
   return { ph: ph, pr: pr, rs: rs, own: own, skipped: skipped, days: Object.keys(m.days).length };
 }
@@ -4304,7 +4310,7 @@ function athDecorateGrid() {
       var tc = athTeamComp(AdjCore.compKey(comp));
       if (!tc) { if (pc) { pc.classList.add('ath-diff'); pc.dataset.athDiff = 'own'; } if (rc) { rc.classList.add('ath-own'); } return; }
       if (pc && /^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) { mark(pc, 'Reset to the team priority (' + AdjCore.prioOf(tc) + ')', function () { athResetPrio(comp.id); }); pc.dataset.athDiff = 'priority'; }
-      if (rc && ((comp.target || '') !== (tc.target || '') || (comp.result || '') !== (tc.result || '') || (comp.notes || '') !== (tc.notes || ''))) { mark(rc, 'Reset to the team target / result', function () { athResetResult(comp.id); }); rc.dataset.athDiff = 'result'; }
+      if (rc && (comp.target || comp.result || comp.notes)) { mark(rc, 'Clear the athlete\u2019s own target / result (the team target shows again)', function () { athResetResult(comp.id); }); rc.dataset.athDiff = 'result'; }
     })(w);
   }
 }
@@ -4384,11 +4390,14 @@ function athInstallHooks() {
     var r = oCL.apply(this, arguments);
     if (isAthleteMode()) competitions.forEach(function (c) {
       if (!athTeamComp(AdjCore.compKey(c))) return;      // an own competition is fully editable
+      if (c.target) { var mt = document.querySelector('#comp-item-' + c.id + ' .comp-meta'); if (mt) { var chg = document.createElement('span'); chg.className = 'ath-chg'; chg.textContent = 'changed'; chg.dataset.athTarget = '1'; mt.appendChild(chg); } }
       var p = document.getElementById('comp-edit-' + c.id); if (p) p.querySelectorAll('input').forEach(function (i) { i.disabled = true; i.title = 'Set by the team plan'; });
       var d = document.querySelector('#comp-item-' + c.id + ' .comp-del-btn'); if (d) d.title = 'Remove from this athlete (the team plan keeps it)';
     });
     return r;
   };
+  var oECF = window.editCompField;
+  window.editCompField = function (id, field) { var r = oECF.apply(this, arguments); if (isAthleteMode() && field === 'target') { renderCompetitionsList(); var p = document.getElementById('comp-edit-' + id); if (p) p.classList.add('open'); } return r; };
   var oFlush = window.flushPendingSeasonSaves;
   window.flushPendingSeasonSaves = function (oldTarget) { if (isAthleteMode()) return athFlush(); return oFlush.apply(this, arguments); };
   var oGM = window.guardedMicroWrite;
@@ -4700,7 +4709,7 @@ function renderMicro() {
       <div class="comp-banner-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div>
       <div class="comp-banner-body">
         <div class="comp-banner-title">${comp.title}</div>
-        <div class="comp-banner-meta">${dateLabel}${comp.location ? ' &nbsp;·&nbsp; ' + comp.location : ''} &nbsp;·&nbsp; <span style="color:${imp.color};font-weight:700;">${imp.label}</span>${comp.target ? ' &nbsp;·&nbsp; Target: ' + comp.target : ''}</div>
+        <div class="comp-banner-meta">${dateLabel}${comp.location ? ' &nbsp;·&nbsp; ' + comp.location : ''} &nbsp;·&nbsp; <span style="color:${imp.color};font-weight:700;">${imp.label}</span>${comp.target ? ' &nbsp;·&nbsp; Target: ' + comp.target : (comp.teamTarget ? ' &nbsp;·&nbsp; <span class="ath-team-tgt">Team: ' + comp.teamTarget + '</span>' : '')}</div>
       </div>
     </div>`;
   }

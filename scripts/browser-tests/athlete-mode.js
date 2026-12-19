@@ -26,7 +26,7 @@ function buildFixture() {
   docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'u1', team: 'Senior' };
   docs['athleteSeasonOverrides/a3'] = { weekPhases: phases, startDate: wk(0), endDate: wk(52), competitions: [] };
   docs['seasonTemplates/u1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, camps: [], updatedAt: '2026-01-01T00:00:00.000Z',
-    competitions: [{ id: 'c1', title: 'Alpha Open', location: 'Doha', startDate: wk(3, 1), endDate: wk(3, 2), importance: 5, priority: 'A' }, { id: 'c2', title: 'Beta Cup', location: 'Riyadh', startDate: wk(6, 1), endDate: wk(6, 2), importance: 3, priority: 'B' }] };
+    competitions: [{ id: 'c1', title: 'Alpha Open', location: 'Doha', startDate: wk(3, 1), endDate: wk(3, 2), importance: 5, priority: 'A', target: 'Top 8', result: 'Final' }, { id: 'c2', title: 'Beta Cup', location: 'Riyadh', startDate: wk(6, 1), endDate: wk(6, 2), importance: 3, priority: 'B' }] };
   docs['seasonTemplates/u1/templates/T1/microcycles/week_2'] = { weekIdx: 2, updatedAt: '2026-02-02T10:00:00.000Z', updatedBy: 'ada-user', plan: {
     Sun: [{ id: 's1', type: 'technical', label: 'AM Speed', duration: 60, rpe: 6, recommended: false }],
     Mon: [{ id: 's2', type: 'strength', label: 'AM Strength', duration: 50, rpe: 8, recommended: false }],
@@ -207,7 +207,7 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   await reset();
   await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Top 4'; document.getElementById('cr-notes').value='Strong pool'; saveCompResult(); true"); await sleep(1300);
   ad = await docAt(A1);
-  ok('target / result / notes: -> competitionResults.c1 {target, result Top 4, notes}; marked "result"; the team competition has no result', eq(ad.competitionResults.c1, { target: '', result: 'Top 4', notes: 'Strong pool' }) && (await count('#full-season-grid [data-ath-diff="result"]')) === 1 && !('result' in (await docAt(T1)).competitions[0]) && teamWrites(await wr()).length === 0);
+  ok('target / result / notes: -> competitionResults.c1 {target, result Top 4, notes}; marked "result"; the team competition keeps its own result Final (never copied)', eq(ad.competitionResults.c1, { target: '', result: 'Top 4', notes: 'Strong pool' }) && (await count('#full-season-grid [data-ath-diff="result"]')) === 1 && (await docAt(T1)).competitions[0].result === 'Final' && (await docAt(T1)).competitions[0].target === 'Top 8' && teamWrites(await wr()).length === 0);
   await ev("editCompField('c1','target','Top 8'); true"); await sleep(1300);
   ad = await docAt(A1);
   ok('target (modal) joins the same entry: {target Top 8, result Top 4, notes}', eq(ad.competitionResults.c1, { target: 'Top 8', result: 'Top 4', notes: 'Strong pool' }));
@@ -218,6 +218,20 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   await reset(); await ev("athResetResult('c1'); true"); await sleep(1300);
   ad = await docAt(A1);
   ok('reset to team (result): the entry is gone', !('c1' in (ad.competitionResults || {})));
+  // --- individual target: the team target is a greyed fallback; own target / result are the athlete's own
+  await reset(); await ev("renderCompetitionsList(); true");
+  ok('target fallback: no own target -> c.target is empty, the team target Top 8 is the fallback (shown greyed "Team: Top 8" in the list and as the empty option "Team: T8 - Top 8"); the team result Final is NOT inherited', (await ev("competitions[0].target")) === '' && (await ev("competitions[0].teamTarget")) === 'Top 8' && (await ev("competitions[0].result")) === '' && (await ev("document.querySelector('#comp-item-c1 .comp-meta .ath-team-tgt').textContent")) === 'Team: Top 8' && (await ev("(function(){var s=document.querySelector('#comp-edit-c1 select');return s.options[0].textContent+'|'+s.value+'|'+s.style.color})()")) === 'Team: T8 – Top 8||rgb(156, 163, 175)' && (await ev("document.querySelector('#full-season-grid .s-result-cell').textContent.trim()")) === '+ Result', await ev("document.querySelector('#comp-item-c1 .comp-meta').innerHTML"));
+  await ev("editCompField('c1','target','Final'); true"); await sleep(1300);
+  ad = await docAt(A1);
+  ok('own target Final: stored in competitionResults.c1 {target Final, result "", notes ""}; shown normally (no grey) with the purple "changed" mark; team doc untouched (target Top 8, result Final)', eq(ad.competitionResults.c1, { target: 'Final', result: '', notes: '' }) && (await ev("document.querySelectorAll('#comp-item-c1 .comp-meta .ath-chg').length")) === 1 && (await ev("document.querySelectorAll('#comp-item-c1 .comp-meta .ath-team-tgt').length")) === 0 && (await ev("document.querySelector('#comp-edit-c1 select').value")) === 'Final' && teamWrites(await wr()).length === 0 && (await docAt(T1)).competitions[0].target === 'Top 8' && (await docAt(T1)).competitions[0].result === 'Final');
+  await ev("editCompField('c1','target',''); true"); await sleep(1300);
+  ad = await docAt(A1);
+  ok('own target cleared: the entry is removed (nothing of its own left) and the greyed team target shows again; the team competition is still unchanged', !('c1' in (ad.competitionResults || {})) && (await ev("document.querySelector('#comp-item-c1 .comp-meta .ath-team-tgt').textContent")) === 'Team: Top 8' && (await ev("document.querySelectorAll('#comp-item-c1 .comp-meta .ath-chg').length")) === 0 && (await docAt(T1)).competitions[0].target === 'Top 8');
+  await reset();
+  await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Top 4'; saveCompResult(); true"); await sleep(1300);
+  ad = await docAt(A1);
+  ok('own result only: entry {target "", result Top 4}; the target still falls back to the team target (Team: Top 8)', eq(ad.competitionResults.c1, { target: '', result: 'Top 4', notes: '' }) && (await ev("competitions[0].teamTarget")) === 'Top 8' && (await ev("competitions[0].target")) === '');
+  await reset(); await ev("athResetResult('c1'); true"); await sleep(1300);
   // --- weekly plan
   await reset();
   await ev("navigateToMicro(2); true"); await waitFor("document.getElementById('mod-micro').classList.contains('active') && document.querySelectorAll('#mc-week-grid > *').length === 7"); await sleep(500);
@@ -338,6 +352,16 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   await ev("crActiveCompId = 'c1'; openCompResultSheet(); document.getElementById('cr-notes').value = " + JSON.stringify('x'.repeat(1001)) + "; saveCompResultMobile(); true"); await sleep(800);
   ok('mobile results: notes over 1000 characters refused (notice, nothing written)', (await wr()).length === 0 && (await alerts()).some(a => /1000/.test(a)));
   await ev("crActiveCompId = 'c1'; openCompResultSheet(); document.getElementById('cr-notes').value = 'Strong pool'; saveCompResultMobile(); true"); await sleep(500);
+  // --- individual target (mobile): greyed team fallback, own target stored in competitionResults
+  await reset(); await ev("athResetComp('c1'); true"); await sleep(800); await reset(); await ev("renderCompetitionsList(); true");
+  ok('mobile target fallback: no own target -> empty target, team target Top 8 as the fallback ("Team: Top 8" greyed in the list, empty option "Team: T8 – Top 8"); the team result Final is not inherited', (await ev("competitions[0].target")) === '' && (await ev("competitions[0].teamTarget")) === 'Top 8' && (await ev("competitions[0].result")) === '' && (await ev("document.querySelectorAll('#comp-list .ath-team-tgt, #comp-list-mob .ath-team-tgt').length || document.querySelectorAll('.ath-team-tgt').length")) >= 1 && (await ev("(function(){var s=document.querySelector('#comp-edit-mob-c1 select');return s.options[0].textContent+'|'+s.value+'|'+s.style.color})()")) === 'Team: T8 – Top 8||rgb(156, 163, 175)');
+  await ev("editCompFieldMob('c1','target','Final'); true"); await sleep(800);
+  mad = await docAt(A1);
+  ok('mobile own target Final: stored in competitionResults.c1 {Final, "", ""}; shown normally with the "changed" mark; team doc untouched', eq(mad.competitionResults.c1, { target: 'Final', result: '', notes: '' }) && (await ev("document.querySelectorAll('#comp-edit-mob-c1').length")) === 1 && (await ev("document.querySelectorAll('.ath-chg').length")) >= 1 && teamWrites(await wr()).length === 0 && (await docAt(T1)).competitions[0].target === 'Top 8' && (await docAt(T1)).competitions[0].result === 'Final');
+  await ev("editCompFieldMob('c1','target',''); true"); await sleep(800);
+  mad = await docAt(A1);
+  ok('mobile own target cleared: the entry is gone and the greyed team target shows again', !('c1' in (mad.competitionResults || {})) && (await ev("document.querySelectorAll('.ath-team-tgt').length")) >= 1 && (await ev("document.querySelectorAll('.ath-chg').length")) === 0);
+  await reset();
   // weekly
   await reset(); await ev("goTab('nedeljni'); true"); await sleep(600);
   ok('mobile weekly: this week (week 3) shows Ali\'s week - team Sunday technical, Monday none (individual rest), Tuesday recovery; purple on the two individual days; banner with the name', (await ev("sessions[" + JSON.stringify(wk(2, 0)) + "][0].type")) === 'technical' && (await ev("!sessions[" + JSON.stringify(wk(2, 1)) + "]")) && (await ev("sessions[" + JSON.stringify(wk(2, 2)) + "][0].type")) === 'recovery' && (await count('#week-strip .ath-diff')) === 2 && /Ali Senior/.test(await txt('#micro-athlete-banner')));

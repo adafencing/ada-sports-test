@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=7c1a47e7"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=1a63dcc3"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -111,6 +111,9 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-t td.act .ip-btn{margin-inline-end:6px}
 .ip-t select.ip-prio{min-width:96px;width:auto}
 .ip-t input.ip-att{width:24px;height:24px}
+.ip-teamtgt{color:#8A978F;font-style:italic}
+.ip-t select.ip-tgt,.ip-t select.ip-res{min-width:110px;width:auto}
+.ip-t input.ip-resnote{min-width:140px;margin-top:4px}
 .ip-changed{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:.72rem;font-weight:700}
 .ip-owntag{display:inline-block;padding:1px 8px;border-radius:10px;background:#E4F5EA;color:#166534;font-size:.72rem;font-weight:700}
 .ip-days{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
@@ -192,7 +195,7 @@ details.ip-obj>summary::-webkit-details-marker{display:none}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=14582841"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -450,6 +453,17 @@ function setSubtitle() {
   document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
 }
 function phaseName(p) { return hubT('per.season.phase.' + (PHASES[p] !== undefined ? p : 'none')); }
+var RANKS = ['Final', 'Top 4', 'Top 8', 'Round 16', 'Round 32', 'Round 64', 'Round 96', 'Round 128', 'Round 256'];   // ADA's result vocabulary
+function rankLabel(v) { return RANKS.indexOf(v) > -1 ? hubT('per.season.rank.' + v) : v; }
+/* one competition's target / result / notes of THIS athlete (competitionResults[key]) - the team's target is only a fallback for display, never copied here */
+async function saveCompResult(key, patch) {
+  await writeAthleteDoc(ed.a.id, function (s) {
+    var nx = Object.assign({ target: '', result: '', notes: '' }, s.res[key] && typeof s.res[key] === 'object' ? s.res[key] : {}, patch), b = AdjCore.buildResult(nx.target, nx.result, nx.notes);
+    if (!b.ok) throw new Error(hubT(b.reason === 'notesLong' ? 'per.ip.notesLong' : 'per.ip.resLong'));
+    if (b.data.target || b.data.result || b.data.notes) s.res[key] = b.data; else delete s.res[key];
+    return s;
+  });
+}
 function rangeLabel(a, b) { return a === b ? hubFmtDate(a, 'short') : hubFmtDate(a, 'short') + ' – ' + hubFmtDate(b, 'short'); }
 function showMsg(text) { var m = document.getElementById('ip-msg'); m.className = 'ip-msg' + (text ? ' err' : ''); m.textContent = text || ''; }
 function setStatus(text) { var s = document.getElementById('ip-status'); s.style.display = text === null ? 'none' : 'block'; if (text) s.textContent = text; }
@@ -505,9 +519,9 @@ function adjRef(uid) { return window.db.collection('athleteAdjustments').doc(use
 /* the athlete document: read it fresh, change ONE list / map, write it whole (the rules allow exactly these fields) */
 async function writeAthleteDoc(uid, mutate) {
   var snap = await adjRef(uid).get(), cur = snap.exists ? (snap.data() || {}) : {};
-  var add = Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip = Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [], prio = Object.assign({}, AdjCore.prioMapOf(cur));
-  var next = mutate({ add: add, skip: skip, prio: prio });
-  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, cur); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  var add = Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip = Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [], prio = Object.assign({}, AdjCore.prioMapOf(cur)), res = Object.assign({}, AdjCore.resultsMapOf(cur));
+  var next = mutate({ add: add, skip: skip, prio: prio, res: res });
+  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, Object.assign({}, cur, { competitionResults: next.res })); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   await adjRef(uid).set(data);
   HubPlanned.clearAdjCache();
   return data;
@@ -798,7 +812,7 @@ function renderCompetitions(root) {
     .concat(own.filter(function (x) { return x && x.date; }).map(function (x) { return { kind: 'own', o: x, date: x.date, key: x.id }; }))
     .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.key).localeCompare(String(b.key)); });
   var wrap = el('div', 'ip-twrap'), t = el('table', 'ip-t'); t.id = 'ip-comps';
-  var th = el('thead'), hr = el('tr'); ['per.ip.colDate', 'per.ip.colName', 'per.ip.colTeamPrio', 'per.ip.colPrio', 'per.ip.colAttends', ''].forEach(function (k) { hr.appendChild(el('th', null, k ? hubT(k) : '')); }); th.appendChild(hr); t.appendChild(th);
+  var th = el('thead'), hr = el('tr'); ['per.ip.colDate', 'per.ip.colName', 'per.ip.colTeamPrio', 'per.ip.colPrio', 'per.season.f.target', 'per.season.f.result', 'per.ip.colAttends', ''].forEach(function (k) { hr.appendChild(el('th', null, k ? hubT(k) : '')); }); th.appendChild(hr); t.appendChild(th);
   var tb = el('tbody');
   rows.forEach(function (r) {
     var tr = el('tr'); tr.dataset.key = r.key; tr.dataset.kind = r.kind;
@@ -824,6 +838,35 @@ function renderCompetitions(root) {
       if (!isSk && cur !== tp) { var chg = el('span', 'ip-changed', hubT('per.ip.changed')); ac.appendChild(chg); }
     } else ac.appendChild(prioSpan(r.o.priority));
     tr.appendChild(ac);
+    var rkey = r.kind === 'team' ? r.key : String(r.o.id), rr = AdjCore.resultsMapOf(doc)[rkey], own0 = rr && typeof rr === 'object' ? rr : {}, ownT = typeof own0.target === 'string' ? own0.target : '', ownR = typeof own0.result === 'string' ? own0.result : '', ownN = typeof own0.notes === 'string' ? own0.notes : '';
+    var teamT = r.kind === 'team' && typeof r.c.target === 'string' ? r.c.target : '';
+    function rankSel(cur, cls, emptyLabel, label) {
+      var s = el('select', 'ip-in ' + cls); s.setAttribute('aria-label', label + ' – ' + title);
+      var o0 = el('option', null, emptyLabel); o0.value = ''; s.appendChild(o0);
+      RANKS.forEach(function (x) { var o = el('option', null, rankLabel(x)); o.value = x; s.appendChild(o); });
+      if (cur && RANKS.indexOf(cur) < 0) { var ox = el('option', null, cur); ox.value = cur; s.appendChild(ox); }
+      s.value = cur; return s;
+    }
+    function bind(ctl, field, prev) { ctl.addEventListener('change', async function () { var v = ctl.value; ctl.disabled = true; try { var p = {}; p[field] = v; await saveCompResult(rkey, p); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { ctl.disabled = false; ctl.value = prev; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); } }); }
+    var tgc = el('td', 'tg');
+    if (isSk) tgc.textContent = '–';
+    else if (edit) {
+      var ts = rankSel(ownT, 'ip-tgt', teamT ? hubT('per.ip.teamTarget', { t: rankLabel(teamT) }) : '–', hubT('per.season.f.target'));
+      if (!ownT && teamT) ts.className += ' ip-teamtgt';
+      bind(ts, 'target', ownT); tgc.appendChild(ts);
+    } else if (ownT) tgc.appendChild(document.createTextNode(rankLabel(ownT)));
+    else if (teamT) tgc.appendChild(el('span', 'ip-teamtgt', hubT('per.ip.teamTarget', { t: rankLabel(teamT) })));
+    else tgc.textContent = '–';
+    if (!isSk && ownT && r.kind === 'team') tgc.appendChild(el('span', 'ip-changed', hubT('per.ip.changed')));
+    tr.appendChild(tgc);
+    var rsc = el('td', 'rs');
+    if (isSk) rsc.textContent = '–';
+    else if (edit) {
+      var rs = rankSel(ownR, 'ip-res', '–', hubT('per.season.f.result')); bind(rs, 'result', ownR); rsc.appendChild(rs);
+      var ni = el('input', 'ip-in ip-resnote'); ni.type = 'text'; ni.maxLength = 1000; ni.value = ownN; ni.placeholder = hubT('per.season.f.notes'); ni.setAttribute('aria-label', hubT('per.season.f.notes') + ' – ' + title);
+      bind(ni, 'notes', ownN); rsc.appendChild(ni);
+    } else { rsc.appendChild(document.createTextNode(ownR ? rankLabel(ownR) : '–')); if (ownN) rsc.appendChild(el('div', 'sub', ownN)); }
+    tr.appendChild(rsc);
     var at = el('td', 'at');
     if (r.kind === 'team') {
       var cb = el('input'); cb.type = 'checkbox'; cb.className = 'ip-att'; cb.checked = !isSk; cb.disabled = !edit; cb.setAttribute('aria-label', hubT('per.ip.colAttends') + ' – ' + title);
@@ -841,7 +884,7 @@ function renderCompetitions(root) {
       var db = el('button', 'ip-btn danger', hubT('per.ip.deleteOwn')); db.type = 'button'; db.dataset.act = 'deleteOwn';
       db.addEventListener('click', async function () {
         if (!window.confirm(hubT('per.adj.confirmComp', { name: r.o.name }))) return;
-        try { await writeAthleteDoc(ed.a.id, function (s) { s.add = s.add.filter(function (y) { return y.id !== r.o.id; }); return s; }); ed.editOwn = null; await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+        try { await writeAthleteDoc(ed.a.id, function (s) { s.add = s.add.filter(function (y) { return y.id !== r.o.id; }); delete s.res[String(r.o.id)]; return s; }); ed.editOwn = null; await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
       });
       act.appendChild(db);
     }

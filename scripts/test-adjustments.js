@@ -36,11 +36,13 @@ const HP = ctx.HP, A = ctx.A;
   FILES.forEach((f, i) => check('the AdjCore block exists in ' + f, !!cores[i] && /var AdjCore = \(function/.test(cores[i])));
   FILES.slice(1).forEach((f, i) => check('AdjCore in ' + f + ' is identical to the hub\'s', !!cores[0] && !!cores[i + 1] && norm(cores[0]) === norm(cores[i + 1])));
   const libs = FILES.map(f => coreOf(read(f)) ? load(read(f)) : null);
-  const T = [{ id: 'c1', title: 'Riyadh Open', startDate: '2026-10-22', endDate: '2026-10-25', priority: 'A' }, { id: 'c2', title: 'Cup', startDate: '2026-11-05', importance: 3 }];
-  const adj = { competitionPriority: { c1: 'C' }, addCompetitions: [{ id: 'x1', name: 'Open', date: '2026-12-03', endDate: '2026-12-04', priority: 'B', location: 'Doha' }], skipCompetitionIds: ['c2'] };
+  const T = [{ id: 'c1', title: 'Riyadh Open', startDate: '2026-10-22', endDate: '2026-10-25', priority: 'A', target: 'Top 8', result: 'Final' }, { id: 'c2', title: 'Cup', startDate: '2026-11-05', importance: 3 }];
+  const adj = { competitionPriority: { c1: 'C' }, competitionResults: { c1: { target: '', result: 'Top 4', notes: 'n' }, x1: { target: 'Final', result: '', notes: '' } }, addCompetitions: [{ id: 'x1', name: 'Open', date: '2026-12-03', endDate: '2026-12-04', priority: 'B', location: 'Doha' }], skipCompetitionIds: ['c2'] };
   const rec = (iso, comps) => [{ type: 'technical', label: 'AM Technical ' + iso + ' ' + comps.length, duration: 60, rpe: 5 }];
   const answers = libs.map(L => !L ? null : noIds({ e: L.effectiveCompetitions(T, adj), sm: L.summary(T, adj),
     d: L.buildDay([{ id: 'a', type: 'technical', label: 'x', duration: 30, rpe: 4 }], '  because  '), v: L.validateAdded(adj.addCompetitions[0]), doc: L.buildAthleteDoc('u1', adj.addCompetitions, ['c2'], { c1: 'B', zz: 'X' }), sig: L.sessionSig(rec('2026-01-01', [])) }));
+  { const e = answers[0].e, c1 = e.filter(x => x.id === 'c1')[0], x1 = e.filter(x => x.id === 'x1')[0];
+    check('hub and ADA resolve the same target / result values: Riyadh Open target falls back to the team Top 8 (own result Top 4, team result Final not inherited); Open has its own target Final', !!c1 && c1.target === 'Top 8' && c1.teamTarget === 'Top 8' && c1.ownTarget === '' && c1.result === 'Top 4' && !!x1 && x1.target === 'Final' && x1.teamTarget === ''); }
   answers.slice(1).forEach((a, i) => check('same answers as the hub: ' + FILES[i + 1], eq(a, answers[0]), [a && Object.keys(a)]));
 }
 
@@ -273,6 +275,13 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   const team = [{ id: 'c1', title: 'Alpha', startDate: '2026-12-01', endDate: '2026-12-02', priority: 'A', target: 'Top 8' }];
   const eff = A.effectiveCompetitions(team, { competitionResults: { c1: { target: 'Final', result: 'Top 4', notes: 'n' } }, addCompetitions: [{ id: 'o1', name: 'Own', date: '2026-12-10', priority: 'B' }] });
   check('effectiveCompetitions overlays the athlete target / result / notes on a team competition (resultChanged) and on an own one; the team competition itself is not mutated', eff[0].target === 'Final' && eff[0].result === 'Top 4' && eff[0].notes === 'n' && eff[0].resultChanged === true && team[0].target === 'Top 8' && !('result' in team[0]));
+  // individual targets: the team target is only a fallback (teamTarget); the athlete's own target / result / notes come from competitionResults only
+  const team2 = [{ id: 'c1', title: 'Alpha', startDate: '2026-12-01', priority: 'A', target: 'Top 8', result: 'Final', notes: 'team note' }];
+  const e0 = A.effectiveCompetitions(team2, null)[0], e1 = A.effectiveCompetitions(team2, { competitionResults: { c1: { target: '', result: 'Top 16x', notes: '' } } })[0], e2 = A.effectiveCompetitions(team2, { competitionResults: { c1: { target: 'Final', result: '', notes: '' } } })[0];
+  check('no own entry: target = the team target (teamTarget, ownTarget empty); the team result / notes are NOT inherited', e0.target === 'Top 8' && e0.teamTarget === 'Top 8' && e0.ownTarget === '' && e0.result === '' && e0.notes === '' && e0.resultChanged === false);
+  check('an own result without an own target: the target still falls back to the team\'s', e1.target === 'Top 8' && e1.ownTarget === '' && e1.result === 'Top 16x' && e1.resultChanged === true);
+  check('an own target replaces the team target for display; teamTarget stays; the team competition is not mutated', e2.target === 'Final' && e2.ownTarget === 'Final' && e2.teamTarget === 'Top 8' && team2[0].target === 'Top 8' && team2[0].result === 'Final');
+  check('own competitions have no team target', A.effectiveCompetitions([], { addCompetitions: [{ id: 'o1', name: 'Own', date: '2026-12-10', priority: 'B' }] })[0].teamTarget === '');
   const d1 = A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: { '3': 'phys', _start: '2026-11-29' }, competitionResults: { c1: { target: 'a', result: 'b', notes: 'c' } } });
   check('buildAthleteDoc carries phaseOverrides (+ _start) and competitionResults over; empty maps are omitted; the whole document (never a merge)', eq(d1.phaseOverrides, { '3': 'phys', _start: '2026-11-29' }) && eq(d1.competitionResults, { c1: { target: 'a', result: 'b', notes: 'c' } }) && !('phaseOverrides' in A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: {} })) && !('competitionResults' in A.buildAthleteDoc('a1', [], [], {}, null)));
   const dd = A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: { '3': 'phys', '99': 'prep', '4': 'zzz' } });

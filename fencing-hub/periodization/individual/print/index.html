@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=7c1a47e7"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=1a63dcc3"></script>
 <style>
 html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
@@ -49,6 +49,8 @@ body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
 .rp-t tr{break-inside:avoid;page-break-inside:avoid}
 .rp-t td.n{white-space:nowrap}
 .rp-sk td{color:#8A978F;text-decoration:line-through}
+.rp-teamtgt{color:#8A978F;font-style:italic}
+.rp-resnote{font-size:.78em;color:#4B5A52;overflow-wrap:anywhere}
 .rp-none{color:#8A978F;font-style:italic;font-size:9pt}
 .rp-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
 .rp-kv .it{break-inside:avoid;min-width:0}
@@ -117,7 +119,7 @@ tr.rp-curwk td{background:#F1FAF5}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=14582841"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLAN REPORT (print to PDF)
@@ -411,23 +413,31 @@ function renderHeader(r) {
   box.appendChild(m);
   return box;
 }
+var RANKS = ['Final', 'Top 4', 'Top 8', 'Round 16', 'Round 32', 'Round 64', 'Round 96', 'Round 128', 'Round 256'];   // ADA's result vocabulary
+function rankLabel(v) { return RANKS.indexOf(v) > -1 ? hubT('per.season.rank.' + v) : v; }
 function renderCompetitions(r) {
   var s = section('1 · ' + hubT('per.ip.s1'));
   if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
   if (r.adjFailed) { s.appendChild(el('div', 'rp-warn', hubT('per.adj.loadErr'))); return s; }
-  var doc = r.adj || {}, skip = Array.isArray(doc.skipCompetitionIds) ? doc.skipCompetitionIds.map(String) : [], pm = AdjCore.prioMapOf(doc), rows = [];
+  var doc = r.adj || {}, skip = Array.isArray(doc.skipCompetitionIds) ? doc.skipCompetitionIds.map(String) : [], pm = AdjCore.prioMapOf(doc), rm = AdjCore.resultsMapOf(doc), rows = [];
   r.teamCompetitions.filter(function (c) { return c && c.startDate; }).forEach(function (c) { rows.push({ date: c.startDate, end: c.endDate || c.startDate, title: c.title, loc: c.location, key: AdjCore.compKey(c), c: c }); });
   (Array.isArray(doc.addCompetitions) ? doc.addCompetitions : []).forEach(function (o) { if (o && o.date) rows.push({ date: o.date, end: o.endDate || o.date, title: o.name, loc: o.location, own: o }); });
   rows.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   if (!rows.length) { s.appendChild(none()); return s; }
-  s.appendChild(table([hubT('per.ip.colDate'), hubT('per.ip.colName'), hubT('per.ip.colTeamPrio'), hubT('per.ip.colPrio'), hubT('per.ip.colAttends')], rows.map(function (x) {
+  s.appendChild(table([hubT('per.ip.colDate'), hubT('per.ip.colName'), hubT('per.ip.colTeamPrio'), hubT('per.ip.colPrio'), hubT('per.season.f.target'), hubT('per.season.f.result'), hubT('per.ip.colAttends')], rows.map(function (x) {
     var tr = el('tr'), sk = !x.own && skip.indexOf(x.key) > -1; if (sk) tr.className = 'rp-sk';
     tr.appendChild(td(rangeLabel(x.date, x.end), 'n'));
     tr.appendChild(td(x.title + (x.own ? ' (' + hubT('per.ip.own') + ')' : '') + (x.loc ? ' · ' + x.loc : '')));
     tr.appendChild(td(x.own ? '–' : prioBadge(AdjCore.prioOf(x.c))));
     var ap = x.own ? x.own.priority : (pm[x.key] === 'A' || pm[x.key] === 'B' || pm[x.key] === 'C' ? pm[x.key] : AdjCore.prioOf(x.c));
     var apn = el('span'); apn.appendChild(prioBadge(ap)); if (!x.own && !sk && ap !== AdjCore.prioOf(x.c)) apn.appendChild(document.createTextNode(' ' + hubT('per.ip.changed')));
-    tr.appendChild(td(sk ? '–' : apn)); tr.appendChild(td(x.own ? '✓' : sk ? hubT('per.ip.no') : '✓', 'n')); return tr; })));
+    tr.appendChild(td(sk ? '–' : apn));
+    var rr = rm[x.own ? String(x.own.id) : x.key], own = rr && typeof rr === 'object' ? rr : {}, ot = typeof own.target === 'string' ? own.target : '', tt = x.own || typeof x.c.target !== 'string' ? '' : x.c.target;
+    var tcell = el('span'); if (sk) tcell.textContent = '–'; else if (ot) tcell.textContent = rankLabel(ot); else if (tt) { tcell.className = 'rp-teamtgt'; tcell.textContent = hubT('per.ip.teamTarget', { t: rankLabel(tt) }); } else tcell.textContent = '–';
+    tr.appendChild(td(tcell, 'tg'));
+    var rcell = el('span'); if (sk) rcell.textContent = '–'; else { var rs = typeof own.result === 'string' ? own.result : '', nt = typeof own.notes === 'string' ? own.notes : ''; rcell.textContent = rs ? rankLabel(rs) : '–'; if (nt) { rcell.appendChild(el('div', 'rp-resnote', nt)); } }
+    tr.appendChild(td(rcell));
+    tr.appendChild(td(x.own ? '✓' : sk ? hubT('per.ip.no') : '✓', 'n')); return tr; })));
   return s;
 }
 function renderIndividualDays(r) {
