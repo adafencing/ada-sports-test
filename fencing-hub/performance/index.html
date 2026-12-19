@@ -67,11 +67,11 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 .pf-mtile .val{font:700 2rem var(--ts-head);line-height:1.15;margin-top:2px}
 .pf-mtile .sub{font-size:.74rem;color:var(--ts-muted);margin-top:2px}
 .pf-mtile.hi .sub{color:var(--ts-tint)}
-.pf-bar{position:relative;height:8px;border-radius:4px;background:#E4EAE6;margin-top:8px}
-.pf-mtile.hi .pf-bar{background:#ffffff40}
-.pf-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ts-mint);display:block}
-.pf-mtile.hi .pf-bar>i{background:#fff}
-.pf-bar>b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#C2410C;border-radius:2px}
+.pf-meter{position:relative;height:8px;border-radius:4px;background:#E4EAE6;margin-top:8px}
+.pf-mtile.hi .pf-meter{background:#ffffff40}
+.pf-meter>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ts-mint);display:block}
+.pf-mtile.hi .pf-meter>i{background:#fff}
+.pf-meter>b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#C2410C;border-radius:2px}
 .pf-wrow{margin-top:6px}
 .pf-wrow .wl{display:flex;justify-content:space-between;font-size:.76rem;color:var(--ts-muted)}
 .pf-wrow .wl b{color:var(--ts-ink)}
@@ -432,7 +432,7 @@ function mtile(k, label, defKey, hi) {
   var d = el('div', 'pf-mtile' + (hi ? ' hi' : '')); d.dataset.k = k; var l = el('div', 'lab'); l.appendChild(el('span', null, label)); var ip = infoPop(d, defKey, label); l.appendChild(ip.btn); d.appendChild(l);
   d.appendChild(el('div', 'val')); d.lastChild.appendChild(num(null)); d._pop = ip.pop; return d;
 }
-function barOf(pct, marker) { var bar = el('div', 'pf-bar'), f = el('i'); f.style.width = Math.max(0, Math.min(100, pct == null ? 0 : pct)) + '%'; f.dataset.pct = pct == null ? '' : String(pct); bar.appendChild(f); if (marker != null) { var m = el('b'); m.style.left = Math.max(0, Math.min(100, marker)) + '%'; m.dataset.marker = String(marker); bar.appendChild(m); } return bar; }
+function barOf(pct, marker) { var bar = el('div', 'pf-meter'), f = el('i'); f.style.width = Math.max(0, Math.min(100, pct == null ? 0 : pct)) + '%'; f.dataset.pct = pct == null ? '' : String(pct); bar.appendChild(f); if (marker != null) { var m = el('b'); m.style.left = Math.max(0, Math.min(100, marker)) + '%'; m.dataset.marker = String(marker); bar.appendChild(m); } return bar; }
 function setVal(d, v) { var h = d.querySelector('.val'); h.textContent = ''; h.appendChild(num(v)); }
 /* The four metric tiles: SE (rolling 365 days), win rate (+ competition win rate), CES (+ a target marker when the team has a CES target), workload as a share of the team targets. */
 function metricTiles(a, s, ro, tg, list) {
