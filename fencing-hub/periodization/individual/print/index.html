@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=20a37961"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=0d13659e"></script>
 <style>
 html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
@@ -62,6 +62,8 @@ body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
 .rp-mental{margin-top:8px;padding:6px 9px;border-radius:6px;background:#F1F5F3;color:#5B6B63;font-weight:600;font-size:9pt;break-inside:avoid}
 .rp-pri{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:13px;border-radius:3px;color:#fff;font-weight:700;font-size:7.5pt;padding:0 3px}
 .rp-pri.A{background:#C2410C}.rp-pri.B{background:#204F35}.rp-pri.C{background:#6B7A72}
+.rp-pri.ind{outline:1.5px solid #7C3AED;outline-offset:1px}
+.rp-strip .ph.ind{outline:1.5px solid #7C3AED;outline-offset:-1.5px}
 .rp-strip{display:grid;grid-template-columns:repeat(52,minmax(0,1fr));column-gap:1px;margin:4px 0 4px;break-inside:avoid}
 .rp-strip .wn{font-size:5.5pt;text-align:center;color:#5B6B63;line-height:1.3}
 .rp-strip .wn.cur{font-weight:700;color:#C2410C}
@@ -372,7 +374,7 @@ async function loadReport(a, key) {
     } catch (e) { console.warn('[hub] checkins load failed for', a.id, errText(e)); }
   }
   var d = r.plan.data;
-  r.phases = normalizePhases(AdjCore.effectivePhases(d.weekPhases, r.adj)); r.teamCompetitions = Array.isArray(d.competitions) ? d.competitions : []; r.competitions = AdjCore.effectiveCompetitions(r.teamCompetitions, r.adj); r.camps = Array.isArray(d.camps) ? d.camps : [];
+  r.teamPhases = normalizePhases(d.weekPhases); r.phases = normalizePhases(AdjCore.effectivePhases(d.weekPhases, r.adj)); r.teamCompetitions = Array.isArray(d.competitions) ? d.competitions : []; r.competitions = AdjCore.effectiveCompetitions(r.teamCompetitions, r.adj); r.camps = Array.isArray(d.camps) ? d.camps : [];
   r.rows = buildRows({ start: r.plan.start, phases: r.phases, competitions: r.competitions, camps: r.camps, saved: Array.isArray(d.mesocycles) && d.mesocycles.length ? d.mesocycles : null,
                        micro: r.micro, totals: totals, own: own, cat: cat, today: today() });
   return r;
@@ -416,7 +418,7 @@ function renderHeader(r) {
 var RANKS = ['Final', 'Top 4', 'Top 8', 'Round 16', 'Round 32', 'Round 64', 'Round 96', 'Round 128', 'Round 256'];   // ADA's result vocabulary
 function rankLabel(v) { return RANKS.indexOf(v) > -1 ? hubT('per.season.rank.' + v) : v; }
 function renderCompetitions(r) {
-  var s = section('1 · ' + hubT('per.ip.s1'));
+  var s = section(hubT('per.ip.s1'));
   if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
   if (r.adjFailed) { s.appendChild(el('div', 'rp-warn', hubT('per.adj.loadErr'))); return s; }
   var doc = r.adj || {}, skip = Array.isArray(doc.skipCompetitionIds) ? doc.skipCompetitionIds.map(String) : [], pm = AdjCore.prioMapOf(doc), rm = AdjCore.resultsMapOf(doc), rows = [];
@@ -440,20 +442,8 @@ function renderCompetitions(r) {
     tr.appendChild(td(x.own ? '✓' : sk ? hubT('per.ip.no') : '✓', 'n')); return tr; })));
   return s;
 }
-function renderIndividualDays(r) {
-  var s = section('2 · ' + hubT('per.ip.s2'));
-  if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
-  if (r.adjFailed) { s.appendChild(el('div', 'rp-warn', hubT('per.adj.loadErr'))); return s; }
-  if (!r.adjDays.length) { s.appendChild(el('div', 'rp-none', hubT('per.ip.daysNone'))); return s; }
-  s.appendChild(table([hubT('per.ip.colDate'), hubT('per.ip.colSessions'), hubT('per.ip.colReason')], r.adjDays.map(function (d) {
-    var e = AdjCore.dayEntries(d), tr = el('tr');
-    tr.appendChild(td(fmtD(d.date), 'n'));
-    tr.appendChild(td(e.length ? e.map(function (x) { return (x.label || x.type) + ' ' + (x.duration || 0) + '′'; }).join(' · ') : hubT('per.adj.day.rest')));
-    tr.appendChild(td(d.reason)); return tr; })));
-  return s;
-}
 function renderObjectives(r) {
-  var s = section('3 · ' + hubT('per.ip.s3')), f = r.form;
+  var s = section(hubT('per.ip.s3')), f = r.form;
   s.appendChild(el('h3', 'rp-h3', hubT('per.ind.objectives')));
   if (!f.objectives.length) s.appendChild(none());
   else s.appendChild(table([hubT('per.ind.objective'), hubT('per.print.linked')], f.objectives.map(function (o, i) {
@@ -468,15 +458,15 @@ function renderObjectives(r) {
   return s;
 }
 function renderOverview(r) {
-  var s = section(hubT('per.print.overview'));
+  var s = section(hubT('per.ip.tlTitle'));
   if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
   var rows = r.rows, strip = el('div', 'rp-strip'), cw = rows.filter(function (x) { return x.current; })[0];
   function put(n, row, col, span) { n.style.gridRow = String(row); n.style.gridColumn = span ? col + ' / span ' + span : String(col); strip.appendChild(n); }
   rows.forEach(function (x) {
     put(el('div', 'wn' + (x.current ? ' cur' : ''), String(x.w + 1)), 1, x.w + 1);
-    var ph = el('div', 'ph' + (x.current ? ' cur' : '')); ph.style.background = PHASES[x.phase]; ph.title = phaseName(x.phase); put(ph, 2, x.w + 1);
+    var ph = el('div', 'ph' + (x.current ? ' cur' : '') + (r.teamPhases[x.w] !== x.phase ? ' ind' : '')); ph.style.background = PHASES[x.phase]; ph.title = phaseName(x.phase); if (r.teamPhases[x.w] !== x.phase) ph.dataset.individual = '1'; put(ph, 2, x.w + 1);
     var mk = el('div', 'mk');
-    x.events.filter(function (e) { return e.kind === 'comp'; }).slice(0, 2).forEach(function (e) { mk.appendChild(prioBadge(e.p)); });
+    x.events.filter(function (e) { return e.kind === 'comp'; }).slice(0, 2).forEach(function (e) { var pb = prioBadge(e.p), ce = e.c; if (ce && (ce.individual || ce.priorityChanged)) { pb.className += ' ind'; pb.dataset.individual = '1'; } mk.appendChild(pb); });
     if (x.events.some(function (e) { return e.kind === 'camp'; })) mk.appendChild(el('span', 'camp'));
     put(mk, 3, x.w + 1);
   });
@@ -486,13 +476,9 @@ function renderOverview(r) {
   derivePhaseRuns(r.phases).forEach(function (run) { if (seen[run.phase]) return; seen[run.phase] = 1; var i = el('span'); var sw = el('span', 'sw'); sw.style.background = PHASES[run.phase]; i.appendChild(sw); i.appendChild(document.createTextNode(phaseName(run.phase))); lg.appendChild(i); });
   var ci = el('span'); ci.appendChild(prioBadge('A')); ci.appendChild(document.createTextNode(' ' + hubT('per.print.legendComp'))); lg.appendChild(ci);
   var ca = el('span'); var sw2 = el('span', 'sw'); sw2.style.background = '#22c55e'; ca.appendChild(sw2); ca.appendChild(document.createTextNode(hubT('per.season.camp'))); lg.appendChild(ca);
+  var pl = el('span'); var psw = el('span', 'sw'); psw.style.background = '#fff'; psw.style.border = '2px solid #7C3AED'; pl.appendChild(psw); pl.appendChild(document.createTextNode(hubT('per.ip.tlLegend'))); lg.appendChild(pl);
   if (cw) lg.appendChild(el('span', null, hubT('per.print.legendCurrent', { n: cw.w + 1 })));
   s.appendChild(lg);
-  s.appendChild(el('h3', 'rp-h3', hubT('per.season.comps')));
-  var comps = r.competitions.slice().sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)); });
-  if (!comps.length) s.appendChild(none());
-  else s.appendChild(table([hubT('per.season.colDate'), hubT('per.season.colTitle'), hubT('per.season.colLocation'), hubT('per.season.colPrio'), hubT('per.season.colTarget'), hubT('per.season.colResult')], comps.map(function (c) {
-    var tr = el('tr'); tr.appendChild(td(rangeLabel(c.startDate, c.endDate || c.startDate), 'n')); tr.appendChild(td(c.title)); tr.appendChild(td(c.location)); tr.appendChild(td(prioBadge(effPrio(c).p))); tr.appendChild(td(c.target)); tr.appendChild(td(c.result)); return tr; })));
   s.appendChild(el('h3', 'rp-h3', hubT('per.season.camps')));
   if (!r.camps.length) s.appendChild(none());
   else {
@@ -563,7 +549,7 @@ function renderAthlete(r) {
   var wrap = el('table', 'rp-wrap'); wrap.dataset.uid = r.a.id; wrap.dataset.status = r.status;
   if (r.status === 'draft') { var wh = el('thead'), whr = el('tr'), whd = el('td', 'rp-wmcell'); whd.appendChild(el('div', 'rp-wm', hubT('per.print.draftMark'))); whr.appendChild(whd); wh.appendChild(whr); wrap.appendChild(wh); }   // a zero-height header row repeats on every page of THIS athlete and carries the watermark
   var tb = el('tbody'), tr = el('tr'), cell = el('td');
-  cell.appendChild(renderHeader(r)); cell.appendChild(renderCompetitions(r)); cell.appendChild(renderIndividualDays(r)); cell.appendChild(renderObjectives(r)); cell.appendChild(renderOverview(r)); cell.appendChild(renderAvailability(r)); cell.appendChild(renderPillars(r)); cell.appendChild(renderWeekly(r));
+  cell.appendChild(renderHeader(r)); cell.appendChild(renderOverview(r)); cell.appendChild(renderCompetitions(r)); cell.appendChild(renderObjectives(r)); cell.appendChild(renderAvailability(r)); cell.appendChild(renderPillars(r)); cell.appendChild(renderWeekly(r));
   tr.appendChild(cell); tb.appendChild(tr); wrap.appendChild(tb);
   var tf = el('tfoot'), ftr = el('tr'), ftd = el('td', 'rp-foot');
   ftd.appendChild(el('span', null, hubT('per.print.footer', { name: r.a.name, season: r.key })));

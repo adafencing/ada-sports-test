@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=20a37961"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=0d13659e"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -116,16 +116,52 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-t input.ip-resnote{min-width:140px;margin-top:4px}
 .ip-changed{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:.72rem;font-weight:700}
 .ip-owntag{display:inline-block;padding:1px 8px;border-radius:10px;background:#E4F5EA;color:#166534;font-size:.72rem;font-weight:700}
-.ip-days{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-a.ip-daychip{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:8px 12px;border:1px solid #DDD6FE;background:#F5F3FF;border-radius:10px;color:var(--ts-ink);text-decoration:none;font-size:.85rem;max-width:100%}
-a.ip-daychip:hover{border-color:#7C3AED}
-a.ip-daychip .rs{font-size:.75rem;color:var(--ts-muted);overflow-wrap:anywhere}
-details.ip-obj{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);margin-bottom:14px}
-details.ip-obj>summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:12px 14px;cursor:pointer;list-style:none}
-details.ip-obj>summary::-webkit-details-marker{display:none}
-.ip-objt{font-size:1.1rem;font-weight:700;color:var(--ts-green)}
-.ip-objbody{padding:0 14px 6px}
-.ip-objbody .ip-panel{border-color:var(--ts-border);box-shadow:none}
+.ip-fold{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);margin-bottom:14px}
+.ip-fold>summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:10px 14px;cursor:pointer;list-style:none;font-size:1.1rem;font-weight:700;color:var(--ts-green)}
+.ip-fold>summary::-webkit-details-marker{display:none}
+.ip-fold>summary:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.ip-fold>summary .ip-caret{font-size:.8rem;color:var(--ts-muted);transition:transform .12s}
+.ip-fold[open]>summary .ip-caret{transform:rotate(90deg)}
+.ip-fold>summary small{font-weight:500;font-size:.8rem;color:var(--ts-muted);margin-inline-start:8px}
+.ip-foldbody{padding:0 14px 8px}
+.ip-foldbody .ip-panel{border:0;padding:0;margin:0}
+.ip-tl{margin-bottom:14px}
+.ip-tl h2{font-size:1.1rem;color:var(--ts-green);margin:0 0 8px}
+.ip-tlscroll{overflow-x:auto;border:1px solid var(--ts-border);border-radius:10px;--tl-lbl:92px;--tl-cw:46px}
+.ip-tlgrid{display:grid;grid-template-columns:var(--tl-lbl) repeat(52,var(--tl-cw));width:max-content;min-width:100%;font-size:.76rem;background:#fff}
+.ip-tll{position:sticky;inset-inline-start:0;z-index:2;background:var(--ts-bg);border-bottom:1px solid var(--ts-border);border-inline-end:1px solid var(--ts-border);padding:6px 8px;font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ts-muted);display:flex;align-items:center}
+.ip-tlc{border-bottom:1px solid var(--ts-border);padding:3px 2px;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center}
+.ip-tlc.curcol{background:#F1FAF5}
+.ip-tlm{justify-content:flex-start;font-weight:600;color:var(--ts-muted);white-space:nowrap;overflow:visible}
+.ip-tlp{justify-content:flex-start;flex-direction:column;align-items:flex-start;color:var(--ts-ink);padding:6px 8px;border-top:4px solid #94a3b8;overflow:hidden}
+.ip-tlp b{font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ip-tlp span{font-size:.68rem;color:var(--ts-muted);white-space:nowrap}
+.ip-tlp.ind{box-shadow:inset 0 0 0 2px #7C3AED;background-image:linear-gradient(#F5F3FF,#F5F3FF)!important}
+.ip-tlw{font-weight:700;color:var(--ts-ink)}
+.ip-tlw.cur{color:var(--ts-green);background:var(--ts-tint);border-radius:6px}
+.ip-tle{flex-direction:column;gap:3px;min-height:40px;justify-content:center}
+.ip-tlpri{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;color:#fff;font-weight:700;font-size:.74rem;padding:0 7px}
+.ip-tlpri.A{background:#C2410C}.ip-tlpri.B{background:#204F35}.ip-tlpri.C{background:#6B7A72}
+.ip-tlpri.ind{box-shadow:0 0 0 2px #7C3AED}
+.ip-tlcamp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.64rem}
+.ip-tlleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:.78rem;color:var(--ts-muted);align-items:center}
+.ip-tlleg .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid #7C3AED;background:#F5F3FF;margin-inline-end:6px;vertical-align:-2px}
+.ip-otop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}
+.ip-otop h2{font-size:1.1rem;color:var(--ts-green);margin:0}
+.ip-otop .ip-count{font-size:.85rem;color:var(--ts-muted);font-weight:600}
+.ip-otop .ip-actions{margin:0;margin-inline-start:auto}
+.ip-ogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.ip-ocard{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ip-ocard.empty{border-style:dashed;background:#FAFBFA}
+.ip-ocard.editing{grid-column:1 / -1;display:block;padding:14px}
+.ip-ohead{display:flex;align-items:center;gap:8px}
+.ip-ohead .ip-ico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--ts-tint);color:var(--ts-green);font-size:.95rem;flex:0 0 auto}
+.ip-ohead h3{margin:0;font-size:.98rem;color:var(--ts-ink);flex:1 1 auto;min-width:0}
+.ip-osum{font-size:.88rem;color:var(--ts-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ip-oempty{font-size:.85rem;color:var(--ts-muted)}
+.ip-ochips{display:flex;flex-wrap:wrap;gap:6px}
+.ip-ochip{display:inline-block;padding:2px 10px;border-radius:12px;background:var(--ts-tint);color:var(--ts-green);font-size:.78rem;font-weight:600}
+@media(max-width:700px){.ip-ogrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
   .ip-lrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n s" "c c" "d d" "o o"}
   .ip-lrow>:nth-child(1){grid-area:n}.ip-lrow>:nth-child(2){grid-area:c}.ip-lrow>:nth-child(3){grid-area:d}.ip-lrow>:nth-child(4){grid-area:s;justify-self:end}.ip-lrow>:nth-child(5){grid-area:o}
@@ -528,8 +564,6 @@ async function writeAthleteDoc(uid, mutate) {
 }
 async function refreshAdj() { ed.adj = await loadAdjustments(ed.a, ed.plan, ed.key); renderEditor(); }
 function adjMsg(kind, text) { var n = document.getElementById('ip-adj-msg'); if (!n) return; n.className = 'ip-st ' + kind; n.textContent = text; }
-function weekUrl(iso) { var w = HubPlanned.weekIndexForDate(ed.plan.start, iso); return '/fencing-hub/periodization/weeks/?cat=' + encodeURIComponent(ed.a.team) + '&athlete=' + encodeURIComponent(ed.a.id) + '#week-' + (Math.max(0, Math.min(NUM_WEEKS - 1, w)) + 1); }
-function daySummary(d) { var e = AdjCore.dayEntries(d); return e.length ? (e[0].label || e[0].type) + ' ' + (e[0].duration || 0) + '′' + (e.length > 1 ? ' +' + (e.length - 1) : '') : hubT('per.adj.day.rest'); }
 
 /* ───────── list view ───────── */
 var adjAll = {};            // uid -> athlete adjustments document (the whole organisation, one read)
@@ -682,7 +716,7 @@ async function loadEditor() {
   var doc = byKey[key] || null;
   var adj = await loadAdjustments(a, plan, key);
   if (tok !== loadTok) return;
-  ed = { adj: adj, a: a, plan: plan, curKey: curKey, key: key, keys: seasonKeys(Object.keys(byKey), curKey), doc: doc, exists: !!doc, status: doc ? statusOf(doc) : 'none', form: formFromDoc(doc), save: {}, appr: null, editOwn: null, showOwn: false };
+  ed = { editSec: null, snap: null, adj: adj, a: a, plan: plan, curKey: curKey, key: key, keys: seasonKeys(Object.keys(byKey), curKey), doc: doc, exists: !!doc, status: doc ? statusOf(doc) : 'none', form: formFromDoc(doc), save: {}, appr: null, editOwn: null, showOwn: false };
   setStatus(null);
   document.getElementById('ip-list').style.display = 'none';
   renderEditor();
@@ -739,7 +773,9 @@ function sectionFooter(c, secId) {
   if (!canEdit()) return;
   var act = el('div', 'ip-actions'), b = el('button', 'ip-btn primary', hubT('per.ind.saveSection')); b.type = 'button'; b.dataset.save = secId;
   b.addEventListener('click', function () { commitSection(secId); });
-  act.appendChild(b); var st = el('span', 'ip-st'); st.dataset.st = secId; act.appendChild(st);
+  act.appendChild(b);
+  var cb0 = el('button', 'ip-btn', hubT('per.ip.cancel')); cb0.type = 'button'; cb0.dataset.cancel = secId; cb0.addEventListener('click', function () { cancelEdit(secId); }); act.appendChild(cb0);
+  var st = el('span', 'ip-st'); st.dataset.st = secId; act.appendChild(st);
   c.appendChild(act);
   var er = el('div', 'ip-errs'); er.dataset.errs = secId; c.appendChild(er);
   paintSection(secId, c);
@@ -765,7 +801,7 @@ async function commitSection(secId) {
   if (!ed || ed.key !== key || ed.a.id !== uid) return;
   if (r.ok) {
     ed.doc = Object.assign({}, ed.doc || {}); ed.doc[SECTIONS[secId]] = JSON.parse(JSON.stringify(r.data[SECTIONS[secId]])); ed.doc.status = r.data.status; ed.doc.updatedAt = tsNow();
-    ed.exists = true; ed.status = 'draft'; ed.save[secId] = { kind: 'saved' };
+    ed.exists = true; ed.status = 'draft'; ed.save[secId] = { kind: 'saved' }; ed.editSec = null; ed.snap = null;
     renderEditor();
   } else { ed.save[secId] = r.reason === 'invalid' ? { kind: 'invalid', errors: r.errors } : { kind: 'err', err: r.err || new Error(r.reason) }; paintSection(secId); }
 }
@@ -798,10 +834,9 @@ function cmTarget() {
   return ed && ed.a ? { type: 'athletePlan', id: HubComments.targetId('athletePlan', { athleteUid: ed.a.id, seasonKey: ed.key }), label: hubT('cm.for.athletePlan', { season: ed.key, name: ed.a.name }) } : null;
 }
 
-var objOpen = false;        // the Objectives & priorities section is collapsed by default (kept across re-renders)
 function prioSpan(p) { return el('span', 'ip-pri ' + p, p); }
 function renderCompetitions(root) {
-  var c = card('1 · ' + hubT('per.ip.s1'), hubT('per.ip.s1sub'), 'competitions'); c.id = 'ip-comps-card';
+  var c = card('', hubT('per.ip.s1sub'), 'competitions'); c.id = 'ip-comps-card'; c.removeChild(c.firstChild);
   var msg = el('div', 'ip-st'); msg.id = 'ip-adj-msg'; c.appendChild(msg);
   root.appendChild(c);
   if (!ed.plan || ed.key !== ed.curKey) { c.appendChild(el('div', 'ip-sub', hubT('per.adj.otherSeason'))); return; }
@@ -927,22 +962,6 @@ function renderCompetitions(root) {
   });
   var fa = el('div', 'ip-actions'); fa.appendChild(save); fa.appendChild(cancel); form.appendChild(fa); form.appendChild(errs); c.appendChild(form);
 }
-function renderDays(root) {
-  var c = card('2 · ' + hubT('per.ip.s2'), hubT('per.ip.s2sub'), 'days'); c.id = 'ip-days-card'; root.appendChild(c);
-  if (!ed.plan || ed.key !== ed.curKey) { c.appendChild(el('div', 'ip-sub', hubT('per.adj.otherSeason'))); return; }
-  if (ed.adj.failed) { c.appendChild(el('div', 'ip-st err', hubT('per.adj.loadErr'))); return; }
-  var list = el('div', 'ip-days'); list.id = 'ip-days';
-  ed.adj.days.forEach(function (d) {
-    var a = el('a', 'ip-daychip'); a.href = weekUrl(d.date); a.dataset.date = d.date;
-    a.appendChild(el('b', null, hubFmtDate(d.date, 'day'))); a.appendChild(el('span', null, daySummary(d))); if (d.reason) a.appendChild(el('span', 'rs', d.reason));
-    list.appendChild(a);
-  });
-  if (!ed.adj.days.length) list.appendChild(el('div', 'ip-sub', hubT('per.ip.daysNone')));
-  c.appendChild(list);
-  var ar = el('div', 'ip-actions'), ow = el('a', 'ip-btn', hubT('per.ip.daysOpen')); ow.id = 'ip-days-open';
-  ow.href = '/fencing-hub/periodization/weeks/?cat=' + encodeURIComponent(ed.a.team) + '&athlete=' + encodeURIComponent(ed.a.id) + '#week-' + (Math.max(0, Math.min(NUM_WEEKS - 1, HubPlanned.weekIndexForDate(ed.plan.start, tsNow()))) + 1);
-  ar.appendChild(ow); c.appendChild(ar);
-}
 async function removePlan() {
   if (!window.confirm(hubT('per.ip.confirmRemove', { name: ed.a.name }))) return;
   var btn = document.getElementById('ip-remove'); if (btn) btn.disabled = true;
@@ -955,51 +974,8 @@ async function removePlan() {
   } catch (e) { if (btn) btn.disabled = false; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
 }
 
-function renderEditor() {
-  cmSync();
-  var root = document.getElementById('ip-editor'); root.textContent = ''; root.style.display = 'block';
+function formObjectives() {
   var f = ed.form, plan = ed.plan, atPlan = !!plan && ed.key === ed.curKey;
-  var back = el('a', 'ip-back', hubT('per.ind.back')); back.href = listUrl(); root.appendChild(back);
-  // header
-  var h = card('', '', 'header'); h.removeChild(h.firstChild);
-  var head = el('div', 'ip-head'); head.appendChild(el('h2', null, ed.a.name)); h.appendChild(head);
-  var meta = el('div', 'ip-meta');
-  meta.appendChild(el('span', null, hubT('per.ind.team') + ': ' + ed.a.team));
-  if (ed.a.location) meta.appendChild(el('span', null, hubT('per.ind.location') + ': ' + hubOpt('common.loc', ed.a.location)));
-  var based = el('span', null, plan ? hubT('per.ip.basedOn', { team: ed.a.team, plan: plan.name }) : hubT('per.ind.plan') + ': ' + hubT('per.ind.noPlan')); based.id = 'ip-based'; meta.appendChild(based);
-  var seasonWrap = el('span'); seasonWrap.appendChild(el('span', null, hubT('per.ind.season') + ': '));
-  var sel = el('select', 'ip-sel'); sel.id = 'ip-season'; sel.setAttribute('aria-label', hubT('per.ind.season'));
-  ed.keys.forEach(function (k) { var o = el('option', null, k); o.value = k; sel.appendChild(o); });
-  if (ed.keys.indexOf(ed.key) < 0) { var o2 = el('option', null, ed.key); o2.value = ed.key; sel.appendChild(o2); }
-  sel.value = ed.key; sel.addEventListener('change', function () { window.location.href = editUrl(ed.a.id, sel.value); });
-  seasonWrap.appendChild(sel); meta.appendChild(seasonWrap);
-  h.appendChild(meta);
-  var pr = el('div', 'ip-actions'); var pa = el('a', 'ip-btn', hubT('per.ind.printPdf')); pa.id = 'ip-print-one'; pa.href = printUrl('uid=' + encodeURIComponent(ed.a.id) + '&season=' + encodeURIComponent(ed.key)); pr.appendChild(pa);
-  if (canEdit() && (ed.adj.doc || ed.adj.days.length)) { var rm = el('button', 'ip-btn danger', hubT('per.ip.remove')); rm.type = 'button'; rm.id = 'ip-remove'; rm.addEventListener('click', removePlan); pr.appendChild(rm); }
-  h.appendChild(pr);
-  if (!canEdit()) h.appendChild(el('div', 'ip-sub', hubT('per.ind.viewOnly')));
-  root.appendChild(h);
-
-  renderCompetitions(root);
-  renderDays(root);
-
-  // 3. objectives & priorities (the athletePlans document), collapsed by default
-  var det = el('details', 'ip-obj'); det.id = 'ip-obj-det'; det.open = objOpen || window.location.hash === '#objectives';
-  det.addEventListener('toggle', function () { objOpen = det.open; });
-  var sm = el('summary'); sm.appendChild(el('span', 'ip-objt', '3 · ' + hubT('per.ip.s3')));
-  var chip = statusChip({ doc: ed.doc }); chip.id = 'ip-status-chip'; sm.appendChild(chip); det.appendChild(sm);
-  var body = el('div', 'ip-objbody');
-  if (canEdit()) {
-    var act = el('div', 'ip-actions'); act.id = 'ip-approval';
-    if (canApprove(user.role, ed.exists, ed.status)) { var ab = el('button', 'ip-btn primary', hubT('per.ind.approve')); ab.type = 'button'; ab.id = 'ip-approve'; ab.addEventListener('click', approve); act.appendChild(ab); }
-    else if (ed.status === 'approved') act.appendChild(el('span', 'ip-st saved', hubT('per.ind.isApproved')));
-    else act.appendChild(el('span', 'ip-st', hubT('per.ind.saveFirst')));
-    var as = el('span', 'ip-st'); as.id = 'ip-appr-st'; act.appendChild(as); body.appendChild(act);
-    if (ed.status === 'approved') body.appendChild(el('div', 'ip-sub', hubT('per.ind.approvedNote')));
-  }
-  det.appendChild(body); root.appendChild(det);
-  var host = body; var realRoot = root; root = host;   // the four cards go inside the collapsible body
-
   // 3a. competition objectives
   var c1 = card(hubT('per.ind.objectives'), hubT('per.ind.objectivesSub', { n: LIMITS.objectives }), 'objectives');
   var comps = atPlan ? AdjCore.effectiveCompetitions(teamCompsOf(plan), ed.adj.doc) : [];   // the athlete's own list: team - skipped + own, with the athlete's priority labels
@@ -1017,8 +993,10 @@ function renderEditor() {
   });
   if (!f.objectives.length) c1.appendChild(el('div', 'ip-sub', hubT('per.ind.none')));
   if (canEdit()) c1.appendChild(addBtn(f.objectives, function () { return { text: '', competitionId: null }; }, LIMITS.objectives, 'objectives', 'per.ind.addObjective'));
-  sectionFooter(c1, 'objectives'); root.appendChild(c1);
-
+  sectionFooter(c1, 'objectives'); return c1;
+}
+function formPriorities() {
+  var f = ed.form, plan = ed.plan, atPlan = !!plan && ed.key === ed.curKey;
   // 2. development priorities
   var c2 = card(hubT('per.ind.priorities'), hubT('per.ind.prioritiesSub', { n: LIMITS.priorities }), 'priorities');
   var pillarOpts = PILLARS.map(function (p) { return [p, hubT('per.ind.pillar.' + p)]; }), stOpts = PRIORITY_STATUSES.map(function (s) { return [s, hubT('per.ind.pstatus.' + s)]; });
@@ -1036,8 +1014,10 @@ function renderEditor() {
   });
   if (!f.priorities.length) c2.appendChild(el('div', 'ip-sub', hubT('per.ind.none')));
   if (canEdit()) c2.appendChild(addBtn(f.priorities, function () { return { pillar: 'physical', text: '', target: '', reviewDate: '', status: 'not_started' }; }, LIMITS.priorities, 'priorities', 'per.ind.addPriority'));
-  sectionFooter(c2, 'priorities'); root.appendChild(c2);
-
+  sectionFooter(c2, 'priorities'); return c2;
+}
+function formAvailability() {
+  var f = ed.form, plan = ed.plan, atPlan = !!plan && ed.key === ed.curKey;
   // 3. availability
   var av = f.availability, c3 = card(hubT('per.ind.availability'), '', 'availability');
   var g3 = el('div', 'ip-grid3');
@@ -1079,8 +1059,10 @@ function renderEditor() {
   c3.appendChild(g4); c3.appendChild(fld(hubT('per.ind.notes'), inText(av.ramadan, 'notes', LIMITS.text, 'availability', true, hubT('per.ind.notes'))));
   rangeList(hubT('per.ind.travel'), av.travel, function () { return { label: '', from: '', to: '' }; }, 'availability', 'per.ind.addTravel', 'per.ind.travelLabel');
   rangeList(hubT('per.ind.breaks'), av.breaks, function () { return { type: 'full', from: '', to: '' }; }, 'availability', 'per.ind.addBreak');
-  sectionFooter(c3, 'availability'); root.appendChild(c3);
-
+  sectionFooter(c3, 'availability'); return c3;
+}
+function formPillars() {
+  var f = ed.form, plan = ed.plan, atPlan = !!plan && ed.key === ed.curKey;
   // 4. pillars
   var pl = f.pillars, c4 = card(hubT('per.ind.pillars'), '', 'pillars');
   var scopeOpts = [['', hubT('per.ind.scope.unset')]].concat(SCOPES.map(function (s) { return [s, hubT('per.ind.scope.' + s)]; }));
@@ -1106,10 +1088,161 @@ function renderEditor() {
   c4.appendChild(fld(hubT('per.ind.scope'), inSel(pl.tactical, 'scope', scopeOpts, 'pillars', hubT('per.ind.scope'))));
   c4.appendChild(el('div', 'ip-sechead', hubT('per.ind.mental')));
   c4.appendChild(el('div', 'ip-mental', hubT('per.ind.mentalTbd')));
-  sectionFooter(c4, 'pillars'); root.appendChild(c4);
-
-  root = realRoot;
+  sectionFooter(c4, 'pillars'); return c4;
 }
+
+/* ───────── 1 · season timeline (the athlete's effective season; view only) ───────── */
+function renderTimeline(root) {
+  var c = el('section', 'ip-panel ip-tl'); c.id = 'ip-tl-card'; c.appendChild(el('h2', null, hubT('per.ip.tlTitle')));
+  root.appendChild(c);
+  if (!ed.plan || ed.key !== ed.curKey) { c.appendChild(el('div', 'ip-sub', hubT('per.adj.otherSeason'))); return; }
+  var plan = ed.plan, start = plan.start, doc = ed.adj && ed.adj.doc ? ed.adj.doc : null;
+  var team = AdjCore.normPhases(plan.data.weekPhases), eff = AdjCore.effectivePhases(plan.data.weekPhases, doc), ov = AdjCore.phaseOverridesOf(doc);
+  var comps = AdjCore.effectiveCompetitions(teamCompsOf(plan), doc), camps = Array.isArray(plan.data.camps) ? plan.data.camps : [];
+  var byWeek = {};
+  comps.forEach(function (x) { weeksForRange(start, x.startDate, x.endDate || x.startDate).forEach(function (w) { (byWeek[w] = byWeek[w] || []).push({ kind: 'comp', c: x }); }); });
+  camps.forEach(function (x) { if (x && x.startDate) weeksForRange(start, x.startDate, x.endDate || x.startDate).forEach(function (w) { (byWeek[w] = byWeek[w] || []).push({ kind: 'camp', c: x }); }); });
+  var cw = HubPlanned.weekIndexForDate(start, tsNow());
+  var wrap = el('div', 'ip-tlscroll'), grid = el('div', 'ip-tlgrid'); grid.id = 'ip-tl';
+  function put(node, row, col, span) { node.style.gridRow = String(row); node.style.gridColumn = span ? col + ' / span ' + span : String(col); grid.appendChild(node); return node; }
+  [['per.season.laneMonth', 1], ['per.season.lanePhase', 2], ['per.season.laneWeek', 3], ['per.season.laneEvents', 4]].forEach(function (l) { put(el('div', 'ip-tll', hubT(l[0])), l[1], 1); });
+  // phase lane: runs of equal phase, split where the athlete's own phase starts or ends
+  var w0 = 0;
+  while (w0 < NUM_WEEKS) {
+    var w1 = w0, isOv = ov[String(w0)] !== undefined && ov[String(w0)] !== team[w0];
+    while (w1 + 1 < NUM_WEEKS && eff[w1 + 1] === eff[w0] && (ov[String(w1 + 1)] !== undefined && ov[String(w1 + 1)] !== team[w1 + 1]) === isOv) w1++;
+    var col = PHASES[eff[w0]], cell = el('div', 'ip-tlc ip-tlp' + (isOv ? ' ind' : '')); cell.dataset.phase = eff[w0]; cell.dataset.from = String(w0); cell.dataset.to = String(w1); if (isOv) cell.dataset.individual = '1';
+    cell.style.background = col + '22'; cell.style.borderTopColor = col;
+    cell.appendChild(el('b', null, phaseName(eff[w0]))); cell.appendChild(el('span', null, hubT('per.season.wk', { n: w0 + 1 }) + '–' + hubT('per.season.wk', { n: w1 + 1 })));
+    cell.title = phaseName(eff[w0]) + (isOv ? ' · ' + hubT('per.ip.tlOwnPhase', { team: phaseName(team[w0]) }) : '');
+    put(cell, 2, w0 + 2, w1 - w0 + 1); w0 = w1 + 1;
+  }
+  var lastMon = -1;
+  for (var w = 0; w < NUM_WEEKS; w++) {
+    var col2 = w + 2, curc = w === cw ? ' curcol' : '', mon = weekStartDate(start, w).getMonth();
+    var m = el('div', 'ip-tlc ip-tlm' + curc, mon !== lastMon ? hubFmtDate(toISO(weekStartDate(start, w)), 'month') : ''); lastMon = mon; put(m, 1, col2);
+    var wc = el('div', 'ip-tlc' + curc), wl = el('span', 'ip-tlw' + (w === cw ? ' cur' : ''), hubT('per.season.wk', { n: w + 1 })); wl.style.padding = '6px 4px'; wc.appendChild(wl); put(wc, 3, col2);
+    var ec = el('div', 'ip-tlc ip-tle' + curc); ec.dataset.w = String(w);
+    (byWeek[w] || []).forEach(function (x) {
+      if (x.kind === 'comp') {
+        var ep = effPrio(x.c), ind = !!(x.c.individual || x.c.priorityChanged), b = el('span', 'ip-tlpri ' + ep.p + (ind ? ' ind' : ''), ep.p);
+        b.title = (x.c.title || '') + ' · ' + hubT('per.season.prio', { p: ep.p }) + (x.c.individual ? ' · ' + hubT('per.ip.own') : x.c.priorityChanged ? ' · ' + hubT('per.ip.changed') : ''); b.dataset.comp = String(x.c.id == null ? '' : x.c.id); if (ind) b.dataset.individual = '1';
+        ec.appendChild(b);
+      } else { var cp = el('span', 'ip-tlcamp', hubT('per.season.camp')); cp.title = x.c.title || ''; ec.appendChild(cp); }
+    });
+    put(ec, 4, col2);
+  }
+  wrap.appendChild(grid); c.appendChild(wrap);
+  var lg = el('div', 'ip-tlleg'); var sw = el('span'); sw.appendChild(el('span', 'sw')); sw.appendChild(document.createTextNode(hubT('per.ip.tlLegend'))); lg.appendChild(sw); c.appendChild(lg);
+}
+
+/* ───────── 2 · competitions (foldable, open by default, remembered per device) ───────── */
+var FOLD_KEY = 'ada:hub:ip-comps-fold';
+function foldOpen() { try { return window.localStorage.getItem(FOLD_KEY) !== 'closed'; } catch (e) { return true; } }
+function renderCompsFold(root) {
+  var det = el('details', 'ip-fold'); det.id = 'ip-comps-fold'; det.open = foldOpen();
+  det.addEventListener('toggle', function () { try { window.localStorage.setItem(FOLD_KEY, det.open ? 'open' : 'closed'); } catch (e) {} });
+  var sm = el('summary'); var t = el('span'); t.appendChild(el('span', 'ip-caret', '▶')); t.appendChild(document.createTextNode(' ' + hubT('per.ip.s1'))); sm.appendChild(t); det.appendChild(sm);
+  var body = el('div', 'ip-foldbody'); det.appendChild(body); root.appendChild(det);
+  renderCompetitions(body);
+}
+
+/* ───────── 3 · objectives & priorities: four summary cards, one edited at a time ───────── */
+var OSECS = [['objectives', '◎', 'per.ind.objectives'], ['priorities', '↗', 'per.ind.priorities'], ['availability', '▦', 'per.ind.availability'], ['pillars', '◈', 'per.ind.pillars']];
+function sectionFilled(id, f) {
+  if (id === 'objectives') return f.objectives.length > 0;
+  if (id === 'priorities') return f.priorities.length > 0;
+  if (id === 'availability') { var a = f.availability; return a.lessonsPerWeek != null || a.boutingPerWeek != null || a.scPerWeek != null || a.scTestingDates.length > 0 || !!a.schoolWork || a.exams.length > 0 || a.travel.length > 0 || a.breaks.length > 0 || !!(a.ramadan.from || a.ramadan.to || a.ramadan.notes); }
+  var p = f.pillars; return [p.physical.quality, p.physical.sessions, p.physical.progressCheck, p.technical.action, p.technical.practice, p.technical.mustHoldUp, p.tactical.situation, p.tactical.constraint, p.tactical.successMeasure].some(function (x) { return !!x; });
+}
+function completeCount() { return OSECS.filter(function (o) { return sectionFilled(o[0], ed.doc ? formFromDoc(ed.doc) : ed.form); }).length; }
+function summaryNode(id, f) {
+  var box = el('div');
+  if (id === 'objectives') {
+    var o = f.objectives; box.appendChild(el('div', 'ip-osum', o[0].text + (o.length > 1 ? '' : ''))); if (o.length > 1) box.appendChild(el('div', 'ip-oempty', hubT('per.ip.o.more', { n: o.length - 1 })));
+  } else if (id === 'priorities') {
+    var p = f.priorities; box.appendChild(el('div', 'ip-osum', p[0].text)); var ch = el('div', 'ip-ochips');
+    ch.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.nPrio', { n: p.length }))); PILLARS.forEach(function (k) { var n = p.filter(function (x) { return x.pillar === k; }).length; if (n) ch.appendChild(el('span', 'ip-ochip', hubT('per.ind.pillar.' + k) + ' ' + n)); });
+    box.appendChild(ch);
+  } else if (id === 'availability') {
+    var a = f.availability, ch2 = el('div', 'ip-ochips');
+    if (a.lessonsPerWeek != null) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.lessons', { n: a.lessonsPerWeek })));
+    if (a.boutingPerWeek != null) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.bouting', { n: a.boutingPerWeek })));
+    if (a.scPerWeek != null) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.sc', { n: a.scPerWeek })));
+    if (a.exams.length) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.exams', { n: a.exams.length })));
+    if (a.travel.length) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.travel', { n: a.travel.length })));
+    if (a.breaks.length) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.breaks', { n: a.breaks.length })));
+    if (a.ramadan.from || a.ramadan.to || a.ramadan.notes) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ind.ramadan')));
+    if (a.scTestingDates.length) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ip.o.tests', { n: a.scTestingDates.length })));
+    if (a.schoolWork) ch2.appendChild(el('span', 'ip-ochip', hubT('per.ind.schoolWork')));
+    box.appendChild(ch2);
+  } else {
+    var pl = f.pillars, first = [pl.physical.quality, pl.technical.action, pl.tactical.situation].filter(function (x) { return !!x; });
+    box.appendChild(el('div', 'ip-osum', first.join(' · ')));
+    var ch3 = el('div', 'ip-ochips'); [['physical', pl.physical.quality || pl.physical.sessions || pl.physical.progressCheck], ['technical', pl.technical.action || pl.technical.practice || pl.technical.mustHoldUp], ['tactical', pl.tactical.situation || pl.tactical.constraint || pl.tactical.successMeasure]].forEach(function (k) { if (k[1]) ch3.appendChild(el('span', 'ip-ochip', hubT('per.ind.pillar.' + k[0]))); }); box.appendChild(ch3);
+  }
+  return box;
+}
+function startEdit(id) { if (ed.editSec && ed.editSec !== id && ed.snap) ed.form[ed.editSec] = ed.snap; ed.snap = JSON.parse(JSON.stringify(ed.form[id])); ed.editSec = id; renderEditor(); var n = document.querySelector('[data-sec="' + id + '"]'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
+function cancelEdit(id) { if (ed.snap !== null && ed.snap !== undefined) ed.form[id] = ed.snap; ed.snap = null; ed.editSec = null; delete ed.save[id]; renderEditor(); }
+function renderObjectives(root) {
+  var edit = canEdit(), top = el('div', 'ip-otop'); top.id = 'ip-otop';
+  top.appendChild(el('h2', null, hubT('per.ip.s3')));
+  var chip = statusChip({ doc: ed.doc }); chip.id = 'ip-status-chip'; top.appendChild(chip);
+  var n = completeCount(), cnt = el('span', 'ip-count', hubT('per.ip.o.complete', { n: n })); cnt.id = 'ip-ocount'; cnt.dataset.n = String(n); top.appendChild(cnt);
+  if (edit) {
+    var act = el('div', 'ip-actions'); act.id = 'ip-approval';
+    if (canApprove(user.role, ed.exists, ed.status)) { var ab = el('button', 'ip-btn primary', hubT('per.ind.approve')); ab.type = 'button'; ab.id = 'ip-approve'; ab.addEventListener('click', approve); act.appendChild(ab); }
+    else if (ed.status === 'approved') act.appendChild(el('span', 'ip-st saved', hubT('per.ind.isApproved')));
+    else act.appendChild(el('span', 'ip-st', hubT('per.ind.saveFirst')));
+    var as = el('span', 'ip-st'); as.id = 'ip-appr-st'; act.appendChild(as); top.appendChild(act);
+  }
+  root.appendChild(top);
+  if (edit && ed.status === 'approved') root.appendChild(el('div', 'ip-sub', hubT('per.ind.approvedNote')));
+  var grid = el('div', 'ip-ogrid'); grid.id = 'ip-ogrid';
+  OSECS.forEach(function (o) {
+    var id = o[0];
+    if (ed.editSec === id) { var fc = ({ objectives: formObjectives, priorities: formPriorities, availability: formAvailability, pillars: formPillars })[id](); fc.className += ' ip-ocard editing'; fc.dataset.editing = '1'; grid.appendChild(fc); return; }
+    var filled = sectionFilled(id, ed.form), c = el('section', 'ip-ocard' + (filled ? '' : ' empty')); c.dataset.sec = id; c.dataset.filled = filled ? '1' : '0';
+    var hd = el('div', 'ip-ohead'); var ic = el('span', 'ip-ico', o[1]); ic.setAttribute('aria-hidden', 'true'); hd.appendChild(ic); hd.appendChild(el('h3', null, hubT(o[2])));
+    if (edit) { var eb = el('button', 'ip-btn', hubT(filled ? 'per.ip.o.edit' : 'per.ip.o.add')); eb.type = 'button'; eb.dataset.edit = id; eb.setAttribute('aria-label', hubT(filled ? 'per.ip.o.edit' : 'per.ip.o.add') + ' – ' + hubT(o[2])); eb.addEventListener('click', function () { startEdit(id); }); hd.appendChild(eb); }
+    c.appendChild(hd);
+    if (filled) c.appendChild(summaryNode(id, ed.form)); else c.appendChild(el('div', 'ip-oempty', hubT('per.ip.o.empty')));
+    grid.appendChild(c);
+  });
+  root.appendChild(grid);
+}
+
+function renderEditor() {
+  cmSync();
+  var root = document.getElementById('ip-editor'); root.textContent = ''; root.style.display = 'block';
+  var f = ed.form, plan = ed.plan, atPlan = !!plan && ed.key === ed.curKey;
+  var back = el('a', 'ip-back', hubT('per.ind.back')); back.href = listUrl(); root.appendChild(back);
+  // header
+  var h = card('', '', 'header'); h.removeChild(h.firstChild);
+  var head = el('div', 'ip-head'); head.appendChild(el('h2', null, ed.a.name)); h.appendChild(head);
+  var meta = el('div', 'ip-meta');
+  meta.appendChild(el('span', null, hubT('per.ind.team') + ': ' + ed.a.team));
+  if (ed.a.location) meta.appendChild(el('span', null, hubT('per.ind.location') + ': ' + hubOpt('common.loc', ed.a.location)));
+  var based = el('span', null, plan ? hubT('per.ip.basedOn', { team: ed.a.team, plan: plan.name }) : hubT('per.ind.plan') + ': ' + hubT('per.ind.noPlan')); based.id = 'ip-based'; meta.appendChild(based);
+  var seasonWrap = el('span'); seasonWrap.appendChild(el('span', null, hubT('per.ind.season') + ': '));
+  var sel = el('select', 'ip-sel'); sel.id = 'ip-season'; sel.setAttribute('aria-label', hubT('per.ind.season'));
+  ed.keys.forEach(function (k) { var o = el('option', null, k); o.value = k; sel.appendChild(o); });
+  if (ed.keys.indexOf(ed.key) < 0) { var o2 = el('option', null, ed.key); o2.value = ed.key; sel.appendChild(o2); }
+  sel.value = ed.key; sel.addEventListener('change', function () { window.location.href = editUrl(ed.a.id, sel.value); });
+  seasonWrap.appendChild(sel); meta.appendChild(seasonWrap);
+  h.appendChild(meta);
+  var pr = el('div', 'ip-actions'); var pa = el('a', 'ip-btn', hubT('per.ind.printPdf')); pa.id = 'ip-print-one'; pa.href = printUrl('uid=' + encodeURIComponent(ed.a.id) + '&season=' + encodeURIComponent(ed.key)); pr.appendChild(pa);
+  if (canEdit() && (ed.adj.doc || ed.adj.days.length)) { var rm = el('button', 'ip-btn danger', hubT('per.ip.remove')); rm.type = 'button'; rm.id = 'ip-remove'; rm.addEventListener('click', removePlan); pr.appendChild(rm); }
+  h.appendChild(pr);
+  if (!canEdit()) h.appendChild(el('div', 'ip-sub', hubT('per.ind.viewOnly')));
+  root.appendChild(h);
+
+  renderTimeline(root);
+  renderCompsFold(root);
+  renderObjectives(root);
+}
+
 
 /* ───────── events ───────── */
 window.addEventListener('beforeunload', function (e) { if (ed && Object.keys(ed.save).some(function (k) { return ed.save[k].kind === 'busy'; })) { e.preventDefault(); e.returnValue = ''; } });

@@ -1771,7 +1771,7 @@ var IndPlan = (function () {
   function pbtn(text, fn, extra, id) { var b = hh('button', null, text); b.type = 'button'; b.style.cssText = 'min-height:40px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px;cursor:pointer;' + (extra || ''); if (id) b.id = id; b.addEventListener('click', fn); return b; }
   /* mount(host, ctx): ctx = {db, orgId, athleteUid, seasonKey, uid, role, doc, competitions[], onSaved(doc)}. Same fields, limits and validation as the Hub's Objectives & priorities form. */
   function mount(host, c) {
-    var editable = c.role === 'coach', doc = c.doc, form = formFromDoc(doc), saves = {}, appr = null;
+    var editable = c.role === 'coach', doc = c.doc, form = formFromDoc(doc), saves = {}, appr = null, editSec = null, snap = null;
     function status() { return statusOf(doc); }
     function touch(sec) { if (saves[sec] && saves[sec].kind !== 'busy') { delete saves[sec]; paint(sec); } }
     function fld(label, node) { var f = hh('div', 'margin:6px 0'); f.appendChild(hh('label', 'display:block;font-size:12px;color:#475569;margin-bottom:2px', label)); f.appendChild(node); return f; }
@@ -1784,7 +1784,7 @@ var IndPlan = (function () {
     function add(list, mk, max, text) { var b = pbtn(text, function () { if (max && list.length >= max) return; var s = secOf(b); list.push(mk()); touch(s); draw(); }, ''); if (max && list.length >= max) { b.disabled = true; b.title = tx('per.ind.v.tooMany', { n: max }); } b.disabled = b.disabled || !editable; return b; }
     function head(t) { return hh('div', 'font-weight:700;font-size:13px;margin:10px 0 4px;padding-top:8px;border-top:1px dashed #e2e8f0', t); }
     function card(title, sub, sec) { var s = hh('section', 'border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:10px 0'); s.dataset.sec = sec; s.appendChild(hh('div', 'font-weight:700;font-size:14px', title)); if (sub) s.appendChild(hh('div', 'font-size:12px;color:#64748b;margin-bottom:4px', sub)); return s; }
-    function footer(s, sec) { if (!editable) return; var a = hh('div', 'display:flex;align-items:center;gap:8px;margin-top:8px'), b = pbtn(tx('per.ind.saveSection'), function () { commit(sec); }, 'background:#5B21B6;color:#fff;border-color:#5B21B6'); b.dataset.save = sec; a.appendChild(b); var st = hh('span', 'font-size:13px'); st.dataset.st = sec; a.appendChild(st); s.appendChild(a); var er = hh('div', 'color:#b91c1c;font-size:12px;margin-top:4px'); er.dataset.errs = sec; s.appendChild(er); paint(sec, s); }
+    function footer(s, sec) { if (!editable) return; var a = hh('div', 'display:flex;align-items:center;gap:8px;margin-top:8px'), b = pbtn(tx('per.ind.saveSection'), function () { commit(sec); }, 'background:#5B21B6;color:#fff;border-color:#5B21B6'); b.dataset.save = sec; a.appendChild(b); var cb = pbtn('Cancel', function () { cancelEdit(sec); }, ''); cb.dataset.cancel = sec; a.appendChild(cb); var st = hh('span', 'font-size:13px'); st.dataset.st = sec; a.appendChild(st); s.appendChild(a); var er = hh('div', 'color:#b91c1c;font-size:12px;margin-top:4px'); er.dataset.errs = sec; s.appendChild(er); paint(sec, s); }
     function paint(sec, scope) {
       var r = scope || host, st = r.querySelector('[data-st="' + sec + '"]'), er = r.querySelector('[data-errs="' + sec + '"]'), s = saves[sec];
       if (!st) return; st.style.color = ''; st.textContent = ''; er.textContent = ''; if (!s) return;
@@ -1800,7 +1800,7 @@ var IndPlan = (function () {
       if (needsDraftConfirm(status()) && !window.confirm(tx('per.ind.confirmDraft'))) return;
       saves[sec] = { kind: 'busy' }; paint(sec);
       var r = await saveSection(c.db, sec, form, meta(statusAfterEdit(status())));
-      if (r.ok) { doc = Object.assign({}, doc || {}); doc[SECTIONS[sec]] = JSON.parse(JSON.stringify(r.data[SECTIONS[sec]])); doc.status = r.data.status; saves[sec] = { kind: 'saved' }; if (c.onSaved) c.onSaved(doc); draw(); }
+      if (r.ok) { doc = Object.assign({}, doc || {}); doc[SECTIONS[sec]] = JSON.parse(JSON.stringify(r.data[SECTIONS[sec]])); doc.status = r.data.status; saves[sec] = { kind: 'saved' }; editSec = null; snap = null; if (c.onSaved) c.onSaved(doc); draw(); }
       else { saves[sec] = r.reason === 'invalid' ? { kind: 'invalid', errors: r.errors } : { kind: 'err', err: r.err || new Error(r.reason) }; paint(sec); }
     }
     async function approveNow() {
@@ -1808,17 +1808,34 @@ var IndPlan = (function () {
       if (r.ok) { doc = Object.assign({}, doc || {}, { status: 'approved' }); appr = null; if (c.onSaved) c.onSaved(doc); } else appr = { kind: 'err', err: r.err || new Error(r.reason) };
       draw();
     }
-    function draw() {
-      var sx = window.pageXOffset, sy = window.pageYOffset; host.textContent = '';
-      var st = status(), chip = hh('span', 'display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700;margin-bottom:6px;background:' + (st === 'approved' ? '#E4F5EA;color:#166534' : st === 'draft' ? '#FDEEE4;color:#C2410C' : '#EEF1EF;color:#5B6B63'), st === 'approved' ? 'Approved' : st === 'draft' ? 'Draft' : 'Not started'); chip.id = 'adj-obj-status'; chip.dataset.status = st; host.appendChild(chip);
-      if (editable) {
-        var act = hh('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px');
-        if (canApprove(c.role, !!doc, st)) { var ab = pbtn(tx('per.ind.approve'), approveNow, 'background:#166534;color:#fff;border-color:#166534', 'adj-obj-approve'); act.appendChild(ab); }
-        else if (st === 'approved') act.appendChild(hh('span', 'font-size:13px;color:#166534', tx('per.ind.isApproved')));
-        else act.appendChild(hh('span', 'font-size:13px;color:#64748b', tx('per.ind.saveFirst')));
-        if (appr) act.appendChild(hh('span', 'font-size:13px;color:' + (appr.kind === 'err' ? '#b91c1c' : '#64748b'), appr.kind === 'busy' ? tx('per.ind.saving') : tx('per.ind.saveError', { err: (appr.err && (appr.err.message || appr.err.code)) || '?' })));
-        host.appendChild(act); if (st === 'approved') host.appendChild(hh('div', 'font-size:12px;color:#64748b', tx('per.ind.approvedNote')));
-      } else host.appendChild(hh('div', 'font-size:12px;color:#475569;margin-bottom:4px', 'View only: the head coach edits the objectives and priorities.'));
+    var OSECS = [['objectives', '\u25CE', tx('per.ind.objectives')], ['priorities', '\u2197', tx('per.ind.priorities')], ['availability', '\u25A6', tx('per.ind.availability')], ['pillars', '\u25C8', tx('per.ind.pillars')]];
+    function filled(id, f) {
+      if (id === 'objectives') return f.objectives.length > 0;
+      if (id === 'priorities') return f.priorities.length > 0;
+      if (id === 'availability') { var a = f.availability; return a.lessonsPerWeek != null || a.boutingPerWeek != null || a.scPerWeek != null || a.scTestingDates.length > 0 || !!a.schoolWork || a.exams.length > 0 || a.travel.length > 0 || a.breaks.length > 0 || !!(a.ramadan.from || a.ramadan.to || a.ramadan.notes); }
+      var p = f.pillars; return [p.physical.quality, p.physical.sessions, p.physical.progressCheck, p.technical.action, p.technical.practice, p.technical.mustHoldUp, p.tactical.situation, p.tactical.constraint, p.tactical.successMeasure].some(function (x) { return !!x; });
+    }
+    function chipEl(t) { return hh('span', 'display:inline-block;padding:2px 10px;border-radius:12px;background:#E4F5EA;color:#166534;font-size:12px;font-weight:600', t); }
+    function summaryOf(id, f) {
+      var box = hh('div'), line = function (t) { var d = hh('div', 'font-size:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere', t); return d; }, chips = hh('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-top:4px');
+      if (id === 'objectives') { box.appendChild(line(f.objectives[0].text)); if (f.objectives.length > 1) box.appendChild(hh('div', 'font-size:12px;color:#64748b', '+' + (f.objectives.length - 1) + ' more')); }
+      else if (id === 'priorities') { box.appendChild(line(f.priorities[0].text)); chips.appendChild(chipEl(f.priorities.length + ' priorities')); PILLARS.forEach(function (k) { var n = f.priorities.filter(function (x) { return x.pillar === k; }).length; if (n) chips.appendChild(chipEl(tx('per.ind.pillar.' + k) + ' ' + n)); }); box.appendChild(chips); }
+      else if (id === 'availability') {
+        var a = f.availability;
+        if (a.lessonsPerWeek != null) chips.appendChild(chipEl('Lessons ' + a.lessonsPerWeek + '/wk')); if (a.boutingPerWeek != null) chips.appendChild(chipEl('Bouting ' + a.boutingPerWeek + '/wk')); if (a.scPerWeek != null) chips.appendChild(chipEl('S&C ' + a.scPerWeek + '/wk'));
+        if (a.exams.length) chips.appendChild(chipEl('Exams ' + a.exams.length)); if (a.travel.length) chips.appendChild(chipEl('Travel ' + a.travel.length)); if (a.breaks.length) chips.appendChild(chipEl('Breaks ' + a.breaks.length));
+        if (a.ramadan.from || a.ramadan.to || a.ramadan.notes) chips.appendChild(chipEl(tx('per.ind.ramadan'))); if (a.scTestingDates.length) chips.appendChild(chipEl('S&C tests ' + a.scTestingDates.length)); if (a.schoolWork) chips.appendChild(chipEl(tx('per.ind.schoolWork')));
+        box.appendChild(chips);
+      } else {
+        var pl = f.pillars, first = [pl.physical.quality, pl.technical.action, pl.tactical.situation].filter(function (x) { return !!x; }); box.appendChild(line(first.join(' \u00B7 ')));
+        [['physical', pl.physical.quality || pl.physical.sessions || pl.physical.progressCheck], ['technical', pl.technical.action || pl.technical.practice || pl.technical.mustHoldUp], ['tactical', pl.tactical.situation || pl.tactical.constraint || pl.tactical.successMeasure]].forEach(function (k) { if (k[1]) chips.appendChild(chipEl(tx('per.ind.pillar.' + k[0]))); });
+        box.appendChild(chips);
+      }
+      return box;
+    }
+    function startEdit(id) { if (editSec && editSec !== id && snap) form[editSec] = snap; snap = JSON.parse(JSON.stringify(form[id])); editSec = id; draw(); }
+    function cancelEdit(id) { if (snap !== null && snap !== undefined) form[id] = snap; snap = null; editSec = null; delete saves[id]; draw(); }
+    function buildObjectives() {
       // 1. competition objectives
       var c1 = card(tx('per.ind.objectives'), tx('per.ind.objectivesSub', { n: LIMITS.objectives }), 'objectives');
       form.objectives.forEach(function (o, i) {
@@ -1831,7 +1848,9 @@ var IndPlan = (function () {
       });
       if (!form.objectives.length) c1.appendChild(hh('div', 'font-size:12px;color:#64748b', tx('per.ind.none')));
       if (editable) c1.appendChild(add(form.objectives, function () { return { text: '', competitionId: null }; }, LIMITS.objectives, tx('per.ind.addObjective')));
-      footer(c1, 'objectives'); host.appendChild(c1);
+      footer(c1, 'objectives'); return c1;
+    }
+    function buildPriorities() {
       // 2. development priorities
       var c2 = card(tx('per.ind.priorities'), tx('per.ind.prioritiesSub', { n: LIMITS.priorities }), 'priorities');
       var pillarOpts = PILLARS.map(function (p) { return [p, tx('per.ind.pillar.' + p)]; }), stOpts = PRIORITY_STATUSES.map(function (s) { return [s, tx('per.ind.pstatus.' + s)]; });
@@ -1843,7 +1862,9 @@ var IndPlan = (function () {
       });
       if (!form.priorities.length) c2.appendChild(hh('div', 'font-size:12px;color:#64748b', tx('per.ind.none')));
       if (editable) c2.appendChild(add(form.priorities, function () { return { pillar: 'physical', text: '', target: '', reviewDate: '', status: 'not_started' }; }, LIMITS.priorities, tx('per.ind.addPriority')));
-      footer(c2, 'priorities'); host.appendChild(c2);
+      footer(c2, 'priorities'); return c2;
+    }
+    function buildAvailability() {
       // 3. availability
       var av = form.availability, c3 = card(tx('per.ind.availability'), '', 'availability');
       c3.appendChild(fld(tx('per.ind.lessons'), inNum(av, 'lessonsPerWeek', tx('per.ind.lessons')))); c3.appendChild(fld(tx('per.ind.bouting'), inNum(av, 'boutingPerWeek', tx('per.ind.bouting')))); c3.appendChild(fld(tx('per.ind.sc'), inNum(av, 'scPerWeek', tx('per.ind.sc'))));
@@ -1867,7 +1888,9 @@ var IndPlan = (function () {
       c3.appendChild(head(tx('per.ind.ramadan'))); c3.appendChild(fld(tx('per.ind.from'), inDate(av.ramadan, 'from', tx('per.ind.from')))); c3.appendChild(fld(tx('per.ind.to'), inDate(av.ramadan, 'to', tx('per.ind.to')))); c3.appendChild(fld(tx('per.ind.notes'), inText(av.ramadan, 'notes', LIMITS.text, true, tx('per.ind.notes'))));
       ranges(tx('per.ind.travel'), av.travel, function () { return { label: '', from: '', to: '' }; }, 'per.ind.addTravel', 'per.ind.travelLabel');
       ranges(tx('per.ind.breaks'), av.breaks, function () { return { type: 'full', from: '', to: '' }; }, 'per.ind.addBreak');
-      footer(c3, 'availability'); host.appendChild(c3);
+      footer(c3, 'availability'); return c3;
+    }
+    function buildPillars() {
       // 4. pillars
       var pl = form.pillars, c4 = card(tx('per.ind.pillars'), '', 'pillars'), scopeOpts = [['', tx('per.ind.scope.unset')]].concat(SCOPES.map(function (s) { return [s, tx('per.ind.scope.' + s)]; }));
       c4.appendChild(head(tx('per.ind.pillar.physical')));
@@ -1880,7 +1903,41 @@ var IndPlan = (function () {
       var vl = hh('label', 'display:flex;align-items:center;gap:10px;min-height:40px'), vc = hh('input'); vc.type = 'checkbox'; vc.checked = !!pl.tactical.videoAnalysis; vc.disabled = !editable; vc.style.cssText = 'width:24px;height:24px'; vc.setAttribute('aria-label', tx('per.ind.ta.video')); vc.addEventListener('change', function () { pl.tactical.videoAnalysis = vc.checked; touch('pillars'); }); vl.appendChild(vc); vl.appendChild(document.createTextNode(tx('per.ind.ta.video'))); c4.appendChild(vl);
       c4.appendChild(fld(tx('per.ind.scope'), inSel(pl.tactical, 'scope', scopeOpts, tx('per.ind.scope'))));
       c4.appendChild(head(tx('per.ind.mental'))); c4.appendChild(hh('div', 'font-size:12px;color:#64748b', tx('per.ind.mentalTbd')));
-      footer(c4, 'pillars'); host.appendChild(c4);
+      footer(c4, 'pillars'); return c4;
+    }
+    function draw() {
+      var sx = window.pageXOffset, sy = window.pageYOffset; host.textContent = '';
+      var top = hh('div', 'display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px');
+      top.appendChild(hh('div', 'font-weight:700;font-size:15px', 'Objectives & priorities'));
+      var host0 = host; host = top;
+        var st = status(), chip = hh('span', 'display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:700;background:' + (st === 'approved' ? '#E4F5EA;color:#166534' : st === 'draft' ? '#FDEEE4;color:#C2410C' : '#EEF1EF;color:#5B6B63'), st === 'approved' ? 'Approved' : st === 'draft' ? 'Draft' : 'Not started'); chip.id = 'adj-obj-status'; chip.dataset.status = st; host.appendChild(chip);
+      var nDone = OSECS.filter(function (o) { return filled(o[0], formFromDoc(doc)); }).length, cnt = hh('span', 'font-size:13px;color:#64748b;font-weight:600', nDone + ' of 4 complete'); cnt.id = 'adj-obj-count'; cnt.dataset.n = String(nDone); top.appendChild(cnt);
+      host = host0; var noteHost = hh('div'); host = noteHost;
+
+      if (editable) {
+        var act = hh('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px');
+        if (canApprove(c.role, !!doc, st)) { var ab = pbtn(tx('per.ind.approve'), approveNow, 'background:#166534;color:#fff;border-color:#166534', 'adj-obj-approve'); act.appendChild(ab); }
+        else if (st === 'approved') act.appendChild(hh('span', 'font-size:13px;color:#166534', tx('per.ind.isApproved')));
+        else act.appendChild(hh('span', 'font-size:13px;color:#64748b', tx('per.ind.saveFirst')));
+        if (appr) act.appendChild(hh('span', 'font-size:13px;color:' + (appr.kind === 'err' ? '#b91c1c' : '#64748b'), appr.kind === 'busy' ? tx('per.ind.saving') : tx('per.ind.saveError', { err: (appr.err && (appr.err.message || appr.err.code)) || '?' })));
+        host.appendChild(act); if (st === 'approved') host.appendChild(hh('div', 'font-size:12px;color:#64748b', tx('per.ind.approvedNote')));
+      } else host.appendChild(hh('div', 'font-size:12px;color:#475569;margin-bottom:4px', 'View only: the head coach edits the objectives and priorities.'));
+
+      host = host0; host.appendChild(top); while (noteHost.firstChild) { var nd = noteHost.firstChild; if (nd.nodeType === 1 && nd.style && /display:flex/.test(nd.style.cssText)) { nd.style.marginBottom = '0'; nd.style.marginInlineStart = 'auto'; top.appendChild(nd); } else host.appendChild(nd); }
+      var grid = hh('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px'); grid.id = 'adj-obj-grid';
+      var builders = { objectives: buildObjectives, priorities: buildPriorities, availability: buildAvailability, pillars: buildPillars };
+      OSECS.forEach(function (o) {
+        var id = o[0];
+        if (editSec === id) { var fc = builders[id](); fc.style.gridColumn = '1 / -1'; fc.style.margin = '0'; fc.dataset.editing = '1'; grid.appendChild(fc); return; }
+        var fl = filled(id, form), cd = hh('section', 'border:1px ' + (fl ? 'solid' : 'dashed') + ' #e2e8f0;border-radius:10px;padding:10px;min-width:0;' + (fl ? '' : 'background:#f8fafc')); cd.dataset.sec = id; cd.dataset.filled = fl ? '1' : '0';
+        var hd = hh('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px'), ic = hh('span', 'display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#E4F5EA;color:#166534', o[1]); ic.setAttribute('aria-hidden', 'true');
+        hd.appendChild(ic); hd.appendChild(hh('div', 'flex:1;font-weight:700;font-size:14px', o[2]));
+        if (editable) { var eb = pbtn(fl ? 'Edit' : 'Add', function () { startEdit(id); }, ''); eb.dataset.edit = id; eb.setAttribute('aria-label', (fl ? 'Edit' : 'Add') + ' \u2013 ' + o[2]); hd.appendChild(eb); }
+        cd.appendChild(hd);
+        if (fl) cd.appendChild(summaryOf(id, form)); else cd.appendChild(hh('div', 'font-size:13px;color:#64748b', 'Not filled in yet'));
+        grid.appendChild(cd);
+      });
+      host.appendChild(grid);
       window.scrollTo(sx, sy);
     }
     draw();

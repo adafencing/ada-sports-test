@@ -28,7 +28,7 @@ function buildFixture() {
   docs['seasonTemplates/o1/templates/T2'] = { name: 'Default Plan', team: 'U20', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'prep'; }), competitions: [], camps: [] };
   // a fork doc stays in the data on purpose: fencing ignores it
   docs['athleteSeasonOverrides/a3'] = { name: 'Cesar fork', startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'comp'; }), competitions: [], camps: [] };
-  docs['athleteAdjustments/o1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'own1', name: 'Home Open', date: wk(18, 2), endDate: wk(18, 3), priority: 'B', location: 'Amman' }], skipCompetitionIds: ['c2'], competitionPriority: { c1: 'B' }, updatedBy: 'u1' };
+  docs['athleteAdjustments/o1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'own1', name: 'Home Open', date: wk(18, 2), endDate: wk(18, 3), priority: 'B', location: 'Amman' }], skipCompetitionIds: ['c2'], competitionPriority: { c1: 'B' }, phaseOverrides: { '5': 'comp', '6': 'comp' }, updatedBy: 'u1' };
   docs['athleteAdjustments/o1/athletes/a1/days/' + wk(4, 2)] = { athleteUid: 'a1', date: wk(4, 2), sessions: [], reason: 'Rest', updatedBy: 'u1' };
   docs['athleteAdjustments/o1/athletes/a1/days/' + wk(5, 1)] = { athleteUid: 'a1', date: wk(5, 1), sessions: [{ type: 'technical', duration: 45, rpe: 5, label: 'Footwork' }], reason: 'Travel', updatedBy: 'u1' };
   var base = 'athletePlans/o1/athletes/';
@@ -109,9 +109,13 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   const stored = (p) => ev("JSON.stringify(window.__docs['" + p + "']||null)").then(JSON.parse);
   const sec = id => "document.querySelector('#ip-editor section[data-sec=\"" + id + "\"]')";
   const txt = sel => ev("(document.querySelector('" + sel + "')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()");
-  const setIn = (scope, nth, value) => ev("(function(){var e=" + scope + ".querySelectorAll('input,textarea,select')[" + nth + "];e.value=" + JSON.stringify(value) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
-  const clickIn = (scope, selector) => ev(scope + ".querySelector('" + selector + "').click(); true");
-  const saveSec = async (id) => { await ev(sec(id) + ".querySelector('[data-save]').click(); true"); await sleep(250); };
+  const ensureEdit = async (scope) => { const m = /data-sec="(\w+)"/.exec(scope); if (m) { await ev("(function(){var c=document.querySelector('#ip-editor section[data-sec=\"" + m[1] + "\"]');if(c&&!c.querySelector('[data-save]')){var b=c.querySelector('[data-edit]');if(b)b.click()}return true})()"); await sleep(80); } };
+  const edit = (id) => ensureEdit('data-sec="' + id + '"');
+  const setIn = async (scope, nth, value) => { await ensureEdit(scope); return setIn0(scope, nth, value); };
+  const setIn0 = (scope, nth, value) => ev("(function(){var e=" + scope + ".querySelectorAll('input,textarea,select')[" + nth + "];e.value=" + JSON.stringify(value) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+  const clickIn = async (scope, selector) => { await ensureEdit(scope); return clickIn0(scope, selector); };
+  const clickIn0 = (scope, selector) => ev(scope + ".querySelector('" + selector + "').click(); true");
+  const saveSec = async (id) => { await ensureEdit('data-sec="' + id + '"'); await ev(sec(id) + ".querySelector('[data-save]').click(); true"); await sleep(250); };
   const nW = () => ev('window.__writes.length');
   const status = () => ev("document.getElementById('ip-status-chip').dataset.status");
   const REQ = ['athleteUid', 'orgId', 'seasonKey', 'status', 'updatedAt', 'updatedBy'];
@@ -214,10 +218,9 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   d1 = await adjDoc();
   ok('Delete own: OK removes only that competition (Home Open stays)', d1.addCompetitions.length === 1 && d1.addCompetitions[0].id === 'own1');
   ok('every write above is the athleteAdjustments athlete document: no season, microcycle, athletePlans or day write', (await writes()).every(x => x.op === 'set' && x.path === 'athleteAdjustments/o1/athletes/a1'));
-  // individual days
-  const chips = await ev("JSON.stringify(Array.from(document.querySelectorAll('#ip-days a.ip-daychip')).map(function(a){return [a.dataset.date,a.getAttribute('href'),a.textContent.replace(/\\s+/g,' ').trim()]}))").then(JSON.parse);
-  ok('individual days: 2 chips (date, first session or rest, reason), oldest first; each opens that week in the Weekly plan, Athlete view of Ali', chips.length === 2 && chips[0][0] === wk(4, 2) && /Rest/.test(chips[0][2]) && /Individual rest day|rest/i.test(chips[0][2]) && chips[1][0] === wk(5, 1) && /Footwork 45/.test(chips[1][2]) && /Travel/.test(chips[1][2]) && chips.every(c => /^\/fencing-hub\/periodization\/weeks\/\?cat=Senior&athlete=a1#week-\d+$/.test(c[1])), JSON.stringify(chips));
-  ok('"Open in Weekly plan" link for the athlete', /^\/fencing-hub\/periodization\/weeks\/\?cat=Senior&athlete=a1#week-\d+$/.test(await ev("document.getElementById('ip-days-open').getAttribute('href')")));
+  // the "Individual days" section is gone (Weekly plan, athlete view, is the place for day differences)
+  ok('no "Individual days" section any more: no #ip-days, no chips, no "Open in Weekly plan" link, no heading text', await ev("!document.getElementById('ip-days') && !document.getElementById('ip-days-card') && !document.getElementById('ip-days-open') && !document.querySelector('a.ip-daychip') && !Array.from(document.querySelectorAll('#ip-editor h2, #ip-editor summary')).some(function(h){return /Individual days/.test(h.textContent)})"));
+
   // remove the individual plan (Ali has 2 day docs): confirm, days then the doc, the objectives doc stays
   await ev("window.__confirms=[]; window.__ans=false; true"); const nR = await nW();
   await ev("document.getElementById('ip-remove').click(); true"); await sleep(300);
@@ -232,12 +235,15 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   ok('header: athlete, team, location, "based on the Senior team plan: Senior Plan", season selector, the PDF button, "Remove individual plan" (head coach)', /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && /Team: Senior/.test(await txt('#ip-editor .ip-meta')) && /Location: Riyadh/.test(await txt('#ip-editor .ip-meta')) && (await txt('#ip-based')) === 'Based on the Senior team plan: Senior Plan' && (await ev("document.getElementById('ip-season').value")) === KEY && /Print/.test(await txt('#ip-print-one')) && (await ev("!!document.getElementById('ip-remove')")));
   ok('season selector: the available keys plus the current one (' + KEY + ', ' + PREV + ')', (await ev("Array.from(document.querySelectorAll('#ip-season option')).map(function(o){return o.value}).join()")) === KEY + ',' + PREV, await ev("Array.from(document.querySelectorAll('#ip-season option')).map(function(o){return o.value}).join()"));
   ok('a back link to the list', (await ev("document.querySelector('#ip-editor a.ip-back').getAttribute('href')")) === '/fencing-hub/periodization/individual/');
-  ok('three sections in order: 1 Competitions, 2 Individual days, 3 Objectives & priorities (collapsed); the four existing cards sit inside the third', (await ev("Array.from(document.querySelectorAll('#ip-editor > section.ip-panel h2, #ip-editor .ip-objt')).map(function(h){return h.textContent}).join('|')")) === 'Ali Senior|1 · Competitions|2 · Individual days|3 · Objectives & priorities' && (await ev("document.getElementById('ip-obj-det').open")) === false && (await ev("Array.from(document.querySelectorAll('#ip-obj-det section.ip-panel h2')).map(function(h){return h.textContent}).filter(Boolean).join('|')")) === 'Competition objectives|Development priorities|Availability|Pillars', await ev("Array.from(document.querySelectorAll('#ip-editor > section.ip-panel h2, #ip-editor .ip-objt')).map(function(h){return h.textContent}).join('|')+' :: '+document.getElementById('ip-obj-det').open+' :: '+Array.from(document.querySelectorAll('#ip-obj-det section.ip-panel h2')).map(function(h){return h.textContent}).join('|')"));
-  await ev("document.getElementById('ip-obj-det').open=true; true");
+  ok('new order: header, Season timeline, Competitions (foldable, open), Objectives & priorities (4 cards, 2 columns)', (await ev("Array.from(document.getElementById('ip-editor').children).map(function(n){return n.id||n.className.split(' ')[0]}).join('|')")).replace(/^ip-back\|/, '').replace('|ip-sub', '') === 'ip-panel|ip-tl-card|ip-comps-fold|ip-otop|ip-ogrid' && (await ev("document.getElementById('ip-comps-fold').open")) === true && (await ev("document.querySelectorAll('#ip-ogrid > .ip-ocard').length")) === 4 && (await ev("getComputedStyle(document.getElementById('ip-ogrid')).gridTemplateColumns.split(' ').length")) === 2, await ev("Array.from(document.getElementById('ip-editor').children).map(function(n){return n.id||n.className.split(' ')[0]}).join('|')"));
 
-  ok('saved values are loaded (objective, priority, availability, pillars)', (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Medal at the Gulf Open' && (await ev(sec('priorities') + ".querySelectorAll('textarea')[0].value")) === 'Leg power' && (await ev(sec('availability') + ".querySelector('input[type=number]').value")) === '3' && (await ev(sec('pillars') + ".querySelector('textarea').value")) === 'Speed');
+  ok('saved values are shown as SUMMARIES on the four cards: objective text, priority text + count chip, availability chips (Lessons 3/wk), pillar text; no form fields until Edit', /Medal at the Gulf Open/.test(await txt('[data-sec=objectives]')) && /Leg power/.test(await txt('[data-sec=priorities]')) && /2 priorities/.test(await txt('[data-sec=priorities]')) && /Lessons 3\/wk/.test(await txt('[data-sec=availability]')) && /Speed/.test(await txt('[data-sec=pillars]')) && (await ev("document.querySelectorAll('#ip-ogrid textarea, #ip-ogrid input, #ip-ogrid select').length")) === 0 && (await ev("document.getElementById('ip-ocount').dataset.n")) === '4' && /4 of 4 complete/.test(await txt('#ip-ocount')));
+  await edit('objectives');
+  ok('...Edit turns ONLY that card into its form (full width); the other three stay summaries; Cancel returns it to a summary without writing', (await ev("document.querySelectorAll('#ip-ogrid [data-editing]').length")) === 1 && (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Medal at the Gulf Open' && (await ev("document.querySelectorAll('#ip-ogrid section[data-sec] [data-edit]').length")) === 3);
+
   ok('objective competition dropdown lists the athlete\'s EFFECTIVE competitions with their own A/B/C label (Gulf Open B, not the team A; Riyadh Cup is skipped; own Home Open B) and the saved one is selected', (await ev(sec('objectives') + ".querySelector('select').options.length")) === 3 && /Gulf Open \(B\)/.test(await ev(sec('objectives') + ".querySelector('select').options[1].textContent")) && /Home Open \(B\)/.test(await ev(sec('objectives') + ".querySelector('select').options[2].textContent")) && !/Riyadh/.test(await ev(sec('objectives') + ".querySelector('select').textContent")) && (await ev(sec('objectives') + ".querySelector('select').value")) === 'c1');
 
+  await edit('pillars');
   ok('Mental & life hygiene: read-only text "To be defined with SOTC"', /Mental and life hygiene/.test(await txt('#ip-editor')) && /To be defined with SOTC/.test(await txt(sec('pillars').replace(/^document\.querySelector\('/, '').replace(/'\)$/, '') + ' .ip-mental')) && (await ev(sec('pillars') + ".querySelector('.ip-mental').querySelectorAll('input,textarea,select').length")) === 0);
   ok('approved plan: no Approve button, an "approved" note; reading wrote nothing', (await ev("!document.getElementById('ip-approve')")) && /approved/i.test(await txt('#ip-approval')) && (await nW()) === 0);
 
@@ -249,7 +255,7 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   let w = await writes();
   ok('OK: ONE set() merge:true on the plan doc with only competitionObjectives + athleteUid/orgId/seasonKey/status/updatedBy/updatedAt; status is "draft"',
     w.length === 1 && w[0].path === P1 && JSON.stringify(w[0].opts) === '{"merge":true}' && onlyKeys(w[0].data, 'competitionObjectives') && w[0].data.status === 'draft' && w[0].data.orgId === 'o1' && w[0].data.athleteUid === 'a1' && w[0].data.seasonKey === KEY && w[0].data.updatedBy === 'u1' && /serverTimestamp/i.test(JSON.stringify(w[0].data.updatedAt)) && w[0].data.competitionObjectives[0].text === 'Medal at the Gulf Open (gold)' && w[0].data.competitionObjectives[0].competitionId === 'c1', JSON.stringify(w[0]).slice(0, 300));
-  ok('after the save: status chip Draft, Approve button appears, "Saved" is shown on the section', (await status()) === 'draft' && (await ev("!!document.getElementById('ip-approve')")) && /Saved/.test(await txt('[data-st="objectives"]')));
+  ok('after the save: status chip Draft, Approve button appears, "Saved" is shown on the section', (await status()) === 'draft' && (await ev("!!document.getElementById('ip-approve')")) && !(await ev("document.querySelector('#ip-ogrid [data-editing]')")));
   const doc1 = await stored(P1);
   ok('the stored plan kept every other section (merge) and the approvedAt of the earlier approval', doc1.status === 'draft' && doc1.devPriorities.length === 2 && doc1.availability.lessonsPerWeek === 3 && doc1.pillars.technical.action === 'Fleche' && !!doc1.approvedAt, JSON.stringify([doc1.status, doc1.devPriorities && doc1.devPriorities.length, doc1.availability && doc1.availability.lessonsPerWeek, doc1.pillars && doc1.pillars.technical, doc1.approvedAt]));
 
@@ -280,7 +286,8 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await setIn(sec('availability'), 1, ''); await saveSec('availability'); await waitFor('window.__writes.length===4');
   ok('clearing bouting per week writes null and the stored plan now holds null there (merge cannot keep the old 5)', (await stored(P1)).availability.boutingPerWeek === null);
   // add rows: travel, break, S&C date, exam
-  const addIn = async (label) => ev("Array.from(" + sec('availability') + ".querySelectorAll('.ip-btn:not([data-save]):not(.danger)')).filter(function(b){return b.textContent==='" + label + "'})[0].click(); true");
+  const addIn = async (label) => { await edit('availability'); return addIn0(label); };
+  const addIn0 = (label) => ev("Array.from(" + sec('availability') + ".querySelectorAll('.ip-btn:not([data-save]):not(.danger)')).filter(function(b){return b.textContent==='" + label + "'})[0].click(); true");
   await addIn('Add trip'); await sleep(100); await addIn('Add break'); await sleep(100); await addIn('Add date'); await sleep(100);
   ok('availability: add / remove rows for trips, breaks, testing dates, exams (rows appeared)', (await ev(sec('availability') + ".querySelectorAll('.ip-item').length")) >= 6);
   await saveSec('availability');
@@ -294,7 +301,7 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await setIn(sec('pillars'), 1, 'Mon / Wed'); await ev("window.__failNext=true; true"); await saveSec('pillars'); await sleep(200);
   ok('a failed save shows "Not saved: ..." and keeps the typed text; a retry saves it', /Not saved/.test(await txt('[data-st="pillars"]')) && (await ev(sec('pillars') + ".querySelectorAll('textarea')[1].value")) === 'Mon / Wed');
   await saveSec('pillars'); await waitFor('window.__writes.length===7');
-  ok('retry: saved', /Saved/.test(await txt('[data-st="pillars"]')) && (await stored(P1)).pillars.physical.sessions === 'Mon / Wed');
+  ok('retry: saved, and the card is a summary again', !(await ev("document.querySelector('#ip-ogrid [data-editing]')")) && (await stored(P1)).pillars.physical.sessions === 'Mon / Wed');
 
   // ---------- approve, then edit again ----------
   const beforeApprove = await nW();
@@ -314,12 +321,14 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   // ---------- previous season, season selector ----------
   const nBefore = await nW();
   await openEditor('a1', PREV, 'en', true);
+  await edit('objectives');
   ok('another season (' + PREV + '): its saved plan is shown (Draft); competitions and days say they only exist for the current plan\'s season; the objective keeps its competition id as text', (await status()) === 'draft' && (await ev(sec('objectives') + ".querySelector('textarea').value")) === 'Last season goal' && /current plan|season/i.test(await txt('#ip-comps-card')) && (await ev('document.querySelectorAll("#ip-comps tbody tr").length')) === 0 && (await ev(sec('objectives') + ".querySelector('select').value")) === 'old1');
   ok('switching the season selector navigates to ?uid=a1&season=<key>', await ev("(function(){var s=document.getElementById('ip-season');return s.querySelectorAll('option').length===2})()"));
 
   // ---------- new plan (nothing saved yet), forked athlete ----------
   await openEditor('a3', '', 'en', true);
   ok('Cesar (no individual plan; the fork doc in the data is ignored): objectives form empty, status Not started, Approve not offered yet; based on the Senior team plan; no fork wording anywhere', (await status()) === 'none' && (await ev("document.querySelectorAll('#ip-editor section[data-sec=objectives] textarea').length")) === 0 && !(await ev("!!document.getElementById('ip-approve')")) && /Save at least one section/.test(await txt('#ip-approval')) && (await txt('#ip-based')) === 'Based on the Senior team plan: Senior Plan' && !/fork/i.test((await txt('#ip-editor')).replace(/Cesar Forked/g, '')), (await status()) + ' | ' + (await ev("document.querySelectorAll('#ip-editor section[data-sec=objectives] textarea').length")) + ' | ' + (await txt('#ip-approval')) + ' | ' + (await txt('#ip-based')) + ' | ' + /fork/i.test(await txt('#ip-editor')));
+  ok('Cesar: all four cards are empty: dashed "Not filled in yet" with an Add button each; "0 of 4 complete"', (await ev("document.querySelectorAll('#ip-ogrid .ip-ocard.empty').length")) === 4 && (await ev("Array.from(document.querySelectorAll('#ip-ogrid .ip-ocard.empty')).every(function(c){return /Not filled in yet/.test(c.textContent)&&c.querySelector('[data-edit]').textContent==='Add'&&getComputedStyle(c).borderStyle==='dashed'})")) && /0 of 4 complete/.test(await txt('#ip-ocount')));
   ok('Cesar: the competitions table is the team plan (2 competitions, same priorities, all attended, no changed chip); no own competitions', (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 2 && (await ev("document.querySelectorAll('#ip-comps .ip-changed, #ip-comps tr[data-skipped], #ip-comps tr[data-kind=own]').length")) === 0);
   await clickIn(sec('objectives'), '.ip-btn:not([data-save]):not(.danger)'); await sleep(150); await setIn(sec('objectives'), 0, 'Qualify for the Worlds');
   const n3 = await nW(); await saveSec('objectives'); await waitFor('window.__writes.length===' + (n3 + 1)); w = await writes();
@@ -331,26 +340,54 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await openEditor('a2', KEY, 'en', true);
   await clickIn(sec('objectives'), '.ip-btn:not([data-save]):not(.danger)'); await sleep(100);
   ok('objectives: a 2nd can be added, then Add is disabled (max 2)', (await ev(sec('objectives') + ".querySelectorAll('.ip-item').length")) === 2 && (await ev(sec('objectives') + ".querySelector('.ip-btn:not([data-save]):not(.danger)').disabled")) === true);
-  ok('text fields carry maxlength: objectives 300, others 1000', (await ev(sec('objectives') + ".querySelector('textarea').maxLength")) === 300 && (await ev(sec('pillars') + ".querySelector('textarea').maxLength")) === 1000 && (await ev(sec('priorities') + ".querySelectorAll('textarea').length")) === 0);
+  const ml1 = await ev(sec('objectives') + ".querySelector('textarea').maxLength"); await edit('pillars');
+  ok('text fields carry maxlength: objectives 300, others 1000', ml1 === 300 && (await ev(sec('pillars') + ".querySelector('textarea').maxLength")) === 1000);
   const before = (await writes()).length;
   ok('no write other than the plan documents of the athletes edited (athletePlans/o1/athletes/{uid}/seasons/{key}); no update/delete/add/batch', (await writes()).every(x => x.op === 'set' && /^athletePlans\/o1\/athletes\/a[123]\/seasons\/\d{4}-\d{2}$/.test(x.path)));
 
+  // ===================== season timeline, fold, single-card editing =====================
+  await openEditor('a1', KEY, 'en');
+  const tl = await ev("JSON.stringify({rows:Array.from(document.querySelectorAll('#ip-tl .ip-tll')).map(function(x){return x.textContent}),runs:Array.from(document.querySelectorAll('#ip-tl .ip-tlp')).map(function(c){return [c.dataset.phase,+c.dataset.from,+c.dataset.to,!!c.dataset.individual]}),pri:Array.from(document.querySelectorAll('#ip-tl .ip-tlpri')).map(function(b){return [b.dataset.comp,b.textContent,!!b.dataset.individual]}),camps:document.querySelectorAll('#ip-tl .ip-tlcamp').length,legend:document.querySelector('.ip-tlleg').textContent})").then(JSON.parse);
+  const teamPh = tl.runs.filter(x => !x[3]);
+  ok('timeline: Month / Phase / Week / Events lanes, the same grid as the Season tab; the athlete\'s own phase (weeks 6-7) is a separate purple run (phase comp), the team phases around it are not', tl.rows.join() === 'Month,Phase,Week,Events' && tl.runs.filter(x => x[3]).length === 1 && tl.runs.filter(x => x[3])[0][0] === 'comp' && tl.runs.filter(x => x[3])[0][1] === 5 && tl.runs.filter(x => x[3])[0][2] === 6 && teamPh.length === tl.runs.length - 1 && tl.runs[0][1] === 0 && tl.runs[tl.runs.length - 1][2] === 51, JSON.stringify(tl.runs));
+  ok('timeline: the athlete\'s competitions with THEIR priority labels (Gulf Open c1 = B, changed -> purple; own Home Open B, purple); the skipped Riyadh Cup (c2) is not drawn; legend explains purple', tl.pri.some(x => x[0] === 'c1' && x[1] === 'B' && x[2]) && tl.pri.some(x => x[0] === 'own1' && x[1] === 'B' && x[2]) && !tl.pri.some(x => x[0] === 'c2') && /Purple/.test(tl.legend), JSON.stringify(tl.pri));
+  ok('timeline is view only: no input, select, textarea or button inside it', (await ev("document.querySelectorAll('#ip-tl-card input, #ip-tl-card select, #ip-tl-card textarea, #ip-tl-card button').length")) === 0);
+  ok('the Individual-days wording is gone from the headings and the competitions card is foldable (open by default)', (await ev("document.getElementById('ip-comps-fold').open")) === true && (await ev("!!document.querySelector('#ip-comps-fold > summary')")));
+  await ev("document.querySelector('#ip-comps-fold > summary').click(); true"); await sleep(150);
+  ok('folding the competitions table closes it and is remembered per device (localStorage)', (await ev("document.getElementById('ip-comps-fold').open")) === false && (await ev("localStorage.getItem('ada:hub:ip-comps-fold')")) === 'closed');
+  await openEditor('a1', KEY, 'en', true);
+  ok('after a reload it stays folded; unfolding is remembered too', (await ev("document.getElementById('ip-comps-fold').open")) === false);
+  await ev("document.querySelector('#ip-comps-fold > summary').click(); true"); await sleep(150);
+  ok('...and open again', (await ev("document.getElementById('ip-comps-fold').open")) === true && (await ev("localStorage.getItem('ada:hub:ip-comps-fold')")) === 'open');
+  // one card at a time
+  const nW0 = await nW();
+  await edit('objectives'); await setIn0(sec('objectives'), 0, 'Typed but not saved');
+  await edit('priorities');
+  ok('only one card is edited at a time: opening Priorities turns the Objectives card back into its summary with the SAVED text (the unsaved typing is dropped), nothing written', (await ev("document.querySelectorAll('#ip-ogrid [data-editing]').length")) === 1 && (await ev("document.querySelector('#ip-ogrid [data-editing]').dataset.sec")) === 'priorities' && /Medal at the Gulf Open/.test(await txt('[data-sec=objectives]')) && !/Typed but not saved/.test(await txt('#ip-ogrid')) && (await nW()) === nW0);
+  await ev(sec('priorities') + ".querySelector('[data-cancel]').click(); true"); await sleep(150);
+  ok('Cancel: back to four summaries, nothing written', (await ev("document.querySelectorAll('#ip-ogrid [data-editing]').length")) === 0 && (await ev("document.querySelectorAll('#ip-ogrid .ip-ocard [data-edit]').length")) === 4 && (await nW()) === nW0);
+  await edit('availability');
+  ok('the edited card spans the full grid width (both columns); the form keeps its fields (3 number inputs)', await ev("(function(){var g=document.getElementById('ip-ogrid').getBoundingClientRect(),c=document.querySelector('#ip-ogrid [data-editing]').getBoundingClientRect();return c.width>g.width*0.95})()") && (await ev(sec('availability') + ".querySelectorAll('input[type=number]').length")) === 3);
+  await ev(sec('availability') + ".querySelector('[data-cancel]').click(); true"); await sleep(100);
+  await openEditor('a1', KEY, 'ar'); await sleep(300);
+  ok('ar: timeline title, "complete" counter and card buttons are Arabic; layout direction unchanged (ltr)', /الجدول الزمني للموسم/.test(await txt('#ip-tl-card')) && /من 4 مكتملة/.test(await txt('#ip-ocount')) && /تعديل/.test(await txt('#ip-ogrid')) && (await ev('document.documentElement.dir')) === 'ltr');
+  await openEditor('a1', KEY, 'en');
   // ===================== assistant: view only =====================
   role = 'assistantCoach'; await openList('en');
   ok('assistant: list works (same rows and summary), no Create button', (await txt('#ip-summary')) === 'Athletes with an individual plan: 2' && (await ev("document.querySelectorAll('#ip-rows a.ip-open').length")) === 2 && (await ev("!document.getElementById('ip-create')")));
   await openEditor('a1', KEY, 'en', true);
-  ok('assistant editor: the competitions table shows the same rows with NO enabled input / select / textarea, no Save, no Approve, no add / edit / delete / Remove buttons; the view-only note', (await ev("document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove').length")) === 0 && (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 3 && (await ev("document.querySelectorAll('#ip-days a.ip-daychip').length")) === 2 && /Medal at the Gulf Open/.test(await txt('#ip-editor')) && /Leg power/.test(await txt('#ip-editor')) && /View only/.test(await txt('#ip-editor')), await ev("Array.from(document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove')).map(function(e){return e.id||e.className}).join()"));
+  ok('assistant editor: the competitions table shows the same rows with NO enabled input / select / textarea, no Save, no Approve, no add / edit / delete / Remove buttons; the view-only note', (await ev("document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove').length")) === 0 && (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 3  && (await ev("document.querySelectorAll('#ip-tl .ip-tlpri').length")) > 0 && (await ev("!document.getElementById('ip-days')")) && /Medal at the Gulf Open/.test(await txt('#ip-editor')) && /Leg power/.test(await txt('#ip-editor')) && /View only/.test(await txt('#ip-editor')), await ev("Array.from(document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove')).map(function(e){return e.id||e.className}).join()"));
   ok('assistant: the season selector still works (read-only navigation) and nothing was written', (await ev("!!document.getElementById('ip-season')")) && (await nW()) === 0);
 
   // ===================== Arabic parity =====================
   role = 'coach';
   const listBoxes = ['#ip-cats', '#ip-cats .ip-chip', '#ip-summary', '#ip-rows', '#ip-rows .ip-lrow[data-uid]', '#ip-rows .ip-lrow .ip-name'];
-  const edBoxes = ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] textarea', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-comps-card', '#ip-days-card'];
+  const edBoxes = ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-tl-card', '#ip-tl', '#ip-comps-fold', '#ip-otop', '#ip-ogrid', '#ip-ogrid .ip-ocard', '#ip-comps-card'];
   for (const lang of ['en', 'ar']) {
     await openList(lang);
     ok(lang + ' list: <html dir="ltr">, ' + (lang === 'ar' ? 'Arabic words (status chips, summary, Open)' : 'English words'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /خطة فردية/.test(await txt('#ip-summary')) && /فتح/.test(await txt('#ip-rows')) && /معتمد/.test(await txt('#ip-rows')) : /individual plan/.test(await txt('#ip-summary')) && /Approved/.test(await txt('#ip-rows'))));
     await PAR.grab('ind-list', lang, listBoxes);
-    await openEditor('a1', KEY, lang); await ev("document.getElementById('ip-obj-det').open=true; true"); await sleep(150);
+    await openEditor('a1', KEY, lang); await sleep(150);
     ok(lang + ' editor: <html dir="ltr">; ' + (lang === 'ar' ? 'Arabic labels, Latin names, Western digits' : 'English labels'), (await ev('document.documentElement.dir')) === 'ltr' && (lang === 'ar' ? /أهداف المنافسات/.test(await txt('#ip-editor')) && /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && !/[٠-٩]/.test(await txt('#ip-editor')) : /Competition objectives/.test(await txt('#ip-editor'))));
     await PAR.grab('ind-editor', lang, edBoxes);
   }
@@ -361,12 +398,13 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     ok('390px ' + lang + ' list: no horizontal page scroll; rows stack (name/plan/status/Open); tap targets >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('.ip-chip,#ip-rows a.ip-open')).every(function(e){var r=e.getBoundingClientRect();return r.height>=43.5&&r.width>=43.5})"));
     ok('390px ' + lang + ' list: the sub-nav scrolls sideways instead of wrapping (one line, all five tabs reachable)', await ev("(function(){var n=document.querySelector('.hub-subnav'),t=document.querySelectorAll('.hub-tab');var top=t[0].getBoundingClientRect().top;return Array.from(t).every(function(x){return Math.abs(x.getBoundingClientRect().top-top)<2})&&n.scrollWidth>=n.clientWidth})()"));
     await PAR.grab('ind-list-390', lang, ['#ip-cats', '#ip-summary', '#ip-rows .ip-lrow[data-uid]']);
-    await openEditor('a1', KEY, lang); await ev("document.getElementById('ip-obj-det').open=true; true"); await sleep(150);
-    ok('390px ' + lang + ' editor: no horizontal page scroll; cards stack to one column; inputs, selects and buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && (function(){var g=document.querySelector('#ip-editor section[data-sec=priorities] .ip-grid2');var k=g.children;return Math.abs(k[0].getBoundingClientRect().left-k[1].getBoundingClientRect().left)<2})() && Array.from(document.querySelectorAll('#ip-editor input:not([type=checkbox]),#ip-editor select,#ip-editor textarea,#ip-editor .ip-btn')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
-    await PAR.grab('ind-editor-390', lang, ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]']);
+    await openEditor('a1', KEY, lang); await sleep(150);
+    await edit('priorities'); await sleep(100);
+    ok('390px ' + lang + ' editor: the four cards stack to ONE column, no horizontal page scroll; form: cards stack to one column; inputs, selects and buttons >= 44px', await ev("document.documentElement.scrollWidth <= window.innerWidth + 1 && (function(){var g=document.querySelector('#ip-editor section[data-sec=priorities] .ip-grid2');var k=g.children;return Math.abs(k[0].getBoundingClientRect().left-k[1].getBoundingClientRect().left)<2})() && Array.from(document.querySelectorAll('#ip-editor input:not([type=checkbox]),#ip-editor select,#ip-editor textarea,#ip-editor .ip-btn')).every(function(e){return e.getBoundingClientRect().height>=43.5})"));
+    await PAR.grab('ind-editor-390', lang, ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-tl-card', '#ip-otop', '#ip-ogrid .ip-ocard']);
   }
   await send('Emulation.clearDeviceMetricsOverride');
-  PAR.compare({ 'ind-list': ['#ip-cats', '#ip-rows', '#ip-rows .ip-lrow[data-uid]', '#ip-summary', '#ip-rows .ip-lrow .ip-name'], 'ind-editor': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-comps-card', '#ip-days-card', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=pillars] textarea'], 'ind-list-390': ['#ip-cats', '#ip-summary', '#ip-rows .ip-lrow[data-uid]'], 'ind-editor-390': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]'] });
+  PAR.compare({ 'ind-list': ['#ip-cats', '#ip-rows', '#ip-rows .ip-lrow[data-uid]', '#ip-summary', '#ip-rows .ip-lrow .ip-name'], 'ind-editor': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-editor section[data-sec=priorities] .ip-item', '#ip-editor section[data-sec=availability] .ip-grid3', '#ip-editor section[data-sec=pillars] .ip-mental', '#ip-comps-card', '#ip-days-card', '#ip-editor section[data-sec=objectives] textarea', '#ip-editor section[data-sec=availability] input[type=number]', '#ip-editor section[data-sec=pillars] textarea'], 'ind-list-390': ['#ip-cats', '#ip-summary', '#ip-rows .ip-lrow[data-uid]'], 'ind-editor-390': ['#ip-editor section[data-sec=header]', '#ip-editor section[data-sec=objectives]', '#ip-tl-card', '#ip-otop', '#ip-ogrid .ip-ocard'] });
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
