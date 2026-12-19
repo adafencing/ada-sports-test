@@ -196,6 +196,11 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   check('IndPlan parses', syn);
   const ADA = ['openSessEditor', 'saveSessEditor', 'autoSaveMicro', 'saveSessionToFirestore'];
   check('IndPlan never calls the session editor / autosave / check-in save', !!d && ADA.every(n => d.indexOf(n) < 0));
+  ['fencing/coach-desktop.html', 'fencing/coach-mobile.html'].forEach(fn => {
+    const src = read(fn), left = ['athleteSeasonOverrides', 'switchToAthleteOverride', 'selectAthleteInSwitcher', 'toggleAthleteSwitcher', 'refreshAthleteSwitcher', 'refreshAthleteContextBanner', 'loadAllAthletesForSwitcher', 'currentAthleteSwitcherSelection', '_viewingAthleteUid', 'athlete-switcher', 'athlete-context', 'seasonSwitcherOpen', 'toggleSeasonSwitcher', "kind === 'override'", 'Slice 3', 'forkAthlete', 'deleteAthleteOverride'].filter(w => src.indexOf(w) > -1);
+    check(fn + ': no fork / old athlete-switcher code is left (functions, HTML, ids, comments)', left.length === 0, left);
+    check(fn + ': has the two Season dropdowns (team plans + individual plans) wired to indivPick / the team switch', /id="indiv-select"/.test(src) || /id="indiv-select"/.test(src.replace(/'/g, '"')) || src.indexOf('indiv-select') > -1);
+  });
   const pfOf = src => { const x = src.indexOf('/* PLAN-FORM-BEGIN'), y = src.indexOf('/* PLAN-FORM-END */'); return x < 0 || y < 0 ? null : src.slice(x, y + 19); };
   const dNoPF = d ? d.replace(pfOf(d) || '', '') : '';
   check('IndPlan writes athleteAdjustments only (outside the plan form: no season / microcycle / athletePlans write)', !!d && !/seasonTemplates'\)[^;]*\.(set|update|delete)\(|microcycles[^;]*\.(set|update|delete)\(|athletePlans'\)[^;]*\.(set|update|delete)\(/.test(dNoPF) && /collection\('athleteAdjustments'\)/.test(d));

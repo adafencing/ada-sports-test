@@ -640,20 +640,14 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div class="period-dropdown-wrap" id="template-switcher-wrap">
               <button class="nav-btn" id="template-switcher-btn" onclick="toggleTemplateSwitcher(event)">&#128209; <span id="template-switcher-label">Season</span> &#9660;</button>
               <div class="period-dropdown" id="template-switcher-dropdown">
-                <div class="period-dropdown-title">Season Templates</div>
+                <div class="period-dropdown-title">Team plans</div>
                 <div id="template-switcher-list"></div>
                 <div class="period-divider"></div>
                 <button class="period-auto-btn" onclick="closeTemplateSwitcher();openTemplatesModal();">&#9881; Manage Templates</button>
               </div>
             </div>
-            <!-- Select Athlete control — independent of "which template" (Season tab copy) -->
-            <div class="period-dropdown-wrap" id="athlete-switcher-wrap-season">
-              <button class="nav-btn purple" id="athlete-switcher-btn-season" onclick="toggleAthleteSwitcher(event,'season')">&#128100; <span id="athlete-switcher-label-season">— None —</span> &#9660;</button>
-              <div class="period-dropdown" id="athlete-switcher-dropdown-season">
-                <div class="period-dropdown-title">Select Athlete</div>
-                <div id="athlete-switcher-list-season"></div>
-              </div>
-            </div>
+            <!-- Individual plans: only athletes of the team plan on the left who HAVE an individual plan. "— None —" = the team plan itself. -->
+            <select class="nav-btn purple" id="indiv-select" aria-label="Individual plan" onchange="indivPick(this.value)" disabled title="No individual plans in this team"><option value="">— None —</option></select>
             <!-- Periodizacija dropdown -->
             <div class="period-dropdown-wrap" id="period-dropdown-wrap">
               <button class="nav-btn purple" id="period-btn" onclick="togglePeriodDropdown(event)">&#9698; Periodization &#9660;</button>
@@ -671,12 +665,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           </div>
         </div>
 
-        <!-- Contextual banner: viewing an athlete's plan via their template. "Individual plan" opens that athlete's
-             competitions, individual days and objectives (fencing has no fork). Hidden when no athlete context is active. -->
-        <div id="athlete-context-banner" style="display:none;align-items:center;gap:10px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:8px 12px;margin-bottom:12px;">
-          <span style="font-family:var(--mono);font-size:0.72rem;color:#7c3aed;font-weight:700;" id="athlete-context-label"></span>
-          <button class="nav-btn" id="athlete-context-indiv-btn" style="font-size:0.72rem;padding:4px 9px;" onclick="IndPlan.open({athleteId: currentAthleteSwitcherSelection()})">Individual plan</button>
-        </div>
+        <!-- Individual plan of the athlete picked in the dropdown above: drawn here in place of the team plan (IndPlan, inline). -->
+        <div id="indiv-host" style="display:none"></div>
+        <div id="season-team-view">
 
         <!-- Date range -->
         <div class="season-date-row">
@@ -953,6 +944,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           </div>
         </div>
 
+        </div><!-- /season-team-view -->
       </div><!-- /mod-season -->
 
       <!-- ══════════ MICROCYCLE MODULE ══════════ -->
@@ -968,14 +960,6 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div style="font-size:0.85rem;color:var(--muted);margin-top:4px;" id="micro-phase-subtitle"></div>
           </div>
           <div class="row gap-8" style="align-items:center;">
-            <!-- Select Athlete control — independent of "which template" (Micro tab copy) -->
-            <div class="period-dropdown-wrap" id="athlete-switcher-wrap-micro">
-              <button class="nav-btn purple" id="athlete-switcher-btn-micro" onclick="toggleAthleteSwitcher(event,'micro')">&#128100; <span id="athlete-switcher-label-micro">— None —</span> &#9660;</button>
-              <div class="period-dropdown" id="athlete-switcher-dropdown-micro">
-                <div class="period-dropdown-title">Select Athlete</div>
-                <div id="athlete-switcher-list-micro"></div>
-              </div>
-            </div>
             <button class="nav-btn" id="micro-delete-btn" onclick="toggleDeleteMode()" style="display:none;">&#x1F5D1; Delete</button>
             <button class="nav-btn" onclick="confirmApplyTemplate()">&#128161; Phase Recommendation</button>
             <button class="nav-btn" onclick="openCopyPlanModal()">&#128203; Copy Plan</button>
@@ -1886,16 +1870,18 @@ var IndPlan = (function () {
   function planEndISO(startISO) { var d = adjParse(startISO); return adjISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * 52)); }
 
   /* ── data ── */
-  async function loadRoster() {
+  async function loadRoster(orgId) {
+    orgId = orgId || S.orgId;
     var u = window.ADA_USER, assigned = u.assignedAthletes;
     try { var f = await window.db.collection('users').doc(u.uid).get(); if (f.exists) { var fd = f.data(); assigned = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null; } } catch (e) {}
-    var snap = await window.db.collection('users').where('orgId', '==', S.orgId).where('role', '==', 'athlete').get(), rows = snap.docs;
+    var snap = await window.db.collection('users').where('orgId', '==', orgId).where('role', '==', 'athlete').get(), rows = snap.docs;
     if (Array.isArray(assigned) && assigned.length === 0) rows = [];
     else if (Array.isArray(assigned)) { var set = {}; assigned.forEach(function (x) { set[x] = true; }); rows = rows.filter(function (d) { return set[d.id] || set[d.data().uid]; }); }
     return rows.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || 'Athlete', team: x.team || null, templateId: x.templateId || null }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
-  async function loadTemplates() {
-    var snap = await window.db.collection('seasonTemplates').doc(S.orgId).collection('templates').get();
+  async function loadTemplates(orgId) {
+    orgId = orgId || S.orgId;
+    var snap = await window.db.collection('seasonTemplates').doc(orgId).collection('templates').get();
     return snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, data: x }; });
   }
   async function loadAthlete() {
@@ -1929,11 +1915,14 @@ var IndPlan = (function () {
     if (!ov) return;
     var box = ov.firstChild; box.textContent = '';
     var head = h('div', 'display:flex;align-items:center;gap:8px;margin-bottom:10px'); head.appendChild(h('div', 'flex:1;font-size:17px;font-weight:700', 'Individual plan'));
-    head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
-    var sel = h('select'); sel.id = 'adj-athlete';
-    S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
-    sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
-    box.appendChild(field('Athlete', sel));
+    if (S.inline) { head.firstChild.textContent = 'Individual plan · ' + S.athlete.name; box.appendChild(head); }   // inline (Season screen): the Individual plan dropdown picks the athlete, nothing to close
+    else {
+      head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
+      var sel = h('select'); sel.id = 'adj-athlete';
+      S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
+      sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
+      box.appendChild(field('Athlete', sel));
+    }
     var m = h('div', 'min-height:18px;font-size:13px;font-weight:600;margin-bottom:6px'); m.id = 'adj-msg'; box.appendChild(m);
     if (S.err) { box.appendChild(h('div', 'color:#b91c1c;font-size:13px', 'Could not load: ' + S.err)); return; }
     if (!S.tpl) { box.appendChild(h('div', 'font-size:13px;color:#475569', 'This athlete has no season plan (no template assigned and no default template).')); return; }
@@ -2093,14 +2082,31 @@ var IndPlan = (function () {
   }
   function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; S = null; document.removeEventListener('keydown', onKey, true); }
   function onKey(e) { if (e.key === 'Escape' && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) { e.stopPropagation(); close(); } }
-  /* opts: {athleteId?} */
+  /* The athletes of one team plan that HAVE an individual plan (athleteAdjustments doc exists), by name. Same athlete -> team plan rule as the Hub:
+     users/{uid}.templateId if that template exists, else (no templateId) the org default. [{id, name}] */
+  api.listForTemplate = async function (tplId) {
+    var u = window.ADA_USER; if (!u || !u.orgId || !window.db || !tplId) return [];
+    var r = await Promise.all([loadRoster(u.orgId), loadTemplates(u.orgId), window.db.collection('athleteAdjustments').doc(u.orgId).collection('athletes').get()]);
+    var have = {}; r[2].docs.forEach(function (d) { have[d.id] = true; });
+    var def = r[1].filter(function (t) { return t.isDefault; })[0] || null;
+    function srcId(tid) { var hit = tid && r[1].filter(function (t) { return t.id === tid; })[0]; if (hit) return hit.id; return !tid && def ? def.id : null; }
+    return r[0].filter(function (a) { return have[a.id] && srcId(a.templateId) === tplId; }).map(function (a) { return { id: a.id, name: a.name }; });
+  };
+  api.node = function () { return ov; };
+  api.isOpen = function () { return !!ov; };
+  /* opts: {athleteId?, host?}  host = an element: the view is drawn inside it (Season screen), not as an overlay */
   api.open = async function (opts) {
     var u = window.ADA_USER; if (!u || !u.orgId || !window.db) return;
     if (ov) close();
-    S = { orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
+    S = { inline: !!(opts && opts.host), orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
+    var inl = !!(opts && opts.host);
+    if (inl) { ov = h('div', 'font-family:inherit'); ov.id = 'adj-inline'; var ibox = h('div', 'background:#fff;color:#111;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;box-sizing:border-box;max-width:760px'); ov.appendChild(ibox); ibox.appendChild(h('div', null, 'Loading…')); opts.host.appendChild(ov); }
+    else {
     ov = h('div', 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,20,.55);overflow:auto;padding:10px;display:flex;align-items:flex-start;justify-content:center;font-family:inherit'); ov.id = 'adj-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Individual plan');
     var box = h('div', 'background:#fff;color:#111;border-radius:12px;width:100%;max-width:760px;padding:14px;font-size:14px;box-sizing:border-box'); ov.appendChild(box); box.appendChild(h('div', null, 'Loading…'));
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); }); document.addEventListener('keydown', onKey, true); document.body.appendChild(ov);
+    }
+    box = ov.firstChild;
     try { S.athletes = await loadRoster(); S.templates = await loadTemplates(); } catch (e) { box.textContent = 'Could not load: ' + errText(e); return; }
     if (!S.athletes.length) { box.textContent = 'No athletes.'; return; }
     S.athlete = S.athletes.filter(function (a) { return a.id === (opts && opts.athleteId); })[0] || S.athletes[0];
@@ -2119,8 +2125,7 @@ let CURRENT_WEEK = 0;
 // load fires. { kind:'template', orgId, templateId } once the org has been
 // migrated; falls back to { kind:'legacy', orgId } (the pre-migration
 // seasons/{orgId} singleton, unchanged read+write) for an org with no
-// isDefault template yet. { kind:'override', athleteUid } is a leftover of the removed
-// fork (fencing has no fork now): nothing sets it any more.
+// isDefault template yet. (Fencing has no per-athlete fork: the athlete's own plan is the Individual plan.)
 let currentSeasonTarget = null;
 
 // Resolves currentSeasonTarget to the Firestore doc ref every season
@@ -2130,13 +2135,6 @@ function seasonDocRef(db, target) {
   if (target.kind === 'template') {
     return db.collection('seasonTemplates').doc(target.orgId)
       .collection('templates').doc(target.templateId);
-  }
-  if (target.kind === 'override') {
-    // One athlete's forked season (Slice 3) — same doc+microcycles shape as
-    // a template, so every existing season/microcycle read+write in this
-    // file (renderSeason, the Auto Periodization wizard, confirmResetSeason,
-    // autoSaveSeason/autoSaveMicro) works against it with no other changes.
-    return db.collection('athleteSeasonOverrides').doc(target.athleteUid);
   }
   return db.collection('seasons').doc(target.orgId); // legacy fallback
 }
@@ -3960,10 +3958,6 @@ function refreshTemplateSwitcherLabel() {
   if (currentSeasonTarget.kind === 'template') {
     const t = seasonTemplatesCache.find(function(x){ return x.id === currentSeasonTarget.templateId; });
     el.textContent = t ? t.name : 'Template';
-  } else if (currentSeasonTarget.kind === 'override') {
-    // Which athlete is now the dedicated Select Athlete control's job —
-    // this button just stays neutral while editing a fork directly.
-    el.textContent = 'Template';
   } else {
     el.textContent = 'Legacy season';
   }
@@ -4043,7 +4037,7 @@ function loadSeasonForCurrentTarget() {
 // Flushes the pending debounced season-doc save against oldTarget FIRST —
 // an in-flight edit must never be silently dropped or misdirected once
 // currentSeasonTarget changes. Used by switchSeasonTarget()
-// (the fork switch of Slice 3 was removed: fencing has no fork) so it flushes the same
+// so it flushes the same
 // way. Unlike Squash, this file has no per-week _autoSaveTimers map to
 // flush — autoSaveMicro() here fires immediately on every change (no
 // debounce, see the debounce-removal fix elsewhere this session), so
@@ -4094,136 +4088,41 @@ function switchSeasonTarget(newTemplateId) {
     resetInMemorySeasonState();
     loadSeasonForCurrentTarget();
     refreshTemplateSwitcher();
-    // Picking a template directly (not via the athlete picker) means no
-    // athlete context — selectAthleteInSwitcher() re-sets this right after,
-    // when that's actually who called switchSeasonTarget().
-    _viewingAthleteUid = null;
-    refreshAthleteSwitcher();
-    refreshAthleteContextBanner();
+    indivReset();       // a new team plan: back to the team view, athlete list refreshed
   });
 }
 
-// Season Templates — dedicated "Select Athlete" control, independent of
-// "which template". Two DOM copies (Season Plan + Weekly Plan headers, ids
-// suffixed -season/-micro) kept in sync via refreshAthleteSwitcher(), since
-// "which template" and "which athlete" are independent questions a coach
-// needs answered from either tab.
-//
-// _viewingAthleteUid is set only when the picker shows a NO-override
-// athlete's resolved effective template — it's how the picker's own
-// selection stays correct in that case, since currentSeasonTarget itself
-// just becomes {kind:'template',...} with no athlete reference. When
-// currentSeasonTarget.kind==='override' the selection is read directly off
-// it instead (currentAthleteSwitcherSelection() below), so an athlete with
-// a fork never needs this variable to know they're selected.
-let _viewingAthleteUid = null;
-
-// Every athlete in the org, for the picker's
-// full list ("None" + everyone). Reuses the TIM
-// tab's own cache if fresh; otherwise queries directly.
-async function loadAllAthletesForSwitcher() {
-  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return [];
-  if (timDataLoaded && timAthletes.length) {
-    return timAthletes.map(function(a){
-      return { id: a.id, name: a.name || 'Athlete', templateId: a.templateId || null };
-    });
-  }
-  const orgId = window.ADA_USER.orgId;
-  const uSnap = await window.db.collection('users')
-    .where('orgId', '==', orgId).where('role', '==', 'athlete').get();
-  const athletes = uSnap.docs.map(function(d){
-    const data = d.data();
-    return { id: d.id, name: data.name || 'Athlete', templateId: data.templateId || null };
-  });
-  return athletes;
+/* ── Individual plan dropdown (Season Plan header). Left dropdown = team plans (the template switcher); this one lists ONLY the athletes of the
+   selected team plan that have an individual plan (IndPlan.listForTemplate: athleteAdjustments doc exists, same athlete -> team rule as the Hub).
+   "— None —" = the team plan itself. An athlete shows their Individual plan (IndPlan, inline) in place of the team plan view. ── */
+var _indiv = { tplId: null, athleteId: null, tok: 0, list: [] };
+function indivSelectEl() { return document.getElementById('indiv-select'); }
+function indivPaint(list) {
+  _indiv.list = list || [];
+  var s = indivSelectEl(); if (!s) return;
+  var cur = _indiv.athleteId || '';
+  s.innerHTML = '<option value="">— None —</option>' + (list || []).map(function (a) { return '<option value="' + a.id + '">' + String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+  s.value = cur; if (s.value !== cur) { s.value = ''; }
+  var empty = !list || !list.length;
+  s.disabled = empty; s.title = empty ? 'No individual plans in this team' : '';
 }
-function currentAthleteSwitcherSelection() {
-  return _viewingAthleteUid;
+function indivShow(on) {
+  var th = document.getElementById('season-team-view'), ih = document.getElementById('indiv-host');
+  if (th) th.style.display = on ? 'none' : ''; if (ih) ih.style.display = on ? '' : 'none';
 }
-
-/* ── Select Athlete dropdown — same open/close convention as
-   togglePeriodDropdown/closePeriodDropdown/closePeriodOnOutside, but two
-   DOM copies distinguished by a 'season'|'micro' suffix. ── */
-async function toggleAthleteSwitcher(e, suffix) {
-  e.stopPropagation();
-  const dd = document.getElementById('athlete-switcher-dropdown-' + suffix);
-  if (dd.classList.contains('open')) {
-    closeAthleteSwitcher(suffix);
-    return;
-  }
-  const athletes = await loadAllAthletesForSwitcher();
-  const selected = currentAthleteSwitcherSelection();
-  let html = athletes.map(function(a) {
-    const isActive = selected === a.id;
-    return '<div class="period-phase-row" onclick="closeAthleteSwitcher(\''+suffix+'\');selectAthleteInSwitcher(\''+a.id+'\')">'
-      + '<div class="period-phase-dot" style="background:var(--muted);"></div>'
-      + '<span class="period-phase-name">'+a.name+(isActive?' &#10003;':'')+'</span>'
-      + '</div>';
-  }).join('');
-  document.getElementById('athlete-switcher-list-' + suffix).innerHTML = html;
-  dd.classList.add('open');
-  setTimeout(function(){ document.addEventListener('click', function h(ev){ closeAthleteSwitcherOnOutside(ev, suffix); }, {once:true}); }, 10);
+// back to the team plan view and re-list the athletes of the team plan that is now selected (called after every team plan switch)
+function indivReset() {
+  _indiv.athleteId = null; IndPlan.close(); var ih = document.getElementById('indiv-host'); if (ih) ih.textContent = ''; indivShow(false);
+  var tpl = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null, tok = ++_indiv.tok;
+  _indiv.tplId = tpl; indivPaint([]);
+  if (!tpl) return Promise.resolve();
+  return IndPlan.listForTemplate(tpl).then(function (list) { if (tok === _indiv.tok) indivPaint(list); }).catch(function (e) { console.warn('[ADA] individual plans list failed:', e); });
 }
-function closeAthleteSwitcher(suffix) {
-  const dd = document.getElementById('athlete-switcher-dropdown-' + suffix);
-  if (dd) dd.classList.remove('open');
-}
-function closeAthleteSwitcherOnOutside(e, suffix) {
-  const wrap = document.getElementById('athlete-switcher-wrap-' + suffix);
-  if (wrap && !wrap.contains(e.target)) closeAthleteSwitcher(suffix);
-}
-
-async function selectAthleteInSwitcher(athleteUid) {
-  const athletes = await loadAllAthletesForSwitcher();
-  const ath = athletes.find(function(a){ return a.id === athleteUid; });
-  if (!ath) return;
-
-  let effectiveTemplateId = ath.templateId || null;
-  if (!effectiveTemplateId) {
-    if (!seasonTemplatesCache.length) await loadTemplatesList();
-    const def = seasonTemplatesCache.find(function(t){ return t.isDefault; });
-    effectiveTemplateId = def ? def.id : null;
-  }
-  if (!effectiveTemplateId) {
-    alert((ath.name || 'This athlete') + ' has no template assigned and the org has no default template — nothing to view.');
-    return;
-  }
-
-  await switchSeasonTarget(effectiveTemplateId);
-  _viewingAthleteUid = athleteUid;
-  refreshAthleteSwitcher();
-  refreshAthleteContextBanner();
-}
-
-// Keeps both dropdown copies' button labels showing the same selection.
-function refreshAthleteSwitcher() {
-  const selected = currentAthleteSwitcherSelection();
-  ['season', 'micro'].forEach(function(suffix){
-    const el = document.getElementById('athlete-switcher-label-' + suffix);
-    if (!el) return;
-    if (!selected) { el.textContent = '— None —'; return; }
-    const ath = timAthletes.find(function(a){ return a.id === selected; });
-    el.textContent = ath && ath.name ? ath.name : 'Athlete';
-  });
-}
-
-// Season-Plan-tab-only contextual banner: shown while an athlete is selected in Select Athlete (their plan is viewed via their template).
-function refreshAthleteContextBanner() {
-  const banner = document.getElementById('athlete-context-banner');
-  const label  = document.getElementById('athlete-context-label');
-  if (!banner || !label) return;
-
-  if (_viewingAthleteUid) {
-    const ath = timAthletes.find(function(a){ return a.id === _viewingAthleteUid; });
-    const t = (currentSeasonTarget && currentSeasonTarget.kind === 'template')
-      ? seasonTemplatesCache.find(function(x){ return x.id === currentSeasonTarget.templateId; })
-      : null;
-    label.textContent = 'Viewing ' + (ath && ath.name ? ath.name : 'athlete') + '’s current plan (via ' + (t ? t.name : 'template') + ')';
-    banner.style.display = 'flex';
-    return;
-  }
-
-  banner.style.display = 'none';
+function indivPick(uid) {
+  var ih = document.getElementById('indiv-host');
+  if (!uid) { _indiv.athleteId = null; IndPlan.close(); if (ih) ih.textContent = ''; indivShow(false); return; }
+  _indiv.athleteId = uid; indivShow(true); if (ih) ih.textContent = '';
+  IndPlan.open({ athleteId: uid, host: ih });
 }
 
 /* ════════════════════════════════════════════════
@@ -5741,8 +5640,7 @@ window.addEventListener('ada:ready', async (e) => {
   // Populate the header switcher's label/list for whichever target just got
   // resolved above (Season Templates Stage B, Slice 2a/3).
   refreshTemplateSwitcher();
-  refreshAthleteSwitcher();
-  refreshAthleteContextBanner();
+  indivReset();
 
   // Load season data from Firestore if available — same shared loader
   // switchSeasonTarget() reuses when the coach picks a different template.
@@ -6166,7 +6064,7 @@ async function loadTimData(){
     document.getElementById('tim-team-label').textContent=(window.ADA_USER.orgName||'')+' · '+(window.ADA_USER.teamName||'')+' · '+timAthletes.length+' athletes';
     // #season-team-label/#topbar-sub used to be overwritten here with every
     // roster athlete's name joined together — removed: that label belongs to
-    // Season Plan context (which template, or which athlete's override, is
+    // Season Plan context (which template is
     // active), not a roster summary, and a roster of more than one athlete
     // made it show a meaningless comma-joined list. #tim-team-label above is
     // this tab's own athlete-count summary — nothing else needs one yet.

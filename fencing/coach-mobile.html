@@ -1127,22 +1127,14 @@ function loadInjuries(u) {
 
 // Season Templates Stage B — read/write target for every season/microcycle
 // call below. Ported verbatim from fencing/coach-desktop.html's own
-// seasonDocRef(); coach-mobile always resolves to the org's default
-// template (or the legacy seasons/{orgId} singleton if the org hasn't
-// migrated yet) — no per-athlete override, since coach-mobile has no
-// override-switching UI (Option B scope, deliberately narrower than desktop).
+// seasonDocRef(); coach-mobile resolves to the template picked in the Season
+// header (last used / org default), or the legacy seasons/{orgId} singleton if the org hasn't migrated yet.
 let currentSeasonTarget = null;
 function seasonDocRef(db, target) {
   if (!target) throw new Error('seasonDocRef: currentSeasonTarget not set yet');
   if (target.kind === 'template') {
     return db.collection('seasonTemplates').doc(target.orgId)
       .collection('templates').doc(target.templateId);
-  }
-  if (target.kind === 'override') {
-    // One athlete's forked season (Slice 3) — same doc+microcycles shape as
-    // a template, so every existing season/microcycle read+write in this
-    // file works against it with no other changes.
-    return db.collection('athleteSeasonOverrides').doc(target.athleteUid);
   }
   return db.collection('seasons').doc(target.orgId); // legacy fallback
 }
@@ -3332,16 +3324,18 @@ var IndPlan = (function () {
   function planEndISO(startISO) { var d = adjParse(startISO); return adjISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * 52)); }
 
   /* ── data ── */
-  async function loadRoster() {
+  async function loadRoster(orgId) {
+    orgId = orgId || S.orgId;
     var u = window.ADA_USER, assigned = u.assignedAthletes;
     try { var f = await window.db.collection('users').doc(u.uid).get(); if (f.exists) { var fd = f.data(); assigned = Array.isArray(fd.assignedAthletes) ? fd.assignedAthletes : null; } } catch (e) {}
-    var snap = await window.db.collection('users').where('orgId', '==', S.orgId).where('role', '==', 'athlete').get(), rows = snap.docs;
+    var snap = await window.db.collection('users').where('orgId', '==', orgId).where('role', '==', 'athlete').get(), rows = snap.docs;
     if (Array.isArray(assigned) && assigned.length === 0) rows = [];
     else if (Array.isArray(assigned)) { var set = {}; assigned.forEach(function (x) { set[x] = true; }); rows = rows.filter(function (d) { return set[d.id] || set[d.data().uid]; }); }
     return rows.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || 'Athlete', team: x.team || null, templateId: x.templateId || null }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
-  async function loadTemplates() {
-    var snap = await window.db.collection('seasonTemplates').doc(S.orgId).collection('templates').get();
+  async function loadTemplates(orgId) {
+    orgId = orgId || S.orgId;
+    var snap = await window.db.collection('seasonTemplates').doc(orgId).collection('templates').get();
     return snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, data: x }; });
   }
   async function loadAthlete() {
@@ -3375,11 +3369,14 @@ var IndPlan = (function () {
     if (!ov) return;
     var box = ov.firstChild; box.textContent = '';
     var head = h('div', 'display:flex;align-items:center;gap:8px;margin-bottom:10px'); head.appendChild(h('div', 'flex:1;font-size:17px;font-weight:700', 'Individual plan'));
-    head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
-    var sel = h('select'); sel.id = 'adj-athlete';
-    S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
-    sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
-    box.appendChild(field('Athlete', sel));
+    if (S.inline) { head.firstChild.textContent = 'Individual plan · ' + S.athlete.name; box.appendChild(head); }   // inline (Season screen): the Individual plan dropdown picks the athlete, nothing to close
+    else {
+      head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
+      var sel = h('select'); sel.id = 'adj-athlete';
+      S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
+      sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
+      box.appendChild(field('Athlete', sel));
+    }
     var m = h('div', 'min-height:18px;font-size:13px;font-weight:600;margin-bottom:6px'); m.id = 'adj-msg'; box.appendChild(m);
     if (S.err) { box.appendChild(h('div', 'color:#b91c1c;font-size:13px', 'Could not load: ' + S.err)); return; }
     if (!S.tpl) { box.appendChild(h('div', 'font-size:13px;color:#475569', 'This athlete has no season plan (no template assigned and no default template).')); return; }
@@ -3539,14 +3536,31 @@ var IndPlan = (function () {
   }
   function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; S = null; document.removeEventListener('keydown', onKey, true); }
   function onKey(e) { if (e.key === 'Escape' && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) { e.stopPropagation(); close(); } }
-  /* opts: {athleteId?} */
+  /* The athletes of one team plan that HAVE an individual plan (athleteAdjustments doc exists), by name. Same athlete -> team plan rule as the Hub:
+     users/{uid}.templateId if that template exists, else (no templateId) the org default. [{id, name}] */
+  api.listForTemplate = async function (tplId) {
+    var u = window.ADA_USER; if (!u || !u.orgId || !window.db || !tplId) return [];
+    var r = await Promise.all([loadRoster(u.orgId), loadTemplates(u.orgId), window.db.collection('athleteAdjustments').doc(u.orgId).collection('athletes').get()]);
+    var have = {}; r[2].docs.forEach(function (d) { have[d.id] = true; });
+    var def = r[1].filter(function (t) { return t.isDefault; })[0] || null;
+    function srcId(tid) { var hit = tid && r[1].filter(function (t) { return t.id === tid; })[0]; if (hit) return hit.id; return !tid && def ? def.id : null; }
+    return r[0].filter(function (a) { return have[a.id] && srcId(a.templateId) === tplId; }).map(function (a) { return { id: a.id, name: a.name }; });
+  };
+  api.node = function () { return ov; };
+  api.isOpen = function () { return !!ov; };
+  /* opts: {athleteId?, host?}  host = an element: the view is drawn inside it (Season screen), not as an overlay */
   api.open = async function (opts) {
     var u = window.ADA_USER; if (!u || !u.orgId || !window.db) return;
     if (ov) close();
-    S = { orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
+    S = { inline: !!(opts && opts.host), orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
+    var inl = !!(opts && opts.host);
+    if (inl) { ov = h('div', 'font-family:inherit'); ov.id = 'adj-inline'; var ibox = h('div', 'background:#fff;color:#111;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;box-sizing:border-box;max-width:760px'); ov.appendChild(ibox); ibox.appendChild(h('div', null, 'Loading…')); opts.host.appendChild(ov); }
+    else {
     ov = h('div', 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,20,.55);overflow:auto;padding:10px;display:flex;align-items:flex-start;justify-content:center;font-family:inherit'); ov.id = 'adj-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Individual plan');
     var box = h('div', 'background:#fff;color:#111;border-radius:12px;width:100%;max-width:760px;padding:14px;font-size:14px;box-sizing:border-box'); ov.appendChild(box); box.appendChild(h('div', null, 'Loading…'));
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); }); document.addEventListener('keydown', onKey, true); document.body.appendChild(ov);
+    }
+    box = ov.firstChild;
     try { S.athletes = await loadRoster(); S.templates = await loadTemplates(); } catch (e) { box.textContent = 'Could not load: ' + errText(e); return; }
     if (!S.athletes.length) { box.textContent = 'No athletes.'; return; }
     S.athlete = S.athletes.filter(function (a) { return a.id === (opts && opts.athleteId); })[0] || S.athletes[0];
@@ -3746,10 +3760,10 @@ function getAllWeeks() {
   });
 }
 
-/* ───────── Season label + switcher (Season tab) ─────────
-   Label = the current template's name ("Legacy season" only for an org with zero templates), same naming as desktop's
-   switcher button. The switcher shows only when the org has 2+ templates. No create/rename/delete/set-default here. */
-var seasonSwitcherOpen = false;
+/* ───────── Season header (Season tab) ─────────
+   Name = the current team plan ("Legacy season" only for an org with zero templates). Two dropdowns, same as desktop: LEFT = team plans (every season template of
+   the org; changing it loads that plan), RIGHT = individual plans (only the athletes of the selected team plan that have one; "— None —" = the team plan itself).
+   No create/rename/delete/set-default here. */
 var _seasonSwitching = false;
 var _switchingName = '';
 function swEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -3762,37 +3776,57 @@ function seasonDisplayName() {
   if (currentSeasonTarget && currentSeasonTarget.kind === 'legacy') return 'Legacy season';
   return 'Season';
 }
+/* ── Individual plan dropdown (Season Plan header). Left dropdown = team plans (the template switcher); this one lists ONLY the athletes of the
+   selected team plan that have an individual plan (IndPlan.listForTemplate: athleteAdjustments doc exists, same athlete -> team rule as the Hub).
+   "— None —" = the team plan itself. An athlete shows their Individual plan (IndPlan, inline) in place of the team plan view. ── */
+var _indiv = { tplId: null, athleteId: null, tok: 0, list: [] };
+function indivSelectEl() { return document.getElementById('indiv-select'); }
+function indivPaint(list) {
+  _indiv.list = list || [];
+  var s = indivSelectEl(); if (!s) return;
+  var cur = _indiv.athleteId || '';
+  s.innerHTML = '<option value="">— None —</option>' + (list || []).map(function (a) { return '<option value="' + a.id + '">' + String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+  s.value = cur; if (s.value !== cur) { s.value = ''; }
+  var empty = !list || !list.length;
+  s.disabled = empty; s.title = empty ? 'No individual plans in this team' : '';
+}
+function indivShow(on) {
+  var th = document.getElementById('season-team-view'), ih = document.getElementById('indiv-host');
+  if (th) th.style.display = on ? 'none' : ''; if (ih) ih.style.display = on ? '' : 'none';
+}
+// back to the team plan view and re-list the athletes of the team plan that is now selected (called after every team plan switch)
+function indivReset() {
+  _indiv.athleteId = null; IndPlan.close(); var ih = document.getElementById('indiv-host'); if (ih) ih.textContent = ''; indivShow(false);
+  var tpl = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null, tok = ++_indiv.tok;
+  _indiv.tplId = tpl; indivPaint([]);
+  if (!tpl) return Promise.resolve();
+  return IndPlan.listForTemplate(tpl).then(function (list) { if (tok === _indiv.tok) indivPaint(list); }).catch(function (e) { console.warn('[ADA] individual plans list failed:', e); });
+}
+function indivPick(uid) {
+  var ih = document.getElementById('indiv-host');
+  if (!uid) { _indiv.athleteId = null; IndPlan.close(); if (ih) ih.textContent = ''; indivShow(false); return; }
+  _indiv.athleteId = uid; indivShow(true); if (ih) ih.textContent = '';
+  IndPlan.open({ athleteId: uid, host: ih });
+}
+
 function seasonHeaderHtml() {
-  var multi = seasonTemplatesList.length >= 2 && currentSeasonTarget && currentSeasonTarget.kind === 'template';
+  var tpl = currentSeasonTarget && currentSeasonTarget.kind === 'template';
+  var SEL = 'flex:1;min-width:0;min-height:44px;padding:0 8px;border:1px solid var(--bdr2);border-radius:8px;background:var(--s1);color:var(--tx);font-size:0.9rem;font-weight:700';
   var h = '<div class="card" style="margin-bottom:8px"><div class="cb" style="padding:10px 12px">'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
     +'<div style="min-width:0"><div style="font-family:var(--mono);font-size:0.74rem;color:var(--tl);text-transform:uppercase;letter-spacing:0.08em">Season</div>'
     +'<div id="season-name" style="font-size:1rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+swEsc(seasonDisplayName())+'</div></div>';
-  if (multi) {
-    h += '<button id="season-switch-btn" onclick="toggleSeasonSwitcher()" style="flex-shrink:0;min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--bdr2);border-radius:8px;background:var(--s1);color:var(--tx);font-family:var(--mono);font-size:0.8rem;font-weight:700;cursor:pointer"'
-      +(_seasonSwitching ? ' disabled' : '')+'>Switch &#9662;</button>';
+  if (tpl) {
+    h += '<div style="display:flex;gap:8px;margin-top:8px">'
+      +'<select id="season-select" aria-label="Team plan" style="'+SEL+'" onchange="pickSeasonIdx(+this.value)"'+(_seasonSwitching ? ' disabled' : '')+'>'
+      + seasonTemplatesList.map(function(t, i){ return '<option value="'+i+'"'+(currentSeasonTarget.templateId === t.id ? ' selected' : '')+'>'+swEsc(t.name)+(t.isDefault?' (default)':'')+'</option>'; }).join('')
+      +'</select>'
+      +'<select id="indiv-select" aria-label="Individual plan" style="'+SEL+'" onchange="indivPick(this.value)"'+((_indiv.list||[]).length && !_seasonSwitching ? '' : ' disabled title="No individual plans in this team"')+'>'
+      +'<option value="">— None —</option>'
+      + (_indiv.list||[]).map(function(a){ return '<option value="'+swEsc(a.id)+'"'+(_indiv.athleteId === a.id ? ' selected' : '')+'>'+swEsc(a.name)+'</option>'; }).join('')
+      +'</select></div>';
+    h += '<div style="font-family:var(--mono);font-size:0.72rem;color:var(--tl);margin-top:6px">Manage seasons on desktop</div>';
   }
-  h += '</div>';
-  if (multi && seasonSwitcherOpen) {
-    h += '<div id="season-switch-list" style="margin-top:8px;border-top:1px solid var(--bdr);padding-top:6px">';
-    seasonTemplatesList.forEach(function(t, i) {
-      var cur = currentSeasonTarget.templateId === t.id;
-      h += '<button onclick="pickSeasonIdx('+i+')" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 6px;border:0;border-bottom:1px solid var(--bdr);background:none;text-align:left;font-family:var(--sans);font-size:0.9rem;font-weight:'+(cur?'800':'600')+';color:var(--tx);cursor:pointer">'
-        +'<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+swEsc(t.name)+(t.isDefault?' (default)':'')+'</span>'
-        +(cur?'<span style="color:var(--teal)">&#10003;</span>':'')+'</button>';
-    });
-    h += '</div>';
-  }
-  if (multi) h += '<div style="font-family:var(--mono);font-size:0.72rem;color:var(--tl);margin-top:6px">Manage seasons on desktop</div>';
   return h + '</div></div>';
-}
-function toggleSeasonSwitcher() {
-  if (_seasonSwitching) return;
-  seasonSwitcherOpen = !seasonSwitcherOpen;
-  renderSeason();
-  if (seasonSwitcherOpen && window.db && coach.orgId) {          // refresh the list (a template may have been added/removed on desktop)
-    loadTemplateList(window.db, coach.orgId).then(function(){ if (seasonSwitcherOpen) renderSeason(); }).catch(function(){});
-  }
 }
 // Everything that belongs to the previous season must be gone before the new one loads: loadSeasonFromSnap() only
 // overwrites fields the new doc actually has, so stale values would otherwise leak across.
@@ -3812,7 +3846,6 @@ function resetSeasonState() {
 async function pickSeasonIdx(i) {
   var t = seasonTemplatesList[i];
   if (!t || _seasonSwitching || !window.db || !coach.orgId) return;
-  seasonSwitcherOpen = false;
   if (currentSeasonTarget && currentSeasonTarget.kind === 'template' && currentSeasonTarget.templateId === t.id) { renderSeason(); return; }
   _seasonSwitching = true; _switchingName = t.name;
   renderSeason();
@@ -3825,6 +3858,7 @@ async function pickSeasonIdx(i) {
   } finally {
     _seasonSwitching = false;
   }
+  indivReset();       // a new team plan: back to the team view, athlete list refreshed
   renderPregled(); renderNedeljni(); renderSeason();
 }
 
@@ -3833,7 +3867,7 @@ function renderSeason() {
   var todayISO = today();
   var el = document.getElementById('sezona-content');
   var weeks = getAllWeeks();
-  var html = seasonHeaderHtml();
+  var html = '';
 
   // ── Season dates card ──
   html += '<div class="card" style="margin-bottom:8px"><div class="cb" style="padding:10px 12px">'
@@ -3913,7 +3947,10 @@ function renderSeason() {
       +'</div>';
   });
 
-  el.innerHTML = html;
+  el.innerHTML = '<div id="season-hdr">' + seasonHeaderHtml() + '</div><div id="season-team-view"' + (_indiv.athleteId ? ' style="display:none"' : '') + '>' + html + '</div><div id="indiv-host"' + (_indiv.athleteId ? '' : ' style="display:none"') + '></div>';
+  if (_indiv.athleteId && IndPlan.node()) document.getElementById('indiv-host').appendChild(IndPlan.node());   // the open Individual plan survives a re-render
+  var _tplNow = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null;
+  if (_tplNow !== _indiv.tplId && !_seasonSwitching) indivReset();          // first render / the team plan changed some other way: refresh the athlete list
 
   // Phase picker bar
   var picker = document.getElementById('phase-picker');
