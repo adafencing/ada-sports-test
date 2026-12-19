@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=f147d752"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=7c1a47e7"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -57,6 +57,10 @@
 .ap-chipst small{font-weight:500;font-size:.72rem}
 .ap-pri{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;border-radius:6px;color:#fff;font-weight:700;font-size:.72rem;padding:0 6px;margin-inline-end:6px}
 .ap-pri.A{background:#C2410C}.ap-pri.B{background:#204F35}.ap-pri.C{background:#6B7A72}
+.ap-strip{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--ts-border);margin:6px 0 10px}.ap-strip span{flex:1 1 0;min-width:0}
+.ap-tagrow{display:flex;flex-wrap:wrap;gap:6px 8px;margin:6px 0}.ap-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:8px;background:var(--ts-bg);border:1px solid var(--ts-border);font-size:.8rem;font-weight:600;color:var(--ts-ink)}
+.ap-camp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.7rem}
+.ap-chg{font-size:.7rem;color:#6D28D9;font-weight:700}
 .ap-list{list-style:none;margin:0 0 10px;padding:0}
 .ap-list li{padding:8px 0;border-bottom:1px solid var(--ts-border);overflow-wrap:anywhere}
 .ap-list li:last-child{border-bottom:0}
@@ -214,6 +218,13 @@ function effPrio(c) {
   if (c && (c.priority === 'A' || c.priority === 'B' || c.priority === 'C')) return { p: c.priority, derived: false };
   return { p: derivePriority(c && c.importance), derived: true };
 }
+var PHASES = { none: '#94a3b8', off: '#64748b', prep: '#3b82f6', phys: '#8b5cf6', precomp: '#f59e0b', comp: '#FF6F61', trans: '#10b981' };   // ADA phaseConfig colours (same as the Season page)
+var GL_WEEKS = 52, GL_WEEK_START = 0;     // fencing weeks run Sunday-Saturday
+function glAnchor(startISO) { var d = parseISO(startISO); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - GL_WEEK_START + 7) % 7)); }
+function glWeekStart(startISO, w) { var x = glAnchor(startISO); return new Date(x.getFullYear(), x.getMonth(), x.getDate() + w * 7); }
+function glWeekEnd(startISO, w) { var x = glWeekStart(startISO, w); return new Date(x.getFullYear(), x.getMonth(), x.getDate() + 6); }
+function glPhases(raw) { var out = []; for (var i = 0; i < GL_WEEKS; i++) { var v = raw ? raw[i] : null; out.push(PHASES[v] !== undefined ? v : 'none'); } return out; }   // Firestore may return an index map
+function glRuns(phases) { var runs = [], w = 0; while (w < GL_WEEKS) { var e = w; while (e + 1 < GL_WEEKS && phases[e + 1] === phases[w]) e++; runs.push({ phase: phases[w], start: w, end: e }); w = e + 1; } return runs; }
 function str(v) { return typeof v === 'string' ? v : ''; }
 function oneOf(v, list, dflt) { return list.indexOf(v) > -1 ? v : dflt; }
 function initialsOf(name) { return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?'; }
@@ -486,6 +497,27 @@ function renderPlan(root) {
   var pp = el('a', 'ap-btn', hubT('athl.profile.printPdf')); pp.id = 'ap-print-plan'; pp.href = planLink('print/'); act.appendChild(pp); c.appendChild(act);
   root.appendChild(c);
 }
+/* Season at a glance: the athlete's season = the team plan's phases + the athlete's EFFECTIVE competitions (team - skipped + own, with THEIR priority labels) + camps + the number of individual days. Read-only; no fork. */
+function renderGlance(root) {
+  if (!plan) return;
+  var c = el('section', 'ap-card'); c.id = 'ap-glance'; c.appendChild(el('h2', null, hubT('athl.profile.glance')));
+  c.appendChild(el('div', 'ap-sub', plan.name + ' · ' + plan.key));
+  var d = plan.data, phases = glPhases(d.weekPhases), strip = el('div', 'ap-strip'); strip.id = 'ap-strip';
+  phases.forEach(function (p, w) { var sp = el('span'); sp.style.background = PHASES[p]; sp.title = hubT('per.season.wk', { n: w + 1 }) + ' · ' + hubOpt('per.season.phase', p) + ' · ' + rangeLabel(toISO(glWeekStart(plan.start, w)), toISO(glWeekEnd(plan.start, w))); strip.appendChild(sp); });
+  c.appendChild(strip);
+  var legend = el('div', 'ap-tagrow'), seen = {};
+  glRuns(phases).forEach(function (r) { if (seen[r.phase]) return; seen[r.phase] = 1; var t = el('span', 'ap-tag'), dot = el('span'); dot.style.cssText = 'width:10px;height:10px;border-radius:3px;display:inline-block;background:' + PHASES[r.phase]; t.appendChild(dot); t.appendChild(document.createTextNode(hubOpt('per.season.phase', r.phase))); legend.appendChild(t); });
+  c.appendChild(legend);
+  c.appendChild(el('h3', 'ap-h3', hubT('athl.profile.glanceEvents')));
+  var erow = el('div', 'ap-tagrow'); erow.id = 'ap-events';
+  var eff = AdjCore.effectiveCompetitions(Array.isArray(d.competitions) ? d.competitions : [], adjDoc).slice().sort(function (x, y) { return String(x.startDate).localeCompare(String(y.startDate)); });
+  eff.forEach(function (cp) { var t = el('span', 'ap-tag'); t.dataset.comp = String(cp.id || ''); t.dataset.prio = AdjCore.prioOf(cp); t.appendChild(el('span', 'ap-pri ' + AdjCore.prioOf(cp), AdjCore.prioOf(cp))); t.appendChild(document.createTextNode(cp.title + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); if (cp.priorityChanged) { t.appendChild(document.createTextNode(' ')); t.appendChild(el('span', 'ap-chg', hubT('per.ip.changed'))); } erow.appendChild(t); });
+  (Array.isArray(d.camps) ? d.camps : []).forEach(function (cp) { var t = el('span', 'ap-tag'); t.appendChild(el('span', 'ap-camp', hubT('per.season.camp'))); t.appendChild(document.createTextNode((cp.title || '') + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); erow.appendChild(t); });
+  if (!erow.children.length) erow.appendChild(el('span', 'ap-sub', hubT('athl.profile.glanceNone')));
+  c.appendChild(erow);
+  if (indivCount !== null) { var iv = el('div', 'ap-hint'); iv.id = 'ap-glance-days'; iv.dataset.n = String(indivCount); iv.textContent = hubT('athl.profile.indivDays') + ': ' + indivCount; c.appendChild(iv); }
+  root.appendChild(c);
+}
 function renderFollow(root) {
   var c = el('section', 'ap-card'); c.id = 'ap-follow'; c.appendChild(el('h2', null, hubT('athl.profile.planCategory')));
   var catPlan = templates.filter(function (t) { return t.team && t.team === a.team; }).sort(function (x, y) { return x.name.localeCompare(y.name); })[0] || null, g = el('div', 'ap-grid2');
@@ -521,7 +553,7 @@ function cmTarget() {
 function render() {
   cmSync();
   var root = document.getElementById('ap-body'); root.textContent = '';
-  renderInfo(root); renderAttendance(root); renderPerf(root); renderPlan(root); renderFollow(root);
+  renderInfo(root); renderAttendance(root); renderPerf(root); renderPlan(root); renderGlance(root); renderFollow(root);
 }
 
 /* ───────── boot ───────── */

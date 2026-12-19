@@ -164,9 +164,9 @@ function adaContext(code) {                        // a sandbox whose `new Date(
   vm.createContext(c); vm.runInContext(code, c); return c;
 }
 const deskSrc = readFencing('coach-desktop.html'), mobSrc = readFencing('coach-mobile.html');
-const desk = adaContext(['var NUM_WEEKS = 52; var CURRENT_WEEK = 0; var seasonStartDate = null;', grabLine(deskSrc, /const WEEK_START = 0;/), 'var _seasonWeekAnchor = null;',
+const desk = adaContext(['function pad(n) { return String(n).padStart(2, "0"); } var NUM_WEEKS = 52; var CURRENT_WEEK = 0; var seasonStartDate = null;', grabLine(deskSrc, /const WEEK_START = 0;/), 'var _seasonWeekAnchor = null;',
   ['toISO', 'parseLocalDate', 'daysBetweenLocalDates', 'getSeasonWeekAnchor', 'getWeekStartDate', 'getWeeksForDateRange', 'computeCurrentWeek'].map(f => grabFn(deskSrc, f)).join('\n')].join('\n'));
-const mob = adaContext(['var NUM_WEEKS = 52; var SEASON_CURRENT_WEEK = 0; var seasonStartDate = null; var coach = {}; var weekOffset = 0;', grabLine(mobSrc, /const WEEK_START = 0;/), grabLine(mobSrc, /const WEEK_DAY_KEYS = [^\n]*/), 'var _seasonWeekAnchor = null;',
+const mob = adaContext(['function pad(n) { return String(n).padStart(2, "0"); } var NUM_WEEKS = 52; var SEASON_CURRENT_WEEK = 0; var seasonStartDate = null; var coach = {}; var weekOffset = 0;', grabLine(mobSrc, /const WEEK_START = 0;/), grabLine(mobSrc, /const WEEK_DAY_KEYS = [^\n]*/), 'var _seasonWeekAnchor = null;',
   ['p2', 'toISO', 'parseLocalDate', 'weekAnchorOf', 'dayKeyOf', 'daysBetweenLocalDates', 'getWeekIdxForDate', 'getSeasonWeekAnchor', 'computeCurrentSeasonWeek', 'getWeeksForDateRange', 'getAllWeeks', 'getWeekDates'].map(f => grabFn(mobSrc, f)).join('\n')].join('\n'));
 let an = 0, abad = 0;
 const abadReport = (what, a, b) => { abad++; if (abad < 6) console.log('  ADA mismatch', what, JSON.stringify(a), JSON.stringify(b)); };

@@ -581,3 +581,6 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `per.ip.daysNone` | No individual days. | لا توجد أيام فردية. |
 | `per.ip.daysOpen` | Open in Weekly plan | فتح في الخطة الأسبوعية |
 | `athl.profile.comps` | Competitions | المنافسات |
+| `athl.profile.glance` | Season at a glance | نظرة سريعة على الموسم |
+| `athl.profile.glanceEvents` | Competitions and camps | المنافسات والمعسكرات |
+| `athl.profile.glanceNone` | None | لا يوجد |
