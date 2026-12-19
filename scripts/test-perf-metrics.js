@@ -183,5 +183,15 @@ eq('training bout must not carry segments', v({ segments: segs, actions: P.actio
 eq('actionsFromSegments sums the three segments', P.actionsFromSegments(segs), acts(F(6, 3), Z, Z, Z));
 eq('prioLetter: explicit, else importance 5-4 A / 3-2 B / else C', [P.prioLetter({ priority: 'B', importance: 5 }), P.prioLetter({ importance: 5 }), P.prioLetter({ importance: '3' }), P.prioLetter({ importance: 1 }), P.prioLetter({})], ['B', 'A', 'B', 'C', 'C']);
 
+/* radar + time-segment helpers */
+eq('familyEfficiency: points / attempts per family, whole percent, clamped; a family with no attempts is null (not 0)', P.familyEfficiency([bout({ actions: acts(F(10, 5), F(8, 8), Z, F(4, 1)) })]), { attack: 50, parry: 100, counter: null, second: 25 });
+eq('familyEfficiency: no bouts -> every family null', P.familyEfficiency([]), { attack: null, parry: null, counter: null, second: null });
+const cb = (e, m, l) => bout({ kind: 'competition', segments: seg(e, m, l), actions: P.actionsFromSegments(seg(e, m, l)) });
+const ss = P.segmentSeries([cb(F(10, 8), F(10, 5), F(10, 4)), cb(F(10, 6), F(10, 5), F(10, 4)), cb(F(10, 7), F(10, 5), F(10, 3)), bout({ kind: 'training', segments: null })]);
+eq('segmentSeries: competition bouts with segments only; early 21/30 = 70, mid 15/30 = 50, late 11/30 = 37', [ss.n, ss.early, ss.mid, ss.late], [3, 70, 50, 37]);
+eq('lateDrop: late 37 vs early 70 (-47%) over 3 competition bouts -> 47', P.lateDrop(ss), 47);
+eq('lateDrop: fewer than 3 bouts -> null', P.lateDrop(P.segmentSeries([cb(F(10, 8), F(10, 5), F(10, 1)), cb(F(10, 8), F(10, 5), F(10, 1))])), null);
+eq('lateDrop: a drop under 20% (early 70, late 60) -> null; exactly 20% (50 -> 40) counts', [P.lateDrop({ n: 5, early: 70, mid: 65, late: 60 }), P.lateDrop({ n: 5, early: 50, mid: 45, late: 40 }), P.lateDrop({ n: 5, early: 50, mid: 45, late: 60 }), P.lateDrop({ n: 5, early: null, mid: 1, late: 1 })], [null, 20, null, null]);
+eq('segmentSeries: no competition bouts -> n 0 and null segments', P.segmentSeries([bout({ kind: 'training' })]), { n: 0, early: null, mid: null, late: null });
 console.log('\ntest-perf-metrics (' + process.env.PERF_EXPECT_TZ + '): ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

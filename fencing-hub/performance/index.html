@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0d13659e"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=060d41ab"></script>
 <style>
 @page{size:A4;margin:12mm}
 .pf-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
@@ -59,6 +59,38 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 .pf-tile-l{font-size:.78rem;margin-top:2px;color:var(--ts-muted)}
 .pf-tile-s{font-size:.7rem;margin-top:2px;color:var(--ts-muted)}
 .pf-tile.hi .pf-tile-l,.pf-tile.hi .pf-tile-s{color:var(--ts-tint)}
+.pf-mt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
+.pf-mtile{position:relative;background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:12px 14px;min-width:0}
+.pf-mtile.hi{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
+.pf-mtile .lab{display:flex;align-items:center;font-size:.8rem;font-weight:700;color:var(--ts-muted)}
+.pf-mtile.hi .lab{color:var(--ts-tint)}
+.pf-mtile .val{font:700 2rem var(--ts-head);line-height:1.15;margin-top:2px}
+.pf-mtile .sub{font-size:.74rem;color:var(--ts-muted);margin-top:2px}
+.pf-mtile.hi .sub{color:var(--ts-tint)}
+.pf-bar{position:relative;height:8px;border-radius:4px;background:#E4EAE6;margin-top:8px}
+.pf-mtile.hi .pf-bar{background:#ffffff40}
+.pf-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ts-mint);display:block}
+.pf-mtile.hi .pf-bar>i{background:#fff}
+.pf-bar>b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#C2410C;border-radius:2px}
+.pf-wrow{margin-top:6px}
+.pf-wrow .wl{display:flex;justify-content:space-between;font-size:.76rem;color:var(--ts-muted)}
+.pf-wrow .wl b{color:var(--ts-ink)}
+.pf-pop{display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-ink);font:500 .76rem var(--ts-body);line-height:1.45;text-align:start}
+.pf-pop[hidden]{display:none}
+.pf-mini{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:16px;font-size:.85rem;color:var(--ts-muted)}
+.pf-mini b{color:var(--ts-ink);font-size:1rem;margin-inline-start:6px}
+.pf-guide{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);margin-bottom:16px}
+.pf-guide>summary{min-height:44px;padding:10px 14px;cursor:pointer;font-weight:700;color:var(--ts-green);display:flex;align-items:center;list-style:none}
+.pf-guide>summary::-webkit-details-marker{display:none}
+.pf-guide>summary:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.pf-guide .gb{padding:0 14px 12px;font-size:.84rem;line-height:1.55}
+.pf-guide .gb h3{font-size:.9rem;margin:10px 0 2px;color:var(--ts-ink)}
+.pf-radarwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
+.pf-fmini{width:100%;border-collapse:collapse;font-size:.8rem}
+.pf-fmini th,.pf-fmini td{padding:4px 6px;text-align:start;border-bottom:1px solid var(--ts-border)}
+.pf-fmini th{font-size:.7rem;color:var(--ts-muted)}
+.pf-drop{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:12px;background:#FDEEE4;color:var(--ts-warn);font-size:.78rem;font-weight:700;margin-top:8px}
+@media(max-width:700px){.pf-radarwrap{grid-template-columns:minmax(0,1fr)}}
 .pf-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .pf-cols>.pf-panel{margin-bottom:0}
 .pf-chart{width:100%;height:auto;display:block}
@@ -182,7 +214,7 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=14582841"></script>
-<script src="/fencing-hub/assets/hub-perf.js?v=b6b82302"></script>
+<script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <script>
 /* ═══════════════════════════════════════
    PERFORMANCE ANALYSIS  (/fencing-hub/performance/ ,  ?uid=<athlete>&season=<YYYY-YY> opens one athlete)
@@ -365,46 +397,108 @@ function renderDetail(root, a) {
   head.appendChild(el('div', 'pf-sub', (a.team || hubT('common.noTeam')) + ' · ' + hubT('perf.seasonN', { key: F.season }) + ' · ' + (F.kind ? hubT('perf.kind.' + F.kind) : hubT('perf.all'))));
   if (!canEdit()) head.appendChild(el('div', 'pf-hpd', hubT('perf.viewOnly')));
   root.appendChild(head);
-  var tiles = el('div', 'pf-tiles'); tiles.id = 'pf-tiles';
-  tiles.appendChild(tile('bouts', hubT('perf.colBouts'), s.bouts));
-  tiles.appendChild(tile('wl', hubT('perf.colWL'), s.bouts ? s.w + '–' + s.l : null));
-  tiles.appendChild(tile('win', hubT('perf.colWin'), pc(s.winRate)));
-  tiles.appendChild(tile('ces', hubT('perf.colCes'), s.ces, null, true));
-  tiles.appendChild(tile('se', hubT('perf.colSe'), ro.se, [hubT('perf.seWins', { a: pc(ro.winRate), c: pc(ro.compWinRate) }), tg ? hubT('perf.seTarget', { b: ro.bouts, tb: tg.bouts, l: ro.lessons, tl: tg.lessons, t: ro.touches, tt: tg.touches }) : hubT('perf.noTarget')], true, true));
-  tiles.appendChild(tile('tse', hubT('perf.colTse'), s.tse));
-  tiles.appendChild(tile('touches', hubT('perf.touches'), s.touches));
-  root.appendChild(tiles);
+  var allSeason = bouts.filter(function (x) { return x.athleteUid === a.id && x.seasonKey === F.season; });
+  root.appendChild(metricTiles(a, s, ro, tg, list));
+  var mini = el('div', 'pf-mini'); mini.id = 'pf-tiles';
+  [['bouts', hubT('perf.colBouts'), s.bouts], ['wl', hubT('perf.colWL'), s.bouts ? s.w + '–' + s.l : null], ['tse', hubT('perf.colTse'), s.tse], ['touches', hubT('perf.touches'), s.touches]].forEach(function (x) { var i = el('span'); i.dataset.k = x[0]; i.appendChild(document.createTextNode(x[1])); var bb = el('b'); bb.appendChild(num(x[2])); i.appendChild(bb); mini.appendChild(i); });
+  root.appendChild(mini);
+  root.appendChild(guideCard(a, tg));
   var cols = el('div', 'pf-cols');
-  var p1 = el('section', 'pf-panel'); p1.id = 'pf-fam'; p1.appendChild(el('h2', null, hubT('perf.chartFamilies'))); p1.appendChild(familyChart(s)); cols.appendChild(p1);
-  var p2 = el('section', 'pf-panel'); p2.id = 'pf-trend'; p2.appendChild(el('h2', null, hubT('perf.chartTrend'))); p2.appendChild(trendChart(list)); cols.appendChild(p2);
+  var p1 = el('section', 'pf-panel'); p1.id = 'pf-fam'; p1.appendChild(el('h2', null, hubT('perf.radar.title'))); p1.appendChild(radarPanel(s, allSeason)); cols.appendChild(p1);
+  var p5 = el('section', 'pf-panel'); p5.id = 'pf-tse'; p5.appendChild(el('h2', null, hubT('perf.tse.title'))); p5.appendChild(tsePanel(allSeason)); cols.appendChild(p5);
   root.appendChild(cols);
-  var p4 = el('section', 'pf-panel'); p4.id = 'pf-setrend'; p4.style.marginTop = '16px'; p4.appendChild(el('h2', null, hubT('perf.chartSeTrend'))); p4.appendChild(seTrendChart(a)); root.appendChild(p4);
+  var cols2 = el('div', 'pf-cols'); cols2.style.marginTop = '16px';
+  var p2 = el('section', 'pf-panel'); p2.id = 'pf-trend'; p2.appendChild(el('h2', null, hubT('perf.chartTrend'))); p2.appendChild(trendChart(list)); cols2.appendChild(p2);
+  var p4 = el('section', 'pf-panel'); p4.id = 'pf-setrend'; p4.appendChild(el('h2', null, hubT('perf.chartSeTrend'))); p4.appendChild(seTrendChart(a)); cols2.appendChild(p4);
+  root.appendChild(cols2);
   var p3 = el('section', 'pf-panel'); p3.id = 'pf-prio'; p3.style.marginTop = '16px'; p3.appendChild(el('h2', null, hubT('perf.byPriority'))); p3.appendChild(prioTable(s)); root.appendChild(p3);
   root.appendChild(boutList(a, list));
 }
 function svg(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
 function svgText(x, y, txt, cls, anchor) { var t = svg('text', { x: x, y: y, class: cls || '', 'text-anchor': anchor || 'start' }); t.textContent = txt; return t; }
-/* Attempts vs points per family (horizontal bars on one scale) + the family's share of all points. */
-function familyChart(s) {
-  var wrap = el('div'), W = 360, rowH = 46, H = 8 + HubPerf.FAMILIES.length * rowH, max = 1;
-  HubPerf.FAMILIES.forEach(function (f) { max = Math.max(max, s.families[f].att, s.families[f].pts); });
-  var g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pf-chart', role: 'img', 'aria-label': hubT('perf.chartFamilies') }); g.id = 'pf-fam-chart';
-  var x0 = 96, bw = W - x0 - 54;
-  HubPerf.FAMILIES.forEach(function (f, i) {
-    var y = 8 + i * rowH, fm = s.families[f], grp = svg('g', { 'data-fam': f });
-    grp.appendChild(svgText(0, y + 17, famName(f), ''));
-    grp.appendChild(svgText(0, y + 31, hubT('perf.shareN', { n: s.share[f] == null ? '–' : s.share[f] }), 'mut'));
-    grp.appendChild(svg('rect', { x: x0, y: y + 2, width: Math.max(1, fm.att / max * bw), height: 13, rx: 3, fill: FAM_COLORS.att, 'data-bar': 'att' }));
-    grp.appendChild(svgText(x0 + Math.max(1, fm.att / max * bw) + 5, y + 13, String(fm.att), 'mut'));
-    grp.appendChild(svg('rect', { x: x0, y: y + 20, width: Math.max(1, fm.pts / max * bw), height: 13, rx: 3, fill: FAM_COLORS.pts, 'data-bar': 'pts' }));
-    grp.appendChild(svgText(x0 + Math.max(1, fm.pts / max * bw) + 5, y + 31, String(fm.pts), ''));
-    g.appendChild(grp);
+/* ⓘ popover: a real button (aria-expanded / aria-controls), opens on click / Enter / Space, closes on Escape (focus returns to the button), on a second click and on a click elsewhere */
+var popSeq = 0;
+function infoPop(host, textKey, label) {
+  var id = 'pf-pop-' + (++popSeq), b = el('button', 'pf-info', 'i'); b.type = 'button'; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', id); b.setAttribute('aria-label', hubT('perf.defOf', { name: label }));
+  var p = el('div', 'pf-pop', hubT(textKey)); p.id = id; p.hidden = true; p.setAttribute('role', 'note');
+  function close() { p.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); }
+  function away(e) { if (!p.contains(e.target) && e.target !== b) close(); }
+  b.addEventListener('click', function (e) { e.stopPropagation(); if (p.hidden) { p.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true); } else close(); });
+  b.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !p.hidden) { e.stopPropagation(); close(); b.focus(); } });
+  p.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); b.focus(); } });
+  return { btn: b, pop: p };
+}
+function mtile(k, label, defKey, hi) {
+  var d = el('div', 'pf-mtile' + (hi ? ' hi' : '')); d.dataset.k = k; var l = el('div', 'lab'); l.appendChild(el('span', null, label)); var ip = infoPop(d, defKey, label); l.appendChild(ip.btn); d.appendChild(l);
+  d.appendChild(el('div', 'val')); d.lastChild.appendChild(num(null)); d._pop = ip.pop; return d;
+}
+function barOf(pct, marker) { var bar = el('div', 'pf-bar'), f = el('i'); f.style.width = Math.max(0, Math.min(100, pct == null ? 0 : pct)) + '%'; f.dataset.pct = pct == null ? '' : String(pct); bar.appendChild(f); if (marker != null) { var m = el('b'); m.style.left = Math.max(0, Math.min(100, marker)) + '%'; m.dataset.marker = String(marker); bar.appendChild(m); } return bar; }
+function setVal(d, v) { var h = d.querySelector('.val'); h.textContent = ''; h.appendChild(num(v)); }
+/* The four metric tiles: SE (rolling 365 days), win rate (+ competition win rate), CES (+ a target marker when the team has a CES target), workload as a share of the team targets. */
+function metricTiles(a, s, ro, tg, list) {
+  var box = el('div', 'pf-mt'); box.id = 'pf-mt';
+  var se = mtile('se', hubT('perf.colSe'), 'perf.def.se', true); setVal(se, ro.se); se.appendChild(barOf(ro.se)); se.appendChild(el('div', 'sub', hubT('perf.seWins', { a: pc(ro.winRate), c: pc(ro.compWinRate) }))); se.appendChild(se._pop); box.appendChild(se);
+  var compW = HubPerf.winRate(list.filter(function (x) { return x.kind === 'competition'; }));
+  var wn = mtile('win', hubT('perf.colWin'), 'perf.def.win'); setVal(wn, pc(s.winRate)); wn.appendChild(barOf(s.winRate)); wn.appendChild(el('div', 'sub', hubT('perf.mt.winComp', { v: pc(compW) }))); wn.appendChild(wn._pop); box.appendChild(wn);
+  var ce = mtile('ces', hubT('perf.colCes'), 'perf.def.ces'); setVal(ce, s.ces); var cesT = tg && typeof tg.ces === 'number' ? tg.ces : null; ce.appendChild(barOf(s.ces, cesT)); ce.appendChild(el('div', 'sub', cesT != null ? hubT('perf.mt.cesTarget', { v: cesT }) : hubT('perf.mt.cesNoTarget'))); ce.appendChild(ce._pop); box.appendChild(ce);
+  var wl = mtile('workload', hubT('perf.mt.workload'), 'perf.def.workload'); wl.querySelector('.val').style.display = 'none';
+  [['bouts', hubT('perf.colBouts'), ro.bouts, tg && tg.bouts], ['lessons', hubT('perf.mt.lessons'), ro.lessons, tg && tg.lessons], ['touches', hubT('perf.touches'), ro.touches, tg && tg.touches]].forEach(function (x) {
+    var row = el('div', 'pf-wrow'); row.dataset.w = x[0]; var pct = x[3] > 0 ? Math.round(x[2] / x[3] * 100) : null; row.dataset.pct = pct == null ? '' : String(pct);
+    var line = el('div', 'wl'); line.appendChild(el('span', null, x[1])); var bb = el('b'); bb.appendChild(num(x[3] > 0 ? hubT('perf.mt.ofTarget', { n: x[2], t: x[3], p: pct }) : x[2])); line.appendChild(bb); row.appendChild(line); row.appendChild(barOf(pct == null ? null : Math.min(100, pct))); wl.appendChild(row);
+  });
+  if (!tg) wl.appendChild(el('div', 'sub', hubT('perf.noTarget')));
+  wl.appendChild(wl._pop); box.appendChild(wl);
+  return box;
+}
+/* foldable Metrics guide */
+function guideCard(a, tg) {
+  var d = el('details', 'pf-guide'); d.id = 'pf-guide'; d.appendChild(el('summary', null, hubT('perf.guide.title')));
+  var b = el('div', 'gb');
+  [['ces', 'perf.guide.ces'], ['tse', 'perf.guide.tse'], ['win', 'perf.guide.win'], ['se', 'perf.guide.se'], ['workload', 'perf.guide.workload']].forEach(function (x) { b.appendChild(el('h3', null, hubT('perf.guide.h.' + x[0]))); var p = el('div', null, hubT(x[1])); p.dataset.g = x[0]; b.appendChild(p); });
+  b.appendChild(el('div', null, tg ? hubT('perf.guide.targets', { team: a.team || '', b: tg.bouts, l: tg.lessons, t: tg.touches }) : hubT('perf.noTarget')));
+  b.lastChild.dataset.g = 'targets'; d.appendChild(b); return d;
+}
+/* Radar: efficiency (points / attempts) of the four action families, competition (filled) vs training (dashed dashes), next to the compact attempts / points / share numbers. */
+function radarPanel(s, allSeason) {
+  var wrap = el('div', 'pf-radarwrap'), comp = HubPerf.familyEfficiency(allSeason.filter(function (x) { return x.kind === 'competition'; })), train = HubPerf.familyEfficiency(allSeason.filter(function (x) { return x.kind === 'training'; }));
+  var any = HubPerf.FAMILIES.some(function (f) { return comp[f] != null || train[f] != null; });
+  var left = el('div');
+  if (!any) { var em = el('div', 'pf-status', hubT('perf.radar.empty')); em.id = 'pf-radar-empty'; left.appendChild(em); }
+  else {
+    var W = 260, H = 250, cx = 130, cy = 125, R = 82, g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pf-chart', role: 'img', 'aria-label': hubT('perf.radar.title') }); g.id = 'pf-fam-chart';
+    var ang = function (i) { return -Math.PI / 2 + i * Math.PI / 2; }, pt = function (i, v) { return [cx + Math.cos(ang(i)) * R * v / 100, cy + Math.sin(ang(i)) * R * v / 100]; };
+    [25, 50, 75, 100].forEach(function (lv) { g.appendChild(svg('polygon', { points: HubPerf.FAMILIES.map(function (f, i) { return pt(i, lv).map(function (n) { return n.toFixed(1); }).join(','); }).join(' '), fill: 'none', stroke: '#DDE6E0', 'stroke-width': 1, 'data-ring': lv })); });
+    HubPerf.FAMILIES.forEach(function (f, i) { var e = pt(i, 100), lx = pt(i, 122); g.appendChild(svg('line', { x1: cx, y1: cy, x2: e[0].toFixed(1), y2: e[1].toFixed(1), stroke: '#DDE6E0' })); g.appendChild(svgText(lx[0].toFixed(1), (lx[1] + 4).toFixed(1), famName(f), '', i === 1 ? 'start' : i === 3 ? 'end' : 'middle')); });
+    function poly(eff, cls, attrs) {
+      if (!HubPerf.FAMILIES.some(function (f) { return eff[f] != null; })) return;
+      var p = svg('polygon', Object.assign({ points: HubPerf.FAMILIES.map(function (f, i) { return pt(i, eff[f] == null ? 0 : eff[f]).map(function (n) { return n.toFixed(1); }).join(','); }).join(' '), 'data-series': cls }, attrs)); g.appendChild(p);
+      HubPerf.FAMILIES.forEach(function (f, i) { if (eff[f] == null) return; var q = pt(i, eff[f]); var c = svg('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 3, fill: attrs.stroke, 'data-fam': f, 'data-series': cls, 'data-eff': eff[f] }); var t = svg('title'); t.textContent = famName(f) + ' · ' + hubT('perf.radar.' + cls) + ' ' + eff[f] + '%'; c.appendChild(t); g.appendChild(c); });
+    }
+    poly(train, 'train', { fill: 'none', stroke: '#B45309', 'stroke-width': 2, 'stroke-dasharray': '5 4' });
+    poly(comp, 'comp', { fill: '#204F3555', stroke: '#204F35', 'stroke-width': 2 });
+    left.appendChild(g);
+    var lg = el('div', 'pf-leg'); [['comp', '#204F35', false], ['train', '#B45309', true]].forEach(function (x) { var i = el('span'); var sw = el('span', 'pf-sw'); sw.style.background = x[2] ? 'transparent' : x[1]; sw.style.border = '2px ' + (x[2] ? 'dashed ' : 'solid ') + x[1]; i.appendChild(sw); i.appendChild(document.createTextNode(hubT('perf.radar.' + x[0]))); lg.appendChild(i); }); lg.appendChild(el('span', null, hubT('perf.radar.note'))); left.appendChild(lg);
+  }
+  wrap.appendChild(left);
+  var t = el('table', 'pf-fmini'); t.id = 'pf-fam-table'; var th = el('thead'), hr = el('tr'); ['', hubT('perf.attempts'), hubT('perf.points'), hubT('perf.colCes')].forEach(function (x) { hr.appendChild(el('th', null, x)); }); th.appendChild(hr); t.appendChild(th);
+  var tb = el('tbody'); HubPerf.FAMILIES.forEach(function (f) { var fm = s.families[f], tr = el('tr'); tr.dataset.fam = f; tr.appendChild(el('td', null, famName(f))); var c1 = el('td'); c1.appendChild(num(fm.att)); tr.appendChild(c1); var c2 = el('td'); c2.appendChild(num(fm.pts)); tr.appendChild(c2); var all = HubPerf.familyEfficiency(allSeason)[f], c3 = el('td'); c3.appendChild(num(all == null ? null : all + '%')); tr.appendChild(c3); tb.appendChild(tr); }); t.appendChild(tb);
+  var right = el('div'); right.appendChild(t); right.appendChild(el('div', 'pf-sub', hubT('perf.shareNote') + ': ' + HubPerf.FAMILIES.map(function (f) { return famName(f) + ' ' + (s.share[f] == null ? '–' : s.share[f] + '%'); }).join(' · '))); wrap.appendChild(right);
+  return wrap;
+}
+/* Through the bout: efficiency of the early / middle / late third of the competition bouts (TSE's three segments); "Late drop" when the late segment is >= 20% below the early one over >= 3 bouts. */
+function tsePanel(allSeason) {
+  var ser = HubPerf.segmentSeries(allSeason), wrap = el('div');
+  if (!ser.n || ['early', 'mid', 'late'].every(function (k) { return ser[k] == null; })) { var em = el('div', 'pf-status', hubT('perf.tse.empty')); em.id = 'pf-tse-empty'; wrap.appendChild(em); return wrap; }
+  var W = 300, H = 170, l = 10, r = 10, t = 12, b = 34, bw = 56, h = H - t - b, g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'pf-chart', role: 'img', 'aria-label': hubT('perf.tse.title') }); g.id = 'pf-tse-chart';
+  g.appendChild(svg('line', { x1: l, x2: W - r, y1: t + h, y2: t + h, stroke: '#DDE6E0' }));
+  [['early', 'perf.tse.early'], ['mid', 'perf.tse.mid'], ['late', 'perf.tse.late']].forEach(function (x, i) {
+    var v = ser[x[0]], cx = l + (W - l - r) * (i + 0.5) / 3, bh = v == null ? 0 : v / 100 * h, grp = svg('g', { 'data-seg': x[0] });
+    grp.appendChild(svg('rect', { x: (cx - bw / 2).toFixed(1), y: (t + h - bh).toFixed(1), width: bw, height: bh.toFixed(1), rx: 4, fill: x[0] === 'late' && HubPerf.lateDrop(ser) != null ? '#C2410C' : '#204F35', 'data-eff': v == null ? '' : v }));
+    grp.appendChild(svgText(cx.toFixed(1), (t + h - bh - 4).toFixed(1), v == null ? '–' : v + '%', '', 'middle')); grp.appendChild(svgText(cx.toFixed(1), H - 12, hubT(x[1]), 'mut', 'middle')); g.appendChild(grp);
   });
   wrap.appendChild(g);
-  var lg = el('div', 'pf-leg');
-  [['att', 'perf.attempts'], ['pts', 'perf.points']].forEach(function (x) { var i = el('span'); var sw = el('span', 'pf-sw'); sw.style.background = FAM_COLORS[x[0]]; i.appendChild(sw); i.appendChild(document.createTextNode(hubT(x[1]))); lg.appendChild(i); });
-  lg.appendChild(el('span', null, hubT('perf.shareNote')));
-  wrap.appendChild(lg);
+  var drop = HubPerf.lateDrop(ser); if (drop != null) { var chip = el('span', 'pf-drop', hubT('perf.tse.drop', { n: drop })); chip.id = 'pf-tse-drop'; chip.dataset.n = String(drop); wrap.appendChild(chip); }
+  wrap.appendChild(el('div', 'pf-sub', hubT('perf.tse.note', { n: ser.n })));
   return wrap;
 }
 /* CES of every bout in date order (0-100). */

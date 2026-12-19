@@ -123,6 +123,23 @@ var HubPerf = (function () {
     FAMILIES.forEach(function (f) { o[f] = pctOf(families[f].pts, t.pts); });
     return o;
   }
+  /* Efficiency per action family = round(clamp01(points / attempts) * 100); null for a family with no attempts (never a made-up 0). Feeds the radar chart. */
+  function familyEfficiency(bouts) {
+    var t = sumFamilies(bouts), o = {};
+    FAMILIES.forEach(function (f) { o[f] = t[f].att > 0 ? round0(clamp01(t[f].pts / t[f].att) * 100) : null; });
+    return o;
+  }
+  /* Efficiency per time segment over the competition bouts that have segments: {n: bouts used, early, mid, late} (each 0..100 or null when the segment has no attempts). */
+  function segmentSeries(bouts) {
+    var comp = (bouts || []).filter(function (b) { return b && b.kind === 'competition' && b.segments; }), o = { n: comp.length };
+    SEGMENTS.forEach(function (s) { var t = totalOf(sumFamilies(comp, s)); o[s] = t.att > 0 ? round0(clamp01(t.pts / t.att) * 100) : null; });
+    return o;
+  }
+  /* "Late drop": N (whole percent) when the late segment is at least 20% BELOW the early one (relative) over at least 3 competition bouts with segments; otherwise null. */
+  function lateDrop(series) {
+    if (!series || !(series.n >= 3) || series.early == null || series.late == null || !(series.early > 0)) return null;
+    return series.late <= series.early * 0.8 + 1e-9 ? round0((series.early - series.late) / series.early * 100) : null;
+  }
   /* Competition results by priority: {A:{w,l}, B:{w,l}, C:{w,l}} over competition bouts that carry a priority snapshot. */
   function byPriority(bouts) {
     var o = { A: { w: 0, l: 0 }, B: { w: 0, l: 0 }, C: { w: 0, l: 0 } };
@@ -202,6 +219,7 @@ var HubPerf = (function () {
     FAMILIES: FAMILIES, SEGMENTS: SEGMENTS, KINDS: KINDS, PRIORITIES: PRIORITIES, LIMITS: LIMITS, NUM_WEEKS: NUM_WEEKS,
     isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
     sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, seFrom: seFrom, rolling: rolling, seTrend: seTrend, seasonSaturdays: seasonSaturdays, windowFrom: windowFrom, inWindow: inWindow, lessonCount: lessonCount, addDaysISO: addDaysISO, WINDOW_DAYS: WINDOW_DAYS, tse: tse,
+    familyEfficiency: familyEfficiency, segmentSeries: segmentSeries, lateDrop: lateDrop,
     actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
     prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments
   };
