@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=3bebc8cd"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=20a37961"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -37,12 +37,13 @@
 .wk-btn:disabled{opacity:.45;cursor:not-allowed}
 .wk-sel{min-height:44px;max-width:100%;padding:0 10px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .92rem var(--ts-body)}
 .wk-bar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px 12px;align-items:center}
+@media(min-width:701px){.wk-nav .wk-btn,.wk-nav .wk-sel,.wk-bacts .wk-btn{min-height:36px}}
 .wk-bar>*{min-width:0}
 .wk-nav{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px}
 .wk-nav .wk-sel{min-width:200px}
 .wk-nav #wk-prev,.wk-nav #wk-next{min-width:56px}
 .wk-bacts{grid-column:3;grid-row:1;display:flex;justify-content:flex-end;align-items:center;gap:8px}
-.wk-meta{grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-start;text-align:start;font-size:.85rem;color:var(--ts-muted)}
+.wk-meta{grid-column:1;grid-row:1;display:flex;flex-wrap:nowrap;white-space:nowrap;gap:6px 10px;align-items:center;justify-content:flex-start;text-align:start;font-size:.85rem;color:var(--ts-muted)}
 #wk-top .wk-meta .wk-tname{font-weight:700;color:var(--ts-ink)}
 @media(max-width:900px){
   .wk-bar{grid-template-columns:1fr auto}
@@ -61,16 +62,20 @@
 .wk-note{font-size:.78rem;color:var(--ts-muted);margin-top:8px}
 #wk-top .wk-note{text-align:center}
 /* summary strip */
-.wk-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
-.wk-sum>div{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:10px 14px;min-width:0}
-.wk-sum .lbl{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted)}
-.wk-sum b{display:block;font-size:1.15rem;color:var(--ts-ink);margin-top:2px;overflow-wrap:anywhere}
-.wk-sum .sub{display:block;font-size:.74rem;color:var(--ts-muted);margin-top:2px}
-.wk-st{display:inline-block;padding:1px 10px;border-radius:20px;font-size:.74rem;font-weight:700;margin-top:3px}
+.wk-sumline{display:block;margin:0 0 12px}
+.wk-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;min-width:0}
+.wk-sum>div{min-width:0;display:inline-flex;align-items:baseline;gap:6px}
+.wk-sum .lbl{font-size:.74rem;font-weight:600;color:var(--ts-muted)}
+.wk-sum b{font-size:.98rem;color:var(--ts-ink);overflow-wrap:anywhere}
+.wk-sum .sub{font-size:.74rem;color:var(--ts-muted)}
+.wk-flags{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px}
+.wk-flags:empty{display:none}
+.wk-st{display:inline-block;padding:1px 10px;border-radius:20px;font-size:.74rem;font-weight:700}
+.wk-st.below,.wk-st.above{color:#C2410C}
 .wk-st.in{background:var(--ts-tint);color:var(--ts-green)}
 .wk-st.below,.wk-st.above{background:#FDEEE4;color:#C2410C}
 /* the board: rows AM / PM (/ Day) x columns Sun-Sat. .wk-day is display:contents so its head and cells sit on the shared grid */
-.wk-board,.wk-bars{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));gap:6px}
+.wk-board{display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr));gap:6px}
 .wk-board{align-items:stretch}
 .wk-day{display:contents}
 .wk-rowlab{grid-column:1;grid-row:var(--r);align-self:center;text-align:center;font-weight:700;font-size:.78rem;color:var(--ts-muted)}
@@ -80,14 +85,23 @@
 .wk-dload{display:block;font-size:.78rem;color:var(--ts-green);font-weight:700;margin-top:2px}
 .wk-dload.restd{color:var(--ts-muted);font-weight:600}
 .wk-dexec{display:block;font-size:.72rem;color:var(--ts-muted);margin-top:1px}
+.wk-dbar{display:block;position:relative;height:5px;margin-top:5px;border-radius:3px;background:#E4EAE6;overflow:visible}
+.wk-dbarfill{position:absolute;left:0;top:0;bottom:0;background:var(--ts-green);border-radius:3px;min-width:0}
+.wk-dbarx{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1px;background:#C2410C;border-radius:2px}
 .wk-daymenu{flex:0 0 auto;min-width:32px;min-height:32px;padding:0;border:0;border-radius:6px;background:none;color:var(--ts-muted);font:700 1.1rem var(--ts-body);cursor:pointer}
 .wk-daymenu:hover{background:var(--ts-tint)}
+.wk-daymenu{opacity:0}
+.wk-dayhead:hover .wk-daymenu,.wk-daymenu:focus,.wk-daymenu:focus-visible,.wk-daymenu[aria-expanded=true]{opacity:1}
+@media(hover:none){.wk-daymenu{opacity:1}}
 .wk-cell{grid-column:var(--c);grid-row:var(--r);display:flex;flex-direction:column;gap:4px;min-width:0;min-height:68px;padding:4px;border:1px solid var(--ts-border);border-radius:8px;background:#fff}
 .wk-dayhead.today,.wk-cell.today{border-color:var(--ts-green);background:#EAF3EC}
 .wk-cell.over{outline:2px dashed var(--ts-green);background:var(--ts-tint)}
 .wk-cslot{display:none;font-size:.7rem;font-weight:700;color:var(--ts-muted);text-transform:uppercase;letter-spacing:.05em}
 .wk-add{flex:1 1 auto;min-height:44px;border:1.5px dashed #b6c2bb;border-radius:6px;background:transparent;color:var(--ts-muted);font:700 1.15rem var(--ts-body);cursor:pointer}
 .wk-add:hover{border-color:var(--ts-green);color:var(--ts-green)}
+.wk-add{opacity:.22}
+.wk-cell:hover .wk-add,.wk-add:hover,.wk-add:focus,.wk-add:focus-visible,.wk-add[aria-expanded=true]{opacity:1}
+@media(hover:none){.wk-add{opacity:1}}
 .wk-cell.has .wk-add{flex:0 0 auto;min-height:26px;font-size:.9rem}
 .wk-card{position:relative;border:1px solid var(--ts-border);border-inline-start:5px solid var(--g,#3b82f6);border-radius:7px;padding:5px 7px;background:#fff;min-width:0;cursor:pointer;text-align:start}
 .wk-card:hover{border-color:var(--ts-mint);border-inline-start-color:var(--g,#3b82f6)}
@@ -102,13 +116,6 @@
 .wk-c-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.75rem;color:var(--ts-muted);margin-top:2px}
 .wk-link{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:11px;border:1px solid var(--ts-border);font-size:.72rem;font-weight:700;color:var(--ts-green);text-decoration:none;background:var(--ts-bg)}
 .wk-link:hover{border-color:var(--ts-mint)}
-/* daily load bars */
-.wk-bars{margin-top:12px;align-items:end}
-.wk-barlab{grid-column:1;align-self:center;font-size:.7rem;font-weight:700;color:var(--ts-muted);text-align:center}
-.wk-barc{grid-column:var(--c);position:relative;height:64px;border-bottom:1px solid var(--ts-border)}
-.wk-barfill{position:absolute;left:18%;right:18%;bottom:0;background:var(--ts-green);border-radius:4px 4px 0 0;min-height:0}
-.wk-barx{position:absolute;left:6%;right:6%;height:3px;background:#C2410C;border-radius:2px}
-.wk-barv{position:absolute;left:0;right:0;text-align:center;font-size:.68rem;font-weight:700;color:var(--ts-ink)}
 /* notes */
 .wk-notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .wk-in{display:block;width:100%;min-height:44px;line-height:20px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .88rem var(--ts-body);resize:vertical;text-align:start}
@@ -181,10 +188,7 @@
   .wk-rgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 @media(max-width:700px){
-  .wk-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
   .wk-board{display:flex;flex-direction:column;gap:8px}
-  .wk-bars{grid-template-columns:repeat(7,minmax(0,1fr))}
-  .wk-barlab{display:none}
   .wk-rowlab{display:none}
   .wk-day{display:block;border:1px solid var(--ts-border);border-radius:10px;background:#fff}
   .wk-day.today{order:-1;border-color:var(--ts-green)}
@@ -215,12 +219,12 @@
   .hub-header,.hub-subnav,.hub-error,.wk-chips,.wk-bar,.wk-menu,.wk-dirtybar,.wk-toast,.wk-add,.wk-daymenu,.wk-msg,.wk-note,.wk-notes-edit,#wk-status,.wk-ov,#pwa-install,.install-banner{display:none!important}
   .wk-printhead{display:block;margin:0 0 6px;font-size:12pt;font-weight:700}
   .wk-panel{border:0;padding:0;margin:0 0 6px}
-  .wk-sum{grid-template-columns:repeat(4,1fr)!important;gap:4px;margin-bottom:6px}
-  .wk-sum>div{padding:3px 6px}
+  .wk-sumline{margin-bottom:6px}
+  .wk-flags{display:none!important}
+  .wk-sum{gap:2px 12px}
   .wk-sum b{font-size:10pt}
-  .wk-board,.wk-bars{display:grid!important;grid-template-columns:34px repeat(7,minmax(0,1fr))!important;gap:3px}
-  .wk-bars{grid-template-columns:34px repeat(7,minmax(0,1fr))!important}
-  .wk-barlab,.wk-rowlab{display:block!important}
+  .wk-board{display:grid!important;grid-template-columns:34px repeat(7,minmax(0,1fr))!important;gap:3px}
+  .wk-rowlab{display:block!important}
   .wk-day{display:contents!important}
   .wk-day.collapsed .wk-cell{display:flex!important}
   .wk-cslot{display:none!important}
@@ -230,8 +234,8 @@
   .wk-cell.today,.wk-dayhead.today{background:#fff!important}
   .wk-card{break-inside:avoid;padding:2px 4px}
   .wk-c-name,.wk-c-type,.wk-c-meta,.wk-dayname,.wk-dload,.wk-dexec{font-size:8pt}
+  .wk-dbar{height:3px;margin-top:2px}
   .wk-link{border:0;padding:0;min-height:0}
-  .wk-barc{height:40px}
   .wk-notes{grid-template-columns:repeat(3,1fr);gap:6px;font-size:8pt}
   .wk-in{border:0;padding:0;resize:none}
 }
@@ -278,12 +282,11 @@
   <div id="wk-body" style="display:none">
     <div class="hub-cm-host" id="wk-cm" style="display:flex;justify-content:flex-end;margin:0 0 10px"></div>
     <section class="wk-panel" id="wk-top"></section>
-    <div class="wk-sum" id="wk-sum"></div>
+    <div class="wk-sumline"><div class="wk-sum" id="wk-sum"></div><div class="wk-flags" id="wk-flags"></div></div>
     <div class="wk-msg" id="wk-msg" role="status"></div>
     <section class="wk-panel">
       <div class="wk-printhead" id="wk-printhead"></div>
       <div class="wk-board" id="wk-board"></div>
-      <div class="wk-bars" id="wk-bars"></div>
     </section>
     <section class="wk-panel" id="wk-notes"></section>
   </div>
@@ -895,7 +898,7 @@ function renderTop() {
   var ph = shownPhases[w], pp = el('span', 'wk-pill'); pp.id = 'wk-phase'; var dot = el('span', 'wk-dot'); dot.style.background = PHASES[ph] || PHASES.none; pp.appendChild(dot); pp.appendChild(document.createTextNode(phaseName(ph))); meta.appendChild(pp);
   var code = mesoCodes(Array.isArray(tpl.data.mesocycles) && tpl.data.mesocycles.length ? tpl.data.mesocycles : null, phases)[w];
   var mp = el('span', 'wk-pill', code ? hubT('per.wp.meso', { code: code }) : hubT('per.wp.noMeso')); mp.id = 'wk-meso'; meta.appendChild(mp);
-  var evs = el('span', null); evs.id = 'wk-events';
+  var evs = el('span', null); evs.id = 'wk-events'; var flags = document.getElementById('wk-flags'); flags.textContent = '';
   var shownComps = Array.isArray(tpl.data.competitions) ? tpl.data.competitions : [];
   if (viewUid) shownComps = AdjCore.effectiveCompetitions(shownComps, wk.adjDoc);   // the athlete's own list: team - skipped + own, with their priority labels
   shownComps.forEach(function (c) {
@@ -906,11 +909,11 @@ function renderTop() {
     if (!c.startDate || weeksForRange(start, c.startDate, c.endDate || c.startDate).indexOf(w) < 0) return;
     var b = el('span', 'wk-camp', hubT('per.season.camp')); b.title = c.title || ''; b.dataset.ev = 'camp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });
-  if (evs.firstChild) meta.appendChild(evs);
+  if (evs.firstChild) flags.appendChild(evs);
   if (viewUid) {
-    var n = Object.keys(indivDates()).length, ip = el('span', 'wk-pill ind', n === 0 ? hubT('per.adj.pill0') : n === 1 ? hubT('per.adj.pill1') : hubT('per.adj.pillN', { n: n })); ip.id = 'wk-indpill'; ip.dataset.n = String(n); meta.appendChild(ip);
+    var n = Object.keys(indivDates()).length, ip = el('span', 'wk-pill ind', n === 0 ? hubT('per.adj.pill0') : n === 1 ? hubT('per.adj.pill1') : hubT('per.adj.pillN', { n: n })); ip.id = 'wk-indpill'; ip.dataset.n = String(n); flags.appendChild(ip);
   }
-  if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; meta.appendChild(rb); }
+  if (!wk.saved) { var rb = el('span', 'wk-pill rec', hubT('per.wp.recBadge')); rb.id = 'wk-recbadge'; flags.appendChild(rb); }
   bar.appendChild(meta); bar.appendChild(nav); bar.appendChild(acts);
   box.appendChild(renderViewSwitch());
   box.appendChild(bar);
@@ -931,12 +934,13 @@ function renderSum() {
   var pc = cell('wk-s-plan', hubT('per.wp.sumPlanned'), fmtAU(st.load) + ' / ' + (t ? t.wtl : '–') + ' AU'); pc.dataset.load = String(st.load); pc.dataset.target = t ? String(t.wtl) : '';
   if (status) { var s = el('span', 'wk-st ' + status, hubT('per.wp.st.' + status)); s.id = 'wk-targetst'; s.dataset.status = status; pc.appendChild(s); } else pc.appendChild(el('span', 'sub', hubT('per.wp.noTarget')));
   var sc = cell('wk-s-sess', hubT('per.wp.sumSessions'), String(sessionCount(wk.plan))); sc.dataset.n = String(sessionCount(wk.plan));
-  sc.appendChild(el('span', 'sub', hubT('per.weeks.vol', { min: Math.round(st.minutes), rpe: st.avgRpe == null ? '–' : st.avgRpe.toFixed(1) })));
   var past = toISO(weekStartDate(seasonStart(), wk.w)) <= today(), ex = categoryWeek(wk.weekTotals, wk.w, wk.N);
-  var ec = cell('wk-s-exec', hubT('per.wp.sumExec'), !past || ex.au == null ? '–' : hubT('per.weeks.au', { v: fmtAU(ex.au) })); ec.dataset.exec = past && ex.au != null ? String(ex.au) : '';
-  if (past) ec.appendChild(el('span', 'sub', hubT('per.weeks.nLogged', { n: ex.n, N: ex.N })));
-  var r = ratioOf(past ? ex.au : null, st.load);
-  if (r != null) { var pcs = el('span', 'wk-st ' + (pctFlag(r) ? 'above' : 'in'), Math.round(r * 100) + '%'); pcs.dataset.flag = pctFlag(r); ec.appendChild(pcs); }
+  if (past && ex.au != null) {          // the executed load is shown only when the week has executed data
+    var ec = cell('wk-s-exec', hubT('per.wp.sumExec'), hubT('per.weeks.au', { v: fmtAU(ex.au) })); ec.dataset.exec = String(ex.au);
+    ec.appendChild(el('span', 'sub', hubT('per.weeks.nLogged', { n: ex.n, N: ex.N })));
+    var r = ratioOf(ex.au, st.load);
+    if (r != null) { var pcs = el('span', 'wk-st ' + (pctFlag(r) ? 'above' : 'in'), Math.round(r * 100) + '%'); pcs.dataset.flag = pctFlag(r); ec.appendChild(pcs); }
+  }
   var at = wk.attendance ? attendanceWeek(wk.attendance, rosterIds(), today()) : { p: 0, t: 0, pct: null };
   var ac = cell('wk-s-att', hubT('per.wp.sumAtt'), at.pct == null ? '–' : at.pct + '%'); ac.dataset.pct = at.pct == null ? '' : String(at.pct);
   if (at.pct != null) ac.appendChild(el('span', 'sub', at.p + '/' + at.t));
@@ -950,11 +954,11 @@ function renderCard(day, s, i, iso, keys) {
   var card = el('div', 'wk-card g-' + typeGroup(s.type)); card.dataset.id = s.id || ''; card.dataset.day = day; card.dataset.i = String(i); card.dataset.key = keys[i] || '';
   card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', name + ' ' + hubT('per.wp.minShort', { n: s.duration || 0 }) + ' ' + hubT('per.wp.rpe', { n: s.rpe || 0 }));
   card.appendChild(el('span', 'wk-c-name', name));
-  var tl = typeLine(s); if (tl) card.appendChild(el('span', 'wk-c-type', tl));
-  var meta = el('span', 'wk-c-meta'); meta.appendChild(el('span', 'wk-c-mr', hubT('per.wp.minShort', { n: s.duration || 0 }) + ' · ' + hubT('per.wp.rpe', { n: s.rpe || 0 })));
+  var tl = typeLine(s); card.title = tl ? name + ' · ' + tl : name;     // the type is the card colour; its name is the tooltip
+  var meta = el('span', 'wk-c-meta'); meta.appendChild(el('span', 'wk-c-mr', hubT('per.wp.minShort', { n: s.duration || 0 }) + ' · ' + (s.rpe || 0)));
   var rec = wk.attendance && iso <= today() && keys[i] ? wk.attendance[HubPlanned.recordIdFor(function (x) { return !!wk.attendance[x]; }, iso, keys[i])] : null, a = rec ? attendanceOf(rec, rosterIds()) : null;
   if (a && a.t > 0) {                       // only a date up to today with a record; click goes to that Attendance slot
-    var link = el('a', 'wk-link', a.p + '/' + a.t); link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a.p + '/' + a.t; link.draggable = false; link.setAttribute('aria-label', hubT('per.wp.att', { p: a.p, t: a.t }));
+    var link = el('a', 'wk-link', '✓ ' + a.p + '/' + a.t); link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a.p + '/' + a.t; link.draggable = false; link.setAttribute('aria-label', hubT('per.wp.att', { p: a.p, t: a.t }));
     link.addEventListener('click', function (e) { e.stopPropagation(); }); link.addEventListener('keydown', function (e) { e.stopPropagation(); });
     meta.appendChild(link);
   }
@@ -989,10 +993,12 @@ function renderBoard() {
     var hb = el('button', 'wk-dh'); hb.type = 'button'; hb.setAttribute('aria-expanded', open ? 'true' : 'false');
     hb.appendChild(el('span', 'wk-dayname', hubFmtDate(iso, 'day')));
     var dl = reals.length ? el('span', 'wk-dload', hubT('per.weeks.au', { v: fmtAU(dayLoad(arr)) })) : el('span', 'wk-dload restd', hubT('per.wp.rest')); dl.dataset.load = String(dayLoad(arr)); if (!reals.length) dl.dataset.rest = '1'; hb.appendChild(dl);
-    if (iso <= todayIso) {
-      var ex = categoryDay(wk.dayTotals, iso, wk.N), xe = el('span', 'wk-dexec', ex.au == null ? hubT('per.wp.execNone') : hubT('per.wp.exec', { v: fmtAU(ex.au) }) + ' · ' + hubT('per.weeks.nLogged', { n: ex.n, N: ex.N }));
-      xe.dataset.exec = ex.au == null ? '' : String(ex.au); hb.appendChild(xe);
-    }
+    var ex = iso <= todayIso ? categoryDay(wk.dayTotals, iso, wk.N) : { au: null };
+    if (ex.au != null) { var xe = el('span', 'wk-dexec', hubT('per.wp.exec', { v: fmtAU(ex.au) }) + ' · ' + hubT('per.weeks.nLogged', { n: ex.n, N: ex.N })); xe.dataset.exec = String(ex.au); hb.appendChild(xe); }   // only when executed data exists for the day
+    var wkMax = Math.max.apply(null, dayLoads(wk.plan).concat([0])), dbar = el('span', 'wk-dbar'); dbar.dataset.load = String(dayLoad(arr)); dbar.dataset.exec = ex.au == null ? '' : String(ex.au);
+    var dfill = el('span', 'wk-dbarfill'); var dpct = wkMax > 0 ? dayLoad(arr) / wkMax * 100 : 0; dfill.style.width = dpct + '%'; dfill.dataset.pct = String(Math.round(dpct * 10) / 10); dbar.appendChild(dfill);
+    if (ex.au != null && wkMax > 0) { var dx = el('span', 'wk-dbarx'); dx.style.left = Math.min(100, ex.au / wkMax * 100) + '%'; dx.title = hubT('per.wp.exec', { v: fmtAU(ex.au) }); dbar.appendChild(dx); }
+    hb.appendChild(dbar);
     if (indiv) {
       var tg = el('span', 'wk-indtag', hubT('per.adj.tag')); tg.dataset.tag = 'individual'; hb.appendChild(tg);
       if (adjDoc && adjDoc.reason) { var rs = el('span', 'wk-reason', adjDoc.reason); rs.dataset.reason = '1'; hb.appendChild(rs); }
@@ -1028,21 +1034,6 @@ function renderBoard() {
     grid.appendChild(col);
   });
 }
-function renderBars() {                     // planned AU per day, scaled to the week's biggest day; executed = a thin marker
-  var box = document.getElementById('wk-bars'); box.textContent = '';
-  var loads = dayLoads(wk.plan), todayIso = today(), max = 0, exs = [];
-  DAY_KEYS.forEach(function (d, i) { var iso = dayIso(i), ex = iso <= todayIso ? categoryDay(wk.dayTotals, iso, wk.N).au : null; exs.push(ex); max = Math.max(max, loads[i]); });
-  var lab = el('div', 'wk-barlab', hubT('per.wp.barsTitle')); box.appendChild(lab);
-  DAY_KEYS.forEach(function (d, i) {
-    var c = el('div', 'wk-barc'); c.style.setProperty('--c', String(i + 2)); c.dataset.day = d; c.dataset.load = String(loads[i]); c.dataset.exec = exs[i] == null ? '' : String(exs[i]);
-    var pct = max > 0 ? loads[i] / max * 100 : 0;
-    var f = el('div', 'wk-barfill'); f.style.height = pct + '%'; f.dataset.pct = String(Math.round(pct * 10) / 10); c.appendChild(f);
-    if (loads[i] > 0) { var v = el('div', 'wk-barv', fmtAU(loads[i])); v.style.bottom = 'calc(' + pct + '% + 2px)'; c.appendChild(v); }
-    if (exs[i] != null && max > 0) { var x = el('div', 'wk-barx'); x.style.bottom = Math.min(100, exs[i] / max * 100) + '%'; x.title = hubT('per.wp.exec', { v: fmtAU(exs[i]) }); c.appendChild(x); }
-    box.appendChild(c);
-  });
-}
-
 /* ───────── notes (week notes, unchanged) ───────── */
 function savedNote(field) { return wk.notes && typeof wk.notes[field] === 'string' ? wk.notes[field] : ''; }
 function noteText(key) {
@@ -1222,7 +1213,7 @@ function dayName(i) { return hubFmtDate(dayIso(i), 'day'); }
 
 function renderAll() {
   if (!wk) return;
-  renderSum(); renderBoard(); renderBars(); paintDirty(); paintMsg();
+  renderSum(); renderBoard(); paintDirty(); paintMsg();
 }
 function render() {
   if (!wk) return;

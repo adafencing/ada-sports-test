@@ -121,7 +121,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const day = d => '#wk-board .wk-day[data-day="' + d + '"]';
   const cell = (d, s) => '#wk-board .wk-cell[data-day="' + d + '"][data-slot="' + s + '"]';
   // cards of one cell as "name|type line|meta" (type line empty when it is not shown)
-  const cardsIn = (d, s) => ev("Array.from(document.querySelectorAll('" + cell(d, s) + " .wk-card')).map(function(c){var t=c.querySelector('.wk-c-type');return c.querySelector('.wk-c-name').textContent+'|'+(t?t.textContent:'')+'|'+c.querySelector('.wk-c-mr').textContent})");
+  const cardsIn = (d, s) => ev("Array.from(document.querySelectorAll('" + cell(d, s) + " .wk-card')).map(function(c){var tt=c.title.split(' · ');return c.querySelector('.wk-c-name').textContent+'|'+(tt[1]||'')+'|'+c.querySelector('.wk-c-mr').textContent})");
   const allCards = () => ev("document.querySelectorAll('#wk-board .wk-card').length");
   const click = sel => ev("document.querySelector(" + JSON.stringify(sel) + ").click(); true");
   const setVal = (idv, v) => ev("(function(){var e=document.getElementById('" + idv + "');e.value=" + JSON.stringify(String(v)) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
@@ -161,8 +161,8 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     await ev("(function(){var r=function(s){return document.querySelector(s).getBoundingClientRect()};var days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];var am=days.map(function(d){return r('#wk-board .wk-cell[data-day=\"'+d+'\"][data-slot=\"AM\"]')}),pm=days.map(function(d){return r('#wk-board .wk-cell[data-day=\"'+d+'\"][data-slot=\"PM\"]')}),h=days.map(function(d){return r('#wk-board .wk-day[data-day=\"'+d+'\"] .wk-dayhead')});var cols=am.every(function(x,i){return i===0||x.left>am[i-1].left}),sameTop=am.every(function(x){return Math.abs(x.top-am[0].top)<2})&&pm.every(function(x){return Math.abs(x.top-pm[0].top)<2});return cols&&sameTop&&pm[0].top>=am[0].bottom-1&&am[0].top>=h[0].bottom-1&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
   ok('today\'s column is highlighted: its header and its AM + PM cells (and only those)', (await ev("document.querySelectorAll('#wk-board .wk-dayhead.today').length")) === 1 && (await ev("document.querySelectorAll('#wk-board .wk-cell.today').length")) === 2 && (await ev("document.querySelector('#wk-board .wk-dayhead.today').parentNode.dataset.day")) === TODAY_KEY);
   ok('an empty slot is a dashed cell with a "+" (Tuesday AM); a day without sessions says "Rest" in its header (Friday)', (await txt(cell('Tue', 'AM') + ' .wk-add')) === '+' && (await ev("getComputedStyle(document.querySelector('" + cell('Tue', 'AM') + " .wk-add')).borderTopStyle")) === 'dashed' && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await txt(day('Mon') + ' .wk-dload')) === '820 AU');
-  ok('compact cards: name, "50′ · RPE 8"; the type label appears ONLY when it differs from the name (Speed -> Technical; Strength / Tactical none)',
-    eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · RPE 8']) && eq(await cardsIn('Mon', 'AM'), ['Strength||50′ · RPE 8']) && eq(await cardsIn('Mon', 'PM'), ['Tactical||60′ · RPE 7']));
+  ok('compact cards: name, "50′ · 8"; the type label appears ONLY when it differs from the name (Speed -> Technical; Strength / Tactical none)',
+    eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · 8']) && eq(await cardsIn('Mon', 'AM'), ['Strength||50′ · 8']) && eq(await cardsIn('Mon', 'PM'), ['Tactical||60′ · 7']));
   ok('cards carry NO buttons (the attendance badge is a link only when there is one); each has a type colour stripe: Strength = S&C red, Speed = fencing blue',
     (await ev("document.querySelectorAll('#wk-board .wk-card button').length")) === 0 && (await ev("getComputedStyle(document.querySelector('" + cell('Mon', 'AM') + " .wk-card')).borderInlineStartColor")) === 'rgb(239, 68, 68)' && (await ev("getComputedStyle(document.querySelector('" + cell('Sun', 'AM') + " .wk-card')).borderInlineStartColor")) === 'rgb(59, 130, 246)' && (await ev("getComputedStyle(document.querySelector('" + cell('Sun', 'AM') + " .wk-card')).borderInlineStartWidth")) === '5px');
   ok('current week, today or earlier but no attendance record yet: no badge at all (nothing on untaken sessions)', (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 0);
@@ -170,11 +170,12 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const WTL = await ev('HUB_PHASE_TARGETS.phys.wtl');
   ok('summary strip under the week bar: planned AU / phase target (1140 / ' + WTL + ' AU, "Below target"), 3 sessions, executed "–", attendance "–"',
     (await ev("document.getElementById('wk-s-plan').dataset.load")) === '1140' && (await ev("document.getElementById('wk-s-plan').dataset.target")) === String(WTL) && /1140 \/ .+ AU/.test(await txt('#wk-s-plan')) && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'below'
-    && (await ev("document.getElementById('wk-s-sess').dataset.n")) === '3' && (await ev("document.getElementById('wk-s-exec').dataset.exec")) === '' && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '');
+    && (await ev("document.getElementById('wk-s-sess').dataset.n")) === '3' && !(await ev("document.getElementById('wk-s-exec')")) && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '');
   ok('the strip sits between the week bar and the board', await ev("(function(){var r=function(s){return document.querySelector(s).getBoundingClientRect()};return r('#wk-sum').top>=r('#wk-top').bottom-1&&r('#wk-sum').bottom<=r('#wk-board').top+1})()"));
-  ok('daily load bars row under the board: 7 bars with the planned AU (Sun 320, Mon 820, rest 0), scaled to the week max (Mon 100%, Sun 39%), a bar sits under each column',
-    eq(await ev("Array.from(document.querySelectorAll('#wk-bars .wk-barc')).map(function(b){return +b.dataset.load})"), [320, 820, 0, 0, 0, 0, 0]) && (await ev("document.querySelector('#wk-bars [data-day=\"Mon\"] .wk-barfill').dataset.pct")) === '100' && (await ev("document.querySelector('#wk-bars [data-day=\"Sun\"] .wk-barfill').dataset.pct")) === '39'
-    && await ev("(function(){var b=document.querySelector('#wk-bars [data-day=\"Wed\"]').getBoundingClientRect(),c=document.querySelector('" + cell('Wed', 'AM') + "').getBoundingClientRect();return Math.abs(b.left-c.left)<2&&b.top>=document.getElementById('wk-board').getBoundingClientRect().bottom-1})()"));
+  ok('day header: the thin load bar replaces the separate "Daily load" row - bar per day (Sun 320, Mon 820, rest 0) scaled to the week max (Mon 100%, Sun 39%); no #wk-bars row and no "Daily load" text anywhere',
+    eq(await ev("Array.from(document.querySelectorAll('#wk-board .wk-day')).map(function(d){return +d.querySelector('.wk-dbar').dataset.load})"), [320, 820, 0, 0, 0, 0, 0]) && (await ev("document.querySelector('" + day('Mon') + " .wk-dbarfill').dataset.pct")) === '100' && (await ev("document.querySelector('" + day('Sun') + " .wk-dbarfill').dataset.pct")) === '39'
+    && !(await ev("document.getElementById('wk-bars')")) && !/Daily load/.test(await ev("document.body.innerText")) && await ev("(function(){var b=document.querySelector('" + day('Wed') + " .wk-dbar').getBoundingClientRect(),h=document.querySelector('" + day('Wed') + " .wk-dayhead').getBoundingClientRect();return b.width>20&&b.bottom<=h.bottom+1})()"));
+  ok('the week line under the header: planned AU / target (coloured when above/below), session count - and the attendance % only when there is attendance; all on ONE line', await ev("(function(){var s=document.getElementById('wk-sum'),k=Array.from(s.children).map(function(c){return c.id});var r=s.getBoundingClientRect(),h=document.getElementById('wk-top').getBoundingClientRect();return k.indexOf('wk-s-plan')===0&&k.indexOf('wk-s-sess')===1&&r.height<60&&r.top>=h.bottom-1&&getComputedStyle(document.getElementById('wk-targetst')).color!==getComputedStyle(document.getElementById('wk-s-plan')).color})()"));
   ok('nothing is written just by opening a week (no write, no transaction)', (await writes()).length === 0 && (await ev('window.__tx')) === 0);
 
   // ---- past week with ADA extras + attendance + executed per day
@@ -182,13 +183,15 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('previous week (W10) loads; the picker follows', (await weekLabel()).indexOf('W10 · ') === 0 && (await ev("document.getElementById('wk-week').value")) === '9');
   const AT = a => '/fencing-hub/attendance/?date=' + wk(9, a[0]) + '&team=Senior&slot=' + a[1];
   ok('attendance badge only where a record exists on a date up to today: Sun AM Speed "2/3" (present = P + L, Senior only), Mon Strength "2/3"; Sun PM Technical has no record -> no badge',
-    (await txt(cell('Sun', 'AM') + ' .wk-link')) === '2/3' && (await ev("document.querySelectorAll('" + cell('Sun', 'PM') + " .wk-link').length")) === 0 && (await txt(day('Mon') + ' .wk-link')) === '2/3' && (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 2);
+    (await txt(cell('Sun', 'AM') + ' .wk-link')) === '✓ 2/3' && (await ev("document.querySelectorAll('" + cell('Sun', 'PM') + " .wk-link').length")) === 0 && (await txt(day('Mon') + ' .wk-link')) === '✓ 2/3' && (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 2);
   ok('clicking the badge still deep-links to Attendance on that date, team and slot', (await ev("document.querySelector('" + cell('Sun', 'AM') + " .wk-link').getAttribute('href')")) === AT([0, 'am_fencing']) && (await ev("document.querySelector('" + day('Mon') + " .wk-link').getAttribute('href')")) === AT([1, 'am_sc']));
   ok('clicking the badge does NOT open the session modal (it only follows the link)', await (async () => { await ev("document.querySelector('" + cell('Sun', 'AM') + " .wk-link').addEventListener('click', function (e) { e.preventDefault(); }, true); document.querySelector('" + cell('Sun', 'AM') + " .wk-link').click(); true"); await sleep(120); return !(await modalOpen()); })());
   ok('executed per day (category mean): Monday 400 AU (a1 300 + a2 500 -> mean, 2 of 3 logged); Thursday 200; Wednesday none',
-    (await ev("document.querySelector('" + day('Mon') + " .wk-dexec').dataset.exec")) === '400' && /2 of 3 logged/.test(await txt(day('Mon') + ' .wk-dexec')) && (await ev("document.querySelector('" + day('Thu') + " .wk-dexec').dataset.exec")) === '200' && (await ev("document.querySelector('" + day('Wed') + " .wk-dexec').dataset.exec")) === '');
+    (await ev("document.querySelector('" + day('Mon') + " .wk-dexec').dataset.exec")) === '400' && /2 of 3 logged/.test(await txt(day('Mon') + ' .wk-dexec')) && (await ev("document.querySelector('" + day('Thu') + " .wk-dexec').dataset.exec")) === '200' && !(await ev("document.querySelector('" + day('Wed') + " .wk-dexec')")));
   ok('summary: executed 500 AU (2 of 3 logged), attendance 67% (4 of 6 marks present) - the U20 mark and the future week do not count', (await ev("document.getElementById('wk-s-exec').dataset.exec")) === '500' && /2 of 3 logged/.test(await txt('#wk-s-exec')) && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '67' && /4\/6/.test(await txt('#wk-s-att')));
-  ok('load bars: executed shows as a thin marker (Monday 400 of max 820), none where nothing was logged', (await ev("document.querySelectorAll('#wk-bars .wk-barx').length")) === 2 && (await ev("document.querySelector('#wk-bars [data-day=\"Mon\"] .wk-barx').style.bottom")).indexOf('68.9') === 0 && (await ev("document.querySelectorAll('#wk-bars [data-day=\"Wed\"] .wk-barx').length")) === 0);
+  ok('executed marker sits on the day load bar (Monday 400 of the biggest day of the week = 68.97%), only where something was logged', (await ev("document.querySelectorAll('#wk-board .wk-dbarx').length")) === 2 && (await ev("document.querySelector('" + day('Mon') + " .wk-dbarx').style.left")).indexOf('68.9') === 0 && (await ev("document.querySelectorAll('" + day('Wed') + " .wk-dbarx').length")) === 0);
+  { await send('Emulation.setFocusEmulationEnabled', { enabled: true }); const q = JSON.parse(await ev("(function(){var a=document.querySelector('#wk-board .wk-cell:not(.has) .wk-add'),m=document.querySelector('#wk-board .wk-daymenu');var o1=+getComputedStyle(a).opacity,o2=+getComputedStyle(m).opacity;a.focus();var o3=+getComputedStyle(a).opacity;m.focus();var o4=+getComputedStyle(m).opacity;a.blur();m.blur();return JSON.stringify([o1,o2,o3,o4])})()"));
+    ok('quiet controls: the empty-slot "+" and the day menu are faint until hover/focus (full opacity on focus)', q[0] < 0.5 && q[1] < 0.5 && q[2] === 1 && q[3] === 1, JSON.stringify(q)); }
   ok('week notes show the saved text of this week', (await ev("document.querySelector('textarea[data-f=weekPriority]').value")) === 'Build volume' && (await ev("document.querySelector('textarea[data-f=monitoringNote]').value")) === 'Watch the left knee');
 
   // ---- the session modal (ADA-style): centred dialog, same fields in the same order, nothing changes until Save
@@ -211,37 +214,37 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await click('#wk-m-dplus'); await click('#wk-m-dplus'); await click('#wk-m-rpe [data-rpe="7"]');
   ok('Duration − / + moves in 5-minute steps (60 → 70 min) and the RPE buttons set the RPE (7 = "Hard"); the load is duration × RPE = 490 and updates live',
     (await txt('#wk-m-dur')) === '70 min' && (await txt('#wk-m-rpelab')) === 'Hard' && (await mState()) === 'technical|Technical|70|7|490' && /490/.test(await txt('#wk-m-load')));
-  ok('...but the board and the dirty state do NOT change before Save', eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · RPE 5']) && (await dirtyText()) === null);
+  ok('...but the board and the dirty state do NOT change before Save', eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null);
   for (let k = 0; k < 40; k++) await click('#wk-m-dminus');
   ok('Duration is limited to 15–300 min like ADA (a long run of "−" stops at 15)', (await txt('#wk-m-dur')) === '15 min');
   for (let k = 0; k < 70; k++) await click('#wk-m-dplus');
   ok('...and a long run of "+" stops at 300', (await txt('#wk-m-dur')) === '300 min');
   await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await sleep(120);
-  ok('Esc = Cancel: the modal closes, nothing changed, nothing written, no unsaved bar', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · RPE 5']) && (await dirtyText()) === null && (await writes()).length === 0);
+  ok('Esc = Cancel: the modal closes, nothing changed, nothing written, no unsaved bar', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null && (await writes()).length === 0);
   await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus');
   await ev("document.getElementById('wk-sess-ov').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await sleep(120);
-  ok('a click outside the dialog = Cancel (nothing changed)', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · RPE 5']) && (await dirtyText()) === null);
+  ok('a click outside the dialog = Cancel (nothing changed)', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null);
   await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-cancel'); await sleep(100);
-  ok('the Cancel button = Cancel too', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · RPE 5']) && (await dirtyText()) === null);
+  ok('the Cancel button = Cancel too', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null);
   // ---- edit + Save
   await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-dplus'); await click('#wk-m-rpe [data-rpe="6"]'); await click('#wk-m-ok'); await sleep(120);
-  ok('Save applies the edit: the card shows 70′ · RPE 6, the day load is 40x7 + 70x6 = 700, the bar and summary follow, the modal closes, the sticky bar says "1 unsaved change"; nothing written yet',
-    !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||70′ · RPE 6']) && (await ev("document.querySelector('" + day('Sun') + " .wk-dload').dataset.load")) === '700' && (await ev("document.querySelector('#wk-bars [data-day=\"Sun\"]').dataset.load")) === '700' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === String(700 + 420) && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 0);
+  ok('Save applies the edit: the card shows 70′ · 6, the day load is 40x7 + 70x6 = 700, the bar and summary follow, the modal closes, the sticky bar says "1 unsaved change"; nothing written yet',
+    !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||70′ · 6']) && (await ev("document.querySelector('" + day('Sun') + " .wk-dload').dataset.load")) === '700' && (await ev("document.querySelector('" + day('Sun') + " .wk-dbar').dataset.load")) === '700' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === String(700 + 420) && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 0);
   await openModalAt('Sun', 'PM', 0); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Footwork');
   ok('changing the type of an EXISTING session does not touch its duration / RPE (only a new session takes the type\'s defaults)', (await mState()) === 'tactical|Footwork|70|6|420');
   await click('#wk-m-ok'); await sleep(100);
-  ok('type + objective saved: card "Footwork" with type line "Tactical"; "2 unsaved changes"', eq(await cardsIn('Sun', 'PM'), ['Footwork|Tactical|70′ · RPE 6']) && (await dirtyText()) === '2 unsaved changes');
+  ok('type + objective saved: card "Footwork" with type line "Tactical"; "2 unsaved changes"', eq(await cardsIn('Sun', 'PM'), ['Footwork|Tactical|70′ · 6']) && (await dirtyText()) === '2 unsaved changes');
   await openModalAt('Sun', 'PM', 0); await setVal('wk-m-type', 'technical'); await setVal('wk-m-label', 'Technical'); await click('#wk-m-dplus'); await click('#wk-m-ok'); await sleep(100);
-  ok('edited back to Technical, 75 min, RPE 6 (3 unsaved changes)', eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · RPE 6']) && (await dirtyText()) === '3 unsaved changes');
+  ok('edited back to Technical, 75 min, RPE 6 (3 unsaved changes)', eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · 6']) && (await dirtyText()) === '3 unsaved changes');
   // ---- a session without AM/PM sits in the AM row and is written as AM when it is edited and saved
   ok('there is NO Day row: the board has only AM and PM, even with a session that has no AM/PM (Monday "Strength" is shown in AM, none in PM)',
-    eq(await ev("Array.from(document.querySelectorAll('#wk-board .wk-rowlab')).map(function(r){return r.textContent})"), ['AM', 'PM']) && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · RPE 7']) && (await cardsIn('Mon', 'PM')).length === 0 && (await planDay(9, 'Mon'))[0].label === 'Strength');
+    eq(await ev("Array.from(document.querySelectorAll('#wk-board .wk-rowlab')).map(function(r){return r.textContent})"), ['AM', 'PM']) && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await cardsIn('Mon', 'PM')).length === 0 && (await planDay(9, 'Mon'))[0].label === 'Strength');
   await openModalAt('Mon', 'AM', 0);
   ok('its modal is filled in (objective "Strength", 60 min, RPE 7), the subtitle says AM, and there is no "Day" choice anywhere (Move to… offers AM and PM only)', (await mState()) === 'strength|Strength|60|7|420' && /· AM ·/.test(await txt('#wk-m-sub')));
   await click('#wk-m-move'); await sleep(80);
   ok('Move to… opens a day + slot row inside the modal: slots AM / PM only, the day list is Sunday..Saturday', eq(await ev("Array.from(document.querySelectorAll('#wk-m-slot option')).map(function(o){return o.textContent})"), ['AM', 'PM']) && (await ev("document.querySelectorAll('#wk-m-day option').length")) === 7 && (await ev("document.getElementById('wk-m-moverow').hidden")) === false && (await ev("document.getElementById('wk-m-slot').value")) === 'AM');
   await click('#wk-m-move'); await click('#wk-m-dplus'); await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
-  ok('Save on that session writes it as AM in ADA\'s format: label "AM Strength" (id, duration 60 and RPE 7 unchanged); it stays in the AM cell', (await planDay(9, 'Mon'))[0].label === 'AM Strength' && (await planDay(9, 'Mon'))[0].id === 's3' && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · RPE 7']) && (await dirtyText()) === '4 unsaved changes');
+  ok('Save on that session writes it as AM in ADA\'s format: label "AM Strength" (id, duration 60 and RPE 7 unchanged); it stays in the AM cell', (await planDay(9, 'Mon'))[0].label === 'AM Strength' && (await planDay(9, 'Mon'))[0].id === 's3' && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await dirtyText()) === '4 unsaved changes');
   ok('nothing was written while editing', (await writes()).length === 0 && (await ev('window.__tx')) === 0);
   await click('#wk-save'); await waitFor("window.__tx>=1"); await sleep(250);
   { const doc = JSON.parse(await ev("JSON.stringify(window.__docs['" + D9 + "'])")), w = await writes();
@@ -261,19 +264,19 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await setVal('wk-m-type', 'recovery'); await click('#wk-m-cancel'); await sleep(100);
   ok('Cancel adds nothing: Tuesday AM stays empty (a dashed "+"), no unsaved bar', !(await modalOpen()) && (await cardsIn('Tue', 'AM')).length === 0 && (await dirtyText()) === null);
   await addAt('Tue', 'AM'); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Bouting rounds'); await click('#wk-m-ok'); await sleep(100);
-  ok('Save adds ONE session to that slot: Tuesday AM "Bouting rounds" (Tactical) 60′ · RPE 7, stored as "AM Bouting rounds" with a new id; "1 unsaved change"',
-    eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · RPE 7']) && (await planDay(9, 'Tue'))[0].label === 'AM Bouting rounds' && !!(await planDay(9, 'Tue'))[0].id && (await planDay(9, 'Tue'))[0].recommended === false && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 1);
+  ok('Save adds ONE session to that slot: Tuesday AM "Bouting rounds" (Tactical) 60′ · 7, stored as "AM Bouting rounds" with a new id; "1 unsaved change"',
+    eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · 7']) && (await planDay(9, 'Tue'))[0].label === 'AM Bouting rounds' && !!(await planDay(9, 'Tue'))[0].id && (await planDay(9, 'Tue'))[0].recommended === false && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 1);
   await addAt('Tue', 'PM'); await setVal('wk-m-type', 'strength'); await click('#wk-m-ok'); await sleep(100);
-  ok('"+" in a PM cell presets PM: a session without an objective is "PM" in the plan and its card shows the type name (Strength 60′ · RPE 8)', eq(await cardsIn('Tue', 'PM'), ['Strength||60′ · RPE 8']) && (await planDay(9, 'Tue'))[1].label === 'PM');
+  ok('"+" in a PM cell presets PM: a session without an objective is "PM" in the plan and its card shows the type name (Strength 60′ · 8)', eq(await cardsIn('Tue', 'PM'), ['Strength||60′ · 8']) && (await planDay(9, 'Tue'))[1].label === 'PM');
   ok('an occupied cell keeps a small "+" under its cards', (await ev("document.querySelectorAll('" + cell('Tue', 'AM') + " .wk-add').length")) === 1);
   await addAt('Tue', 'AM'); await setVal('wk-m-label', 'Second block'); await click('#wk-m-ok'); await sleep(100);
-  ok('the small "+" under an existing card adds a SECOND session in the same slot (two cards in Tuesday AM, the first untouched)', eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · RPE 7', 'Second block|Technical|75′ · RPE 6']));
+  ok('the small "+" under an existing card adds a SECOND session in the same slot (two cards in Tuesday AM, the first untouched)', eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · 7', 'Second block|Technical|75′ · 6']));
   // ---- Duplicate / Move to… / Delete from the modal
   await openModalAt('Tue', 'PM', 0); await click('#wk-m-dup'); await sleep(120);
   ok('Duplicate (modal): a second identical card appears in the cell and the modal closes', !(await modalOpen()) && (await cardsIn('Tue', 'PM')).length === 2 && (await cardsIn('Tue', 'PM'))[0] === (await cardsIn('Tue', 'PM'))[1]);
   await openModalAt('Tue', 'AM', 0); await click('#wk-m-move'); await setVal('wk-m-day', 'Fri'); await setVal('wk-m-slot', 'PM'); await click('#wk-m-movego'); await sleep(120);
   ok('Move to… (modal): Friday PM holds it as "PM Bouting rounds"; Tuesday AM keeps only the second block; the Friday header no longer says "Rest"; toast "Session moved"',
-    !(await modalOpen()) && eq(await cardsIn('Fri', 'PM'), ['Bouting rounds|Tactical|60′ · RPE 7']) && eq(await cardsIn('Tue', 'AM'), ['Second block|Technical|75′ · RPE 6']) && (await txt(day('Fri') + ' .wk-dload')) === '420 AU' && (await txt('#wk-toast')).indexOf('Session moved') === 0);
+    !(await modalOpen()) && eq(await cardsIn('Fri', 'PM'), ['Bouting rounds|Tactical|60′ · 7']) && eq(await cardsIn('Tue', 'AM'), ['Second block|Technical|75′ · 6']) && (await txt(day('Fri') + ' .wk-dload')) === '420 AU' && (await txt('#wk-toast')).indexOf('Session moved') === 0);
   await click('#wk-undo'); await sleep(100);
   ok('Undo puts it back on Tuesday AM', (await cardsIn('Tue', 'AM')).length === 2 && (await cardsIn('Fri', 'PM')).length === 0);
   await click(cell('Tue', 'AM') + ' .wk-card'); await waitFor("!!document.getElementById('wk-sess-ov')");
@@ -287,14 +290,14 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // ---- drag and drop (desktop): drag moves, Alt / Ctrl-drag copies
   ok('on desktop cards are draggable', (await ev("document.querySelector('" + cell('Mon', 'AM') + " .wk-card').draggable")) === true);
   await drag(cell('Mon', 'AM') + ' .wk-card', cell('Wed', 'PM'));
-  ok('drag Monday AM Strength onto Wednesday PM: it MOVES there (label "PM Strength"), Monday AM is empty again; toast "Session moved"', eq(await cardsIn('Wed', 'PM'), ['Strength||60′ · RPE 7']) && (await cardsIn('Mon', 'AM')).length === 0 && (await planDay(9, 'Wed')).some(s => s.label === 'PM Strength') && (await txt('#wk-toast')).indexOf('Session moved') === 0);
+  ok('drag Monday AM Strength onto Wednesday PM: it MOVES there (label "PM Strength"), Monday AM is empty again; toast "Session moved"', eq(await cardsIn('Wed', 'PM'), ['Strength||60′ · 7']) && (await cardsIn('Mon', 'AM')).length === 0 && (await planDay(9, 'Wed')).some(s => s.label === 'PM Strength') && (await txt('#wk-toast')).indexOf('Session moved') === 0);
   await click('#wk-undo'); await sleep(120);
-  ok('Undo puts the dragged card back on Monday AM', eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · RPE 7']) && (await cardsIn('Wed', 'PM')).length === 0);
+  ok('Undo puts the dragged card back on Monday AM', eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await cardsIn('Wed', 'PM')).length === 0);
   await drag(cell('Sun', 'AM') + ' .wk-card', cell('Thu', 'PM'), '{altKey:true}');
   ok('Alt-drag COPIES: the original stays on Sunday AM, a copy ("PM Speed", new id, same duration / RPE) is on Thursday PM; toast "Session copied"',
-    (await cardsIn('Sun', 'AM'))[0] === 'Speed|Technical|40′ · RPE 7' && eq(await cardsIn('Thu', 'PM'), ['Speed|Technical|40′ · RPE 7']) && await ev("(function(){var a=wk.plan.Sun[0],b=wk.plan.Thu.filter(function(x){return x.label==='PM Speed'})[0];return !!b&&a.id!==b.id&&a.label==='AM Speed'})()") && (await txt('#wk-toast')).indexOf('Session copied') === 0);
+    (await cardsIn('Sun', 'AM'))[0] === 'Speed|Technical|40′ · 7' && eq(await cardsIn('Thu', 'PM'), ['Speed|Technical|40′ · 7']) && await ev("(function(){var a=wk.plan.Sun[0],b=wk.plan.Thu.filter(function(x){return x.label==='PM Speed'})[0];return !!b&&a.id!==b.id&&a.label==='AM Speed'})()") && (await txt('#wk-toast')).indexOf('Session copied') === 0);
   await drag(cell('Sun', 'PM') + ' .wk-card', cell('Fri', 'AM'), '{ctrlKey:true}');
-  ok('Ctrl-drag copies as well (Friday AM gets "AM Technical", Sunday PM keeps its card)', eq(await cardsIn('Fri', 'AM'), ['Technical||75′ · RPE 6']) && (await cardsIn('Sun', 'PM')).length === 1);
+  ok('Ctrl-drag copies as well (Friday AM gets "AM Technical", Sunday PM keeps its card)', eq(await cardsIn('Fri', 'AM'), ['Technical||75′ · 6']) && (await cardsIn('Sun', 'PM')).length === 1);
   await drag(cell('Fri', 'AM') + ' .wk-card', cell('Fri', 'AM'));
   ok('dropping a card on its own cell changes nothing', (await cardsIn('Fri', 'AM')).length === 1);
   const tuePM0 = (await cardsIn('Tue', 'PM')).length;
@@ -361,7 +364,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('Apply my template…: lists the saved templates by name (Heavy week, TAPER WEEK - the second save renamed it) with Apply and Delete', eq(await ev("Array.from(document.querySelectorAll('#wk-tpl-list .wk-trow .nm')).map(function(n){return n.textContent})"), ['Heavy week', 'TAPER WEEK']) && (await ev("document.querySelectorAll('#wk-tpl-list .wk-trow [data-act=\"apply\"]').length")) === 2);
   await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="apply"]'); await sleep(200);
   ok('Apply "Heavy week": the week is replaced at once (Sunday AM Strength 60/8, Monday PM Bouting 90/8, other days Rest), new session ids, Undo toast, NOT saved yet',
-    eq(await cardsIn('Sun', 'AM'), ['Strength||60′ · RPE 8']) && eq(await cardsIn('Mon', 'PM'), ['Bouting|Technical|90′ · RPE 8']) && (await allCards()) === 2 && (await writes()).length === 0 && (await ev("wk.plan.Sun[0].id!=='h1' && wk.plan.Sun[0].note==='tpl note' && wk.plan.Sun[0].recommended===false")) && /Template "Heavy week" applied/.test(await txt('#wk-toast')) && (await dirtyText()) !== null);
+    eq(await cardsIn('Sun', 'AM'), ['Strength||60′ · 8']) && eq(await cardsIn('Mon', 'PM'), ['Bouting|Technical|90′ · 8']) && (await allCards()) === 2 && (await writes()).length === 0 && (await ev("wk.plan.Sun[0].id!=='h1' && wk.plan.Sun[0].note==='tpl note' && wk.plan.Sun[0].recommended===false")) && /Template "Heavy week" applied/.test(await txt('#wk-toast')) && (await dirtyText()) !== null);
   await click('#wk-undo'); await sleep(100);
   ok('Undo restores the week before the template', (await allCards()) > 2);
   await click('#wk-build'); await menuClick('tplApply'); await waitFor("!!document.getElementById('wk-tpl-list')"); await sleep(100);
@@ -375,14 +378,14 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // discard
   ok('the sticky bar shows the number of changes with Save and Discard', (await dirtyText()) !== null && (await txt('#wk-save')) === 'Save' && (await txt('#wk-discard')) === 'Discard');
   await ev('window.__writes=[]; true'); await click('#wk-discard'); await sleep(150);
-  ok('Discard: the week returns to the saved version, the bar disappears, nothing written', (await ev("document.getElementById('wk-dirtybar').hidden")) === true && eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · RPE 6']) && eq(await cardsIn('Tue', 'AM'), []) && (await writes()).length === 0 && (await ev("document.getElementById('wk-toast').hidden")) === true);
+  ok('Discard: the week returns to the saved version, the bar disappears, nothing written', (await ev("document.getElementById('wk-dirtybar').hidden")) === true && eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · 6']) && eq(await cardsIn('Tue', 'AM'), []) && (await writes()).length === 0 && (await ev("document.getElementById('wk-toast').hidden")) === true);
 
   // ---- future date with a record: no badge
   await goWeek(11);
   ok('a record on a FUTURE date (W12 Sunday) shows no badge, and the summary attendance stays "–"', (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 0 && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '');
   // ---- recommended plan, first edit saves the full week
   ok('an unsaved week (W12) shows the recommended plan with the badge "Recommended — not saved"; Friday is "Rest"; the 5+1 total 3165 AU is inside the phys target',
-    (await txt('#wk-recbadge')) === 'Recommended — not saved' && eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · RPE 8']) && eq(await cardsIn('Sun', 'PM'), ['Technical||45′ · RPE 6']) && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3165' && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'in');
+    (await txt('#wk-recbadge')) === 'Recommended — not saved' && eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · 8']) && eq(await cardsIn('Sun', 'PM'), ['Technical||45′ · 6']) && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3165' && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'in');
   ok('nothing is saved by viewing it (no document for week 12); no sticky bar', (await ev("window.__docs['" + D11 + "']===undefined")) === true && (await ev("document.getElementById('wk-dirtybar').hidden")) === true);
   await addAt('Fri', 'AM'); await setVal('wk-m-label', 'Lesson'); for (let k = 0; k < 6; k++) await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
   ok('first edit (a Lesson preset on Friday AM): the badge stays until saved, the sticky bar appears, still nothing written', !!(await ev("document.getElementById('wk-recbadge')")) && (await dirtyText()) === '1 unsaved change' && (await ev("window.__docs['" + D11 + "']===undefined")) === true);
@@ -399,7 +402,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('conflict (updatedAt changed mid-edit): "This week was changed elsewhere (e.g. ADA). Reload to see the latest." + Reload; nothing written; the document is untouched', (await txt('#wk-msg')).indexOf('This week was changed elsewhere (e.g. ADA). Reload to see the latest.') > -1 && (await writes()).length === 0 && (await ev("window.__docs['" + D10 + "'].plan.Sun[0].duration")) === 40 && (await ev("window.__docs['" + D10 + "'].updatedBy")) === 'ada-user');
   ok('the unsaved edit is still on screen after the conflict (the sticky bar stays, Save enabled)', (await cardsIn('Sun', 'AM'))[0].indexOf('100′') > -1 && (await ev("document.getElementById('wk-save').disabled")) === false);
   await click('#wk-reload'); await waitFor("document.getElementById('wk-dirtybar').hidden && !document.getElementById('wk-reload')"); await sleep(300);
-  ok('Reload shows the latest saved week and discards the local edit', (await cardsIn('Sun', 'AM'))[0] === 'Speed|Technical|40′ · RPE 8' && !(await modalOpen()));
+  ok('Reload shows the latest saved week and discards the local edit', (await cardsIn('Sun', 'AM'))[0] === 'Speed|Technical|40′ · 8' && !(await modalOpen()));
 
   // ---- unsaved-changes guard
   await addAt('Tue', 'AM'); await click('#wk-m-ok'); await sleep(100);
@@ -438,7 +441,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     await open(lang, { hash: '#week-10' }); await sleep(300);
     ok(lang + ': <html dir="ltr"> stays, lang set', await ev("document.documentElement.dir==='ltr' && document.documentElement.lang==='" + lang + "'"));
     await click(cell('Sun', 'AM') + ' .wk-card'); await sleep(150);
-    await PAR.grab('weeks', lang, ['.hub-header', '.hub-subnav', '#wk-cats', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-dayhead', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-bars', '#wk-sess-ov .wk-modal', '#wk-notes']);
+    await PAR.grab('weeks', lang, ['.hub-header', '.hub-subnav', '#wk-cats', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-dayhead', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-sess-ov .wk-modal', '#wk-notes']);
   }
   await open('ar', { hash: '#week-10' });
   ok('ar: row labels, summary, "Rest", "Build week" and the badge area are Arabic; stored values stay Latin', /صباحًا/.test(await txt('#wk-board .wk-rowlab')) && /مساءً/.test(await txt('#wk-board')) && /راحة/.test(await txt('#wk-board')) && /بناء الأسبوع/.test(await txt('#wk-build')) && /الحضور/.test(await txt('#wk-sum')) && !/[٠-٩]/.test(await txt('#wk-board')));
@@ -458,7 +461,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('print: menus, header, sub-nav, "+" cells, day menus, the session modal and the sticky bar are hidden; the printed title is shown',
     await ev("(function(){var h=function(s){var e=document.querySelector(s);return !e||getComputedStyle(e).display==='none'};return h('.hub-header')&&h('.hub-subnav')&&h('.wk-bar')&&h('.wk-chips')&&h('.wk-add')&&h('.wk-daymenu')&&h('#wk-sess-ov')&&h('#wk-dirtybar')&&h('#wk-toast')&&getComputedStyle(document.getElementById('wk-printhead')).display==='block'})()"));
   ok('print: the AM / PM grid - a label column plus 7 day columns, AM row above PM row, row labels visible', await ev("(function(){var g=getComputedStyle(document.getElementById('wk-board')).gridTemplateColumns.split(' ').length;var r=function(s){return document.querySelector(s).getBoundingClientRect()};var lab=Array.from(document.querySelectorAll('#wk-board .wk-rowlab')).map(function(x){return getComputedStyle(x).display!=='none'&&x.textContent});return g===8&&lab.join()==='AM,PM'&&r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').top<r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"PM\"]').top&&r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').left<r('#wk-board .wk-cell[data-day=\"Sat\"][data-slot=\"AM\"]').left})()"));
-  ok('print: all seven day columns are printed (a narrow-screen collapsed day would still show) and the summary strip + load bars are kept', (await ev("Array.from(document.querySelectorAll('#wk-board .wk-cell')).every(function(c){return getComputedStyle(c).display!=='none'})")) === true && (await ev("getComputedStyle(document.getElementById('wk-sum')).display")) !== 'none' && (await ev("getComputedStyle(document.getElementById('wk-bars')).display")) === 'grid');
+  ok('print: all seven day columns are printed (a narrow-screen collapsed day would still show) and the week line + the day load bars are kept', (await ev("Array.from(document.querySelectorAll('#wk-board .wk-cell')).every(function(c){return getComputedStyle(c).display!=='none'})")) === true && (await ev("getComputedStyle(document.getElementById('wk-sum')).display")) !== 'none' && (await ev("getComputedStyle(document.querySelector('#wk-board .wk-dbar')).display")) !== 'none');
   ok('print title: plan, category, week number and dates', /Zulu Senior · Senior · W10 · /.test(await txt('#wk-printhead')));
   ok('print: the stylesheet declares A4 landscape', await ev("Array.from(document.styleSheets).some(function(s){try{return (function f(rs){return Array.from(rs).some(function(r){return (r.type===6&&/size:\\s*A4 landscape/i.test(r.cssText))||(r.cssRules&&f(r.cssRules))})})(s.cssRules)}catch(e){return false}})"));
   { const pdf = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true }); const buf = Buffer.from(pdf.result.data, 'base64'), s = buf.toString('latin1');
@@ -492,7 +495,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     ok(lang + ' 390px: the footer keeps Delete first and Save last (stacked), Cancel / Save present', (await mFooter()).length === 5 && await ev("(function(){var r=function(i){return document.getElementById(i).getBoundingClientRect()};return r('wk-m-del').top<=r('wk-m-ok').top})()"));
     await click('#wk-m-cancel'); await sleep(100);
     await PAR.subnavAligned('390px ' + lang + ' sub-nav');
-    await PAR.grab('weeks-390', lang, ['#wk-cats', '#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-bars', '#wk-notes']);
+    await PAR.grab('weeks-390', lang, ['#wk-cats', '#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-notes']);
   }
   await send('Emulation.clearDeviceMetricsOverride');
 
@@ -500,7 +503,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   role = 'assistantCoach'; await open('en', { hash: '#week-10' });
   ok('assistant: no edit controls at all (hidden, not disabled): no Build week / ⋯ / day menus / "+" cells / Save bar / note fields',
     await ev("!document.getElementById('wk-build') && !document.getElementById('wk-more') && !document.getElementById('wk-save') && document.querySelectorAll('.wk-add, .wk-daymenu, textarea').length===0 && document.getElementById('wk-dirtybar').hidden"));
-  ok('assistant: sees the board, the grid, summary, bars, the attendance badges, a plain Print button (no menu), the "view only" note, and the notes as text', (await allCards()) > 0 && (await ev("document.querySelectorAll('.wk-link').length")) > 0 && !!(await ev("document.getElementById('wk-print')")) && /View only/.test(await txt('#wk-top')) && (await txt('[data-note="weekPriority"]')) === 'Build volume' && !!(await ev("document.getElementById('wk-sum').children.length===4")));
+  ok('assistant: sees the board, the grid, summary, bars, the attendance badges, a plain Print button (no menu), the "view only" note, and the notes as text', (await allCards()) > 0 && (await ev("document.querySelectorAll('.wk-link').length")) > 0 && !!(await ev("document.getElementById('wk-print')")) && /View only/.test(await txt('#wk-top')) && (await txt('[data-note="weekPriority"]')) === 'Build volume' && !!(await ev("document.getElementById('wk-sum').children.length>=2")));
   await openModalAt('Sun', 'AM', 0);
   ok('assistant: a card opens the modal READ-ONLY - every field and the - / + / RPE buttons are disabled, the footer has only Close (no Save / Delete / Duplicate / Move)', await ev("Array.from(document.querySelectorAll('#wk-sess-ov select, #wk-sess-ov textarea, #wk-sess-ov .wk-dbtn, #wk-sess-ov .wk-rbtn')).every(function(e){return e.disabled})") && eq(await mFooter(), ['Close']) && /^Edit Session/.test(await txt('#wk-sess-ov .wk-mtitle')) && (await mState()) === 'technical|Speed|40|7|280');
   await ev("window.__writes=[]; true");
@@ -516,7 +519,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('attendance not readable (rules): the page still works, the cards just have no badge, no error banner', (await allCards()) > 0 && (await ev("document.querySelectorAll('.wk-link').length")) === 0 && (await ev("document.getElementById('hub-error').style.display")) === 'none');
 
   ws.close(); chrome.kill();
-  PAR.compare({ weeks: ['#wk-sess-ov .wk-modal', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-bars', '#wk-notes', '#wk-board .wk-dayhead'], 'weeks-390': ['#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-bars', '#wk-notes'] });
+  PAR.compare({ weeks: ['#wk-sess-ov .wk-modal', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-notes', '#wk-board .wk-dayhead'], 'weeks-390': ['#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-notes'] });
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));
   ok('no script errors on the page', real.length === 0);
