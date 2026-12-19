@@ -539,6 +539,9 @@ async function comments() {
   await env.cleanup();
   console.log('\nFirestore rules (firestore.rules, emulator): ' + pass + ' passed, ' + fail + ' failed');
   Object.keys(counts).forEach(k => console.log('  ' + k + ': ' + counts[k].pass + ' passed, ' + counts[k].fail + ' failed'));
+  const names = Object.keys(counts), empty = names.filter(k => counts[k].pass + counts[k].fail === 0), sum = names.reduce((n, k) => n + counts[k].pass + counts[k].fail, 0);
+  console.log('TOTAL across ' + names.length + ' of ' + groups.length + ' groups: ' + names.reduce((n, k) => n + counts[k].pass, 0) + ' passed, ' + names.reduce((n, k) => n + counts[k].fail, 0) + ' failed (' + sum + ' cases; the line above is this same total)' + (empty.length ? '  SKIPPED/EMPTY: ' + empty.join(', ') : '  no group skipped or empty'));
+  if (empty.length || sum !== pass + fail) { console.log('FAIL  a group ran no cases, or the per-group counts do not add up to the total'); fail++; }
   if (mismatches.length) { console.log('\nRULE vs APP MISMATCH (a "need" case failed - the live page does this, the rules refuse it):'); mismatches.forEach(m => console.log('  - ' + m)); }
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('CRASH', e && e.stack || e); process.exit(2); });

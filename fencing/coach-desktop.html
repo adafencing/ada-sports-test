@@ -1617,12 +1617,10 @@ var AdjCore = (function () {
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
 })();
 /* ADJ-CORE-END */
-/* IND-PLAN-BEGIN  (the "Individual plan" view of ONE athlete, opened from Select Athlete (desktop) / the Athletes tab (mobile). Three sections in this order:
-   1 Competitions (team competitions with the athlete's own priority LABEL + attends toggle = skip, own competitions), 2 Individual days (chips + the athlete's effective week with a
-   small day editor), 3 Objectives & priorities (the athletePlans document: the head coach edits it with the Hub's own form (PF below), others view).
-   Identical in fencing/coach-desktop.html and fencing/coach-mobile.html (scripts/test-adjustments.js compares them). Writes athleteAdjustments/{org}/athletes/{uid}[/days/{date}]
-   (head coach); an assistant sees it read-only. The ONLY other write is the athletePlans season document, through PF (the Hub's own save). Never touches the season, the microcycles, the session editor or autoSave*. Fencing has no fork: the team plan + this individual plan.
-   The page may set IndPlan.recommendedWeek = function (templateData, weekIdx, competitions) -> {Sun..Sat: [entries]} | null to show the recommended week of an unsaved team week.) */
+/* IND-PLAN-BEGIN  (the "Individual plan" view of ONE athlete, opened from Select Athlete (desktop) / the Athletes tab (mobile). Two sections in this order:
+   1 Competitions (team competitions with the athlete's own priority LABEL + attends toggle = skip, own competitions), 2 Objectives & priorities (the athletePlans document: the head coach edits it with the Hub's own form (PF below), others view).
+   Identical in fencing/coach-desktop.html and fencing/coach-mobile.html (scripts/test-adjustments.js compares them). Writes athleteAdjustments/{org}/athletes/{uid}
+   (head coach); an assistant sees it read-only. The ONLY other write is the athletePlans season document, through PF (the Hub's own save). Never touches the season, the microcycles, the session editor or autoSave*. Fencing has no fork: the team plan + this individual plan. Individual DAYS are not edited here: they are edited in athlete mode (Season grid > week > Weekly Plan).) */
 var IndPlan = (function () {
   var DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], S = null, ov = null;
   /* PLAN-FORM-BEGIN  (the Hub's Objectives & priorities form: the pure part below is COPIED VERBATIM from fencing-hub/periodization/individual/index.html; scripts/test-adjustments.js compares it) */
@@ -1945,28 +1943,20 @@ var IndPlan = (function () {
   return { mount: mount, validateSection: validateSection, formFromDoc: formFromDoc, buildSectionWrite: buildSectionWrite, buildApproveWrite: buildApproveWrite, sectionValue: sectionValue, canApprove: canApprove, statusOf: statusOf, SECTIONS: SECTIONS, LIMITS: LIMITS };
   })();
   /* PLAN-FORM-END */
-  var api = { recommendedWeek: null };
+  var api = {};
   function pad(n) { return String(n).padStart(2, '0'); }
   function adjISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function adjParse(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function todayISO() { return adjISO(new Date()); }
-  function utcDay(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; }
-  function anchor(startISO) { var d = adjParse(startISO); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); }
-  function weekStart(startISO, w) { var a = anchor(startISO); return new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7); }
-  function weekIdxOf(startISO, iso) { return Math.floor(Math.round(utcDay(adjParse(iso)) - utcDay(anchor(startISO))) / 7); }
   function dayLabel(iso) { var d = adjParse(iso); return DAYN[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1); }
   function h(tag, css, text) { var n = document.createElement(tag); if (css) n.style.cssText = css; if (text != null) n.textContent = text; return n; }
   function button(text, fn, css, id) { var b = h('button', 'min-height:40px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#111;font:600 13px inherit;cursor:pointer;' + (css || ''), text); b.type = 'button'; if (id) b.id = id; b.addEventListener('click', fn); return b; }
   function field(label, node) { var w = h('label', 'display:block;margin:0 0 8px;font-size:12px;font-weight:600;color:#475569'); w.appendChild(document.createTextNode(label)); node.style.cssText += ';display:block;width:100%;box-sizing:border-box;min-height:40px;font:inherit;font-size:16px;color:#111;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:0 8px;margin-top:3px'; w.appendChild(node); return w; }
-  function splitSlot(label) { var m = /^\s*(AM|PM)\b\s*(.*)$/i.exec(label || ''); return m ? { slot: m[1].toUpperCase(), text: m[2] } : { slot: '', text: label || '' }; }
-  function joinSlot(slot, text) { text = (text || '').trim(); return slot ? (text ? slot + ' ' + text : slot) : text; }
-  function summary(list) { return list.length ? list.map(function (x) { return (x.label || x.type) + ' ' + (x.duration || 0) + '′×' + (x.rpe || 0); }).join(' · ') : 'Rest'; }
   function msg(text, ok) { var m = ov && ov.querySelector('#adj-msg'); if (m) { m.textContent = text || ''; m.style.color = ok ? '#166534' : '#b91c1c'; } }
   function errText(e) { return (e && (e.message || e.code)) || 'error'; }
   function aRef(uid) { return window.db.collection('athleteAdjustments').doc(S.orgId).collection('athletes').doc(uid); }
   function edit() { return S.canEdit; }
   function seasonKeyOf(startISO) { var y = +String(startISO).slice(0, 4); return y + '-' + pad((y + 1) % 100); }
-  function planEndISO(startISO) { var d = adjParse(startISO); return adjISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * 52)); }
 
   /* ── data ── */
   async function loadRoster(orgId) {
@@ -1984,31 +1974,17 @@ var IndPlan = (function () {
     return snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, data: x }; });
   }
   async function loadAthlete() {
-    var a = S.athlete; S.tpl = null; S.adjDoc = null; S.allDays = {}; S.planDoc = null; S.planErr = false; S.key = null;
+    var a = S.athlete; S.tpl = null; S.adjDoc = null; S.planDoc = null; S.planErr = false; S.key = null;
     var t = (a.templateId && S.templates.filter(function (x) { return x.id === a.templateId; })[0]) || S.templates.filter(function (x) { return x.isDefault; })[0] || null;
     S.tpl = t && /^\d{4}-\d{2}-\d{2}$/.test(t.data.startDate || '') ? t : null;
     if (!S.tpl) return;
     S.key = seasonKeyOf(S.tpl.data.startDate);
     var d = await aRef(a.id).get(); S.adjDoc = d.exists ? d.data() : null;
-    var ds = await aRef(a.id).collection('days').where('date', '>=', S.tpl.data.startDate).where('date', '<=', planEndISO(S.tpl.data.startDate)).get();
-    ds.docs.forEach(function (x) { var y = x.data() || {}; S.allDays[y.date || x.id] = y; });
     try { var pd = await window.db.collection('athletePlans').doc(S.orgId).collection('athletes').doc(a.id).collection('seasons').doc(S.key).get(); S.planDoc = pd.exists ? pd.data() : null; } catch (e) { S.planErr = true; }
-    if (S.w == null) { var cw = weekIdxOf(S.tpl.data.startDate, todayISO()); S.w = cw >= 0 && cw < 52 ? cw : 0; }
   }
-  async function loadWeek() {
-    S.plan = null; S.saved = false; S.days = {};
-    if (!S.tpl) return;
-    var start = S.tpl.data.startDate, ws = weekStart(start, S.w);
-    var m = await window.db.collection('seasonTemplates').doc(S.orgId).collection('templates').doc(S.tpl.id).collection('microcycles').doc('week_' + S.w).get();
-    var plan = m.exists && m.data() && m.data().plan && Object.keys(m.data().plan).length ? m.data().plan : null;
-    if (plan) { S.plan = plan; S.saved = true; }
-    else if (typeof api.recommendedWeek === 'function') { try { S.plan = api.recommendedWeek(S.tpl.data, S.w, Array.isArray(S.tpl.data.competitions) ? S.tpl.data.competitions : []); } catch (e) { S.plan = null; } }
-    for (var i = 0; i < 7; i++) { var iso = adjISO(new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i)); if (S.allDays[iso]) S.days[iso] = S.allDays[iso]; }
-  }
-  async function reload(keepMsg) { try { await loadAthlete(); await loadWeek(); S.err = null; } catch (e) { S.err = errText(e); } render(); if (keepMsg) msg(keepMsg, true); }
+  async function reload(keepMsg) { try { await loadAthlete(); S.err = null; } catch (e) { S.err = errText(e); } render(); if (keepMsg) msg(keepMsg, true); }
 
   /* ── render ── */
-  function teamEntries(i) { var k = DAYN[i]; return S.plan && Array.isArray(S.plan[k]) ? S.plan[k].filter(function (x) { return x && x.type !== 'rest'; }) : null; }
   function section(box, id, title) { var s = h('div', 'margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0'); s.id = id; s.appendChild(h('div', 'font-weight:700;font-size:15px;margin-bottom:6px', title)); box.appendChild(s); return s; }
   function render() {
     if (!ov) return;
@@ -2017,7 +1993,7 @@ var IndPlan = (function () {
     head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
     var sel = h('select'); sel.id = 'adj-athlete';
     S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
-    sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
+    sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.editOwn = null; S.showOwn = false; reload(); });
     box.appendChild(field('Athlete', sel));
     var m = h('div', 'min-height:18px;font-size:13px;font-weight:600;margin-bottom:6px'); m.id = 'adj-msg'; box.appendChild(m);
     if (S.err) { box.appendChild(h('div', 'color:#b91c1c;font-size:13px', 'Could not load: ' + S.err)); return; }
@@ -2025,29 +2001,7 @@ var IndPlan = (function () {
     var bs = h('div', 'font-size:13px;color:#475569;margin-bottom:4px', 'Based on the ' + (S.athlete.team || '') + ' team plan: ' + S.tpl.name); bs.id = 'adj-based'; box.appendChild(bs);
     if (!S.canEdit) box.appendChild(h('div', 'font-size:12px;color:#475569;margin-bottom:6px', 'View only: the head coach edits the individual plan.'));
     comps(section(box, 'adj-s1', '1 · Competitions'));
-    days(section(box, 'adj-s2', '2 · Individual days'));
-    objectives(section(box, 'adj-s3', '3 · Objectives & priorities'));
-  }
-  /* 2 · individual days: chips (date, first session, reason; a click opens that week below) + the effective week with the day editor */
-  function days(sec) {
-    var all = Object.keys(S.allDays).sort(), list = h('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px'); list.id = 'adj-days';
-    all.forEach(function (iso) {
-      var d = S.allDays[iso], e = AdjCore.dayEntries(d), c = button('', function () { go(weekIdxOf(S.tpl.data.startDate, iso)); }, 'display:flex;flex-direction:column;align-items:flex-start;text-align:start;height:auto;padding:6px 10px;border-color:#DDD6FE;background:#F5F3FF', 'adj-chip-' + iso);
-      c.dataset.date = iso; c.appendChild(h('b', 'font-size:13px', dayLabel(iso))); c.appendChild(h('span', 'font-size:12px;font-weight:500', e.length ? (e[0].label || e[0].type) + ' ' + (e[0].duration || 0) + '′' + (e.length > 1 ? ' +' + (e.length - 1) : '') : 'Individual rest day'));
-      if (d.reason) c.appendChild(h('span', 'font-size:11px;font-weight:500;color:#6D28D9', d.reason)); list.appendChild(c);
-    });
-    if (!all.length) list.appendChild(h('div', 'font-size:13px;color:#64748b', 'No individual days.'));
-    sec.appendChild(list);
-    var wb = h('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 10px'), ws = weekStart(S.tpl.data.startDate, S.w), we = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 6);
-    var prev = button('‹', function () { go(S.w - 1); }, 'min-width:40px', 'adj-prev'); prev.disabled = S.w <= 0; var next = button('›', function () { go(S.w + 1); }, 'min-width:40px', 'adj-next'); next.disabled = S.w >= 51;
-    wb.appendChild(prev); var lab = h('div', 'flex:1;text-align:center;font-weight:700;font-size:14px', 'Week ' + (S.w + 1) + ' · ' + dayLabel(adjISO(ws)) + ' – ' + dayLabel(adjISO(we))); lab.id = 'adj-week'; wb.appendChild(lab); wb.appendChild(next);
-    wb.appendChild(button('This week', function () { var cw = weekIdxOf(S.tpl.data.startDate, todayISO()); if (cw >= 0 && cw < 52) go(cw); }, '', 'adj-today'));
-    sec.appendChild(wb);
-    var n = 0; for (var i = 0; i < 7; i++) if (S.days[adjISO(new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i))]) n++;
-    var pill = h('div', 'display:inline-block;padding:2px 10px;border-radius:12px;background:#EDE9FE;color:#5B21B6;font-size:12px;font-weight:700;margin-bottom:8px', n === 0 ? 'Team plan' : 'Team plan + ' + n + ' individual day' + (n === 1 ? '' : 's')); pill.id = 'adj-pill'; pill.dataset.n = String(n); sec.appendChild(pill);
-    if (!S.saved) sec.appendChild(h('div', 'font-size:12px;color:#92400E;margin-bottom:6px', S.plan ? 'This team week is not saved yet: the recommended plan is shown.' : 'This team week is not saved yet and no recommended plan is available here.'));
-    for (var k = 0; k < 7; k++) sec.appendChild(dayRow(k, new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + k)));
-    var ed = h('div'); ed.id = 'adj-editor'; sec.appendChild(ed); if (S.editing) drawEditor(ed);
+    objectives(section(box, 'adj-s2', '2 · Objectives & priorities'));
   }
   /* 3 · objectives & priorities: the athletePlans document of this season. The head coach edits it with the SAME form as the Hub (PF, same fields / limits / validation, same document, Draft / Approved); everybody else sees it read-only. */
   function objectives(sec) {
@@ -2061,61 +2015,6 @@ var IndPlan = (function () {
     PF.mount(host, { db: window.db, orgId: S.orgId, athleteUid: S.athlete.id, seasonKey: S.key, uid: window.ADA_USER.uid, role: S.canEdit ? 'coach' : 'assistantCoach', doc: S.planDoc,
       competitions: AdjCore.effectiveCompetitions(team, S.adjDoc), onSaved: function (d) { S.planDoc = d; } });
     sec.appendChild(link());
-  }
-  function go(w) { if (w < 0 || w > 51) return; S.w = w; S.editing = null; reload(); }
-  function dayRow(i, d) {
-    var iso = adjISO(d), adj = S.days[iso] || null, team = teamEntries(i), eff = AdjCore.effectiveDay(team, adj);
-    var r = h('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;margin-bottom:6px;border-radius:8px;border:1px solid ' + (adj ? '#7C3AED' : '#e2e8f0') + (adj ? ';box-shadow:inset 0 0 0 1px #7C3AED' : '')); r.dataset.date = iso; if (adj) r.dataset.individual = '1';
-    r.appendChild(h('div', 'flex:0 0 74px;font-weight:700;font-size:13px', dayLabel(iso)));
-    var body = h('div', 'flex:1 1 200px;min-width:0;font-size:13px;overflow-wrap:anywhere'); body.dataset.sum = '1'; body.textContent = team === null && !adj ? 'Team plan not available' : summary(eff.entries);
-    if (adj) { var tg = h('span', 'margin-inline-start:8px;padding:0 8px;border-radius:10px;background:#EDE9FE;color:#5B21B6;font-size:11px;font-weight:700', 'Individual'); tg.dataset.tag = 'individual'; body.appendChild(tg); if (adj.reason) body.appendChild(h('div', 'font-size:11px;color:#6D28D9', adj.reason)); if (team !== null) body.appendChild(h('div', 'font-size:11px;color:#64748b', 'Team: ' + summary(team))); }
-    r.appendChild(body);
-    if (edit()) {
-      r.appendChild(button('Edit day', function () { S.editing = { iso: iso, i: i, rows: eff.entries.map(rowOf), reason: adj && adj.reason ? adj.reason : '' }; render(); var e = ov.querySelector('#adj-editor'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' }); }, '', 'adj-edit-' + iso));
-      if (adj) r.appendChild(button('Reset to team plan', async function () { if (!window.confirm('Reset ' + dayLabel(iso) + ' to the team plan?')) return; try { await aRef(S.athlete.id).collection('days').doc(iso).delete(); S.editing = null; await reload('Reset to the team plan'); } catch (e) { msg('Could not reset: ' + errText(e)); } }, 'color:#b91c1c', 'adj-reset-' + iso));
-    }
-    return r;
-  }
-  function rowOf(e) { var sp = splitSlot(e.label); return { id: e.id || AdjCore.newId(), type: e.type, slot: sp.slot, label: sp.text, duration: e.duration || 0, rpe: e.rpe || 0, extra: e }; }
-  function drawEditor(host) {
-    var E = S.editing; host.textContent = ''; host.style.cssText = 'margin:10px 0;padding:10px;border:1px solid #7C3AED;border-radius:10px;background:#FAF5FF';
-    host.appendChild(h('div', 'font-weight:700;margin-bottom:8px', 'Individual day · ' + dayLabel(E.iso)));
-    var list = h('div'); list.id = 'adj-rows'; host.appendChild(list);
-    E.rows.forEach(function (r, i) {
-      var row = h('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e9d5ff'); row.dataset.i = String(i);
-      var ty = h('select'); AdjCore.SESSION_TYPES.forEach(function (t) { var o = h('option', null, t); o.value = t; ty.appendChild(o); }); ty.value = r.type; ty.addEventListener('change', function () { r.type = ty.value; });
-      var sl = h('select'); [['', 'Any time'], ['AM', 'AM'], ['PM', 'PM']].forEach(function (p) { var o = h('option', null, p[1]); o.value = p[0]; sl.appendChild(o); }); sl.value = r.slot; sl.addEventListener('change', function () { r.slot = sl.value; });
-      var lb = h('input'); lb.type = 'text'; lb.maxLength = 120; lb.value = r.label; lb.addEventListener('input', function () { r.label = lb.value; });
-      var du = h('input'); du.type = 'number'; du.min = '0'; du.max = '600'; du.step = '5'; du.value = String(r.duration); du.addEventListener('input', function () { r.duration = du.value === '' ? NaN : +du.value; });
-      var rp = h('input'); rp.type = 'number'; rp.min = '0'; rp.max = '10'; rp.step = '1'; rp.value = String(r.rpe); rp.addEventListener('input', function () { r.rpe = rp.value === '' ? NaN : +rp.value; });
-      ty.dataset.f = 'type'; sl.dataset.f = 'slot'; lb.dataset.f = 'label'; du.dataset.f = 'duration'; rp.dataset.f = 'rpe';
-      row.appendChild(field('Type', ty)); row.appendChild(field('AM / PM', sl)); row.appendChild(field('Label', lb)); row.appendChild(field('Minutes', du)); row.appendChild(field('RPE (0-10)', rp));
-      row.appendChild(button('Remove', function () { E.rows.splice(i, 1); drawEditor(host); }, 'align-self:end;color:#b91c1c'));
-      list.appendChild(row);
-    });
-    if (!E.rows.length) host.appendChild(h('div', 'font-size:13px;color:#475569;margin-bottom:8px', 'No sessions: this saves an individual rest day.'));
-    var acts = h('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px');
-    acts.appendChild(button('Add session', function () { if (E.rows.length >= 8) return; E.rows.push({ id: AdjCore.newId(), type: 'technical', slot: '', label: '', duration: 60, rpe: 5, extra: null }); drawEditor(host); }, '', 'adj-add-session'));
-    acts.appendChild(button('Individual rest day', function () { E.rows = []; drawEditor(host); }, '', 'adj-rest'));
-    host.appendChild(acts);
-    var rs = h('input'); rs.type = 'text'; rs.maxLength = 120; rs.value = E.reason; rs.id = 'adj-reason'; rs.addEventListener('input', function () { E.reason = rs.value; });
-    host.appendChild(field('Reason (optional, max 120 characters)', rs));
-    var foot = h('div', 'display:flex;gap:6px;flex-wrap:wrap'); foot.appendChild(button('Save', saveEditor, 'background:#5B21B6;color:#fff;border-color:#5B21B6', 'adj-save')); foot.appendChild(button('Cancel', function () { S.editing = null; render(); }, '', 'adj-cancel')); host.appendChild(foot);
-  }
-  async function saveEditor() {
-    var E = S.editing, iso = E.iso, sessions = [], team = teamEntries(E.i);
-    for (var k = 0; k < E.rows.length; k++) { var r = E.rows[k]; sessions.push(Object.assign({}, r.extra || {}, { id: r.id, type: r.type, label: joinSlot(r.slot, r.label), duration: r.duration, rpe: r.rpe, recommended: false })); }
-    var built = AdjCore.buildDay(sessions, E.reason);
-    if (!built.ok) { msg(built.reason === 'reasonLong' ? 'The reason is too long (max 120).' : built.reason === 'tooMany' ? 'At most 8 sessions.' : 'Check the sessions: type, minutes (0-600) and RPE (0-10).'); return; }
-    var same = team !== null && AdjCore.sessionSig(built.data.sessions) === AdjCore.sessionSig(team);
-    try {
-      var ref = aRef(S.athlete.id).collection('days').doc(iso), bt = window.db.batch(), ts = firebase.firestore.FieldValue.serverTimestamp();
-      if (!S.adjDoc && !same) { var nd = AdjCore.buildAthleteDoc(S.athlete.id, [], [], {}); nd.updatedBy = window.ADA_USER.uid; nd.updatedAt = ts; bt.set(aRef(S.athlete.id), nd); }   // an athlete with individual days always has an individual plan document
-      if (same) { if (S.days[iso]) bt.delete(ref); }
-      else bt.set(ref, { athleteUid: S.athlete.id, date: iso, sessions: built.data.sessions, reason: built.data.reason, updatedBy: window.ADA_USER.uid, updatedAt: ts });
-      await bt.commit();
-      S.editing = null; await reload(same ? 'Same as the team plan: no individual day kept' : 'Saved');
-    } catch (e) { msg('Could not save: ' + errText(e)); }
   }
   /* 1 · competitions: team competitions (athlete priority label + attends = skip) and own competitions */
   async function writeDoc(mutate) {
@@ -2192,7 +2091,7 @@ var IndPlan = (function () {
   api.open = async function (opts) {
     var u = window.ADA_USER; if (!u || !u.orgId || !window.db) return;
     if (ov) close();
-    S = { orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
+    S = { orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], editOwn: null, showOwn: false };
     ov = h('div', 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,20,.55);overflow:auto;padding:10px;display:flex;align-items:flex-start;justify-content:center;font-family:inherit'); ov.id = 'adj-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Individual plan');
     var box = h('div', 'background:#fff;color:#111;border-radius:12px;width:100%;max-width:760px;padding:14px;font-size:14px;box-sizing:border-box'); ov.appendChild(box); box.appendChild(h('div', null, 'Loading…'));
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); }); document.addEventListener('keydown', onKey, true); document.body.appendChild(ov);

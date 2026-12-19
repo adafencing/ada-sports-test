@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=060d41ab"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=5dbbd053"></script>
 <style>
 .ms-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ms-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -80,6 +80,7 @@ textarea.ms-in{resize:vertical;line-height:20px}
 .ms-cur{display:inline-block;padding:1px 8px;border-radius:8px;background:var(--ts-green);color:#fff;font-size:.62rem;font-weight:700}
 .ms-role{display:inline-block;padding:2px 9px;border-radius:8px;background:var(--ts-tint);color:var(--ts-green);font-size:.72rem;font-weight:700}
 .ms-big{display:block;font-weight:700;color:var(--ts-ink)}
+.ms-big.rec{opacity:.55}
 .ms-small{display:block;font-size:.74rem;color:var(--ts-muted)}
 .ms-np{color:var(--ts-muted);font-style:italic}
 .ms-pct{display:inline-block;margin-inline-start:6px;font-weight:700;font-size:.82rem}
@@ -442,10 +443,10 @@ function blockWeeks(v) {
     (v.competitions || []).forEach(function (c) { if (c.startDate && weeksForRange(v.start, c.startDate, c.endDate || c.startDate).indexOf(w) > -1) ev.push({ kind: 'comp', c: c, p: effPrio(c).p }); });
     (v.camps || []).forEach(function (c) { if (c.startDate && weeksForRange(v.start, c.startDate, c.endDate || c.startDate).indexOf(w) > -1) ev.push({ kind: 'camp', c: c }); });
     var past = s <= v.today;                                   // only past and the current week have executed numbers
-    var planned = v.micro[w] || null, exec = past && v.execFor ? v.execFor(w) : null;
+    var planned = v.micro[w] || null, rec = !!(planned && v.src && v.src[w] === 'rec'), exec = past && v.execFor ? v.execFor(w) : null;
     var ratio = ratioOf(exec ? exec.au : null, planned ? planned.load : null);
     var note = v.notes && v.notes[w];
-    out.push({ w: w, start: s, end: e, planned: planned, exec: exec, ratio: ratio, flag: pctFlag(ratio), role: suggestedRole(b, w, cws), events: ev,
+    out.push({ w: w, start: s, end: e, planned: planned, rec: rec, exec: exec, ratio: ratio, flag: pctFlag(ratio), role: suggestedRole(b, w, cws), events: ev,
                current: w === cw, future: !past, priority: note && typeof note.weekPriority === 'string' ? note.weekPriority : '' });
   }
   return out;
@@ -585,10 +586,13 @@ async function loadCategory() {
   status.style.display = 'block'; status.textContent = hubT('common.loading'); body.style.display = 'none';
   var x = tpl.data, start = /^\d{4}-\d{2}-\d{2}$/.test(x.startDate || '') ? x.startDate : null;
   if (!start) { model = null; renderNoPlan(); return; }
-  var micro = {}, plans = {}, notes = {}, totals = [], ckFailed = 0, notesFailed = null;
+  var micro = {}, microSrc = {}, plans = {}, notes = {}, totals = [], ckFailed = 0, notesFailed = null;
   try {
     var microDocs = (await tplCol().doc(tpl.id).collection('microcycles').get()).docs;
     micro = microStats(microDocs); plans = microPlansOf(microDocs);
+    // planned load per week = the saved microcycle, else the recommended plan of the week (HubPlanned.recommendedPlan: the same rule as the Season page, the calendar view and the Weekly plan)
+    Object.keys(micro).forEach(function (k) { microSrc[k] = 'saved'; });
+    for (var rw = 0; rw < NUM_WEEKS; rw++) if (!micro[rw]) { var rs = planStats(HubPlanned.recommendedPlan(tpl.data, rw)); if (rs.load > 0) { micro[rw] = rs; microSrc[rw] = 'rec'; } }
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] microcycles load failed', e);
@@ -609,7 +613,7 @@ async function loadCategory() {
   }
   if (tok !== loadTok) return;
   model = { tpl: tpl, start: start, phases: normalizePhases(x.weekPhases), competitions: Array.isArray(x.competitions) ? x.competitions : [],
-            camps: Array.isArray(x.camps) ? x.camps : [], micro: micro, plans: plans, notes: notes, totals: totals, N: group.length, ckFailed: ckFailed,
+            camps: Array.isArray(x.camps) ? x.camps : [], micro: micro, microSrc: microSrc, plans: plans, notes: notes, totals: totals, N: group.length, ckFailed: ckFailed,
             saved: Array.isArray(x.mesocycles) && x.mesocycles.length ? x.mesocycles : null, loadedUpdatedAt: x.updatedAt != null ? x.updatedAt : null };
   var disp = displayBlocks(model.saved, model.phases), cw = weekIndexForDate(start, today());
   var pick = findBlock(disp.blocks, pendingKey) || findBlock(disp.blocks, selKey) || pickDefaultBlock(disp.blocks, cw);
@@ -658,7 +662,7 @@ function execFor(w) { return categoryWeek(model.totals, w, model.N); }
 function current() {                         // everything the block sections need
   var disp = displayBlocks(model.saved, model.phases), cw = weekIndexForDate(model.start, today());
   var b = findBlock(disp.blocks, selKey) || pickDefaultBlock(disp.blocks, cw);
-  var weeks = b ? blockWeeks({ block: b, start: model.start, competitions: model.competitions, camps: model.camps, micro: model.micro, notes: model.notes, execFor: execFor, today: today() }) : [];
+  var weeks = b ? blockWeeks({ block: b, start: model.start, competitions: model.competitions, camps: model.camps, micro: model.micro, src: model.microSrc, notes: model.notes, execFor: execFor, today: today() }) : [];
   return { disp: disp, cw: cw, b: b, weeks: weeks };
 }
 function pushUrl(b) {
@@ -867,9 +871,7 @@ function renderChart(c) {
   var ix = c.disp.blocks.map(blockKey).indexOf(blockKey(b));
   if (ix > -1 && ix < c.disp.blocks.length - 1) {
     nb = c.disp.blocks[ix + 1]; nt = HUB_PHASE_TARGETS[nb.phase] || { lo: 0, hi: 0 };
-    var fm = Object.assign({}, model.micro);      // planned = the saved microcycle, else the recommended plan of the week (the same fallback as the calendar view / Weekly plan)
-    for (var rw = nb.startWeek; rw <= nb.endWeek; rw++) if (!fm[rw]) { var rs = planStats(weekPlan(rw)); if (rs.load > 0) fm[rw] = rs; }
-    nweeks = blockWeeks({ block: nb, start: model.start, competitions: model.competitions, camps: model.camps, micro: fm, notes: model.notes, execFor: execFor, today: today() });
+    nweeks = blockWeeks({ block: nb, start: model.start, competitions: model.competitions, camps: model.camps, micro: model.micro, src: model.microSrc, notes: model.notes, execFor: execFor, today: today() });
     var avail = wrap.clientWidth || 0;
     if (!avail || L + (n + nweeks.length) * COLW + GAP + 10 > avail) { nb = null; nweeks = []; }
   }
@@ -881,7 +883,7 @@ function renderChart(c) {
   var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', focusable: 'false' });
   svg.id = 'ms-svg'; svg.style.width = '100%'; svg.style.minWidth = W + 'px'; svg.style.maxWidth = Math.round(W * 1.3) + 'px';   // never blown up far beyond its drawn size
   var parts = weeks.map(function (x) {
-    return (x.planned ? hubT('per.meso.ariaPlanned', { w: wkLabel(x.w), p: fmtAU(x.planned.load) }) : hubT('per.meso.ariaNoPlan', { w: wkLabel(x.w) })) +
+    return (x.planned ? hubT('per.meso.ariaPlanned', { w: wkLabel(x.w), p: fmtAU(x.planned.load) }) + (x.rec ? ' (' + hubT('per.meso.recShort') + ')' : '') : hubT('per.meso.ariaNoPlan', { w: wkLabel(x.w) })) +
            (x.exec && x.exec.au != null ? ', ' + hubT('per.meso.ariaExec', { e: fmtAU(x.exec.au) }) : '');
   });
   svg.setAttribute('aria-label', hubT('per.meso.chartAria', { code: b.code, from: wkLabel(b.startWeek), to: wkLabel(b.endWeek), range: t.wtl, weeks: parts.join('; ') }));
@@ -897,7 +899,9 @@ function renderChart(c) {
     if (x.current) { var o = svgEl('rect', { x: L + i * COLW + 2, y: T - 4, width: COLW - 4, height: PH + B - 10, rx: 6, fill: 'none', stroke: '#204F35', 'stroke-width': 2 }); o.setAttribute('class', 'ms-curcol'); o.dataset.w = String(x.w); svg.appendChild(o); }
     if (x.planned) {
       var bar = svgEl('rect', { x: cx - 13, y: y(x.planned.load), width: 26, height: Math.max(1, y(0) - y(x.planned.load)), fill: color, rx: 3 });
-      bar.setAttribute('class', 'ms-bar'); bar.dataset.w = String(x.w); bar.dataset.planned = String(x.planned.load); svg.appendChild(bar);
+      bar.setAttribute('class', 'ms-bar' + (x.rec ? ' rec' : '')); bar.dataset.w = String(x.w); bar.dataset.planned = String(x.planned.load); bar.dataset.src = x.rec ? 'rec' : 'saved';
+      if (x.rec) { bar.setAttribute('fill-opacity', '0.45'); var bt = svgEl('title', {}); bt.textContent = hubT('per.season.tipLoadRec', { v: fmtAU(x.planned.load) }); bar.appendChild(bt); }
+      svg.appendChild(bar);
       var near = x.exec && x.exec.au != null && Math.abs(y(x.exec.au) - y(x.planned.load)) < 20;   // keep the value label clear of the executed marker
       var vt = svgEl('text', { x: cx, y: Math.min(y(x.planned.load), near ? y(x.exec.au) - 9 : 1e9) - 4, 'text-anchor': 'middle', 'font-size': 10, fill: '#1f2a24' }); vt.textContent = fmtAU(x.planned.load); svg.appendChild(vt);
     }
@@ -949,7 +953,9 @@ function renderCards(c) {
     var role = el('div'); var rp = el('span', 'ms-role', hubT('per.meso.roleLbl', { r: hubT('per.meso.role.' + x.role) })); rp.dataset.role = x.role; role.appendChild(rp); card.appendChild(role);
     var pl = el('div'); pl.appendChild(el('span', 'ms-small', hubT('per.meso.planned')));
     if (x.planned) {
-      var pb = el('span', 'ms-big', hubT('per.weeks.au', { v: fmtAU(x.planned.load) })); pb.dataset.planned = String(x.planned.load); pl.appendChild(pb);
+      var pb = el('span', 'ms-big' + (x.rec ? ' rec' : ''), hubT('per.weeks.au', { v: fmtAU(x.planned.load) })); pb.dataset.planned = String(x.planned.load); pb.dataset.src = x.rec ? 'rec' : 'saved';
+      if (x.rec) pb.title = hubT('per.season.tipLoadRec', { v: fmtAU(x.planned.load) });
+      pl.appendChild(pb);
       pl.appendChild(el('span', 'ms-small', hubT('per.weeks.vol', { min: Math.round(x.planned.minutes), rpe: x.planned.avgRpe == null ? '–' : x.planned.avgRpe.toFixed(1) })));
     } else pl.appendChild(el('span', 'ms-np', hubT('per.season.notPlanned')));
     card.appendChild(pl);
