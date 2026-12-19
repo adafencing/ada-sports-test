@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=1a63dcc3"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=3bebc8cd"></script>
 <style>
 .ms-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ms-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -860,9 +860,23 @@ function renderTargets(c) {
 function renderChart(c) {
   var box = $('ms-chart'), b = c.b, t = HUB_PHASE_TARGETS[b.phase] || { lo: 0, hi: 0 }, weeks = c.weeks, n = weeks.length;
   box.textContent = ''; box.appendChild(el('h2', null, hubT('per.meso.chartTitle')));
-  var COLW = 56, L = 46, T = 16, PH = 170, B = 44, W = L + n * COLW + 10, H = T + PH + B;
-  var top = Math.max(t.hi, 0);
+  var COLW = 56, L = 46, T = 16, PH = 170, B = 44, GAP = 16;
+  var wrap = el('div', 'ms-chartwrap'); box.appendChild(wrap);
+  // the NEXT mesocycle after the selected one: drawn faded after a divider when ALL its weeks fit at the same minimum bar width, else nothing extra
+  var nb = null, nweeks = [], nt = null;
+  var ix = c.disp.blocks.map(blockKey).indexOf(blockKey(b));
+  if (ix > -1 && ix < c.disp.blocks.length - 1) {
+    nb = c.disp.blocks[ix + 1]; nt = HUB_PHASE_TARGETS[nb.phase] || { lo: 0, hi: 0 };
+    var fm = Object.assign({}, model.micro);      // planned = the saved microcycle, else the recommended plan of the week (the same fallback as the calendar view / Weekly plan)
+    for (var rw = nb.startWeek; rw <= nb.endWeek; rw++) if (!fm[rw]) { var rs = planStats(weekPlan(rw)); if (rs.load > 0) fm[rw] = rs; }
+    nweeks = blockWeeks({ block: nb, start: model.start, competitions: model.competitions, camps: model.camps, micro: fm, notes: model.notes, execFor: execFor, today: today() });
+    var avail = wrap.clientWidth || 0;
+    if (!avail || L + (n + nweeks.length) * COLW + GAP + 10 > avail) { nb = null; nweeks = []; }
+  }
+  var m = nweeks.length, NX = L + n * COLW + GAP, W = L + n * COLW + (m ? GAP + m * COLW : 0) + 10, H = T + PH + B;
+  var top = Math.max(t.hi, nb ? nt.hi : 0);
   weeks.forEach(function (x) { if (x.planned) top = Math.max(top, x.planned.load); if (x.exec && x.exec.au != null) top = Math.max(top, x.exec.au); });
+  nweeks.forEach(function (x) { if (x.planned) top = Math.max(top, x.planned.load); });
   var max = niceMax(top * 1.05), y = function (v) { return T + PH * (1 - v / max); }, color = PHASES[b.phase];
   var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', focusable: 'false' });
   svg.id = 'ms-svg'; svg.style.width = '100%'; svg.style.minWidth = W + 'px'; svg.style.maxWidth = Math.round(W * 1.3) + 'px';   // never blown up far beyond its drawn size
@@ -873,7 +887,7 @@ function renderChart(c) {
   svg.setAttribute('aria-label', hubT('per.meso.chartAria', { code: b.code, from: wkLabel(b.startWeek), to: wkLabel(b.endWeek), range: t.wtl, weeks: parts.join('; ') }));
   [0, 0.5, 1].forEach(function (f) {                                  // grid lines + y labels
     var gy = y(max * f);
-    svg.appendChild(svgEl('line', { x1: L, x2: L + n * COLW, y1: gy, y2: gy, stroke: '#D9E2DC', 'stroke-width': 1 }));
+    svg.appendChild(svgEl('line', { x1: L, x2: W - 10, y1: gy, y2: gy, stroke: '#D9E2DC', 'stroke-width': 1 }));
     var lb = svgEl('text', { x: L - 6, y: gy + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6B7A72' }); lb.textContent = fmtAU(max * f); svg.appendChild(lb);
   });
   var band = svgEl('rect', { x: L, y: y(t.hi), width: n * COLW, height: Math.max(1, y(t.lo) - y(t.hi)), fill: color, 'fill-opacity': 0.18, stroke: color, 'stroke-dasharray': '4 3', 'stroke-opacity': 0.7 });
@@ -894,7 +908,29 @@ function renderChart(c) {
     var wl = svgEl('text', { x: cx, y: T + PH + 16, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#204F35' }); wl.textContent = wkLabel(x.w); svg.appendChild(wl);
     var dl = svgEl('text', { x: cx, y: T + PH + 30, 'text-anchor': 'middle', 'font-size': 9, fill: '#6B7A72' }); dl.textContent = dayMonth(x.start); svg.appendChild(dl);
   });
-  var wrap = el('div', 'ms-chartwrap'); wrap.appendChild(svg); box.appendChild(wrap);
+  if (m) {
+    var ncol = PHASES[nb.phase], dx = L + n * COLW + GAP / 2;
+    var dv = svgEl('line', { x1: dx, x2: dx, y1: T - 4, y2: T + PH + B - 10, stroke: '#9AA8A0', 'stroke-width': 1 }); dv.setAttribute('class', 'ms-divider'); svg.appendChild(dv);
+    var nl = svgEl('text', { x: NX + 2, y: T - 5, 'font-size': 10, 'font-weight': 700, fill: '#4B5A52' }); nl.setAttribute('class', 'ms-nextlbl'); nl.textContent = hubT('per.meso.nextBlock', { code: nb.code }); svg.appendChild(nl);
+    var nband = svgEl('rect', { x: NX, y: y(nt.hi), width: m * COLW, height: Math.max(1, y(nt.lo) - y(nt.hi)), fill: ncol, 'fill-opacity': 0.1, stroke: ncol, 'stroke-dasharray': '4 3', 'stroke-opacity': 0.45 });
+    nband.setAttribute('class', 'ms-nband'); nband.dataset.lo = String(nt.lo); nband.dataset.hi = String(nt.hi); svg.appendChild(nband);
+    nweeks.forEach(function (x, i) {
+      var cx = NX + i * COLW + COLW / 2, g = svgEl('g', {}); g.setAttribute('class', 'ms-next'); g.dataset.w = String(x.w); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'link'); g.style.cursor = 'pointer';
+      g.setAttribute('aria-label', hubT('per.meso.nextBar', { code: nb.code, w: wkLabel(x.w), p: x.planned ? fmtAU(x.planned.load) : '–' }));
+      g.appendChild(svgEl('rect', { x: cx - COLW / 2, y: T - 4, width: COLW, height: PH + B - 10, fill: 'transparent' }));
+      if (x.planned) {
+        var nbar = svgEl('rect', { x: cx - 13, y: y(x.planned.load), width: 26, height: Math.max(1, y(0) - y(x.planned.load)), fill: ncol, rx: 3, 'fill-opacity': 0.4 });
+        nbar.setAttribute('class', 'ms-nbar'); nbar.dataset.w = String(x.w); nbar.dataset.planned = String(x.planned.load); g.appendChild(nbar);
+        var nv = svgEl('text', { x: cx, y: y(x.planned.load) - 4, 'text-anchor': 'middle', 'font-size': 10, fill: '#6B7A72' }); nv.textContent = fmtAU(x.planned.load); g.appendChild(nv);
+      }
+      var nwl = svgEl('text', { x: cx, y: T + PH + 16, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#6B7A72' }); nwl.textContent = wkLabel(x.w); g.appendChild(nwl);
+      var ndl = svgEl('text', { x: cx, y: T + PH + 30, 'text-anchor': 'middle', 'font-size': 9, fill: '#9AA8A0' }); ndl.textContent = dayMonth(x.start); g.appendChild(ndl);
+      var go = function () { window.location.href = weeklyUrl(x.w); };
+      g.addEventListener('click', go); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      svg.appendChild(g);
+    });
+  }
+  wrap.appendChild(svg);
   var lg = el('div', 'ms-legend'); lg.id = 'ms-legend';
   [['lgPlanned', color, '3px'], ['lgTarget', color + '55', '3px'], ['lgExec', '#111827', '2px'], ['lgCurrent', 'transparent', '3px']].forEach(function (x) {
     var s = el('span'), i = el('i'); i.style.background = x[1]; i.style.borderRadius = x[2];

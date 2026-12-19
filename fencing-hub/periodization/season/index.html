@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=1a63dcc3"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=3bebc8cd"></script>
 <style>
 .sx-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .sx-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -65,6 +65,7 @@ a.sx-wk.cur{border-color:var(--ts-green);background:var(--ts-tint);color:var(--t
 .sx-load{flex-direction:column;justify-content:flex-end;height:78px;padding:3px 6px 0}
 .sx-load .v{font-size:.66rem;color:var(--ts-muted);height:14px;line-height:14px}
 .sx-load .bar{width:100%;border-radius:4px 4px 0 0;min-height:0}
+.sx-load.rec .bar{opacity:.5}
 .sx-load.none .bar{height:100%;max-height:36px;border:1px dashed var(--ts-border);border-bottom:0;background:transparent}
 .sx-res{font-size:.7rem;font-weight:700;color:var(--ts-ink);overflow-wrap:anywhere}
 .sx-note{font-size:.78rem;color:var(--ts-muted);margin-top:8px}
@@ -515,7 +516,7 @@ async function loadCategory() {
     var ms = await tplCol().doc(tpl.id).collection('microcycles').get();   // one query: up to 52 docs
     ms.docs.forEach(function (d) {
       var x = d.data(); var idx = x.weekIdx !== undefined ? x.weekIdx : parseInt(String(d.id).replace('week_', ''), 10);
-      if (Number.isInteger(idx) && x.plan) micro[idx] = plannedLoad(x.plan);
+      if (Number.isInteger(idx) && idx >= 0 && idx < NUM_WEEKS && x.plan && typeof x.plan === 'object' && Object.keys(x.plan).length) micro[idx] = plannedLoad(x.plan);   // a saved week (the same non-empty test as the Weekly plan)
     });
   } catch (e) {
     if (tok !== loadTok) return;
@@ -527,7 +528,15 @@ async function loadCategory() {
   var x = tpl.data;
   var phases = normalizePhases(x.weekPhases);
   var start = /^\d{4}-\d{2}-\d{2}$/.test(x.startDate || '') ? x.startDate : null;
-  model = { tpl: tpl, start: start, end: x.endDate || null, phases: phases,
+  // planned load per week = the saved microcycle, else ADA's recommended plan for the week (HubPlanned.recommendedPlan: the same resolver as the Weekly plan and the Mesocycle page)
+  var microSrc = {};
+  Object.keys(micro).forEach(function (k) { microSrc[k] = 'saved'; });
+  if (start) for (var rw = 0; rw < NUM_WEEKS; rw++) {
+    if (micro[rw] !== undefined) continue;
+    var rl = plannedLoad(HubPlanned.recommendedPlan({ startDate: start, weekPhases: x.weekPhases, competitions: x.competitions }, rw));
+    if (rl > 0) { micro[rw] = rl; microSrc[rw] = 'rec'; }
+  }
+  model = { tpl: tpl, start: start, end: x.endDate || null, phases: phases, microSrc: microSrc,
             compsRaw: Array.isArray(x.competitions) ? x.competitions : [], competitions: sortComps(x.competitions),
             camps: Array.isArray(x.camps) ? x.camps : [], micro: micro, loadedUpdatedAt: x.updatedAt != null ? x.updatedAt : null,
             saved: Array.isArray(x.mesocycles) && x.mesocycles.length ? x.mesocycles : null };
@@ -567,7 +576,7 @@ function eventsByWeek() {
 function weekTip(w) {
   var s = weekStartDate(model.start, w), e = weekEndDate(model.start, w), has = model.micro[w] !== undefined;
   return hubT('per.season.weekN', { n: w + 1 }) + ' · ' + rangeLabel(toISO(s), toISO(e)) + ' · ' + phaseName(model.phases[w]) + ' · ' +
-         (has ? hubT('per.season.tipLoad', { v: model.micro[w] }) : hubT('per.season.notPlanned'));
+         (has ? hubT(model.microSrc[w] === 'rec' ? 'per.season.tipLoadRec' : 'per.season.tipLoad', { v: model.micro[w] }) : hubT('per.season.notPlanned'));
 }
 
 /* ───────── render ───────── */
@@ -637,6 +646,7 @@ function renderCalendar() {
       var phase = model.phases[w], a = el('a', 'sc-d', String(day)); a.href = weeksUrl(w); a.dataset.date = iso; a.dataset.w = String(w); a.dataset.phase = phase;
       a.style.background = PHASES[phase] || PHASES.none; a.style.color = textOn(PHASES[phase] || PHASES.none);
       var shadows = [], tip = [hubT('cal.dayTip', { date: hubFmtDate(iso, 'day'), n: w + 1, phase: phaseName(phase) })], mb = mesoAt[iso], camp = campAt[iso];
+      if (model.micro[w] !== undefined) { tip.push(hubT(model.microSrc[w] === 'rec' ? 'per.season.tipLoadRec' : 'per.season.tipLoad', { v: model.micro[w] })); a.dataset.load = String(model.micro[w]); }
       if (mb) { a.dataset.meso = mb.code; shadows.push('inset 4px 0 0 ' + SC_MESO); tip.push(hubT('cal.mesoTip', { code: mb.code, phase: phaseName(mb.phase) })); }
       if (camp) { var ct = camp.type === 'international' ? 'international' : 'national'; a.dataset.camp = ct; shadows.push('inset 0 -4px 0 ' + SC_CAMP[ct]); tip.push((camp.title || hubT('per.season.camp')) + ' · ' + typeLabel(ct)); }
       if (shadows.length) a.style.boxShadow = shadows.join(', ');
@@ -792,7 +802,7 @@ function renderGrid(cw, disp) {
       e.appendChild(stack); put(e, 5, col);
 
       var has = model.micro[w] !== undefined;
-      var l = el('div', 'sx-c sx-load' + (has ? '' : ' none') + curcol); l.dataset.w = String(w);
+      var l = el('div', 'sx-c sx-load' + (has ? '' : ' none') + (has && model.microSrc[w] === 'rec' ? ' rec' : '') + curcol); l.dataset.w = String(w); if (has) l.dataset.src = model.microSrc[w];
       l.title = tip;
       l.appendChild(el('div', 'v', has ? String(model.micro[w]) : ''));
       var bar = el('div', 'bar');
