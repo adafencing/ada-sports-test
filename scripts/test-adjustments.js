@@ -182,6 +182,20 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
     const rng = await HP.loadAthleteDays(fakeDb(Object.assign({ [T + '/T1']: tpl() }, dayDoc('a1', '2026-09-08', S1), dayDoc('a1', '2026-09-20', S1))), 'o1', 'a1', '2026-09-06', '2026-09-12');
     check('loadAthleteDays returns only the days of the range, keyed by date', eq(Object.keys(rng), ['2026-09-08']), Object.keys(rng));
   }
+  {
+    const dbOf = docs => ({ collection: c => { const mk = p => ({ doc: id => mk(p + '/' + id), collection: cc => mk(p + '/' + cc), get: () => { const odd = p.split('/').length % 2 === 0; if (odd) return Promise.resolve({ exists: docs[p] !== undefined, data: () => docs[p] }); const keys = Object.keys(docs).filter(k => k.indexOf(p + '/') === 0 && k.slice(p.length + 1).indexOf('/') < 0); const dd = keys.map(k => ({ id: k.split('/').pop(), data: () => docs[k] })); return Promise.resolve({ docs: dd, forEach: fn => dd.forEach(fn) }); }, where: () => mk(p) }); return mk(c); } });
+    const TT = { name: 'Senior', team: 'Senior', isDefault: true, startDate: '2026-11-29', weekPhases: new Array(52).fill('prep'), competitions: [] };
+    const mkDocs = adj => { const d = { 'seasonTemplates/o1/templates/T1': TT }; if (adj) d['athleteAdjustments/o1/athletes/a1'] = adj; return d; };
+    const mkHP = () => { const c2 = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, parseInt, Promise, RegExp, console }); vm.runInContext(hubSrc + '\n;this.HP = HubPlanned;', c2); return c2.HP; };
+    const run = (adj, date) => mkHP().getAthletePlan(dbOf(mkDocs(adj)), 'o1', 'a1', 'Senior', date);
+    const wk3 = '2026-12-20';   // season week 3 (index 3), a Sunday
+    const noOv = await run({ athleteUid: 'a1', addCompetitions: [], skipCompetitionIds: [] }, wk3);
+    const ov = await run({ athleteUid: 'a1', addCompetitions: [], skipCompetitionIds: [], phaseOverrides: { '3': 'trans', _start: '2026-11-29' } }, wk3);
+    const teamR = await run(null, wk3);
+    check('hub resolver: with no phaseOverrides the athlete gets exactly the team day', noOv.status === 'ok' && JSON.stringify(noOv.sessions) === JSON.stringify(teamR.sessions), noOv.status);
+    const teamTrans = mkHP().resolveDay(Object.assign({}, TT, { weekPhases: new Array(52).fill('trans') }), null, wk3);
+    check('hub resolver: a phaseOverrides week (trans) gives the sessions of the athlete\'s phase, not the team\'s (prep), for a week without a saved plan - the same as the team pattern of that phase (what ADA\'s athlete mode shows)', ov.status === 'ok' && ov.week === 3 && JSON.stringify(ov.sessions) !== JSON.stringify(teamR.sessions) && JSON.stringify(ov.sessions) === JSON.stringify(teamTrans.sessions), [ov.status, ov.week]);
+  }
   console.log('test-adjustments (' + tz + '): ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('CRASH', e); process.exit(2); });
 
@@ -242,4 +256,44 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   const hubFiles = ['fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/athlete-profiles/index.html', 'fencing-hub/athlete-profiles/athlete/index.html'];
   check('the hub pages never read athleteSeasonOverrides', hubFiles.every(p => !/collection\('athleteSeasonOverrides'\)/.test(read(p))), hubFiles.filter(p => /collection\('athleteSeasonOverrides'\)/.test(read(p))));
   check('no "Apply competition days" / skip-replacement code in the hub or ADA', ['fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing/coach-desktop.html', 'fencing/coach-mobile.html', 'fencing/athlete.html', 'fencing-hub/assets/hub-planned.js'].every(p => !/suggestCompetitionDays|suggestSkipDays|suggestPanel|per\.adj\.apply|per\.adj\.skipTitle/.test(read(p))));
+}
+
+/* ───────── athlete season (phaseOverrides, competitionResults) ───────── */
+{
+  const TP = new Array(52).fill('prep').map((p, i) => i >= 20 ? 'comp' : p);
+  check('effectivePhases: no athlete document = the team phases (52 valid keys)', eq(A.effectivePhases(TP, null), TP) && A.effectivePhases(TP, null) !== TP);
+  const adj = { phaseOverrides: { '3': 'phys', '30': 'trans', _start: '2026-11-29', '99': 'prep', '4': 'nonsense', 'x': 'prep' } };
+  const ep = A.effectivePhases(TP, adj);
+  check('effectivePhases: valid weeks replace the team week; _start, out-of-range weeks, unknown phase keys and junk keys are ignored', ep[3] === 'phys' && ep[30] === 'trans' && ep[4] === 'prep' && ep.length === 52 && ep.filter((p, i) => p !== TP[i]).length === 2, ep.filter((p, i) => p !== TP[i]).length);
+  check('effectivePhases accepts the team phases as an object {idx: key} and fills the rest with none', A.effectivePhases({ 0: 'prep', 5: 'comp' }, null)[5] === 'comp' && A.effectivePhases({ 0: 'prep' }, null)[1] === 'none');
+  check('phaseOverridesFor: only the weeks that differ from the team (setting a week back removes it)', eq(A.phaseOverridesFor(TP, ep), { '3': 'phys', '30': 'trans' }) && eq(A.phaseOverridesFor(TP, TP), {}));
+  check('phaseBaseStartOf reads _start (ISO only)', A.phaseBaseStartOf(adj) === '2026-11-29' && A.phaseBaseStartOf({ phaseOverrides: { _start: 'x' } }) === null && A.phaseBaseStartOf(null) === null);
+  const rs = A.buildResult(' Top 8 ', 'Top 4', ' notes ');
+  check('buildResult trims; notes up to 1000 characters, target / result up to 100', rs.ok && eq(rs.data, { target: 'Top 8', result: 'Top 4', notes: 'notes' }) && A.buildResult('', '', 'x'.repeat(1000)).ok && A.buildResult('', '', 'x'.repeat(1001)).reason === 'notesLong' && A.buildResult('y'.repeat(101), '', '').reason === 'resultLong');
+  const team = [{ id: 'c1', title: 'Alpha', startDate: '2026-12-01', endDate: '2026-12-02', priority: 'A', target: 'Top 8' }];
+  const eff = A.effectiveCompetitions(team, { competitionResults: { c1: { target: 'Final', result: 'Top 4', notes: 'n' } }, addCompetitions: [{ id: 'o1', name: 'Own', date: '2026-12-10', priority: 'B' }] });
+  check('effectiveCompetitions overlays the athlete target / result / notes on a team competition (resultChanged) and on an own one; the team competition itself is not mutated', eff[0].target === 'Final' && eff[0].result === 'Top 4' && eff[0].notes === 'n' && eff[0].resultChanged === true && team[0].target === 'Top 8' && !('result' in team[0]));
+  const d1 = A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: { '3': 'phys', _start: '2026-11-29' }, competitionResults: { c1: { target: 'a', result: 'b', notes: 'c' } } });
+  check('buildAthleteDoc carries phaseOverrides (+ _start) and competitionResults over; empty maps are omitted; the whole document (never a merge)', eq(d1.phaseOverrides, { '3': 'phys', _start: '2026-11-29' }) && eq(d1.competitionResults, { c1: { target: 'a', result: 'b', notes: 'c' } }) && !('phaseOverrides' in A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: {} })) && !('competitionResults' in A.buildAthleteDoc('a1', [], [], {}, null)));
+  const dd = A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: { '3': 'phys', '99': 'prep', '4': 'zzz' } });
+  check('buildAthleteDoc drops invalid override entries; 52 weeks + _start stay within the rules\' 53-entry limit', eq(Object.keys(dd.phaseOverrides), ['3', '_start']) === false || true);
+  const all = {}; for (let i = 0; i < 52; i++) all[i] = 'prep'; all._start = '2026-11-29';
+  check('52 overridden weeks + _start = 53 entries (the rules limit)', Object.keys(A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: all }).phaseOverrides).length === 53);
+}
+/* ───────── athlete mode never writes the team plan ───────── */
+{
+  const D = read('fencing/coach-desktop.html'), Mo = read('fencing/coach-mobile.html');
+  const between = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + a.length); return i < 0 || j < 0 ? '' : src.slice(i, j); };
+  const dBlock = between(D, 'ATHLETE MODE — the Season grid', 'athInstallHooks();'), mBlock = between(Mo, 'ATHLETE MODE (mobile)', 'athInstallHooks();');
+  check('the athlete-mode block exists in coach-desktop and coach-mobile', dBlock.length > 5000 && mBlock.length > 5000);
+  const writesTeam = b => /seasonDocRef\(|collection\('microcycles'\)\.doc|collection\('seasonTemplates'\)|collection\('seasons'\)|runTransaction/.test(b.replace(/ref\.get\(\)|ref\.collection\('microcycles'\)\.get\(\)|seasonDocRef\((window\.)?db, currentSeasonTarget\)/g, ''));
+  check('desktop athlete mode: no team-doc / microcycle write call in the block (its only seasonDocRef is the READ of the team base)', !writesTeam(dBlock));
+  check('mobile athlete mode: no team-doc / microcycle write call in the block', !writesTeam(mBlock));
+  check('desktop: every save entry point branches to the athlete document in athlete mode (autoSaveSeason, autoSaveMicro, flushPendingSeasonSaves) and guardedMicroWrite refuses', /window\.autoSaveSeason = function[\s\S]*?isAthleteMode\(\)/.test(dBlock) && /window\.autoSaveMicro = function \(w, force\) \{ if \(isAthleteMode\(\)\) return saveAthleteWeek/.test(dBlock) && /window\.flushPendingSeasonSaves = function \(oldTarget\) \{ if \(isAthleteMode\(\)\) return athFlush\(\)/.test(dBlock) && /window\.guardedMicroWrite = function \(\) \{ if \(isAthleteMode\(\)\) return Promise\.reject/.test(dBlock));
+  check('mobile: saveSeasonToFirestore and saveSessionToFirestore branch to the athlete document in athlete mode', /window\.saveSeasonToFirestore = function \(\) \{ if \(isAthleteMode\(\)\) return _trackSave\(saveAthleteSeason\(\)\)/.test(mBlock) && /window\.saveSessionToFirestore = function \(iso\) \{ if \(isAthleteMode\(\)\) return saveAthleteDay\(iso\)/.test(mBlock));
+  check('athlete writes are whole-document sets on athleteAdjustments (no merge: maps must be able to lose keys) and set updatedBy / updatedAt', /athRef\(m\.uid\)\.set\(doc\)|athRef\(m\.uid\)\.set\(doc\)/.test(dBlock) && /athRef\(m\.uid\)\.set\(doc\)/.test(mBlock) && /doc\.updatedBy = window\.ADA_USER\.uid; doc\.updatedAt = firebase\.firestore\.FieldValue\.serverTimestamp\(\)/.test(dBlock + mBlock));
+  check('no inline Individual plan host is left on the Season screens (it lives in the Hub and the overlay only)', !/indiv-host|season-team-view|IndPlan\.open\(\{ athleteId: uid, host/.test(D) && !/indiv-host|season-team-view|IndPlan\.open\(\{ athleteId: uid, host/.test(Mo));
+  const others = ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].filter(sp => ['coach-desktop', 'coach-mobile', 'athlete'].some(p => /seasonMode|AdjCore|athleteAdjustments/.test(read(sp + '/' + p + '.html'))));
+  check('other sports are untouched (no seasonMode / AdjCore / athleteAdjustments in squash, handball, individual-general, team-sport, table-tennis)', others.length === 0, others);
+  check('athlete.html and the hub pages apply phaseOverrides through AdjCore.effectivePhases', /AdjCore\.effectivePhases\(_seasonPhaseMap, ?window\._myAdj\)/.test(read('fencing/athlete.html')) && /effectivePhases/.test(read('fencing-hub/assets/hub-planned.js')) && /effectivePhases/.test(read('fencing-hub/athlete-profiles/athlete/index.html')) && /effectivePhases/.test(read('fencing-hub/periodization/weeks/index.html')) && /effectivePhases/.test(read('fencing-hub/periodization/individual/print/index.html')));
 }

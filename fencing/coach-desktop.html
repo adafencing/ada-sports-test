@@ -130,6 +130,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .season-date-input{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:7px 12px;font-family:var(--mono);font-size:0.85rem;color:var(--text);outline:none;cursor:pointer;transition:border-color 0.15s;}
 .season-date-input:focus{border-color:var(--kgreen);}
 /* #1 — cell height doubled (52 → 104px), same width */
+.ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;}
+.ath-own{box-shadow:inset 0 0 0 2px #c4b5fd;}
+.ath-reset{position:absolute;top:1px;left:1px;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;font-size:11px;text-align:center;cursor:pointer;}
 .s-week-block{height:116px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:filter 0.15s;border:1.5px solid transparent;gap:3px;}
 .s-week-block:hover{filter:brightness(1.1);}
 .s-week-block.current{border-color:var(--coral)!important;box-shadow:0 0 0 2px rgba(255,111,97,0.3);}
@@ -666,8 +669,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
         </div>
 
         <!-- Individual plan of the athlete picked in the dropdown above: drawn here in place of the team plan (IndPlan, inline). -->
-        <div id="indiv-host" style="display:none"></div>
-        <div id="season-team-view">
+        <!-- Athlete mode: whose individual season the grid below shows (set by the Individual plan dropdown above) -->
+        <div id="athlete-mode-banner" style="display:none;align-items:center;gap:10px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:8px 12px;margin-bottom:12px;"></div>
 
         <!-- Date range -->
         <div class="season-date-row">
@@ -944,11 +947,11 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
           </div>
         </div>
 
-        </div><!-- /season-team-view -->
       </div><!-- /mod-season -->
 
       <!-- ══════════ MICROCYCLE MODULE ══════════ -->
       <div class="module" id="mod-micro">
+        <div id="micro-athlete-banner" style="display:none;align-items:center;gap:10px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);border-radius:8px;padding:8px 12px;margin-bottom:12px;"></div>
         <div class="row sb-row mb-12" style="flex-wrap:wrap;gap:8px;">
           <div>
             <div class="row gap-8">
@@ -1482,10 +1485,12 @@ let weekEvents   = {};   // weekIdx → { type, label, competitionId? }
 /* ADJ-CORE-BEGIN  (individual adjustments on top of the team plan: pure functions, NO Firestore, NO DOM.
    The text between ADJ-CORE-BEGIN and ADJ-CORE-END is IDENTICAL in fencing-hub/assets/hub-planned.js, fencing/coach-desktop.html, fencing/coach-mobile.html and
    fencing/athlete.html; scripts/test-adjustments.js fails when one copy differs. Data: athleteAdjustments/{org}/athletes/{uid} (addCompetitions, skipCompetitionIds, competitionPriority)
-   and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day)). */
+   and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day), plus phaseOverrides {'<weekIdx>': phaseKey} (only the weeks whose phase differs from the team's)
+   and competitionResults {competitionKey: {target, result, notes}} (the athlete's own target / result / notes per competition; an entry replaces the team's trio for that athlete)). */
 var AdjCore = (function () {
   var SESSION_TYPES = ['technical', 'tactical', 'strength', 'conditioning', 'match', 'competition', 'recovery'];
   var MAX_SPAN_DAYS = 14;
+  var PHASE_KEYS = ['none', 'off', 'prep', 'phys', 'precomp', 'comp', 'trans'], NUM_WEEKS = 52, MAX_NOTES = 1000, MAX_RESULT_TEXT = 100;
   function pad(n) { return String(n).padStart(2, '0'); }
   function coreISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -1506,16 +1511,43 @@ var AdjCore = (function () {
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. An entry REPLACES the competition's own trio for that athlete (resultChanged). */
+  function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function withResult(c, key, rm, own) {
+    var r = rm[key];
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return c;
+    return Object.assign({}, c, { target: typeof r.target === 'string' ? r.target : '', result: typeof r.result === 'string' ? r.result : '', notes: typeof r.notes === 'string' ? r.notes : '', resultChanged: !own });
+  }
+  /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
+  function buildResult(target, result, notes) {
+    var t = String(target == null ? '' : target).trim(), r = String(result == null ? '' : result).trim(), n = String(notes == null ? '' : notes).trim();
+    if (t.length > MAX_RESULT_TEXT || r.length > MAX_RESULT_TEXT) return { ok: false, reason: 'resultLong' };
+    if (n.length > MAX_NOTES) return { ok: false, reason: 'notesLong' };
+    return { ok: true, data: { target: t, result: r, notes: n } };
+  }
+  /* phases: the team's weekPhases (array or {idx: key}) -> 52 valid keys; the athlete's phaseOverrides {'<weekIdx>': key} replace single weeks */
+  function normPhases(w) { var out = []; for (var i = 0; i < NUM_WEEKS; i++) { var p = w ? w[i] : null; out.push(PHASE_KEYS.indexOf(p) > -1 ? p : 'none'); } return out; }
+  function phaseOverridesOf(adj) {
+    var m = adj && adj.phaseOverrides, out = {};
+    if (m && typeof m === 'object' && !Array.isArray(m)) Object.keys(m).forEach(function (k) { if (k !== '_start' && /^\d{1,2}$/.test(k) && +k < NUM_WEEKS && PHASE_KEYS.indexOf(m[k]) > -1) out[String(+k)] = m[k]; });
+    return out;
+  }
+  /* the team's start date the overrides were made against ('_start' inside phaseOverrides; the rules allow any content in the map) - a different start date now = the week numbers may have shifted */
+  function phaseBaseStartOf(adj) { var m = adj && adj.phaseOverrides; return m && typeof m === 'object' && !Array.isArray(m) && isISO(m._start) ? m._start : null; }
+  function effectivePhases(teamPhases, adj) { var t = normPhases(teamPhases), o = phaseOverridesOf(adj); Object.keys(o).forEach(function (k) { t[+k] = o[k]; }); return t; }
+  /* the overrides that make `phases` (what the grid shows) from the team's: only the weeks that differ */
+  function phaseOverridesFor(teamPhases, phases) { var t = normPhases(teamPhases), p = normPhases(phases), out = {}; for (var i = 0; i < NUM_WEEKS; i++) if (p[i] !== t[i]) out[String(i)] = p[i]; return out; }
   /* team competitions - the skipped ones, with the athlete's own priority label where set (priority = the label shown, teamPriority = the team's, priorityChanged), + the added ones,
      sorted by start date. adj = the athlete document (or null). */
   function effectiveCompetitions(teamComps, adj) {
     var skip = {}; ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).forEach(function (k) { skip[String(k)] = true; });
-    var pm = prioMapOf(adj);
+    var pm = prioMapOf(adj), rm = resultsMapOf(adj);
     var out = (Array.isArray(teamComps) ? teamComps : []).filter(function (c) { return c && c.startDate && !skip[compKey(c)]; }).map(function (c) {
       var tp = prioOf(c), own = pm[compKey(c)], has = isPrio(own);
-      return Object.assign({}, c, { individual: false, teamPriority: tp, priority: has ? own : c.priority, priorityChanged: has && own !== tp });
+      var o = Object.assign({}, c, { individual: false, teamPriority: tp, priority: has ? own : c.priority, priorityChanged: has && own !== tp });
+      return withResult(o, compKey(c), rm, false);
     });
-    ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) out.push(addedAsTeam(a)); });
+    ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) out.push(withResult(addedAsTeam(a), String(a.id), rm, true)); });
     return out.sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)) || String(a.title).localeCompare(String(b.title)); });
   }
   /* counts for the list chips: own competitions, skipped team competitions (that still exist), priority labels that differ from the team's */
@@ -1565,14 +1597,21 @@ var AdjCore = (function () {
     return { ok: true };
   }
   /* the document written to athleteAdjustments/{org}/athletes/{uid} (without updatedBy / updatedAt): clean copies, no undefined. prio = {competitionKey: 'A'|'B'|'C'} (only valid labels are kept) */
-  function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio) {
+  function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio, ext) {
     var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); return o; });
     var cp = {}; Object.keys(prio || {}).forEach(function (k) { if (isPrio(prio[k]) && k.length <= 100) cp[k] = prio[k]; });
-    return { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
+    var doc = { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
+    // ext = {phaseOverrides, competitionResults} (or the athlete document it comes from): carried over, so a competition edit never wipes them. An empty map is left out.
+    var po = phaseOverridesOf(ext), cr = {}, rm = resultsMapOf(ext);
+    Object.keys(rm).forEach(function (k) { var r = rm[k]; if (r && typeof r === 'object' && !Array.isArray(r) && k.length <= 100) cr[k] = { target: String(r.target == null ? '' : r.target), result: String(r.result == null ? '' : r.result), notes: String(r.notes == null ? '' : r.notes) }; });
+    if (Object.keys(po).length) { var bs = phaseBaseStartOf(ext); if (bs) po._start = bs; doc.phaseOverrides = po; }
+    if (Object.keys(cr).length) doc.competitionResults = cr;
+    return doc;
   }
   return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
-    sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId };
+    sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
+    PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
 })();
 /* ADJ-CORE-END */
 /* IND-PLAN-BEGIN  (the "Individual plan" view of ONE athlete, opened from Select Athlete (desktop) / the Athletes tab (mobile). Three sections in this order:
@@ -1915,14 +1954,11 @@ var IndPlan = (function () {
     if (!ov) return;
     var box = ov.firstChild; box.textContent = '';
     var head = h('div', 'display:flex;align-items:center;gap:8px;margin-bottom:10px'); head.appendChild(h('div', 'flex:1;font-size:17px;font-weight:700', 'Individual plan'));
-    if (S.inline) { head.firstChild.textContent = 'Individual plan · ' + S.athlete.name; box.appendChild(head); }   // inline (Season screen): the Individual plan dropdown picks the athlete, nothing to close
-    else {
-      head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
-      var sel = h('select'); sel.id = 'adj-athlete';
-      S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
-      sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
-      box.appendChild(field('Athlete', sel));
-    }
+    head.appendChild(button('Close', close, '', 'adj-close')); box.appendChild(head);
+    var sel = h('select'); sel.id = 'adj-athlete';
+    S.athletes.forEach(function (a) { var o = h('option', null, a.name); o.value = a.id; sel.appendChild(o); }); sel.value = S.athlete.id;
+    sel.addEventListener('change', function () { S.athlete = S.athletes.filter(function (a) { return a.id === sel.value; })[0]; S.w = null; S.editing = null; S.editOwn = null; S.showOwn = false; reload(); });
+    box.appendChild(field('Athlete', sel));
     var m = h('div', 'min-height:18px;font-size:13px;font-weight:600;margin-bottom:6px'); m.id = 'adj-msg'; box.appendChild(m);
     if (S.err) { box.appendChild(h('div', 'color:#b91c1c;font-size:13px', 'Could not load: ' + S.err)); return; }
     if (!S.tpl) { box.appendChild(h('div', 'font-size:13px;color:#475569', 'This athlete has no season plan (no template assigned and no default template).')); return; }
@@ -2025,7 +2061,7 @@ var IndPlan = (function () {
   async function writeDoc(mutate) {
     var snap = await aRef(S.athlete.id).get(), cur = snap.exists ? (snap.data() || {}) : {};
     var next = mutate({ add: Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip: Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [], prio: Object.assign({}, AdjCore.prioMapOf(cur)) });
-    var d = AdjCore.buildAthleteDoc(S.athlete.id, next.add, next.skip, next.prio); d.updatedBy = window.ADA_USER.uid; d.updatedAt = firebase.firestore.FieldValue.serverTimestamp(); await aRef(S.athlete.id).set(d);
+    var d = AdjCore.buildAthleteDoc(S.athlete.id, next.add, next.skip, next.prio, cur); d.updatedBy = window.ADA_USER.uid; d.updatedAt = firebase.firestore.FieldValue.serverTimestamp(); await aRef(S.athlete.id).set(d);
   }
   function rangeLabel(a, b) { return !b || a === b ? dayLabel(a) : dayLabel(a) + ' – ' + dayLabel(b); }
   function badge(p) { return h('span', 'display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border-radius:6px;color:#fff;font-weight:700;font-size:12px;background:' + (p === 'A' ? '#C2410C' : p === 'B' ? '#204F35' : '#6B7A72'), p); }
@@ -2092,21 +2128,14 @@ var IndPlan = (function () {
     function srcId(tid) { var hit = tid && r[1].filter(function (t) { return t.id === tid; })[0]; if (hit) return hit.id; return !tid && def ? def.id : null; }
     return r[0].filter(function (a) { return have[a.id] && srcId(a.templateId) === tplId; }).map(function (a) { return { id: a.id, name: a.name }; });
   };
-  api.node = function () { return ov; };
-  api.isOpen = function () { return !!ov; };
-  /* opts: {athleteId?, host?}  host = an element: the view is drawn inside it (Season screen), not as an overlay */
+  /* opts: {athleteId?} */
   api.open = async function (opts) {
     var u = window.ADA_USER; if (!u || !u.orgId || !window.db) return;
     if (ov) close();
-    S = { inline: !!(opts && opts.host), orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
-    var inl = !!(opts && opts.host);
-    if (inl) { ov = h('div', 'font-family:inherit'); ov.id = 'adj-inline'; var ibox = h('div', 'background:#fff;color:#111;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;box-sizing:border-box;max-width:760px'); ov.appendChild(ibox); ibox.appendChild(h('div', null, 'Loading…')); opts.host.appendChild(ov); }
-    else {
+    S = { orgId: u.orgId, canEdit: u.role === 'coach' && u.uid === u.orgId, athletes: [], athlete: null, tpl: null, templates: [], w: null, editing: null, editOwn: null, showOwn: false, days: {}, allDays: {}, plan: null };
     ov = h('div', 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,20,.55);overflow:auto;padding:10px;display:flex;align-items:flex-start;justify-content:center;font-family:inherit'); ov.id = 'adj-overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Individual plan');
     var box = h('div', 'background:#fff;color:#111;border-radius:12px;width:100%;max-width:760px;padding:14px;font-size:14px;box-sizing:border-box'); ov.appendChild(box); box.appendChild(h('div', null, 'Loading…'));
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); }); document.addEventListener('keydown', onKey, true); document.body.appendChild(ov);
-    }
-    box = ov.firstChild;
     try { S.athletes = await loadRoster(); S.templates = await loadTemplates(); } catch (e) { box.textContent = 'Could not load: ' + errText(e); return; }
     if (!S.athletes.length) { box.textContent = 'No athletes.'; return; }
     S.athlete = S.athletes.filter(function (a) { return a.id === (opts && opts.athleteId); })[0] || S.athletes[0];
@@ -4092,6 +4121,294 @@ function switchSeasonTarget(newTemplateId) {
   });
 }
 
+/* ════════════════════════════════════════════════
+   ATHLETE MODE — the Season grid / Weekly Plan of ONE athlete (Season dropdown, right).
+   The grid, the paint tools, the competition modals and the Weekly Plan are the SAME screens; only where their data comes from and goes to changes.
+   READ: team base (fresh from the team plan) + athleteAdjustments/{org}/athletes/{uid} (+ /days/{date}) = the effective season (AdjCore).
+   WRITE: every edit lands in athleteAdjustments ONLY (saveAthleteSeason / saveAthleteWeek, diff against the team base). The team season doc and its
+   microcycles are never written in this mode: autoSaveSeason, flushPendingSeasonSaves and autoSaveMicro branch here, guardedMicroWrite refuses.
+   Team mode (seasonMode.kind === 'team') runs the original code unchanged.
+════════════════════════════════════════════════ */
+var seasonMode = { kind: 'team' };
+function isAthleteMode() { return seasonMode.kind === 'athlete'; }
+function athJ(x) { return JSON.parse(JSON.stringify(x)); }
+function athRef(uid) { return window.db.collection('athleteAdjustments').doc(window.ADA_USER.orgId).collection('athletes').doc(uid); }
+function athNotice(msg) { showSaveError(msg); }
+function athRoster() { return isAthleteMode() ? timAthletes.filter(function (a) { return a.id === seasonMode.uid || a.uid === seasonMode.uid; }) : timAthletes; }
+function athTeamComp(key) { var l = seasonMode.team.comps; for (var i = 0; i < l.length; i++) if (l[i] && l[i].startDate && AdjCore.compKey(l[i]) === key) return l[i]; return null; }
+// an effective competition in the shape the grid / modals use (importance follows the priority label shown)
+function athModalComp(c) {
+  var o = Object.assign({}, c); o.title = o.title || ''; o.endDate = o.endDate || o.startDate; o.location = o.location || '';
+  if (COMP_PRIORITY[o.priority]) o.importance = COMP_PRIORITY[o.priority].imp;
+  return o;
+}
+function athApplyEffective() {
+  var m = seasonMode, t = m.team;
+  weekPhases = AdjCore.effectivePhases(t.phases, m.adj);
+  competitions = AdjCore.effectiveCompetitions(t.comps, m.adj).map(athModalComp);
+  camps = athJ(t.camps); weekEvents = athJ(t.weekEvents);
+  syncCompetitionEvents(); syncCampEvents();
+}
+// what an athlete WITHOUT individual days sees in a week: the team's saved week, else the recommended pattern for the athlete's (effective) phase and the TEAM's competitions
+function athBaseWeek(w) {
+  var t = seasonMode.team;
+  if (t.micro[w]) return athJ(t.micro[w]);
+  return buildWeekPlan(FENCING_WEEK_PATTERNS[ACTIVE_WEEK_PATTERN], weekPhases[w], getWeekStartDate(w), t.comps.filter(function (c) { return c && c.startDate; }), function (c) { return compPrioInfo(c).p; });
+}
+function athDayISO(w, i) { var d = new Date(getWeekStartDate(w)); d.setDate(d.getDate() + i); return toISO(d); }
+function athEffectiveWeek(w) {
+  var plan = athBaseWeek(w), days = seasonMode.days;
+  DAYS.forEach(function (day, i) {
+    var dd = days[athDayISO(w, i)];
+    if (dd && Array.isArray(dd.sessions)) plan[day] = dd.sessions.length ? athJ(dd.sessions) : [{ id: 'rest', type: 'rest', duration: 0, rpe: 0, label: '', recommended: false }];
+  });
+  return plan;
+}
+var _athTok = 0, _athWeekQueue = Promise.resolve();
+async function enterAthleteMode(uid, name) {
+  if (!window.db || !window.ADA_USER || !currentSeasonTarget || currentSeasonTarget.kind !== 'template') return false;
+  var tok = ++_athTok;
+  if (isAthleteMode()) await leaveAthleteMode(); else await flushPendingSeasonSaves(currentSeasonTarget);
+  var ref = seasonDocRef(window.db, currentSeasonTarget), aref = athRef(uid), r;
+  try { r = await Promise.all([ref.get(), ref.collection('microcycles').get(), aref.get(), aref.collection('days').get()]); }
+  catch (e) { showSaveError('Could not open the individual season: ' + (e.code || e.message || e)); return false; }
+  if (tok !== _athTok) return false;
+  var d = r[0].exists ? (r[0].data() || {}) : {};
+  var team = { startDate: d.startDate || toISO(seasonStartDate), phases: AdjCore.normPhases(d.weekPhases), comps: athJ(Array.isArray(d.competitions) ? d.competitions : []), camps: athJ(Array.isArray(d.camps) ? d.camps : []), weekEvents: athJ(d.weekEvents || {}), micro: {} };
+  r[1].forEach(function (doc) { var x = doc.data(); if (x && x.weekIdx !== undefined && x.plan) team.micro[x.weekIdx] = athJ(x.plan); });
+  var days = {}; r[3].forEach(function (doc) { var x = doc.data() || {}; days[x.date || doc.id] = x; });
+  var ath = timAthletes.filter(function (a) { return a.id === uid; })[0];
+  seasonMode = { kind: 'athlete', uid: uid, name: name || (ath && ath.name) || 'Athlete', adj: r[2].exists ? r[2].data() : null, days: days, team: team, readOnly: !(window.ADA_USER.role === 'coach' && window.ADA_USER.uid === window.ADA_USER.orgId),
+    stash: { weekPhases: weekPhases, weekEvents: weekEvents, competitions: competitions, camps: camps, microPlans: microPlans, microPlansLoaded: microPlansLoaded, microStamps: microStamps, microConflict: microConflict } };
+  if (seasonMode.readOnly && typeof exitPaintMode === 'function') { try { exitPaintMode(); } catch (e) {} }
+  athApplyEffective();
+  microPlans = {}; microPlansLoaded = true; microStamps = {}; microConflict = false;
+  athRefresh();
+  return true;
+}
+function athFlush() {
+  var p = Promise.resolve();
+  if (_autoSaveSeasonTimer) { clearTimeout(_autoSaveSeasonTimer); _autoSaveSeasonTimer = null; p = saveAthleteSeason(); }
+  return p.then(function () { return _athWeekQueue; });
+}
+async function leaveAthleteMode() {
+  var m = seasonMode; if (m.kind !== 'athlete') return;
+  await athFlush();
+  var s = m.stash;
+  weekPhases = s.weekPhases; weekEvents = s.weekEvents; competitions = s.competitions; camps = s.camps; microPlans = s.microPlans; microPlansLoaded = s.microPlansLoaded; microStamps = s.microStamps; microConflict = s.microConflict;
+  seasonMode = { kind: 'team' };
+  athRefresh();
+}
+// a team switch / reset: drop the athlete view WITHOUT restoring (the team plan is reloaded from Firestore right after)
+function athDrop() { if (isAthleteMode()) { seasonMode = { kind: 'team' }; athRefresh(true); } }
+function athRefresh(skipRender) {
+  document.querySelectorAll('#mc-week-grid .ath-diff').forEach(function (n) { n.classList.remove('ath-diff'); n.removeAttribute('data-ath-day'); });
+  athRenderBanner();
+  if (!skipRender) { renderSeason(); var mm = document.getElementById('mod-micro'); if (mm && mm.classList.contains('active')) renderMicro(); }
+}
+function athSave(fn) {
+  setSeasonAutoSaveStatus('saving');
+  return fn().then(function () { setSeasonAutoSaveStatus('saved'); }).catch(function (err) { console.error('[ADA] athlete save failed:', err); setSeasonAutoSaveStatus('error'); showSaveError('Individual plan save failed: ' + (err.code || err.message || err)); });
+}
+/* season-level edits (phases, competitions, results) -> the athlete document, written whole (maps replace, never merge) */
+function saveAthleteSeason() {
+  var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return Promise.resolve();
+  var t = m.team, prio = {}, add = [], skip = [], results = {}, keys = {}, present = {}, bad = null;
+  t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
+  var trio = function (c) { return [String(c.target || ''), String(c.result || ''), String(c.notes || '')]; };
+  competitions.forEach(function (c) {
+    var k = AdjCore.compKey(c), tc = keys[k], res = AdjCore.buildResult(c.target, c.result, c.notes);
+    if (!res.ok) { bad = res.reason === 'notesLong' ? 'Notes: at most 1000 characters.' : 'Target / result: at most 100 characters.'; return; }
+    if (tc) {
+      present[k] = true;
+      if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) prio[k] = c.priority;
+      if (JSON.stringify(trio(c)) !== JSON.stringify(trio(tc))) results[k] = res.data;
+    } else {
+      var a = { id: String(c.id), name: c.title, date: c.startDate, priority: c.priority, location: c.location || '' }; if (c.endDate && c.endDate !== c.startDate) a.endDate = c.endDate;
+      var v = AdjCore.validateAdded(a); if (!v.ok) { bad = 'Check the competition "' + (c.title || '') + '": ' + v.reason; return; }
+      add.push(a);
+      if (res.data.target || res.data.result || res.data.notes) results[a.id] = res.data;
+    }
+  });
+  if (!bad && add.length > 30) bad = 'At most 30 individual competitions.';
+  if (bad) { setSeasonAutoSaveStatus('error'); showSaveError(bad); return Promise.resolve(); }
+  Object.keys(keys).forEach(function (k) { if (!present[k]) skip.push(k); });
+  var ov = AdjCore.phaseOverridesFor(t.phases, weekPhases); if (Object.keys(ov).length) ov._start = t.startDate;
+  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results });
+  doc.updatedBy = window.ADA_USER.uid; doc.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  return athSave(function () { return athRef(m.uid).set(doc).then(function () { if (seasonMode === m) { m.adj = Object.assign({}, doc, { updatedAt: new Date().toISOString() }); athRenderBanner(); renderSeason(); } }); });
+}
+/* weekly-plan edits -> days/{date} of this athlete only: a day that differs from what the athlete would see without a day document is written, a day that is back to it is deleted */
+function saveAthleteWeek(weekIdx) {
+  var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return;
+  var plan = microPlans[weekIdx]; if (!plan) return;
+  setAutoSaveStatus('saving');
+  _athWeekQueue = _athWeekQueue.then(function () {
+    var base = athBaseWeek(weekIdx), batch = window.db.batch(), ts = firebase.firestore.FieldValue.serverTimestamp(), ops = [], err = null;
+    DAYS.forEach(function (day, i) {
+      if (err) return;
+      var iso = athDayISO(weekIdx, i), edited = plan[day] || [], ex = m.days[iso], same = AdjCore.sessionSig(edited) === AdjCore.sessionSig(base[day] || []);
+      var ref = athRef(m.uid).collection('days').doc(iso);
+      if (same) { if (ex) { batch.delete(ref); ops.push([iso, null]); } return; }
+      var built = AdjCore.buildDay(edited, ex ? ex.reason : '');
+      if (!built.ok) { err = 'Check the sessions of ' + day + ': type, minutes (0-600), RPE (0-10), at most 8 sessions.'; return; }
+      if (ex && AdjCore.sessionSig(ex.sessions) === AdjCore.sessionSig(built.data.sessions)) return;
+      var rec = { athleteUid: m.uid, date: iso, sessions: built.data.sessions, reason: built.data.reason, updatedBy: window.ADA_USER.uid, updatedAt: ts };
+      batch.set(ref, rec); ops.push([iso, rec]);
+    });
+    if (err) { setAutoSaveStatus('error'); showSaveError(err); return; }
+    if (!ops.length) { setAutoSaveStatus('saved'); return; }
+    return batch.commit().then(function () { ops.forEach(function (o) { if (o[1]) m.days[o[0]] = Object.assign({}, o[1], { updatedAt: new Date().toISOString() }); else delete m.days[o[0]]; }); setAutoSaveStatus('saved'); athRenderBanner(); });
+  }).catch(function (e) { console.error('[ADA] athlete week save failed:', e); setAutoSaveStatus('error'); showSaveError('Individual plan save failed: ' + (e.code || e.message || e)); });
+}
+/* "Reset to team" */
+function athResetPhase(w) { if (!isAthleteMode() || seasonMode.readOnly) return; weekPhases[w] = seasonMode.team.phases[w]; renderSeason(); autoSaveSeason(); }
+function athResetPrio(id) {
+  var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
+  c.priority = AdjCore.prioOf(tc); c.importance = COMP_PRIORITY[c.priority].imp; renderSeason(); autoSaveSeason();
+}
+function athResetResult(id) {
+  var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
+  c.target = tc.target || ''; c.result = tc.result || ''; c.notes = tc.notes || ''; renderSeason(); autoSaveSeason();
+}
+function athRestoreComp(key) {
+  var tc = athTeamComp(key); if (!tc || seasonMode.readOnly) return;
+  competitions.push(athModalComp(Object.assign({}, tc, { individual: false }))); syncCompetitionEvents(); renderSeason(); athRenderBanner(); autoSaveSeason();
+}
+function athResetWeekDays(w) {   // the week back to the team's: drop this athlete's day documents of week w
+  var m = seasonMode; if (m.kind !== 'athlete' || m.readOnly) return;
+  delete microPlans[w]; var plan = athBaseWeek(w); microPlans[w] = plan; renderMicro(); saveAthleteWeek(w);
+}
+function athDiffs() {
+  var m = seasonMode, t = m.team, ph = 0, pr = 0, rs = 0, own = 0, sk = 0, keys = {};
+  for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
+  t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
+  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if ((c.target || '') !== (tc.target || '') || (c.result || '') !== (tc.result || '') || (c.notes || '') !== (tc.notes || '')) rs++; });
+  var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k; }); });
+  return { ph: ph, pr: pr, rs: rs, own: own, skipped: skipped, days: Object.keys(m.days).length };
+}
+function athDecorateGrid() {
+  var m = seasonMode, g = document.getElementById('full-season-grid'); if (!g || !g.firstChild) return;
+  var rows = g.firstChild.children; if (rows.length < 6) return;
+  function mark(cell, title, fn) {
+    cell.classList.add('ath-diff'); cell.style.position = 'relative';
+    if (m.readOnly || !fn) return;
+    var b = document.createElement('span'); b.className = 'ath-reset'; b.textContent = '\u21BA'; b.title = title; b.setAttribute('role', 'button');
+    b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); cell.appendChild(b);
+  }
+  for (var w = 0; w < NUM_WEEKS; w++) {
+    (function (w) {
+      var wb = rows[3].children[w], pc = rows[4].children[w], rc = rows[5].children[w];
+      if (wb && weekPhases[w] !== m.team.phases[w]) { mark(wb, 'Reset to the team plan: ' + (phaseConfig[m.team.phases[w]] || phaseConfig.none).label, function () { athResetPhase(w); }); wb.dataset.athDiff = 'phase'; }
+      var comp = getCompetitionForWeek(w); if (!comp) return;
+      var tc = athTeamComp(AdjCore.compKey(comp));
+      if (!tc) { if (pc) { pc.classList.add('ath-diff'); pc.dataset.athDiff = 'own'; } if (rc) { rc.classList.add('ath-own'); } return; }
+      if (pc && /^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) { mark(pc, 'Reset to the team priority (' + AdjCore.prioOf(tc) + ')', function () { athResetPrio(comp.id); }); pc.dataset.athDiff = 'priority'; }
+      if (rc && ((comp.target || '') !== (tc.target || '') || (comp.result || '') !== (tc.result || '') || (comp.notes || '') !== (tc.notes || ''))) { mark(rc, 'Reset to the team target / result', function () { athResetResult(comp.id); }); rc.dataset.athDiff = 'result'; }
+    })(w);
+  }
+}
+function athDecorateMicro() {
+  var m = seasonMode, g = document.getElementById('mc-week-grid'); if (!g) return;
+  DAYS.forEach(function (day, i) { var col = g.children[i], iso = athDayISO(currentMicroWeek, i); if (col && m.days[iso]) { col.classList.add('ath-diff'); col.dataset.athDay = iso; col.title = 'Individual day' + (m.days[iso].reason ? ': ' + m.days[iso].reason : ''); } });
+  athRenderBanner();
+}
+function athRenderBanner() {
+  var sb = document.getElementById('athlete-mode-banner'), mb = document.getElementById('micro-athlete-banner');
+  [sb, mb].forEach(function (b) { if (b) { b.style.display = isAthleteMode() ? 'flex' : 'none'; b.textContent = ''; } });
+  if (!isAthleteMode()) return;
+  var m = seasonMode, df = athDiffs(), tn = '';
+  var tplr = (typeof seasonTemplatesCache !== 'undefined' ? seasonTemplatesCache : []).filter(function (x) { return currentSeasonTarget && x.id === currentSeasonTarget.templateId; })[0]; tn = tplr ? tplr.name : 'team plan';
+  function el(tag, css, text) { var n = document.createElement(tag); if (css) n.style.cssText = css; if (text != null) n.textContent = text; return n; }
+  function line(parent, id, top) {
+    var box = el('div', 'flex:1;min-width:0;'); box.id = id;
+    box.appendChild(el('div', 'font-weight:700;font-size:0.82rem;color:#6D28D9', (top ? 'Individual season: ' : 'Weekly plan of ') + m.name + ' \u00b7 follows ' + tn));
+    return box;
+  }
+  var chip = function (t) { var c = el('span', 'display:inline-block;background:#ede9fe;color:#5B21B6;border-radius:10px;padding:1px 8px;font-size:0.68rem;font-weight:700;margin:2px 4px 0 0', t); return c; };
+  if (sb) {
+    var box = line(sb, 'ath-line', true);
+    box.appendChild(el('div', 'font-size:0.74rem;color:var(--muted)', m.readOnly ? 'View only \u2014 the head coach edits individual seasons. Purple = this athlete differs from the team plan.' : 'Everything you change here is saved for this athlete only (purple = differs from the team plan, \u21BA = reset to the team). Whatever you do not change follows the team plan.'));
+    var chips = el('div', ''); chips.id = 'ath-chips';
+    if (df.ph) chips.appendChild(chip(df.ph + ' phase' + (df.ph > 1 ? 's' : ''))); if (df.pr) chips.appendChild(chip(df.pr + ' priority')); if (df.rs) chips.appendChild(chip(df.rs + ' result' + (df.rs > 1 ? 's' : ''))); if (df.own) chips.appendChild(chip(df.own + ' own competition' + (df.own > 1 ? 's' : ''))); if (df.days) chips.appendChild(chip(df.days + ' individual day' + (df.days > 1 ? 's' : '')));
+    if (!(df.ph || df.pr || df.rs || df.own || df.days || df.skipped.length)) chips.appendChild(el('span', 'font-size:0.72rem;color:var(--muted)', 'No individual changes yet \u2014 this season is the team plan.'));
+    box.appendChild(chips);
+    if (df.skipped.length) {
+      var sk = el('div', 'margin-top:4px;font-size:0.74rem;color:var(--muted)', 'Removed from this athlete: '); sk.id = 'ath-skipped';
+      df.skipped.forEach(function (k) { var tc = athTeamComp(k); var b = el('span', 'display:inline-flex;align-items:center;gap:4px;margin-right:8px', (tc && tc.title) || k); if (!m.readOnly) { var r = el('button', 'border:1px solid #c4b5fd;background:#fff;border-radius:6px;padding:0 6px;cursor:pointer;font-size:0.72rem', '\u21BA Restore'); r.type = 'button'; r.dataset.restore = k; r.addEventListener('click', function () { athRestoreComp(k); }); b.appendChild(r); } sk.appendChild(b); });
+      box.appendChild(sk);
+    }
+    var start = AdjCore.phaseBaseStartOf(m.adj);
+    if (start && start !== m.team.startDate) { var w = el('div', 'margin-top:4px;font-size:0.74rem;font-weight:700;color:#b45309', 'The team start date moved (' + start + ' \u2192 ' + m.team.startDate + '). This athlete\u2019s phase changes are numbered by week, so they may now sit on the wrong weeks \u2014 check them.'); w.id = 'ath-start-warn'; box.appendChild(w); }
+    sb.appendChild(box);
+    var back = el('button', 'min-height:34px;padding:0 12px;border:1px solid #c4b5fd;background:#fff;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.78rem', 'Team plan'); back.type = 'button'; back.id = 'ath-back-btn'; back.addEventListener('click', function () { var s = indivSelectEl(); if (s) s.value = ''; indivPick(''); }); sb.appendChild(back);
+  }
+  if (mb) {
+    var mbox = line(mb, 'ath-micro-line', false);
+    mbox.appendChild(el('div', 'font-size:0.74rem;color:var(--muted)', m.readOnly ? 'View only.' : 'Saved as this athlete\u2019s individual days \u2014 the team plan is not changed. Purple days differ from the team.'));
+    mb.appendChild(mbox);
+    if (!m.readOnly) { var rw = el('button', 'min-height:34px;padding:0 12px;border:1px solid #c4b5fd;background:#fff;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.78rem', '\u21BA Week to team'); rw.type = 'button'; rw.id = 'ath-reset-week'; rw.addEventListener('click', function () { athResetWeekDays(currentMicroWeek); }); mb.appendChild(rw); }
+    var back2 = el('button', 'min-height:34px;padding:0 12px;border:1px solid #c4b5fd;background:#fff;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.78rem', 'Team plan'); back2.type = 'button'; back2.id = 'ath-back-btn-micro'; back2.addEventListener('click', function () { var s = indivSelectEl(); if (s) s.value = ''; indivPick(''); }); mb.appendChild(back2);
+  }
+}
+/* guards + hooks: wrappers around existing functions. In team mode every wrapper just calls the original. */
+function athInstallHooks() {
+  function wrap(name, how) {
+    var orig = window[name]; if (typeof orig !== 'function') { console.warn('[ADA] athlete hook: no function', name); return; }
+    window[name] = function () {
+      if (isAthleteMode()) {
+        if (how === 'never') { athNotice(how === 'never' && ATH_NEVER[name] || 'Not available in an individual season.'); return; }
+        if (how === 'edit' && seasonMode.readOnly) { athNotice('View only: the head coach edits individual seasons.'); return; }
+      }
+      return orig.apply(this, arguments);
+    };
+  }
+  ['enterPaintMode', 'openEventPopup', 'addCompetition', 'editCompField', 'editCompPrio', 'deleteCompetition', 'saveCompResult', 'deleteCompResult', 'openSessEditor', 'saveSessEditor', 'applyTemplate', 'confirmApplyTemplate', 'openCopyPlanModal', 'toggleDeleteMode'].forEach(function (n) { wrap(n, 'edit'); });
+  ['confirmResetSeason', 'showAutoPeriodizeModal', 'wizApply', 'addCamp', 'deleteCamp', 'openCampFromWeek', 'updateSeasonDates'].forEach(function (n) { wrap(n, 'never'); });
+  var oSave = window.saveEventPopup;
+  window.saveEventPopup = function () {
+    if (isAthleteMode()) {
+      if (seasonMode.readOnly) { athNotice('View only: the head coach edits individual seasons.'); closeEventPopup(); return; }
+      var ev = weekEvents[activePopupWeek];
+      if (pendingEventType === 'clear-camp' || (pendingEventType === 'clear' && ev && ev.campId && !ev.competitionId)) { athNotice(ATH_NEVER.deleteCamp); return; }
+      if (pendingEventType && pendingEventType.indexOf('clear') !== 0) pendingEventType = null;     // only phases and competitions are individual
+    }
+    return oSave.apply(this, arguments);
+  };
+  var oOn = window.onWeekClick;
+  window.onWeekClick = function (e, w) { if (isAthleteMode() && seasonMode.readOnly && activePaintPhase) { exitPaintMode(); return; } return oOn.apply(this, arguments); };
+  var oRS = window.renderSeason; window.renderSeason = function () { var r = oRS.apply(this, arguments); if (isAthleteMode()) athDecorateGrid(); return r; };
+  var oRM = window.renderMicro; window.renderMicro = function () { var r = oRM.apply(this, arguments); if (isAthleteMode()) athDecorateMicro(); return r; };
+  var oCL = window.renderCompetitionsList;
+  window.renderCompetitionsList = function () {
+    var r = oCL.apply(this, arguments);
+    if (isAthleteMode()) competitions.forEach(function (c) {
+      if (!athTeamComp(AdjCore.compKey(c))) return;      // an own competition is fully editable
+      var p = document.getElementById('comp-edit-' + c.id); if (p) p.querySelectorAll('input').forEach(function (i) { i.disabled = true; i.title = 'Set by the team plan'; });
+      var d = document.querySelector('#comp-item-' + c.id + ' .comp-del-btn'); if (d) d.title = 'Remove from this athlete (the team plan keeps it)';
+    });
+    return r;
+  };
+  var oFlush = window.flushPendingSeasonSaves;
+  window.flushPendingSeasonSaves = function (oldTarget) { if (isAthleteMode()) return athFlush(); return oFlush.apply(this, arguments); };
+  var oGM = window.guardedMicroWrite;
+  window.guardedMicroWrite = function () { if (isAthleteMode()) return Promise.reject(new Error('individual season: the team microcycle is never written')); return oGM.apply(this, arguments); };
+  var oAS = window.autoSaveSeason;
+  window.autoSaveSeason = function () {
+    if (!isAthleteMode()) return oAS.apply(this, arguments);
+    clearTimeout(_autoSaveSeasonTimer); setSeasonAutoSaveStatus('pending');
+    _autoSaveSeasonTimer = setTimeout(function () { _autoSaveSeasonTimer = null; saveAthleteSeason(); }, 800);
+  };
+  var oAM = window.autoSaveMicro;
+  window.autoSaveMicro = function (w, force) { if (isAthleteMode()) return saveAthleteWeek(w); return oAM.apply(this, arguments); };
+  var oGMP = window.getMicroPlan;
+  window.getMicroPlan = function (w) { if (isAthleteMode() && !microPlans[w]) { microPlans[w] = athEffectiveWeek(w); return microPlans[w]; } return oGMP.apply(this, arguments); };
+  var oSD = window.syncDatePickers;
+}
+var ATH_NEVER = { confirmResetSeason: 'A new season starts the team plan - not available for one athlete.', showAutoPeriodizeModal: 'Auto Periodization changes the team plan - paint this athlete\u2019s phases instead.', wizApply: 'Auto Periodization changes the team plan.', addCamp: 'Camps belong to the team plan (read-only here).', deleteCamp: 'Camps belong to the team plan (read-only here).', openCampFromWeek: 'Camps belong to the team plan (read-only here).', updateSeasonDates: 'The season dates belong to the team plan.' };
+athInstallHooks();
+
+
 /* ── Individual plan dropdown (Season Plan header). Left dropdown = team plans (the template switcher); this one lists ONLY the athletes of the
    selected team plan that have an individual plan (IndPlan.listForTemplate: athleteAdjustments doc exists, same athlete -> team rule as the Hub).
    "— None —" = the team plan itself. An athlete shows their Individual plan (IndPlan, inline) in place of the team plan view. ── */
@@ -4106,23 +4423,19 @@ function indivPaint(list) {
   var empty = !list || !list.length;
   s.disabled = empty; s.title = empty ? 'No individual plans in this team' : '';
 }
-function indivShow(on) {
-  var th = document.getElementById('season-team-view'), ih = document.getElementById('indiv-host');
-  if (th) th.style.display = on ? 'none' : ''; if (ih) ih.style.display = on ? '' : 'none';
-}
-// back to the team plan view and re-list the athletes of the team plan that is now selected (called after every team plan switch)
 function indivReset() {
-  _indiv.athleteId = null; IndPlan.close(); var ih = document.getElementById('indiv-host'); if (ih) ih.textContent = ''; indivShow(false);
+  athDrop(); _indiv.athleteId = null;
   var tpl = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null, tok = ++_indiv.tok;
   _indiv.tplId = tpl; indivPaint([]);
   if (!tpl) return Promise.resolve();
   return IndPlan.listForTemplate(tpl).then(function (list) { if (tok === _indiv.tok) indivPaint(list); }).catch(function (e) { console.warn('[ADA] individual plans list failed:', e); });
 }
+// "— None —" = the team plan itself; an athlete = the SAME Season grid / Weekly Plan, showing that athlete's individual season (athlete mode)
 function indivPick(uid) {
-  var ih = document.getElementById('indiv-host');
-  if (!uid) { _indiv.athleteId = null; IndPlan.close(); if (ih) ih.textContent = ''; indivShow(false); return; }
-  _indiv.athleteId = uid; indivShow(true); if (ih) ih.textContent = '';
-  IndPlan.open({ athleteId: uid, host: ih });
+  if (!uid) { _indiv.athleteId = null; leaveAthleteMode(); return; }
+  var s = indivSelectEl(), o = s && s.options[s.selectedIndex], nm = o ? o.textContent : '';
+  _indiv.athleteId = uid;
+  enterAthleteMode(uid, nm).then(function (ok) { if (!ok && _indiv.athleteId === uid) { _indiv.athleteId = null; var s2 = indivSelectEl(); if (s2) s2.value = ''; } });
 }
 
 /* ════════════════════════════════════════════════
@@ -4475,8 +4788,8 @@ function renderMicro() {
       }).join('')}
       <button class="mc-add-btn" onclick="openSessEditor(${w},'${day}',null)">+ Add</button>
       ${(function(){
-        if(!timDataLoaded||!timAthletes.length)return '';
-        var loggedRows=timAthletes.map(function(ath){
+        if(!timDataLoaded||!athRoster().length)return '';
+        var loggedRows=athRoster().map(function(ath){
           var athUid=ath.uid||ath.id;
           var ci=(timCheckinMap[athUid]||[]).find(function(c){return c.date===dateISO;});
           if(!ci||!getTotalTL(ci))return '';
@@ -4586,7 +4899,7 @@ function deleteAthleteCheckin(athleteUid, iso){
 async function renderReportedTL(weekIdx) {
   const el = document.getElementById('mc-reported-row');
   if (!el) return;
-  const totalAthletes = timAthletes.length;
+  const totalAthletes = athRoster().length;
   const placeholder = DAYS.map(() => `<div class="mc-reported-cell"><div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);">—</div></div>`).join('');
   if (!totalAthletes || !window.db || !window.ADA_USER) { el.innerHTML = placeholder; return; }
   if (!timDataLoaded) {
@@ -4602,7 +4915,7 @@ async function renderReportedTL(weekIdx) {
     return toISO(d);
   });
   el.innerHTML = weekDates.map(dateStr => {
-    const perAthlete = timAthletes.map(ath => {
+    const perAthlete = athRoster().map(ath => {
       const athUid = ath.uid||ath.id;
       const ci = (timCheckinMap[athUid]||[]).find(c => c.date === dateStr) || null;
       return { uid: athUid, name: ath.name||'Athlete', dailyAU: athleteDailyAU(ci) };

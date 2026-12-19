@@ -301,7 +301,7 @@
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=10907780"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
@@ -613,7 +613,7 @@ var athletes = [];          // [{id, name, team}] (athletes with a category)
 var cat = 'Senior';
 var tpl = null;             // the template shown (HubPlanned.pickTemplate)
 var wk = null;              // {w, plan, exists, saved, base, dirty, attendance, totals, N, notes, ckFailed}
-var phases = [];
+var phases = [], shownPhases = [];   // shownPhases = phases, with the viewed athlete's own phaseOverrides when an athlete is shown
 var loadTok = 0;
 var openDays = {};          // narrow screens: which days are expanded
 var ckCache = {};           // uid|from|to -> [{date, au}]
@@ -765,8 +765,11 @@ async function loadWeek(w) {
   ]);
   if (tok !== loadTok) return;
   var rowsList = extras[1].filter(function (r) { return r; });
-  var teamPlan = withIds(ensureDays(savedPlan || recommendedWeek(tpl.data, w)));
-  var adjInfo = extras[3], initPlan = athleteNow && adjInfo.days ? effectivePlan(teamPlan, adjInfo.days, start, w) : clonePlan(teamPlan);
+  var adjInfo = extras[3];
+  var hasPhaseOv = !!(athleteNow && adjInfo.doc && Object.keys(AdjCore.phaseOverridesOf(adjInfo.doc)).length);
+  shownPhases = hasPhaseOv ? AdjCore.effectivePhases(phases, adjInfo.doc) : phases;
+  var teamPlan = withIds(ensureDays(savedPlan || recommendedWeek(hasPhaseOv ? Object.assign({}, tpl.data, { weekPhases: AdjCore.effectivePhases(tpl.data.weekPhases, adjInfo.doc) }) : tpl.data, w)));
+  var initPlan = athleteNow && adjInfo.days ? effectivePlan(teamPlan, adjInfo.days, start, w) : clonePlan(teamPlan);
   wk = { w: w, plan: initPlan, orig: clonePlan(initPlan), teamPlan: teamPlan, adjDays: adjInfo.days || {}, adjDoc: adjInfo.doc || null, adjFailed: adjInfo.failed, indivByDate: adjInfo.byDate || {}, changes: 0, saving: false, exists: !!snap.exists, saved: !!savedPlan, base: d && d.updatedAt != null ? d.updatedAt : null, dirty: false,
          attendance: extras[0], roster: roster, ckFailed: extras[1].length - rowsList.length, dayTotals: rowsList.map(athleteDayTotals), weekTotals: rowsList.map(function (rr) { return athleteWeekTotals(rr, start); }),
          N: roster.length, notes: extras[2] || {}, notesFailed: extras[2] === null };
@@ -889,7 +892,7 @@ function renderTop() {
 
   var meta = el('div', 'wk-meta');
   meta.appendChild(el('span', 'wk-tname', tpl.name));
-  var ph = phases[w], pp = el('span', 'wk-pill'); pp.id = 'wk-phase'; var dot = el('span', 'wk-dot'); dot.style.background = PHASES[ph] || PHASES.none; pp.appendChild(dot); pp.appendChild(document.createTextNode(phaseName(ph))); meta.appendChild(pp);
+  var ph = shownPhases[w], pp = el('span', 'wk-pill'); pp.id = 'wk-phase'; var dot = el('span', 'wk-dot'); dot.style.background = PHASES[ph] || PHASES.none; pp.appendChild(dot); pp.appendChild(document.createTextNode(phaseName(ph))); meta.appendChild(pp);
   var code = mesoCodes(Array.isArray(tpl.data.mesocycles) && tpl.data.mesocycles.length ? tpl.data.mesocycles : null, phases)[w];
   var mp = el('span', 'wk-pill', code ? hubT('per.wp.meso', { code: code }) : hubT('per.wp.noMeso')); mp.id = 'wk-meso'; meta.appendChild(mp);
   var evs = el('span', null); evs.id = 'wk-events';
@@ -923,7 +926,7 @@ function renderTop() {
 function rosterIds() { var o = {}; (wk.roster || []).forEach(function (a) { o[a.id] = true; }); return o; }
 function renderSum() {
   var box = document.getElementById('wk-sum'); box.textContent = '';
-  var st = planStats(wk.plan), ph = phases[wk.w], T = (typeof HUB_PHASE_TARGETS !== 'undefined') ? HUB_PHASE_TARGETS : {}, t = T[ph], status = targetStatus(st.load, ph, T);
+  var st = planStats(wk.plan), ph = shownPhases[wk.w], T = (typeof HUB_PHASE_TARGETS !== 'undefined') ? HUB_PHASE_TARGETS : {}, t = T[ph], status = targetStatus(st.load, ph, T);
   function cell(id, lbl, val) { var c = el('div'); c.id = id; c.appendChild(el('span', 'lbl', lbl)); c.appendChild(el('b', null, val)); box.appendChild(c); return c; }
   var pc = cell('wk-s-plan', hubT('per.wp.sumPlanned'), fmtAU(st.load) + ' / ' + (t ? t.wtl : '–') + ' AU'); pc.dataset.load = String(st.load); pc.dataset.target = t ? String(t.wtl) : '';
   if (status) { var s = el('span', 'wk-st ' + status, hubT('per.wp.st.' + status)); s.id = 'wk-targetst'; s.dataset.status = status; pc.appendChild(s); } else pc.appendChild(el('span', 'sub', hubT('per.wp.noTarget')));
@@ -1132,7 +1135,7 @@ function openSessionModal(day, slot, id) {
   var titleText = hubT(isNew ? 'per.wp.mTitleAdd' : 'per.wp.mTitleEdit', { day: dayName(dayIdx) });
   ov.setAttribute('aria-label', titleText);
   m.appendChild(el('div', 'wk-mtitle', titleText));
-  var sub = el('div', 'wk-msub', hubT('per.season.wk', { n: wk.w + 1 }) + ' · ' + hubFmtDate(iso, 'day') + ' · ' + slotLabel(slotNow) + ' · ' + phaseName(phases[wk.w])); sub.id = 'wk-m-sub'; m.appendChild(sub);
+  var sub = el('div', 'wk-msub', hubT('per.season.wk', { n: wk.w + 1 }) + ' · ' + hubFmtDate(iso, 'day') + ' · ' + slotLabel(slotNow) + ' · ' + phaseName(shownPhases[wk.w])); sub.id = 'wk-m-sub'; m.appendChild(sub);
   function field(label, node, id_) { var d = el('div', 'wk-mfield'); var l = el('span', 'wk-mlabel', label); if (id_) l.id = id_; d.appendChild(l); d.appendChild(node); return d; }
   // Session Type
   var typeOpts = SESSION_TYPES.map(function (t) { return [t, typeName(t)]; }); if (SESSION_TYPES.indexOf(st.type) < 0) typeOpts.push([st.type, String(st.type)]);

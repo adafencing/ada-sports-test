@@ -117,7 +117,7 @@ tr.rp-curwk td{background:#F1FAF5}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=10907780"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLAN REPORT (print to PDF)
@@ -370,7 +370,7 @@ async function loadReport(a, key) {
     } catch (e) { console.warn('[hub] checkins load failed for', a.id, errText(e)); }
   }
   var d = r.plan.data;
-  r.phases = normalizePhases(d.weekPhases); r.teamCompetitions = Array.isArray(d.competitions) ? d.competitions : []; r.competitions = AdjCore.effectiveCompetitions(r.teamCompetitions, r.adj); r.camps = Array.isArray(d.camps) ? d.camps : [];
+  r.phases = normalizePhases(AdjCore.effectivePhases(d.weekPhases, r.adj)); r.teamCompetitions = Array.isArray(d.competitions) ? d.competitions : []; r.competitions = AdjCore.effectiveCompetitions(r.teamCompetitions, r.adj); r.camps = Array.isArray(d.camps) ? d.camps : [];
   r.rows = buildRows({ start: r.plan.start, phases: r.phases, competitions: r.competitions, camps: r.camps, saved: Array.isArray(d.mesocycles) && d.mesocycles.length ? d.mesocycles : null,
                        micro: r.micro, totals: totals, own: own, cat: cat, today: today() });
   return r;

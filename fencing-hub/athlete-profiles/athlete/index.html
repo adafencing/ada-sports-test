@@ -119,7 +119,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=10907780"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=b6b82302"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
 <script>
@@ -502,7 +502,7 @@ function renderGlance(root) {
   if (!plan) return;
   var c = el('section', 'ap-card'); c.id = 'ap-glance'; c.appendChild(el('h2', null, hubT('athl.profile.glance')));
   c.appendChild(el('div', 'ap-sub', plan.name + ' · ' + plan.key));
-  var d = plan.data, phases = glPhases(d.weekPhases), strip = el('div', 'ap-strip'); strip.id = 'ap-strip';
+  var d = plan.data, phases = glPhases(AdjCore.effectivePhases(d.weekPhases, adjDoc)), strip = el('div', 'ap-strip'); strip.id = 'ap-strip';
   phases.forEach(function (p, w) { var sp = el('span'); sp.style.background = PHASES[p]; sp.title = hubT('per.season.wk', { n: w + 1 }) + ' · ' + hubOpt('per.season.phase', p) + ' · ' + rangeLabel(toISO(glWeekStart(plan.start, w)), toISO(glWeekEnd(plan.start, w))); strip.appendChild(sp); });
   c.appendChild(strip);
   var legend = el('div', 'ap-tagrow'), seen = {};

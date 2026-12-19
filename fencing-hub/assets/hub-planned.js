@@ -17,10 +17,12 @@
 /* ADJ-CORE-BEGIN  (individual adjustments on top of the team plan: pure functions, NO Firestore, NO DOM.
    The text between ADJ-CORE-BEGIN and ADJ-CORE-END is IDENTICAL in fencing-hub/assets/hub-planned.js, fencing/coach-desktop.html, fencing/coach-mobile.html and
    fencing/athlete.html; scripts/test-adjustments.js fails when one copy differs. Data: athleteAdjustments/{org}/athletes/{uid} (addCompetitions, skipCompetitionIds, competitionPriority)
-   and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day)). */
+   and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day), plus phaseOverrides {'<weekIdx>': phaseKey} (only the weeks whose phase differs from the team's)
+   and competitionResults {competitionKey: {target, result, notes}} (the athlete's own target / result / notes per competition; an entry replaces the team's trio for that athlete)). */
 var AdjCore = (function () {
   var SESSION_TYPES = ['technical', 'tactical', 'strength', 'conditioning', 'match', 'competition', 'recovery'];
   var MAX_SPAN_DAYS = 14;
+  var PHASE_KEYS = ['none', 'off', 'prep', 'phys', 'precomp', 'comp', 'trans'], NUM_WEEKS = 52, MAX_NOTES = 1000, MAX_RESULT_TEXT = 100;
   function pad(n) { return String(n).padStart(2, '0'); }
   function coreISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -41,16 +43,43 @@ var AdjCore = (function () {
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. An entry REPLACES the competition's own trio for that athlete (resultChanged). */
+  function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function withResult(c, key, rm, own) {
+    var r = rm[key];
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return c;
+    return Object.assign({}, c, { target: typeof r.target === 'string' ? r.target : '', result: typeof r.result === 'string' ? r.result : '', notes: typeof r.notes === 'string' ? r.notes : '', resultChanged: !own });
+  }
+  /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
+  function buildResult(target, result, notes) {
+    var t = String(target == null ? '' : target).trim(), r = String(result == null ? '' : result).trim(), n = String(notes == null ? '' : notes).trim();
+    if (t.length > MAX_RESULT_TEXT || r.length > MAX_RESULT_TEXT) return { ok: false, reason: 'resultLong' };
+    if (n.length > MAX_NOTES) return { ok: false, reason: 'notesLong' };
+    return { ok: true, data: { target: t, result: r, notes: n } };
+  }
+  /* phases: the team's weekPhases (array or {idx: key}) -> 52 valid keys; the athlete's phaseOverrides {'<weekIdx>': key} replace single weeks */
+  function normPhases(w) { var out = []; for (var i = 0; i < NUM_WEEKS; i++) { var p = w ? w[i] : null; out.push(PHASE_KEYS.indexOf(p) > -1 ? p : 'none'); } return out; }
+  function phaseOverridesOf(adj) {
+    var m = adj && adj.phaseOverrides, out = {};
+    if (m && typeof m === 'object' && !Array.isArray(m)) Object.keys(m).forEach(function (k) { if (k !== '_start' && /^\d{1,2}$/.test(k) && +k < NUM_WEEKS && PHASE_KEYS.indexOf(m[k]) > -1) out[String(+k)] = m[k]; });
+    return out;
+  }
+  /* the team's start date the overrides were made against ('_start' inside phaseOverrides; the rules allow any content in the map) - a different start date now = the week numbers may have shifted */
+  function phaseBaseStartOf(adj) { var m = adj && adj.phaseOverrides; return m && typeof m === 'object' && !Array.isArray(m) && isISO(m._start) ? m._start : null; }
+  function effectivePhases(teamPhases, adj) { var t = normPhases(teamPhases), o = phaseOverridesOf(adj); Object.keys(o).forEach(function (k) { t[+k] = o[k]; }); return t; }
+  /* the overrides that make `phases` (what the grid shows) from the team's: only the weeks that differ */
+  function phaseOverridesFor(teamPhases, phases) { var t = normPhases(teamPhases), p = normPhases(phases), out = {}; for (var i = 0; i < NUM_WEEKS; i++) if (p[i] !== t[i]) out[String(i)] = p[i]; return out; }
   /* team competitions - the skipped ones, with the athlete's own priority label where set (priority = the label shown, teamPriority = the team's, priorityChanged), + the added ones,
      sorted by start date. adj = the athlete document (or null). */
   function effectiveCompetitions(teamComps, adj) {
     var skip = {}; ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).forEach(function (k) { skip[String(k)] = true; });
-    var pm = prioMapOf(adj);
+    var pm = prioMapOf(adj), rm = resultsMapOf(adj);
     var out = (Array.isArray(teamComps) ? teamComps : []).filter(function (c) { return c && c.startDate && !skip[compKey(c)]; }).map(function (c) {
       var tp = prioOf(c), own = pm[compKey(c)], has = isPrio(own);
-      return Object.assign({}, c, { individual: false, teamPriority: tp, priority: has ? own : c.priority, priorityChanged: has && own !== tp });
+      var o = Object.assign({}, c, { individual: false, teamPriority: tp, priority: has ? own : c.priority, priorityChanged: has && own !== tp });
+      return withResult(o, compKey(c), rm, false);
     });
-    ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) out.push(addedAsTeam(a)); });
+    ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) out.push(withResult(addedAsTeam(a), String(a.id), rm, true)); });
     return out.sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)) || String(a.title).localeCompare(String(b.title)); });
   }
   /* counts for the list chips: own competitions, skipped team competitions (that still exist), priority labels that differ from the team's */
@@ -100,14 +129,21 @@ var AdjCore = (function () {
     return { ok: true };
   }
   /* the document written to athleteAdjustments/{org}/athletes/{uid} (without updatedBy / updatedAt): clean copies, no undefined. prio = {competitionKey: 'A'|'B'|'C'} (only valid labels are kept) */
-  function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio) {
+  function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio, ext) {
     var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); return o; });
     var cp = {}; Object.keys(prio || {}).forEach(function (k) { if (isPrio(prio[k]) && k.length <= 100) cp[k] = prio[k]; });
-    return { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
+    var doc = { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
+    // ext = {phaseOverrides, competitionResults} (or the athlete document it comes from): carried over, so a competition edit never wipes them. An empty map is left out.
+    var po = phaseOverridesOf(ext), cr = {}, rm = resultsMapOf(ext);
+    Object.keys(rm).forEach(function (k) { var r = rm[k]; if (r && typeof r === 'object' && !Array.isArray(r) && k.length <= 100) cr[k] = { target: String(r.target == null ? '' : r.target), result: String(r.result == null ? '' : r.result), notes: String(r.notes == null ? '' : r.notes) }; });
+    if (Object.keys(po).length) { var bs = phaseBaseStartOf(ext); if (bs) po._start = bs; doc.phaseOverrides = po; }
+    if (Object.keys(cr).length) doc.competitionResults = cr;
+    return doc;
   }
   return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
-    sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId };
+    sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
+    PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
 })();
 /* ADJ-CORE-END */
 
@@ -349,6 +385,15 @@ var HubPlanned = (function () {
     var base = await getPlan(db, orgId, team, dateISO);
     if (base.status !== 'ok') return base;
     try {
+      /* the athlete's own phase for a week that has no saved team plan: the recommended pattern of THEIR phase (phaseOverrides), same as ADA's individual season */
+      if (base.source === 'pattern') {
+        var adjP = await loadAthleteDoc(db, orgId, athleteUid), ovr = AdjCore.phaseOverridesOf(adjP);
+        if (ovr[String(base.week)] !== undefined) {
+          var tplP = pickTemplate(await loadTemplates(db, orgId), team);
+          var rp = resolveDay(Object.assign({}, tplP, { weekPhases: AdjCore.effectivePhases(tplP.weekPhases, adjP) }), null, dateISO);
+          rp.templateId = tplP.id; base = rp;
+        }
+      }
       var days = await loadAthleteDays(db, orgId, athleteUid, dateISO, dateISO), adj = days[dateISO];
       if (adj && Array.isArray(adj.sessions)) {
         var d = AdjCore.effectiveDay(null, adj);

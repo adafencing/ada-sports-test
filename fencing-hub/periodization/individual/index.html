@@ -192,7 +192,7 @@ details.ip-obj>summary::-webkit-details-marker{display:none}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=10907780"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=0e6a7873"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -507,7 +507,7 @@ async function writeAthleteDoc(uid, mutate) {
   var snap = await adjRef(uid).get(), cur = snap.exists ? (snap.data() || {}) : {};
   var add = Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip = Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [], prio = Object.assign({}, AdjCore.prioMapOf(cur));
   var next = mutate({ add: add, skip: skip, prio: prio });
-  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, cur); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   await adjRef(uid).set(data);
   HubPlanned.clearAdjCache();
   return data;
