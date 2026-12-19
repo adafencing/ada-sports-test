@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=5dbbd053"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=1906f4b9"></script>
 <style>
 @page{size:A4;margin:12mm}
 .pf-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
@@ -61,16 +61,11 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 .pf-tile.hi .pf-tile-l,.pf-tile.hi .pf-tile-s{color:var(--ts-tint)}
 .pf-mt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
 .pf-mtile{position:relative;background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:12px 14px;min-width:0}
-.pf-mtile.hi{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
 .pf-mtile .lab{display:flex;align-items:center;font-size:.8rem;font-weight:700;color:var(--ts-muted)}
-.pf-mtile.hi .lab{color:var(--ts-tint)}
 .pf-mtile .val{font:700 2rem var(--ts-head);line-height:1.15;margin-top:2px}
 .pf-mtile .sub{font-size:.74rem;color:var(--ts-muted);margin-top:2px}
-.pf-mtile.hi .sub{color:var(--ts-tint)}
 .pf-meter{position:relative;height:8px;border-radius:4px;background:#E4EAE6;margin-top:8px}
-.pf-mtile.hi .pf-meter{background:#ffffff40}
 .pf-meter>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ts-mint);display:block}
-.pf-mtile.hi .pf-meter>i{background:#fff}
 .pf-meter>b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#C2410C;border-radius:2px}
 .pf-wrow{margin-top:6px}
 .pf-wrow .wl{display:flex;justify-content:space-between;font-size:.76rem;color:var(--ts-muted)}
@@ -437,7 +432,7 @@ function setVal(d, v) { var h = d.querySelector('.val'); h.textContent = ''; h.a
 /* The four metric tiles: SE (rolling 365 days), win rate (+ competition win rate), CES (+ a target marker when the team has a CES target), workload as a share of the team targets. */
 function metricTiles(a, s, ro, tg, list) {
   var box = el('div', 'pf-mt'); box.id = 'pf-mt';
-  var se = mtile('se', hubT('perf.colSe'), 'perf.def.se', true); setVal(se, ro.se); se.appendChild(barOf(ro.se)); se.appendChild(el('div', 'sub', hubT('perf.seWins', { a: pc(ro.winRate), c: pc(ro.compWinRate) }))); se.appendChild(se._pop); box.appendChild(se);
+  var se = mtile('se', hubT('perf.colSe'), 'perf.def.se'); setVal(se, ro.se); se.appendChild(barOf(ro.se)); se.appendChild(el('div', 'sub', hubT('perf.seWins', { a: pc(ro.winRate), c: pc(ro.compWinRate) }))); se.appendChild(se._pop); box.appendChild(se);
   var compW = HubPerf.winRate(list.filter(function (x) { return x.kind === 'competition'; }));
   var wn = mtile('win', hubT('perf.colWin'), 'perf.def.win'); setVal(wn, pc(s.winRate)); wn.appendChild(barOf(s.winRate)); wn.appendChild(el('div', 'sub', hubT('perf.mt.winComp', { v: pc(compW) }))); wn.appendChild(wn._pop); box.appendChild(wn);
   var ce = mtile('ces', hubT('perf.colCes'), 'perf.def.ces'); setVal(ce, s.ces); var cesT = tg && typeof tg.ces === 'number' ? tg.ces : null; ce.appendChild(barOf(s.ces, cesT)); ce.appendChild(el('div', 'sub', cesT != null ? hubT('perf.mt.cesTarget', { v: cesT }) : hubT('perf.mt.cesNoTarget'))); ce.appendChild(ce._pop); box.appendChild(ce);
