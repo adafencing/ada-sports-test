@@ -134,7 +134,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .ath-own{box-shadow:inset 0 0 0 2px #c4b5fd;}
 .ath-team-tgt{color:#9CA3AF;font-style:italic;}
 .ath-chg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
-.ath-reset{position:absolute;top:1px;left:1px;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;font-size:11px;text-align:center;cursor:pointer;}
+.ath-reset{position:absolute;top:0;right:1px;left:auto;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:12px;height:12px;line-height:12px;font-size:9px;text-align:center;cursor:pointer;}
+/* a changed Target / Result cell: the label sits BELOW the top-right reset button and wraps ("Round" / "128") so the whole label is readable */
+.s-result-cell.ath-diff{padding:0 1px;white-space:normal;overflow:visible;font-size:0.6rem;line-height:1.05;overflow-wrap:anywhere;align-items:flex-end;}
 .s-week-block{height:116px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:filter 0.15s;border:1.5px solid transparent;gap:3px;}
 .s-week-block:hover{filter:brightness(1.1);}
 .s-week-block.current{border-color:var(--coral)!important;box-shadow:0 0 0 2px rgba(255,111,97,0.3);}

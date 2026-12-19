@@ -242,6 +242,7 @@ html,body{height:100%;background:#1A2918;font-family:var(--sans);overflow:hidden
 .add-match-btn:active{transform:scale(0.98)}
 /* ── SEASON TIMELINE ── */
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;position:relative;}
+.tl-week.ath-diff:not([data-ath-diff="own"]){padding-right:34px;}   /* room for the top-right reset button: the event dots / labels never sit under it */
 .ath-team-tgt{color:#9CA3AF;font-style:italic;}
 .ath-chg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
 .ath-reset{position:absolute;top:2px;right:2px;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;font-size:15px;text-align:center;cursor:pointer;}
