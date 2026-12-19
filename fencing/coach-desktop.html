@@ -131,12 +131,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .season-date-input:focus{border-color:var(--kgreen);}
 /* #1 — cell height doubled (52 → 104px), same width */
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;}
-.ath-own{box-shadow:inset 0 0 0 2px #c4b5fd;}
 .ath-team-tgt{color:#9CA3AF;font-style:italic;}
 .ath-chg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
 .ath-reset{position:absolute;top:0;right:1px;left:auto;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:12px;height:12px;line-height:12px;font-size:9px;text-align:center;cursor:pointer;}
-/* a changed Target / Result cell: the label sits BELOW the top-right reset button and wraps ("Round" / "128") so the whole label is readable */
-.s-result-cell.ath-diff{padding:0 1px;white-space:normal;overflow:visible;font-size:0.6rem;line-height:1.05;overflow-wrap:anywhere;align-items:flex-end;}
 .s-week-block{height:116px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:filter 0.15s;border:1.5px solid transparent;gap:3px;}
 .s-week-block:hover{filter:brightness(1.1);}
 .s-week-block.current{border-color:var(--coral)!important;box-shadow:0 0 0 2px rgba(255,111,97,0.3);}
@@ -4275,10 +4272,6 @@ function athResetPrio(id) {
   var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
   c.priority = AdjCore.prioOf(tc); c.importance = COMP_PRIORITY[c.priority].imp; renderSeason(); autoSaveSeason();
 }
-function athResetResult(id) {
-  var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
-  c.target = ''; c.result = ''; c.notes = ''; renderSeason(); autoSaveSeason();    // back to the team target (greyed); the result is always the athlete's own
-}
 function athRestoreComp(key) {
   var tc = athTeamComp(key); if (!tc || seasonMode.readOnly) return;
   competitions.push(athModalComp(Object.assign({}, tc, { individual: false, teamTarget: tc.target || '', ownTarget: '', target: '', result: '', notes: '' }))); syncCompetitionEvents(); renderSeason(); athRenderBanner(); autoSaveSeason();
@@ -4288,12 +4281,12 @@ function athResetWeekDays(w) {   // the week back to the team's: drop this athle
   delete microPlans[w]; var plan = athBaseWeek(w); microPlans[w] = plan; renderMicro(); saveAthleteWeek(w);
 }
 function athDiffs() {
-  var m = seasonMode, t = m.team, ph = 0, pr = 0, rs = 0, own = 0, sk = 0, keys = {};
+  var m = seasonMode, t = m.team, ph = 0, pr = 0, tg = 0, own = 0, sk = 0, keys = {};
   for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
-  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target || c.result || c.notes) rs++; });
+  competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target) tg++; });
   var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k; }); });
-  return { ph: ph, pr: pr, rs: rs, own: own, skipped: skipped, days: Object.keys(m.days).length };
+  return { ph: ph, pr: pr, tg: tg, own: own, skipped: skipped, days: Object.keys(m.days).length };
 }
 function athDecorateGrid() {
   var m = seasonMode, g = document.getElementById('full-season-grid'); if (!g || !g.firstChild) return;
@@ -4306,13 +4299,12 @@ function athDecorateGrid() {
   }
   for (var w = 0; w < NUM_WEEKS; w++) {
     (function (w) {
-      var wb = rows[3].children[w], pc = rows[4].children[w], rc = rows[5].children[w];
+      var wb = rows[3].children[w], pc = rows[4].children[w];
       if (wb && weekPhases[w] !== m.team.phases[w]) { mark(wb, 'Reset to the team plan: ' + (phaseConfig[m.team.phases[w]] || phaseConfig.none).label, function () { athResetPhase(w); }); wb.dataset.athDiff = 'phase'; }
       var comp = getCompetitionForWeek(w); if (!comp) return;
       var tc = athTeamComp(AdjCore.compKey(comp));
-      if (!tc) { if (pc) { pc.classList.add('ath-diff'); pc.dataset.athDiff = 'own'; } if (rc) { rc.classList.add('ath-own'); } return; }
+      if (!tc) { if (pc) { pc.classList.add('ath-diff'); pc.dataset.athDiff = 'own'; } return; }
       if (pc && /^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) { mark(pc, 'Reset to the team priority (' + AdjCore.prioOf(tc) + ')', function () { athResetPrio(comp.id); }); pc.dataset.athDiff = 'priority'; }
-      if (rc && (comp.target || comp.result || comp.notes)) { mark(rc, 'Clear the athlete\u2019s own target / result (the team target shows again)', function () { athResetResult(comp.id); }); rc.dataset.athDiff = 'result'; }
     })(w);
   }
 }
@@ -4338,8 +4330,8 @@ function athRenderBanner() {
     var box = line(sb, 'ath-line', true);
     box.appendChild(el('div', 'font-size:0.74rem;color:var(--muted)', m.readOnly ? 'View only \u2014 the head coach edits individual seasons. Purple = this athlete differs from the team plan.' : 'Everything you change here is saved for this athlete only (purple = differs from the team plan, \u21BA = reset to the team). Whatever you do not change follows the team plan.'));
     var chips = el('div', ''); chips.id = 'ath-chips';
-    if (df.ph) chips.appendChild(chip(df.ph + ' phase' + (df.ph > 1 ? 's' : ''))); if (df.pr) chips.appendChild(chip(df.pr + ' priority')); if (df.rs) chips.appendChild(chip(df.rs + ' result' + (df.rs > 1 ? 's' : ''))); if (df.own) chips.appendChild(chip(df.own + ' own competition' + (df.own > 1 ? 's' : ''))); if (df.days) chips.appendChild(chip(df.days + ' individual day' + (df.days > 1 ? 's' : '')));
-    if (!(df.ph || df.pr || df.rs || df.own || df.days || df.skipped.length)) chips.appendChild(el('span', 'font-size:0.72rem;color:var(--muted)', 'No individual changes yet \u2014 this season is the team plan.'));
+    if (df.ph) chips.appendChild(chip(df.ph + ' phase' + (df.ph > 1 ? 's' : ''))); if (df.pr) chips.appendChild(chip(df.pr + ' priority')); if (df.tg) chips.appendChild(chip(df.tg + ' target' + (df.tg > 1 ? 's' : ''))); if (df.own) chips.appendChild(chip(df.own + ' own competition' + (df.own > 1 ? 's' : ''))); if (df.days) chips.appendChild(chip(df.days + ' individual day' + (df.days > 1 ? 's' : '')));
+    if (!(df.ph || df.pr || df.tg || df.own || df.days || df.skipped.length)) chips.appendChild(el('span', 'font-size:0.72rem;color:var(--muted)', 'No individual changes yet \u2014 this season is the team plan.'));
     box.appendChild(chips);
     if (df.skipped.length) {
       var sk = el('div', 'margin-top:4px;font-size:0.74rem;color:var(--muted)', 'Removed from this athlete: '); sk.id = 'ath-skipped';
