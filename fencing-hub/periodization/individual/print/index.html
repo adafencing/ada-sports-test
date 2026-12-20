@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=1906f4b9"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=2dd97e49"></script>
 <style>
 html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
@@ -83,6 +83,17 @@ body{background:#E9EEEB;color:#1A2118;font-family:var(--ts-body)}
 .rp-cat{color:#7A857F;font-style:italic}
 .rp-pct.low,.rp-pct.high{font-weight:700;color:#C2410C}
 .rp-small{display:block;font-size:7.5pt;color:#5B6B63}
+.rp-rec{font-weight:600;color:#9A5B00;font-size:7.5pt}
+.rp-wkb{margin:0 0 7px;padding:4px 8px 5px;border:1px solid #D8E0DB;border-radius:5px;break-inside:avoid;page-break-inside:avoid}
+.rp-wkb-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:9pt;border-bottom:1px solid #E5EBE7;padding-bottom:2px;margin-bottom:2px;break-after:avoid;page-break-after:avoid}
+.rp-wkb-h b{color:var(--ts-green)}
+.rp-wkb-h .rp-tag{font-size:7.5pt;font-weight:700;border-radius:8px;padding:0 6px;background:#FFF1D6;color:#9A5B00}
+.rp-wkb-h .rp-au{margin-inline-start:auto;font-weight:700}
+.rp-sl{display:flex;flex-wrap:wrap;gap:0 6px;font-size:8.5pt;line-height:1.45}
+.rp-sl .d{min-width:62px;font-weight:600;color:#33433A}
+.rp-sl.ind{color:#5B21B6}
+.rp-sl .rp-tag{font-size:7pt;font-weight:700;border-radius:8px;padding:0 5px;background:#EDE9FE;color:#5B21B6}
+.rp-sl .why{color:#6D28D9;font-style:italic}
 .rp-wk{table-layout:fixed}
 .rp-wk td{font-size:8pt}
 tr.rp-curwk td{background:#F1FAF5}
@@ -266,6 +277,26 @@ function athleteWeekTotals(rows, startISO) {
   });
   return out;
 }
+/* The athlete's EFFECTIVE week: the team plan of the week (saved microcycle, else the recommended plan - decided by the caller) with the athlete's individual days put in
+   (AdjCore.effectiveDay: a day document REPLACES the team day for that athlete; no sessions = an individual rest day). Returns 7 days in Sun..Sat order. */
+function splitSlot(label) { var m = /^\s*(AM|PM)\b\s*(.*)$/i.exec(label || ''); return m ? { slot: m[1].toUpperCase(), text: m[2] } : { slot: '', text: label || '' }; }
+function effectiveWeek(teamPlan, start, w, days) {
+  var ws = weekStartDate(start, w);
+  return DAY_KEYS.map(function (k, i) {
+    var iso = toISO(new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i)), adj = days && days[iso] ? days[iso] : null;
+    var team = teamPlan && Array.isArray(teamPlan[k]) ? teamPlan[k].filter(function (x) { return x && x.type !== 'rest'; }) : [];
+    var e = AdjCore.effectiveDay(team, adj);
+    return { key: k, iso: iso, entries: e.entries, individual: e.individual, reason: e.reason };
+  });
+}
+function planOfDays(dayList) { var p = {}; dayList.forEach(function (d) { p[d.key] = d.entries; }); return p; }
+/* the block whose weeks are printed for range=meso: the one holding the current week (clamped into the season); a gap -> the next block, else the last one */
+function currentBlock(blocks, cw) {
+  if (!blocks.length) return null;
+  cw = Math.max(0, Math.min(NUM_WEEKS - 1, cw));
+  var hit = blocks.filter(function (b) { return cw >= b.startWeek && cw <= b.endWeek; })[0];
+  return hit || blocks.filter(function (b) { return b.startWeek > cw; })[0] || blocks[blocks.length - 1];
+}
 function ratioOf(executed, planned) { return (executed == null || !(planned > 0)) ? null : executed / planned; }
 function pctFlag(ratio) { return ratio == null ? '' : ratio < LOW_PCT - 1e-9 ? 'low' : ratio > HIGH_PCT + 1e-9 ? 'high' : ''; }
 /* A week's note field: the athlete's own text; where that is empty, the category plan's text (marked as such). */
@@ -283,9 +314,9 @@ function buildRows(v) {                      // one row per week (same as the We
     (v.competitions || []).forEach(function (c) { if (c.startDate && weeksForRange(v.start, c.startDate, c.endDate || c.startDate).indexOf(w) > -1) ev.push({ kind: 'comp', c: c, p: effPrio(c).p }); });
     (v.camps || []).forEach(function (c) { if (c.startDate && weeksForRange(v.start, c.startDate, c.endDate || c.startDate).indexOf(w) > -1) ev.push({ kind: 'camp', c: c }); });
     var past = s <= v.today;
-    var planned = v.micro[w] || null, exec = past && v.totals && v.totals[w] !== undefined ? v.totals[w] : null;
+    var planned = v.micro[w] || null, exec = past && v.totals && v.totals[w] !== undefined ? v.totals[w] : null, rec = !!(planned && v.src && v.src[w] === 'rec');
     var ratio = ratioOf(exec, planned ? planned.load : null);
-    rows.push({ w: w, start: s, end: e, phase: v.phases[w], meso: codes[w], events: ev, planned: planned, exec: exec, ratio: ratio, flag: pctFlag(ratio), current: w === cw, future: !past,
+    rows.push({ w: w, start: s, end: e, phase: v.phases[w], meso: codes[w], events: ev, planned: planned, rec: rec, exec: exec, ratio: ratio, flag: pctFlag(ratio), current: w === cw, future: !past,
                 priority: noteFor(v.own, v.cat, w, 'weekPriority'), monitoring: noteFor(v.own, v.cat, w, 'monitoringNote'), adjustment: noteFor(v.own, v.cat, w, 'adjustment') });
   }
   return rows;
@@ -298,7 +329,7 @@ function bundleSelect(entries, status) {     // entries: [{name, doc}] -> the on
 /* ───────── state / loading ───────── */
 var user = null, templates = [], athletes = [], headCoachName = '';
 var qs = new URLSearchParams(window.location.search);
-var qUid = qs.get('uid') || '', qTeam = qs.get('team') || '', qSeason = qs.get('season') || '', qStatus = qs.get('status') === 'all' ? 'all' : 'approved';
+var qUid = qs.get('uid') || '', qTeam = qs.get('team') || '', qSeason = qs.get('season') || '', qStatus = qs.get('status') === 'all' ? 'all' : 'approved', qRange = qs.get('range') === 'season' ? 'season' : 'meso';
 var reports = [];           // [{a, plan, atSeason, doc, form, rows, status, key, ...}]
 var tplMicro = {}, notesCache = {};
 
@@ -336,13 +367,10 @@ function resolvePlan(a) {
   if (!start) return null;
   return { kind: src.kind, name: name, tplId: tplId, data: data, start: start, key: seasonKeyFor(start) };
 }
-function microStats(docs) {
-  var micro = {};
-  docs.forEach(function (d) {
-    var x = d.data(); var idx = x.weekIdx !== undefined ? x.weekIdx : parseInt(String(d.id).replace('week_', ''), 10);
-    if (Number.isInteger(idx) && idx >= 0 && idx < NUM_WEEKS && x.plan) micro[idx] = planStats(x.plan);
-  });
-  return micro;
+function microPlans(docs) {                  // {weekIdx: the saved plan} for the weeks with a non-empty plan (the same test as the Weekly plan page)
+  var out = {};
+  docs.forEach(function (d) { var x = d.data(); var idx = x.weekIdx !== undefined ? x.weekIdx : parseInt(String(d.id).replace('week_', ''), 10); if (Number.isInteger(idx) && idx >= 0 && idx < NUM_WEEKS && x.plan && typeof x.plan === 'object' && Object.keys(x.plan).length) out[idx] = x.plan; });
+  return out;
 }
 async function loadNotes(targetId) {            // weekNotes/{org}/targets/{target}/weeks -> {weekIdx: data} (cached)
   if (notesCache[targetId]) return notesCache[targetId];
@@ -359,14 +387,14 @@ async function loadReport(a, key) {
   var doc = s.exists ? s.data() : null;
   var r = { a: a, key: key, plan: plan, doc: doc, status: statusOf(doc), form: formFromDoc(doc), atSeason: !!plan && plan.key === key, rows: null };
   if (!r.atSeason) return r;
-  if (!tplMicro[r.plan.tplId]) { var tm = await tplCol().doc(r.plan.tplId).collection('microcycles').get(); tplMicro[r.plan.tplId] = microStats(tm.docs); }
-  r.micro = tplMicro[r.plan.tplId];
+  if (!tplMicro[r.plan.tplId]) { var tm = await tplCol().doc(r.plan.tplId).collection('microcycles').get(); tplMicro[r.plan.tplId] = microPlans(tm.docs); }
+  var teamPlans = tplMicro[r.plan.tplId];   // {weekIdx: the saved plan object} (non-empty plans only, the Weekly plan's test)
   // the athlete's individual plan: the competition list (team - skipped + own, with the athlete's priority labels) and the individual days. A failed read = the team plan only.
-  r.adj = null; r.adjDays = []; r.adjFailed = false;
+  r.adj = null; r.adjDays = []; r.adjMap = {}; r.adjFailed = false;
   try {
     HubPlanned.clearAdjCache();
     var ar = await Promise.all([HubPlanned.loadAthleteDoc(window.db, user.orgId, a.id), HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, r.plan.start, AdjCore.isoPlus(r.plan.start, 7 * NUM_WEEKS))]);
-    r.adj = ar[0]; r.adjDays = Object.keys(ar[1]).sort().map(function (k) { return ar[1][k]; });
+    r.adj = ar[0]; r.adjMap = ar[1]; r.adjDays = Object.keys(ar[1]).sort().map(function (k) { return ar[1][k]; });
   } catch (e) { r.adjFailed = true; console.warn('[hub] individual plan data not available for', a.id, errText(e)); }
   var catPlan = templates.filter(function (t) { return t.team === a.team; }).sort(function (x, y) { return x.name.localeCompare(y.name); })[0] || null;
   var own = await loadNotes('ath_' + a.id), cat = catPlan ? await loadNotes('tpl_' + catPlan.id) : {};
@@ -378,9 +406,18 @@ async function loadReport(a, key) {
     } catch (e) { console.warn('[hub] checkins load failed for', a.id, errText(e)); }
   }
   var d = r.plan.data;
+  // every week's EFFECTIVE sessions: saved team microcycle, else the recommended plan (HubPlanned.recommendedPlan, as the Weekly plan page), then the athlete's individual days
+  r.micro = {}; r.src = {}; r.weeks = [];
+  var tplData = { startDate: r.plan.start, weekPhases: d.weekPhases, competitions: Array.isArray(d.competitions) ? d.competitions : [] };
+  for (var wi = 0; wi < NUM_WEEKS; wi++) {
+    var saved = teamPlans[wi] || null, base = saved || HubPlanned.recommendedPlan(tplData, wi), days = effectiveWeek(base, r.plan.start, wi, r.adjMap), st = planStats(planOfDays(days));
+    var hasInd = days.some(function (x) { return x.individual; });
+    if (saved || st.load > 0 || hasInd) { r.micro[wi] = st; if (!saved) r.src[wi] = 'rec'; }
+    r.weeks.push({ w: wi, rec: !saved && (st.load > 0 || hasInd), days: days, stats: st });
+  }
   r.teamPhases = normalizePhases(d.weekPhases); r.phases = normalizePhases(AdjCore.effectivePhases(d.weekPhases, r.adj)); r.teamCompetitions = Array.isArray(d.competitions) ? d.competitions : []; r.competitions = AdjCore.effectiveCompetitions(r.teamCompetitions, r.adj); r.camps = Array.isArray(d.camps) ? d.camps : [];
   r.rows = buildRows({ start: r.plan.start, phases: r.phases, competitions: r.competitions, camps: r.camps, saved: Array.isArray(d.mesocycles) && d.mesocycles.length ? d.mesocycles : null,
-                       micro: r.micro, totals: totals, own: own, cat: cat, today: today() });
+                       micro: r.micro, src: r.src, totals: totals, own: own, cat: cat, today: today() });
   return r;
 }
 
@@ -539,7 +576,7 @@ function renderWeekly(r) {
     tr.appendChild(td(phaseName(x.phase))); tr.appendChild(td(x.meso, 'n'));
     var ce = el('td'); x.events.forEach(function (e) { var t = el('div'); if (e.kind === 'comp') { t.appendChild(prioBadge(e.p)); t.appendChild(document.createTextNode(' ' + e.c.title)); } else t.textContent = hubT('per.season.camp') + ': ' + e.c.title; ce.appendChild(t); }); if (!x.events.length) ce.textContent = '–'; tr.appendChild(ce);
     tr.appendChild(noteCell(x.priority));
-    var cp = el('td'); if (x.planned) { cp.appendChild(el('b', null, hubT('per.weeks.au', { v: Math.round(x.planned.load) }))); cp.appendChild(el('span', 'rp-small', hubT('per.weeks.vol', { min: Math.round(x.planned.minutes), rpe: x.planned.avgRpe == null ? '–' : x.planned.avgRpe.toFixed(1) }))); } else cp.appendChild(el('span', 'rp-none', hubT('per.season.notPlanned'))); tr.appendChild(cp);
+    var cp = el('td'); if (x.planned) { cp.appendChild(el('b', null, hubT('per.weeks.au', { v: Math.round(x.planned.load) }))); if (x.rec) cp.appendChild(el('span', 'rp-rec', hubT('per.print.recParen'))); cp.appendChild(el('span', 'rp-small', hubT('per.weeks.vol', { min: Math.round(x.planned.minutes), rpe: x.planned.avgRpe == null ? '–' : x.planned.avgRpe.toFixed(1) }))); } else cp.appendChild(el('span', 'rp-none', hubT('per.season.notPlanned'))); tr.appendChild(cp);
     tr.appendChild(td(x.future || x.exec == null ? '–' : hubT('per.weeks.au', { v: Math.round(x.exec) })));
     var cq = el('td'); if (x.ratio == null) cq.textContent = '–'; else cq.appendChild(el('span', 'rp-pct ' + x.flag, Math.round(x.ratio * 100) + '%')); tr.appendChild(cq);
     tr.appendChild(noteCell(x.monitoring)); tr.appendChild(noteCell(x.adjustment));
@@ -549,11 +586,56 @@ function renderWeekly(r) {
   wt.insertBefore(cg, wt.firstChild); s.appendChild(wt);
   return s;
 }
+/* Weekly sessions: one block per week of the range (default = the mesocycle holding the current week; ?range=season = all 52 weeks), one line per session. A day the athlete has
+   changed is marked Individual (purple) with its reason; a week taken from the recommended plan is marked Recommended. A week block is never split across pages (break-inside:avoid). */
+function renderSessions(r) {
+  var s = section(hubT('per.print.weeklySessions'));
+  s.dataset.range = qRange;
+  if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
+  var from = 0, to = NUM_WEEKS - 1, blk = null;
+  if (qRange !== 'season') {
+    blk = currentBlock(mesoBlocks(Array.isArray(r.plan.data.mesocycles) && r.plan.data.mesocycles.length ? r.plan.data.mesocycles : null, r.phases), weekIndexForDate(r.plan.start, today()));
+    if (blk) { from = blk.startWeek; to = blk.endWeek; }
+  }
+  s.appendChild(el('div', 'rp-sub', qRange === 'season' ? hubT('per.print.rangeSeason') : blk ? hubT('per.print.rangeMesoN', { code: mesoCodes(Array.isArray(r.plan.data.mesocycles) && r.plan.data.mesocycles.length ? r.plan.data.mesocycles : null, r.phases)[blk.startWeek] || '', a: blk.startWeek + 1, b: blk.endWeek + 1 }) : hubT('per.print.rangeMeso')));
+  if (r.adjFailed) s.appendChild(el('div', 'rp-warn', hubT('per.adj.loadErr')));
+  for (var w = from; w <= to; w++) {
+    var wk = r.weeks[w], row = r.rows[w], b = el('div', 'rp-wkb'); b.dataset.w = String(w); if (wk.rec) b.dataset.src = 'rec';
+    var h = el('div', 'rp-wkb-h'); h.appendChild(el('b', null, hubT('per.season.wk', { n: w + 1 }))); h.appendChild(document.createTextNode(rangeLabel(row.start, row.end)));
+    h.appendChild(document.createTextNode(phaseName(row.phase) + (row.meso ? ' ' + row.meso : '')));
+    if (wk.rec) h.appendChild(el('span', 'rp-tag', hubT('per.print.recommended')));
+    h.appendChild(el('span', 'rp-au', hubT('per.weeks.au', { v: Math.round(wk.stats.load) }) + ' · ' + Math.round(wk.stats.minutes) + '′'));
+    b.appendChild(h);
+    var any = false;
+    wk.days.forEach(function (d) {
+      if (!d.entries.length && !d.individual) return;
+      any = true;
+      if (!d.entries.length) {   // an individual rest day
+        var rl = el('div', 'rp-sl ind'); rl.dataset.day = d.iso; rl.appendChild(el('span', 'd', hubFmtDate(d.iso, 'day'))); rl.appendChild(el('span', null, hubT('per.print.individualRest'))); rl.appendChild(el('span', 'rp-tag', hubT('per.print.individual')));
+        if (d.reason) rl.appendChild(el('span', 'why', d.reason)); b.appendChild(rl); return;
+      }
+      d.entries.forEach(function (x, i) {
+        var sp = splitSlot(x.label), parts = [];
+        if (sp.slot) parts.push(hubT(sp.slot === 'AM' ? 'per.wp.am' : 'per.wp.pm'));
+        parts.push(hubT('per.wp.type.' + x.type) === 'per.wp.type.' + x.type ? String(x.type) : hubT('per.wp.type.' + x.type));
+        if (sp.text) parts.push(sp.text);
+        parts.push((x.duration || 0) + '′'); parts.push('RPE ' + (x.rpe || 0));
+        var ln = el('div', 'rp-sl' + (d.individual ? ' ind' : '')); ln.dataset.day = d.iso;
+        ln.appendChild(el('span', 'd', i === 0 ? hubFmtDate(d.iso, 'day') : '')); ln.appendChild(el('span', null, parts.join(' · ')));
+        if (d.individual && i === 0) { ln.appendChild(el('span', 'rp-tag', hubT('per.print.individual'))); if (d.reason) ln.appendChild(el('span', 'why', d.reason)); }
+        b.appendChild(ln);
+      });
+    });
+    if (!any) b.appendChild(el('div', 'rp-none', hubT('per.print.noSessions')));
+    s.appendChild(b);
+  }
+  return s;
+}
 function renderAthlete(r) {
   var wrap = el('table', 'rp-wrap'); wrap.dataset.uid = r.a.id; wrap.dataset.status = r.status;
   if (r.status === 'draft') { var wh = el('thead'), whr = el('tr'), whd = el('td', 'rp-wmcell'); whd.appendChild(el('div', 'rp-wm', hubT('per.print.draftMark'))); whr.appendChild(whd); wh.appendChild(whr); wrap.appendChild(wh); }   // a zero-height header row repeats on every page of THIS athlete and carries the watermark
   var tb = el('tbody'), tr = el('tr'), cell = el('td');
-  cell.appendChild(renderHeader(r)); cell.appendChild(renderOverview(r)); cell.appendChild(renderCompetitions(r)); cell.appendChild(renderObjectives(r)); cell.appendChild(renderAvailability(r)); cell.appendChild(renderPillars(r)); cell.appendChild(renderWeekly(r));
+  cell.appendChild(renderHeader(r)); cell.appendChild(renderOverview(r)); cell.appendChild(renderCompetitions(r)); cell.appendChild(renderObjectives(r)); cell.appendChild(renderAvailability(r)); cell.appendChild(renderPillars(r)); cell.appendChild(renderWeekly(r)); cell.appendChild(renderSessions(r));
   tr.appendChild(cell); tb.appendChild(tr); wrap.appendChild(tb);
   var tf = el('tfoot'), ftr = el('tr'), ftd = el('td', 'rp-foot');
   ftd.appendChild(el('span', null, hubT('per.print.footer', { name: r.a.name, season: r.key })));
