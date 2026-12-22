@@ -115,6 +115,9 @@ async function users() {
   await allow('users: the owner updates harmless fields (name, onboarded)', U.ath1, db => updateDoc(D(db, 'users/ath1'), { name: 'New Name', onboarded: true }));
   for (const f of ['role', 'orgId', 'uid', 'coachId', 'templateId', 'team', 'programme', 'location', 'fieLicence', 'rankWorld', 'rankNational'])
     await deny('users: the owner cannot change ' + f + ' on their own doc', U.ath2, db => updateDoc(D(db, 'users/ath2'), { [f]: f === 'rankWorld' || f === 'rankNational' ? 5 : 'x' }));
+  await deny('users attach: an athlete cannot write team + templateId on their own doc', U.ath2, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }));
+  await deny('users attach: an athlete cannot write team + templateId on another athlete', U.ath1, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }));
+  await deny('users attach: the HPD is read-only (team + templateId denied)', U.hpdA, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }));
   await deny('users: a coach (owner) cannot change their own orgId', U.coachA, db => updateDoc(D(db, 'users/coachA'), { orgId: 'coachB' }));
   await allow('users: the owner deletes their own doc', U.ath2, db => deleteDoc(D(db, 'users/ath2')));
   await deny('users: nobody else deletes it (coach)', U.coachA, db => deleteDoc(D(db, 'users/ath2')));
@@ -160,6 +163,18 @@ async function users() {
     await deny('users groups: the ' + label + ' cannot set an unknown location', who, db => updateDoc(D(db, 'users/ath2'), { location: 'Jeddah' }));
     await deny('users groups: the ' + label + ' cannot set an empty-string team (the page writes null to clear)', who, db => updateDoc(D(db, 'users/ath2'), { team: '' }));
     await deny('users groups: the ' + label + ' cannot mix a group field with a profile field', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U17', club: 'X' }));
+    // Team + templateId in ONE write (Groups / Category plans attach the athlete to the plan of their team)
+    await allow('users attach: the ' + label + ' sets team + templateId (a string) in ONE update', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }), 'need');
+    await allow('users attach: the ' + label + ' sets team + programme + location + templateId in ONE update', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U17', programme: 'C', location: 'Dammam', templateId: 'T1' }), 'need');
+    await allow('users attach: the ' + label + ' sets team and DELETES templateId (a team without a plan: deleteField)', who, db => updateDoc(D(db, 'users/ath1'), { team: 'U14', templateId: deleteField() }), 'need');
+    await allow('users attach: the ' + label + ' sets team + templateId null', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: null }), 'need');
+    await allow('users attach: a batch of combined team + templateId updates (Groups bulk edit)', who, db => { const b = writeBatch(db); b.update(D(db, 'users/ath1'), { team: 'U20', templateId: 'T2' }); b.update(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }); return b.commit(); }, 'need');
+    for (const bad of [123, true, ['T1'], { id: 'T1' }]) await deny('users attach: the ' + label + ' cannot write a non-string templateId with a team change (' + JSON.stringify(bad) + ')', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U14', templateId: bad }));
+    await deny('users attach: the ' + label + ' cannot add an extra key (club) to team + templateId', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2', club: 'X' }));
+    await deny('users attach: the ' + label + ' cannot add an extra key (name) to team + templateId', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2', name: 'x' }));
+    await deny('users attach: the ' + label + ' cannot combine templateId with a protected key (role / orgId)', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2', role: 'coach' }));
+    await deny('users attach: an unknown team is still refused together with templateId', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U99', templateId: 'T2' }));
+    await deny('users attach: the ' + label + ' cannot attach an athlete of ANOTHER org', who, db => updateDoc(D(db, 'users/athB'), { team: 'U20', templateId: 'T2' }));
     // profile fields
     await allow('users profile: the ' + label + ' sets every profile field (page-valid values)', who, db => updateDoc(D(db, 'users/ath2'), { dob: '2008-04-02', hand: 'L', fieLicence: 'FIE-123', club: 'Riyadh FC', nationality: 'KSA', rankWorld: 120, rankNational: 3, heightCm: 178, reachCm: 182 }), 'need');
     await allow('users profile: the ' + label + ' clears every profile field (null)', who, db => updateDoc(D(db, 'users/ath2'), { dob: null, hand: null, fieLicence: null, club: null, nationality: null, rankWorld: null, rankNational: null, heightCm: null, reachCm: null }), 'need');

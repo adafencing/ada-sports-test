@@ -248,6 +248,17 @@ service cloud.firestore {
                        && request.resource.data.diff(resource.data).affectedKeys()
                             .hasOnly(['team', 'programme', 'location'])
                        && hubGroupsValid(request.resource.data);
+      // Hub: setting/changing an athlete's team also attaches them to that
+      // team's plan in the SAME write (team/programme/location + templateId).
+      // templateId must be absent/null (follow the org default) or a string.
+      allow update: if (isCoach() || isAssistantCoach())
+                       && resource.data.role == 'athlete'
+                       && resource.data.orgId == myOrgId()
+                       && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['team', 'programme', 'location', 'templateId'])
+                       && hubGroupsValid(request.resource.data)
+                       && (request.resource.data.get('templateId', null) == null
+                           || request.resource.data.templateId is string);
       // Hub Athlete Profile: coach/assistant may set ONLY these personal
       // fields on an athlete doc in their own org, with basic type checks.
       allow update: if (isCoach() || isAssistantCoach())
@@ -750,7 +761,7 @@ service cloud.firestore {
     //     = {athleteUid, addCompetitions: [{id, name, date, endDate?, priority A/B/C, location?}], skipCompetitionIds: [team competition ids],
     //        competitionPriority: {teamCompetitionId: 'A'|'B'|'C'} (athlete's own priority for a team competition),
     //        phaseOverrides: {'<weekIdx 0-52>': phaseKey} (weeks where the athlete's phase differs from the team's),
-    //        competitionResults: {competitionId: {target, result}} (the athlete's own target/result per competition), updatedBy, updatedAt}
+    //        competitionResults: {competitionId: {target, result, notes}} (the athlete's own target/result/notes per competition), updatedBy, updatedAt}
     //     The doc existing = the athlete HAS an individual plan.
     // athleteAdjustments/{orgId}/athletes/{athleteUid}/days/{YYYY-MM-DD}
     //     = {athleteUid, date, sessions: [same shape as a microcycle plan day; [] = an individual rest day], reason (<= 120), updatedBy, updatedAt}

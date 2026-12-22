@@ -7,6 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 170))); };
 
+let indivFail = false;   // the athleteAdjustments listing fails (rules / network): assigning a plan must be refused
 const FAKE_GATE = (role) => `
 (function () {
   var T = [
@@ -24,7 +25,9 @@ const FAKE_GATE = (role) => `
   function ref(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); }, get: function () {
       if (/^athleteSeasonOverrides/.test(p)) window.__forkReads++;   // the page must never read forks (fencing has none)
       return Promise.resolve({ exists: true, data: function () { return { assignedAthletes: null }; } }); } }; }
-  function mkcol(p) { return { doc: function (id) { return ref(p + '/' + id); },
+  var INDIV = ['s3', 'u1'];   // athletes with an individual plan (athleteAdjustments doc): Max Different (U20 Plan) and Uri Twenty (U20 Plan)
+  function mkcol(p) { if (p === 'athleteAdjustments/o1/athletes') return { get: function () { return ${indivFail} ? Promise.reject(new Error('denied')) : Promise.resolve({ docs: INDIV.map(function (id) { return { id: id, data: function () { return { athleteUid: id }; } }; }) }); } };
+    return { doc: function (id) { return ref(p + '/' + id); },
     where: function () { return { where: function () { return { get: function () { return Promise.resolve({ docs: A.map(function (a) { return { id: a[0], data: function () { return { name: a[1], team: a[2], templateId: a[3], role: 'athlete', orgId: 'o1' }; } }; }) }); } }; } }; },
     get: function () { return Promise.resolve({ docs: T.map(function (t) { return { id: t.id, data: function () { return { name: t.name, isDefault: !!t.isDefault, team: t.team }; } }; }) }); } }; }
   window.db = { collection: function (c) { return mkcol(c); },
@@ -84,7 +87,7 @@ const FAKE_GATE = (role) => `
   // ---- Apply (Senior): targets = s2, s3, s4, s5 (not s1 / s6 already following)
   await ev("Array.from(" + card('Senior') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Apply plan to athletes'})[0].click(); true");
   await waitFor("window.__writes.length===1");
-  ok('apply: confirm text with count', (await ev('window.__confirms[0]')) === 'Apply "Senior Plan" to 4 athletes in Senior?', await ev('window.__confirms[0]'));
+  ok('apply: confirm text with count', (await ev('window.__confirms[0]')) === 'Apply "Senior Plan" to 4 athletes in Senior?\n\nThese athletes have an individual plan. It is kept, but it was made on the old plan:\nMax Different (U20 Plan \u2192 Senior Plan)', await ev('window.__confirms[0]'));
   const w1 = await ev('JSON.stringify(window.__writes[0])').then(JSON.parse);
   ok('apply: one batch, users/{id} update, templateId ONLY', w1.length === 4 && w1.every(o => /^users\/(s2|s3|s4|s5)$/.test(o.path) && Object.keys(o.data).join() === 'templateId' && o.data.templateId === 'T1'), JSON.stringify(w1));
   ok('apply: forks / unchecked / already-following NOT written', !w1.some(o => /s1|s6/.test(o.path)));
@@ -103,10 +106,13 @@ const FAKE_GATE = (role) => `
 
   // ---- Assign Old (T4, no team) to U20: sets team on T4, removes team from T2 (one plan per category)
   await ev("var s=" + card('U20') + ".querySelector('select'); s.value='T4'; s.dispatchEvent(new Event('change')); Array.from(" + card('U20') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
-  await waitFor('window.__writes.length===' + (nW + 1));
-  const w2 = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.team&&o.data.team.isEqual&&o.data.team.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
-  ok('assign: confirm text', (await ev('window.__confirms[window.__confirms.length-1]')) === 'Set "Old" as the U20 plan?', await ev('window.__confirms[window.__confirms.length-1]'));
+  await waitFor('window.__writes.length===' + (nW + 2));
+  const w2 = await ev('JSON.stringify(window.__writes[' + nW + '].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.team&&o.data.team.isEqual&&o.data.team.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
+  ok('assign: confirm text = the existing question + how many athletes change plan + the individual-plan athletes listed', (await ev('window.__confirms[window.__confirms.length-1]')) === 'Set "Old" as the U20 plan?\n\n1 athlete will change plan.\n\nThese athletes have an individual plan. It is kept, but it was made on the old plan:\nUri Twenty (U20 Plan \u2192 Old)', await ev('window.__confirms[window.__confirms.length-1]'));
   ok('assign: update() with team ONLY on chosen + team removed from the previous plan', w2.length === 2 && w2.every(o => o.keys.join() === 'team') && w2.some(o => o.path.endsWith('/T4') && !o.del) && w2.some(o => o.path.endsWith('/T2') && o.del), JSON.stringify(w2));
+  const wU = await ev('JSON.stringify(window.__writes[' + (nW + 1) + '].map(function(o){return {path:o.path,keys:Object.keys(o.data),tid:o.data.templateId}}))').then(JSON.parse);
+  ok('assign: the category\'s athletes are attached in the SAME action (no separate Apply): ONE users batch, templateId ONLY, Uri Twenty (U20) -> T4; nobody of another category is written', wU.length === 1 && wU[0].path === 'users/u1' && wU[0].keys.join() === 'templateId' && wU[0].tid === 'T4', JSON.stringify(wU));
+  ok('assign: message says how many athletes were attached', /Plan saved for U20/.test(await ev(card('U20') + ".textContent")) && /Athletes attached: 1\./.test(await ev(card('U20') + ".textContent")));
   ok('assign: card shows the new plan + saved message', /Old/.test(await ev(card('U20') + ".querySelector('.pl-cur').textContent")) && /Plan saved for U20/.test(await ev(card('U20') + ".textContent")));
 
   // ---- moving a plan that belongs to another category warns
@@ -118,11 +124,21 @@ const FAKE_GATE = (role) => `
   await ev("window.__ans=true; true");
   await ev("window.__confirms=[]; var s=" + card('U20') + ".querySelector('select'); " + "s.value='__none__'; s.dispatchEvent(new Event('change')); Array.from(" + card('U20') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
   await sleep(500);
-  ok('clear: confirm text', /Remove the U20 plan\?/.test(await ev('window.__confirms[0]')), await ev('window.__confirms[0]'));
-  const w3 = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.team&&o.data.team.isEqual&&o.data.team.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
+  ok('clear: confirm text says the athletes on it follow the default plan and lists the individual-plan athlete', /^Remove the U20 plan\? Athletes on it follow the default plan\.\n\n1 athlete will change plan\.\n\nThese athletes have an individual plan[^\n]*\nUri Twenty \(Old \u2192 General\)$/.test(await ev('window.__confirms[0]')), await ev('window.__confirms[0]'));
+  const nCl = await ev('window.__writes.length');
+  const wC = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.templateId&&o.data.templateId.isEqual&&o.data.templateId.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
+  ok('clear: the athletes attached to the removed plan get templateId DELETED (they follow the org default); nobody else', wC.length === 1 && wC[0].path === 'users/u1' && wC[0].keys.join() === 'templateId' && wC[0].del, JSON.stringify(wC));
+  const w3 = await ev('JSON.stringify(window.__writes[window.__writes.length-2].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.team&&o.data.team.isEqual&&o.data.team.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
   ok('clear: team deleted on the category plan only', w3.length === 1 && w3[0].path.endsWith('/T4') && w3[0].keys.join() === 'team' && w3[0].del, JSON.stringify(w3));
   ok('clear: card shows no plan', /No plan assigned/.test(await ev(card('U20') + ".querySelector('.pl-cur').textContent")));
   await PAR.subnavAt(send, 'category plans page sub-nav');
+
+  // ---- assigning a plan to a category without individual-plan athletes: no individual list; Cancel on the individual confirm was tested above
+  await ev("window.__confirms=[]; window.__ans=true; var s=" + card('U17') + ".querySelector('select'); s.value='T2'; s.dispatchEvent(new Event('change')); Array.from(" + card('U17') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
+  await waitFor('window.__writes.length===' + (nCl + 2));
+  const wU17 = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,tid:o.data.templateId}}))').then(JSON.parse);
+  ok('assign U20 plan to U17: confirm has no individual-plan list; Ula Seventeen (u2) is attached (templateId T2)', (await ev('window.__confirms[0]')) === 'Set "U20 Plan" as the U17 plan?\n\n1 athlete will change plan.' && wU17.length === 1 && wU17[0].path === 'users/u2' && wU17[0].tid === 'T2', JSON.stringify(wU17) + await ev('window.__confirms[0]'));
+  ok('the chips stay the mismatch indicator: Ula now shows green "Follows U20 Plan"', (await stat('U17'))[0][1] === 'green');
 
   // ---- Arabic (translated text only: same layout as English)
   await load('en');
@@ -136,6 +152,13 @@ const FAKE_GATE = (role) => `
   await shot('per-ar');
   await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);
   ok('language switch re-renders without reload', /Follows/.test((await stat('Senior'))[0][2]));
+
+  // ---- the individual-plan list cannot be loaded: assigning is refused (never guessed), nothing written
+  indivFail = true; await load('en');
+  await ev("var s=" + card('U14') + ".querySelector('select'); s.value='T1'; s.dispatchEvent(new Event('change')); Array.from(" + card('U14') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
+  await sleep(400);
+  ok('individual plans not loadable: assign is refused with a message and nothing is written', (await ev('window.__writes.length')) === 0 && /individual plans could not be loaded/i.test(await ev(card('U14') + ".textContent")), await ev(card('U14') + ".textContent"));
+  indivFail = false;
 
   // ---- assistant: view only
   role = 'assistantCoach'; await load('en');

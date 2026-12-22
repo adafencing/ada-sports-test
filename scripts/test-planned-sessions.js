@@ -225,6 +225,16 @@ const run = fn => fn();
     check('pickTemplate: the team\'s default template wins', id(HP.pickTemplate([A, B, D, U, G], 'Senior')) === 'D');
     check('pickTemplate: else the only template of the team', id(HP.pickTemplate([A, B, D, U, G], 'U20')) === 'U');
     check('pickTemplate: else the first of the team by name', id(HP.pickTemplate([A, B, U], 'Senior')) === 'B');
+    // attaching an athlete to the plan of their team (Groups / Category plans / scripts/sync-athlete-plans.js)
+    const at = (tp, a, t) => HP.attachToTeam(tp, a, t);
+    check('attachToTeam: 0 plans for the team -> templateId null (delete), noPlan, follows the first isDefault plan', (r => r.templateId === null && r.noPlan === true && r.to === 'D')(at([A, B, D, U, G], {}, 'U17')));
+    check('attachToTeam: 1 plan -> its id', (r => r.templateId === 'U' && !r.noPlan)(at([A, B, D, U, G], {}, 'U20')));
+    check('attachToTeam: several plans -> the team default wins, else the first by name (the same as pickTemplate)', at([A, B, D, U, G], {}, 'Senior').templateId === 'D' && at([A, B, U, G], {}, 'Senior').templateId === 'B');
+    check('attachToTeam: no team -> no plan (null), never a guess', at([A, B, D, U, G], {}, null).templateId === null && at([A, B, D, U, G], {}, '').noPlan === true);
+    check('attachToTeam: from = the plan followed before (templateId if that plan exists, else the default); dangling templateId -> the default', at([A, U, G], { templateId: 'U' }, 'Senior').from === 'U' && at([A, U, G], {}, 'Senior').from === 'G' && at([A, U, G], { templateId: 'GONE' }, 'Senior').from === 'G');
+    check('attachToTeam: changes = followed plan before !== after (U17 -> U20 changes; already on the plan = no change; no templateId on the default and team plan = default -> no change)', at([A, U, G], { templateId: 'A' }, 'U20').changes === true && at([A, U, G], { templateId: 'U' }, 'U20').changes === false && at([D, G], {}, 'Senior').changes === false);
+    check('attachToTeam: no default and no team plan -> to = null (nothing to follow)', (r => r.to === null && r.templateId === null)(at([A], {}, 'U14')));
+    check('followedPlanId: templateId when it exists, else the org default, else null', HP.followedPlanId([A, G], 'A') === 'A' && HP.followedPlanId([A, G], null) === 'G' && HP.followedPlanId([A, G], 'X') === 'G' && HP.followedPlanId([A], 'X') === null && HP.followedPlanId(null, null) === null);
     check('pickTemplate: a default template of ANOTHER team does not count', id(HP.pickTemplate([U, Object.assign({}, D, { team: 'U17' })], 'Senior')) === null);
     check('pickTemplate: a template without a team is never used for a team', id(HP.pickTemplate([G], 'Senior')) === null && id(HP.pickTemplate([], 'Senior')) === null && id(HP.pickTemplate(null, 'Senior')) === null);
     // end to end: two Senior templates, the default one is used

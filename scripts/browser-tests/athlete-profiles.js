@@ -52,14 +52,17 @@ const FAKE_GATE = (role, uid) => `
   var FX = buildFixture();
   window.__docs = JSON.parse(JSON.stringify(FX.docs));
   window.__writes = []; window.__reads = []; window.__failNext = false;
+  window.__confirms = []; window.__confirmAnswer = true; window.confirm = function (m) { window.__confirms.push(String(m)); return window.__confirmAnswer; };   // every confirm is recorded; the answer is set by the test
+  function ser(d) { var o = {}; Object.keys(d).forEach(function (k) { var v = d[k]; o[k] = (v && v.isEqual && v.isEqual(firebase.firestore.FieldValue.delete())) ? '__DELETE__' : JSON.parse(JSON.stringify(v === undefined ? null : v)); }); return o; }   // FieldValue.delete() is recorded as '__DELETE__'
+  function merged(base, o) { var m = Object.assign({}, base || {}); Object.keys(o).forEach(function (k) { if (o[k] === '__DELETE__') delete m[k]; else m[k] = o[k]; }); return m; }
   function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, data: function () { return JSON.parse(JSON.stringify(data)); } }; }
   function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
   function mkdoc(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
     get: function () { window.__reads.push(p); return Promise.resolve(snap(p, window.__docs[p] || null)); },
     set: function () { window.__writes.push({ op: 'set', path: p }); return Promise.resolve(); },
-    update: function (d) { window.__writes.push({ op: 'update', path: p, data: JSON.parse(JSON.stringify(d)) });
+    update: function (d) { var sd = ser(d); window.__writes.push({ op: 'update', path: p, data: sd });
       if (window.__failNext) { window.__failNext = false; return Promise.reject(new Error('network down')); }
-      window.__docs[p] = Object.assign({}, window.__docs[p] || {}, JSON.parse(JSON.stringify(d))); return Promise.resolve(); },
+      window.__docs[p] = merged(window.__docs[p], sd); return Promise.resolve(); },
     delete: function () { window.__writes.push({ op: 'delete', path: p }); return Promise.resolve(); } }; }
   function mkcol(p, wheres) { wheres = wheres || [];
     var q = { path: p, doc: function (id) { return mkdoc(p + '/' + id); }, add: function () { window.__writes.push({ op: 'add', path: p }); return Promise.resolve(); },
@@ -68,7 +71,7 @@ const FAKE_GATE = (role, uid) => `
         var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function () {}, delete: function () {}, update: function (ref, d) { ops.push([ref.path, JSON.parse(JSON.stringify(d))]); }, commit: function () { ops.forEach(function (o) { window.__writes.push({ op: 'batchUpdate', path: o[0], data: o[1] }); window.__docs[o[0]] = Object.assign({}, window.__docs[o[0]] || {}, o[1]); }); return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function () {}, delete: function () {}, update: function (ref, d) { ops.push([ref.path, ser(d)]); }, commit: function () { ops.forEach(function (o) { window.__writes.push({ op: 'batchUpdate', path: o[0], data: o[1] }); window.__docs[o[0]] = merged(window.__docs[o[0]], o[1]); }); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: '${role === 'coach' ? 'Head Coach' : 'Assist Coach'}', email: 'c@x', discipline: 'fencing', assignedAthletes: null, coachId: ${role === 'coach' ? 'null' : "'u1'"} };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -151,7 +154,7 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   ok('Groups AR: option LABELS are Arabic but the stored VALUES are unchanged (programme SOTC / C / Academy, locations Dammam / Riyadh, teams)', (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-programme option')).map(function(o){return o.value}).join()")) === ',SOTC,C,Academy' && (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-location option')).map(function(o){return o.value}).join()")) === ',Dammam,Riyadh' && (await ev("Array.from(document.querySelectorAll('#ag-sel-a1-team option')).map(function(o){return o.value}).join()")) === ',Senior,U20,U17,U14' && (await ev("document.getElementById('ag-sel-a1-programme').value")) === 'SOTC' && (await ev("document.getElementById('ag-sel-a1-location').selectedOptions[0].textContent")) !== 'Riyadh', await ev("document.getElementById('ag-sel-a1-location').selectedOptions[0].textContent"));
   await setF('ag-sel-a1-team', 'U20'); await waitFor('window.__writes.length===1'); await sleep(150);
   gwr = await writes();
-  ok('Groups AR: changing a team writes the Latin stored value only: ONE update() on users/a1 {team:"U20"}; the row note is Arabic ("تم الحفظ")', gwr.length === 1 && gwr[0].op === 'update' && gwr[0].path === 'users/a1' && JSON.stringify(gwr[0].data) === '{"team":"U20"}' && /تم الحفظ/.test(await txt('#ag-state-a1')), JSON.stringify(gwr));
+  ok('Groups AR: changing a team writes the Latin stored value and the team\'s plan in ONE update() on users/a1 {team:"U20", templateId:"T2"} (after the Arabic individual-plan confirm); the row note is Arabic ("تم الحفظ")', gwr.length === 1 && gwr[0].op === 'update' && gwr[0].path === 'users/a1' && JSON.stringify(gwr[0].data) === '{"team":"U20","templateId":"T2"}' && (await ev('window.__confirms.length')) === 1 && /Senior Plan/.test(await ev('window.__confirms[0]')) && /Default Plan/.test(await ev('window.__confirms[0]')) && /[\u0600-\u06FF]/.test(await ev('window.__confirms[0]')) && /تم الحفظ/.test(await txt('#ag-state-a1')), JSON.stringify(gwr));
   await ev("document.querySelector('#ag-row-a2 input[type=checkbox]').click(); document.querySelector('#ag-row-a3 input[type=checkbox]').click(); true"); await setF('ag-bulk-prog', 'Academy');
   ok('Groups AR: the bulk bar counts the selection in Arabic ("تم تحديد 2")', (await txt('#ag-bulk-n')) === 'تم تحديد 2');
   await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===3'); await sleep(200); gwr = await writes();
@@ -162,6 +165,60 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   ok('Groups AR: the "غير معيّن" (Unassigned) chip filters to athletes without a team; the count line says so in Arabic; the filter survives a language switch', (await ev("Array.from(document.querySelectorAll('#ag-body tr .ag-name')).map(function(n){return n.textContent}).join()")) === 'Eman Nogroup' && /عرض 1 \(غير معيّن\)/.test(await txt('#ag-count')) && (await ev("hubSetLang('en'); Array.from(document.querySelectorAll('#ag-body tr .ag-name')).length")) === 1);
   ok('Groups wrote only users team / programme updates (no other write)', (await writes()).every(x => /^users\/a\d$/.test(x.path) && (x.op === 'update' || x.op === 'batchUpdate')));
   await ev("hubSetLang('en'); true");
+
+  // ===================== Groups: setting the Team attaches the athlete to that team's plan (templateId in the SAME write) =====================
+  // fixture: plans T1 = Senior plan ("Senior Plan"), T2 = U20 plan and the org default ("Default Plan"); U17 / U14 have none. Ali (a1) has an individual plan (athleteAdjustments doc).
+  const sortedJson = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+  const confirms = () => ev('JSON.stringify(window.__confirms)').then(JSON.parse);
+  const setConfirm = v => ev('window.__confirmAnswer = ' + v + '; true');
+  const selVal = (id) => ev("document.getElementById('" + id + "').value");
+  const rdLog = () => ev('JSON.stringify(window.__reads)').then(JSON.parse);
+  role = 'coach'; await openGroups('en');
+  ok('Groups loads the plans and who has an individual plan (rdLog seasonTemplates + athleteAdjustments of the org)', (await rdLog()).some(x => x === 'seasonTemplates/o1/templates?[]') && (await rdLog()).some(x => x === 'athleteAdjustments/o1/athletes?[]'), (await rdLog()).join(' | '));
+  await setF('ag-sel-a2-team', 'U20'); await waitFor('window.__writes.length===1'); await sleep(150);
+  let gw = await writes();
+  ok('single Team select (athlete without an individual plan): ONE update() users/a2 {team:"U20", templateId:"T2"}, no confirm', gw.length === 1 && gw[0].op === 'update' && gw[0].path === 'users/a2' && sortedJson(gw[0].data) === sortedJson({ team: 'U20', templateId: 'T2' }) && (await confirms()).length === 0 && /Saved/.test(await txt('#ag-state-a2')), JSON.stringify(gw));
+  await setF('ag-sel-a3-team', 'U14'); await waitFor('window.__writes.length===2'); await sleep(150);
+  gw = await writes();
+  ok('a team WITHOUT a plan (U14): templateId is DELETED in the same update; the warning "U14 has no plan yet — Cesar Forked follows the default plan until you create one." stays on the row', gw.length === 2 && gw[1].path === 'users/a3' && sortedJson(gw[1].data) === sortedJson({ team: 'U14', templateId: '__DELETE__' }) && (await txt('#ag-state-a3')) === 'U14 has no plan yet — Cesar Forked follows the default plan until you create one.' && (await ev("document.getElementById('ag-state-a3').className")) === 'ag-state warn', JSON.stringify(gw[1]));
+  ok('the in-memory athlete follows the write: a3 now has no templateId (a later move compares against it)', (await ev("findAthlete('a3').templateId === null && findAthlete('a2').templateId === 'T2'")));
+  // individual-plan athlete: confirm; Cancel writes nothing and the select goes back
+  await setConfirm(false); await setF('ag-sel-a1-team', 'U20'); await sleep(400);
+  let cf = await confirms();
+  ok('individual-plan athlete (Ali, Senior Plan -> U20 plan): the confirm says "Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?"', cf.length === 1 && cf[0] === 'Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?', cf[0]);
+  ok('Cancel = nothing written (still 2 writes in total), the Team select is back at Senior, the athlete is unchanged', (await writes()).length === 2 && (await selVal('ag-sel-a1-team')) === 'Senior' && (await ev("findAthlete('a1').team === 'Senior' && findAthlete('a1').templateId === 'T1'")) && (await txt('#ag-state-a1')) === '');
+  await setConfirm(true); await setF('ag-sel-a1-team', 'U20'); await waitFor('window.__writes.length===3'); await sleep(150);
+  gw = await writes();
+  ok('OK on the confirm writes team + templateId together: users/a1 {team:"U20", templateId:"T2"}', gw.length === 3 && gw[2].path === 'users/a1' && sortedJson(gw[2].data) === sortedJson({ team: 'U20', templateId: 'T2' }) && (await confirms()).length === 2, JSON.stringify(gw[2]));
+  ok('programme / location changes never ask and never touch templateId: users/a2 {programme:"Academy"} only', await (async () => { await setF('ag-sel-a2-programme', 'Academy'); await waitFor('window.__writes.length===4'); const w = (await writes())[3]; return w.path === 'users/a2' && JSON.stringify(w.data) === '{"programme":"Academy"}' && (await confirms()).length === 2; })());
+  await setF('ag-sel-a2-team', ''); await waitFor('window.__writes.length===5'); await sleep(150);
+  ok('clearing the Team writes the team only ({team:null}, templateId untouched)', JSON.stringify((await writes())[4].data) === '{"team":null}');
+  // bulk
+  await openGroups('en');
+  await ev("['a1','a2'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', 'U20'); await setF('ag-bulk-prog', 'Academy'); await setConfirm(false);
+  await ev("document.getElementById('ag-bulk-apply').click(); true"); await sleep(500); cf = await confirms();
+  ok('bulk Team change: ONE confirm that lists the athletes with an individual plan separately (only Ali, with his current plan) and the target plan', cf.length === 1 && /1 selected athlete\(s\) have an individual plan based on another plan:\nAli Senior \(Senior Plan\)\n\nMove them to the Default Plan plan\? Cancel = nothing is saved\./.test(cf[0]) && cf[0].indexOf('Bader') < 0, cf[0]);
+  ok('bulk Cancel = nothing written, the selection and the message "Cancelled — nothing was saved." stay', (await writes()).length === 0 && (await ev("document.querySelectorAll('#ag-body input:checked').length")) === 2 && (await txt('#ag-bulk-status')) === 'Cancelled — nothing was saved.');
+  await setConfirm(true); await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===2'); await sleep(200); gw = await writes();
+  ok('bulk OK: each athlete gets {team, programme, templateId} in ONE batch update (a1 and a2 -> U20 plan T2, programme Academy)', gw.length === 2 && gw.every(x => x.op === 'batchUpdate' && sortedJson(x.data) === sortedJson({ team: 'U20', programme: 'Academy', templateId: 'T2' })) && gw.map(x => x.path).sort().join() === 'users/a1,users/a2' && (await txt('#ag-bulk-status')) === 'Saved 2 athletes.');
+  await openGroups('en');
+  await ev("['a2','a3'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', 'U14'); await setConfirm(true);
+  await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===2'); await sleep(200); gw = await writes();
+  ok('bulk to a team without a plan: templateId deleted for each; no confirm (no individual plan); the warning "U14 has no plan yet — 2 athletes follow the default plan until you create one."', gw.length === 2 && gw.every(x => sortedJson(x.data) === sortedJson({ team: 'U14', templateId: '__DELETE__' })) && (await confirms()).length === 0 && (await txt('#ag-bulk-status')) === 'U14 has no plan yet — 2 athletes follow the default plan until you create one.' && (await ev("document.getElementById('ag-bulk-status').className")) === 'ag-bulk-status ag-state warn');
+  await openGroups('en');
+  await ev("['a2','a3'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', '__clear__');
+  await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===2'); await sleep(200);
+  ok('bulk "Team: clear" writes the team only ({team:null}); templateId is not in the write', (await writes()).every(x => JSON.stringify(x.data) === '{"team":null}'));
+  // assistant: same behaviour
+  role = 'assistantCoach'; await openGroups('en');
+  await setF('ag-sel-a2-team', 'U20'); await waitFor('window.__writes.length===1'); await sleep(150); gw = await writes();
+  ok('assistant coach: the same combined write users/a2 {team:"U20", templateId:"T2"}', gw.length === 1 && sortedJson(gw[0].data) === sortedJson({ team: 'U20', templateId: 'T2' }));
+  await setConfirm(false); await setF('ag-sel-a1-team', 'U20'); await sleep(400);
+  ok('assistant coach: the individual-plan confirm is asked too; Cancel writes nothing', (await confirms()).length === 1 && (await writes()).length === 1 && (await selVal('ag-sel-a1-team')) === 'Senior');
+  // HPD: read only
+  role = 'hpd'; await openGroups('en');
+  ok('HPD is read-only: every select disabled, no bulk bar, no plans / individual-plan rdLog, nothing written', (await ev("Array.from(document.querySelectorAll('#ag-body select')).every(function(s){return s.disabled})")) && (await ev("document.getElementById('ag-bulk').style.display")) === 'none' && !(await rdLog()).some(x => /seasonTemplates|athleteAdjustments/.test(x)) && (await writes()).length === 0);
+  role = 'coach'; await setConfirm(true);
 
   // ===================== Profile: Ali (approved plan, full info) =====================
   await openProfile('a1', 'en');

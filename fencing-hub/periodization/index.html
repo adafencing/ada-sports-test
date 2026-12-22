@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=2dd97e49"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=4289b555"></script>
 <style>
 .pl-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .pl-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -111,12 +111,15 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=d0922113"></script>
 <script>
 /* ═══════════════════════════════════════
    CATEGORY PLANS
    A category (Senior / U20 / U17 / U14) has at most ONE plan: the seasonTemplates doc whose `team` equals it.
-   - Assign: update() of the `team` field only (set on the chosen template, removed from any other template with that team).
-   - Apply:  batch.update(users/{uid}, { templateId }) only — same pattern as ADA's confirmBulkAssign. Fencing has no fork: athleteSeasonOverrides
+   - Assign: update() of the `team` field only (set on the chosen template, removed from any other template with that team), THEN the category's athletes are attached to it
+             (users/{uid}.update({templateId}) only; a category left without a plan deletes it, so the athlete follows the org default). Athletes with an individual plan
+             (athleteAdjustments doc) whose plan would change are listed in the confirm.
+   - Apply:  the repair of a mismatch the chips show - the same attach, for the athletes that do not follow the category plan. Fencing has no fork: athleteSeasonOverrides
              is not read; an athlete's individual plan (athleteAdjustments) sits on top of the plan they follow and is never touched.
    Head coach (role 'coach') can assign/apply; assistants view only. Rules are unchanged.
 ═══════════════════════════════════════ */
@@ -124,6 +127,8 @@ var user = null;
 var canEdit = false;
 var templates = [];         // [{id, name, isDefault, team}]
 var athletes = [];          // [{id, name, team, templateId, fork}]   fork: true | false | null (could not check)
+var withIndividual = {};     // uid -> true when athleteAdjustments/{org}/athletes/{uid} exists
+var indivOk = false;        // the individual-plan list is loaded (needed before a plan is assigned: those athletes are confirmed first)
 var allRoster = [];         // every listed athlete (to count the ones without a category)
 var busy = {};              // category -> true while a write is in flight
 var msgs = {};              // category -> {key, vars, kind, skipped}
@@ -151,7 +156,7 @@ function setSubtitle() {
 function tplById(id) { for (var i = 0; i < templates.length; i++) if (templates[i].id === id) return templates[i]; return null; }
 function defaultTpl() { for (var i = 0; i < templates.length; i++) if (templates[i].isDefault) return templates[i]; return null; }
 function plansFor(cat) { return templates.filter(function (t) { return t.team === cat; }); }
-function planFor(cat) { var p = plansFor(cat); return p.length ? p[0] : null; }
+function planFor(cat) { return HubPlanned.pickTemplate(templates, cat); }   // the same rule as everywhere: the team's default, else its only plan, else the first by name
 function athletesOf(cat) { return athletes.filter(function (a) { return a.team === cat; }); }
 /* Athletes Apply would write: templateId differs (null and dangling ids included). */
 function applyTargets(cat, plan) {
@@ -195,6 +200,10 @@ async function loadAll() {
     return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, templateId: x.templateId || null };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   athletes = allRoster.filter(function (a) { return HUB_TEAMS.indexOf(a.team) > -1; });
+  if (canEdit) {
+    try { var asnap = await window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').get(); withIndividual = {}; asnap.docs.forEach(function (d) { withIndividual[d.id] = true; }); indivOk = true; }
+    catch (e3) { console.warn('[hub] individual plans not available - assigning a plan is blocked:', errText(e3)); indivOk = false; }
+  }
 
   loaded = true;
 }
@@ -255,7 +264,7 @@ function renderCard(cat) {
     if (aths.length && !targets.length) card.appendChild(el('div', 'pl-sub', hubT('per.upToDate')));
   }
   if (ownMsg) {
-    card.appendChild(el('div', 'pl-msg ' + (ownMsg.kind || ''), hubT(ownMsg.key, ownMsg.vars)));
+    card.appendChild(el('div', 'pl-msg ' + (ownMsg.kind || ''), hubT(ownMsg.key, ownMsg.vars) + (ownMsg.extra ? ' ' + hubT(ownMsg.extra.key, ownMsg.extra.vars) : '')));
   }
   return card;
 }
@@ -278,23 +287,68 @@ function render() {
 }
 
 /* ───────── writes ───────── */
+/* Attaching athletes to a plan. sim = the plans as they WILL be (team fields after the change). For each given athlete: templateId = pickTemplate(sim, their team) (none = delete the field).
+   Returns the writes {a, tid, at} that differ from what is stored, and the athletes with an individual plan whose followed plan would change (to be confirmed first). */
+function attachWrites(sim, list) {
+  var writes = [], indiv = [];
+  list.forEach(function (a) {
+    var at = HubPlanned.attachToTeam(sim, a, a.team);
+    if ((a.templateId || null) === at.templateId) return;
+    writes.push({ a: a, tid: at.templateId, at: at });
+    if (at.changes && withIndividual[a.id]) indiv.push(a.name + ' (' + planNameOf(at.from) + ' \u2192 ' + planNameOf(at.to) + ')');
+  });
+  return { writes: writes, indiv: indiv };
+}
+function planNameOf(id) { var t = tplById(id); return t ? t.name : hubT('per.noPlanName'); }
+function withTeams(change) {            // a copy of the plans with {id: team|null} applied
+  return templates.map(function (t) { return Object.assign({}, t, change.hasOwnProperty(t.id) ? { team: change[t.id] } : {}); });
+}
+function confirmText(base, plan) {
+  var q = base;
+  if (plan.writes.length) q += '\n\n' + hubT(plan.writes.length === 1 ? 'per.confirmAttach1' : 'per.confirmAttachN', { n: plan.writes.length });
+  if (plan.indiv.length) q += '\n\n' + hubT('per.confirmIndiv', { list: plan.indiv.join('\n') });
+  return q;
+}
+async function commitWrites(writes) {   // users/{uid}.update({templateId}) only; returns the number written (memory is patched after each committed chunk)
+  var FV = firebase.firestore.FieldValue, n = 0;
+  for (var i = 0; i < writes.length; i += BATCH_MAX) {
+    var chunk = writes.slice(i, i + BATCH_MAX), batch = window.db.batch();
+    chunk.forEach(function (w) { batch.update(window.db.collection('users').doc(w.a.id), { templateId: w.tid === null ? FV.delete() : w.tid }); });
+    await batch.commit();
+    chunk.forEach(function (w) { w.a.templateId = w.tid; });
+    n += chunk.length;
+  }
+  return n;
+}
+
 async function doAssign(cat, value) {
   if (!canEdit || busy[cat]) return;
+  if (!indivOk) { setMsg(cat, 'per.indivErr', null, 'err'); render(); return; }
   var plan = planFor(cat);
   var FV = firebase.firestore.FieldValue;
   var batch = window.db.batch();
-  var doneKey, ops = 0;
+  var doneKey, ops = 0, change = {}, plan2;
+  var cleared = [];                                       // plans that lose this category
   if (value === '__none__') {
     if (!plan) return;
-    if (!window.confirm(hubT('per.confirmClear', { cat: cat }))) return;
-    plansFor(cat).forEach(function (t) { batch.update(tplCol().doc(t.id), { team: FV.delete() }); ops++; });
+    plansFor(cat).forEach(function (t) { batch.update(tplCol().doc(t.id), { team: FV.delete() }); ops++; change[t.id] = null; cleared.push(t.id); });
+    // athletes attached to a removed plan fall back to the org default (templateId deleted); an athlete on another plan keeps it
+    plan2 = attachWrites(withTeams(change), athletesOf(cat).filter(function (a) { return cleared.indexOf(a.templateId) > -1; }));
+    if (!window.confirm(confirmText(hubT('per.confirmClear', { cat: cat }), plan2))) return;
     doneKey = 'per.cleared';
   } else {
     var chosen = tplById(value);
     if (!chosen || chosen.team === cat) return;
+    var other = chosen.team;
+    plansFor(cat).forEach(function (t) { if (t.id !== chosen.id) { change[t.id] = null; } });
+    change[chosen.id] = cat;
+    var sim = withTeams(change);
+    // the category's athletes follow the chosen plan; the athletes of the category it moved from, if they were attached to it, follow that category's next plan (or the default)
+    var move = athletesOf(cat).concat(other ? athletesOf(other).filter(function (a) { return a.templateId === chosen.id; }) : []);
+    plan2 = attachWrites(sim, move);
     var q = chosen.team ? hubT('per.confirmAssignMove', { plan: chosen.name, other: chosen.team, cat: cat })
                         : hubT('per.confirmAssign', { plan: chosen.name, cat: cat });
-    if (!window.confirm(q)) return;
+    if (!window.confirm(confirmText(q, plan2))) return;
     batch.update(tplCol().doc(chosen.id), { team: cat }); ops++;
     plansFor(cat).forEach(function (t) { if (t.id !== chosen.id) { batch.update(tplCol().doc(t.id), { team: FV.delete() }); ops++; } });   // one plan per category
     doneKey = 'per.assigned';
@@ -307,32 +361,36 @@ async function doAssign(cat, value) {
     busy[cat] = false; setMsg(cat, 'per.failed', { err: errText(e) }, 'err'); render();
     return;
   }
-  if (value === '__none__') plansFor(cat).forEach(function (t) { t.team = null; });
-  else { plansFor(cat).forEach(function (t) { t.team = null; }); tplById(value).team = cat; }
-  busy[cat] = false; picks[cat] = undefined; setMsg(cat, doneKey, { cat: cat }, 'ok'); render();
+  Object.keys(change).forEach(function (id) { tplById(id).team = change[id]; });
+  var written = 0;
+  try { written = await commitWrites(plan2.writes); }
+  catch (e2) {
+    console.error('[hub] attaching athletes failed after the plan was assigned', e2);
+    busy[cat] = false; picks[cat] = undefined; setMsg(cat, 'per.failedAttach', { err: errText(e2) }, 'err'); render();   // the status chips show who is still on another plan; Apply repairs them
+    return;
+  }
+  busy[cat] = false; picks[cat] = undefined; setMsg(cat, doneKey, { cat: cat }, 'ok');
+  if (written) msgs[cat].extra = { key: 'per.attached', vars: { n: written } };
+  render();
 }
 
+/* Repair: attach the category's athletes to the category's plan again (a mismatch the chips show, e.g. after a per-athlete assignment in ADA, or an older athlete). */
 async function doApply(cat) {
   if (!canEdit || busy[cat]) return;
+  if (!indivOk) { setMsg(cat, 'per.indivErr', null, 'err'); render(); return; }
   var plan = planFor(cat);
   if (!plan) return;
   var targets = applyTargets(cat, plan);
   if (!targets.length) return;
+  var p = attachWrites(templates, targets);
   var q = targets.length === 1 ? hubT('per.confirmApply1', { plan: plan.name, cat: cat })
                                : hubT('per.confirmApplyN', { plan: plan.name, n: targets.length, cat: cat });
+  if (p.indiv.length) q += '\n\n' + hubT('per.confirmIndiv', { list: p.indiv.join('\n') });
   if (!window.confirm(q)) return;
   busy[cat] = true; setMsg(cat, 'att.saving', null, ''); render();
   var written = 0;
-  try {
-    for (var i = 0; i < targets.length; i += BATCH_MAX) {
-      var chunk = targets.slice(i, i + BATCH_MAX);
-      var batch = window.db.batch();
-      chunk.forEach(function (a) { batch.update(window.db.collection('users').doc(a.id), { templateId: plan.id }); });   // templateId only
-      await batch.commit();
-      chunk.forEach(function (a) { a.templateId = plan.id; });
-      written += chunk.length;
-    }
-  } catch (e) {
+  try { written = await commitWrites(p.writes); }
+  catch (e) {
     console.error('[hub] apply failed after', written, 'athletes', e);
     busy[cat] = false; setMsg(cat, 'per.failed', { err: errText(e) }, 'err'); render();
     return;

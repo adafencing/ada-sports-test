@@ -273,6 +273,21 @@ var HubPlanned = (function () {
     return mine.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })[0];
   }
 
+  /* ───────── attaching an athlete to the plan of their team (PURE; Groups, Category plans and scripts/sync-athlete-plans.js use it) ───────── */
+  /* the plan an athlete follows today: users.templateId when that template exists, else the org default; null when neither */
+  function followedPlanId(templates, templateId) {
+    var list = templates || [], def = null, hit = null;
+    list.forEach(function (t) { if (t && t.id === templateId && templateId) hit = t; if (t && t.isDefault && !def) def = t; });
+    return hit ? hit.id : (def ? def.id : null);
+  }
+  /* Setting an athlete's team = attaching them to that team's plan (pickTemplate): {templateId: id | null (no plan: the field is deleted), noPlan, from, to, changes}.
+     from / to = the plan followed before / after (a team without a plan -> the org default); changes = from !== to. */
+  function attachToTeam(templates, athlete, team) {
+    var tp = team ? pickTemplate(templates, team) : null, tid = tp ? tp.id : null, from = followedPlanId(templates, athlete && athlete.templateId);
+    var to = tid || followedPlanId(templates, null);
+    return { templateId: tid, noPlan: !tp, from: from, to: to, changes: from !== to };
+  }
+
   /* ───────── one day of a microcycle plan -> attendance slots ───────── */
   function sessionsOfDay(entries) {
     var out = [], used = {};
@@ -409,6 +424,6 @@ var HubPlanned = (function () {
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
-    sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
+    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();
