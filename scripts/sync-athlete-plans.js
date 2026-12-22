@@ -7,7 +7,8 @@
  * Rule (the SAME code as the hub: HubPlanned.attachToTeam / pickTemplate from fencing-hub/assets/hub-planned.js, loaded here):
  *   expected = pickTemplate(the org's plans, athlete.team)      -> its id; a team without a plan -> no templateId (the field is deleted: the athlete follows the org default)
  *   a write happens only where the stored templateId differs from expected.
- * Athletes with NO team are never touched. Athletes that have an individual plan (athleteAdjustments/{org}/athletes/{uid} exists) AND whose followed plan would change are LISTED and
+ *   no team at all -> expected = the org default: templateId is removed (no team = no team plan = default), like a cleared team in Groups.
+ * Athletes that have an individual plan (athleteAdjustments/{org}/athletes/{uid} exists) AND whose followed plan would change are LISTED and
  * SKIPPED (there is no --force: move those one at a time in the hub, where the coach is asked first). Only users/{uid}.templateId is ever written; nothing else, no other collection.
  *
  * DRY-RUN BY DEFAULT. Writes nothing unless --apply AND --confirm-project=<same project id> are both given.
@@ -43,13 +44,12 @@ function checkApplyAllowed(args, projectId) {
 }
 
 /* Pure planning step. athletes: [{id, data}], plansByOrg: {orgId: [{id, name, isDefault, team}]}, indivByOrg: {orgId: {uid: true}}.
-   Returns {writes: [{id, orgId, name, team, from: stored, to: expected|null}], skipped: [{id, orgId, name, team, ...}], untouched: n (no team), ok: n (already right)}. */
+   Returns {writes: [{id, orgId, name, team (null = no team), from: stored, to: expected|null}], skipped: [{id, orgId, name, team, ...}], ok: n (already right)}. */
 function plan(athletes, plansByOrg, indivByOrg, HP) {
   HP = HP || loadHubPlanned();
-  const out = { writes: [], skipped: [], untouched: 0, ok: 0 };
+  const out = { writes: [], skipped: [], ok: 0 };
   athletes.slice().sort((a, b) => (a.data.orgId || '').localeCompare(b.data.orgId || '') || (a.data.name || a.id).localeCompare(b.data.name || b.id)).forEach((a) => {
     const d = a.data, orgId = d.orgId || '', team = d.team || null;
-    if (!team) { out.untouched++; return; }
     const tpls = plansByOrg[orgId] || [], stored = d.templateId || null, at = HP.attachToTeam(tpls, { templateId: stored }, team);
     if (stored === at.templateId) { out.ok++; return; }
     const row = { id: a.id, orgId, name: d.name || a.id, team, from: stored, to: at.templateId, noPlan: at.noPlan };
@@ -75,8 +75,8 @@ async function run(db, args, log, fieldDelete, HP) {
     indivByOrg[orgId] = {}; ad.docs.forEach((d) => { indivByOrg[orgId][d.id] = true; });
   }
   const p = plan(athletes, plansByOrg, indivByOrg, HP);
-  p.writes.forEach((w) => log('  ~ ' + w.orgId + '  ' + w.name + ' [' + w.team + ']  templateId ' + (w.from || '(none)') + ' -> ' + (w.to || '(deleted: ' + w.team + ' has no plan, follows the org default)')));
-  p.skipped.forEach((w) => log('  ! SKIPPED (has an individual plan, plan would change ' + w.fromName + ' -> ' + w.toName + ')  ' + w.orgId + '  ' + w.name + ' [' + w.team + ']  - move in the hub (Groups / Category plans), where the coach is asked'));
+  p.writes.forEach((w) => log('  ~ ' + w.orgId + '  ' + w.name + ' [' + (w.team || 'no team') + ']  templateId ' + (w.from || '(none)') + ' -> ' + (w.to || '(deleted: ' + (w.team ? w.team + ' has no plan' : 'no team') + ', follows the org default)')));
+  p.skipped.forEach((w) => log('  ! SKIPPED (has an individual plan, plan would change ' + w.fromName + ' -> ' + w.toName + ')  ' + w.orgId + '  ' + w.name + ' [' + (w.team || 'no team') + ']  - move in the hub (Groups / Category plans), where the coach is asked'));
   const gate = checkApplyAllowed(args, projectId);
   let written = 0;
   if (gate.ok && p.writes.length) {
@@ -86,7 +86,7 @@ async function run(db, args, log, fieldDelete, HP) {
       await b.commit();
     }
   } else if (args.apply && !gate.ok) log('\nNOT applying: ' + gate.reason);
-  log('\nSummary: ' + p.writes.length + ' to ' + (gate.ok ? 'write (written ' + written + ')' : 'write (dry-run: nothing written)') + ', ' + p.skipped.length + ' skipped (individual plan), ' + p.untouched + ' without a team (untouched), ' + p.ok + ' already right');
+  log('\nSummary: ' + p.writes.length + ' to ' + (gate.ok ? 'write (written ' + written + ')' : 'write (dry-run: nothing written)') + ', ' + p.skipped.length + ' skipped (individual plan), ' + p.ok + ' already right');
   return { plan: p, written, gate };
 }
 

@@ -282,11 +282,10 @@ function setRowState(id, kind, key, vars, ttl) {
 }
 function planName(id) { var t = templates.filter(function (x) { return x.id === id; })[0]; return t ? t.name : hubT('athl.groups.noPlanName'); }
 /* Setting an athlete's team attaches them to that team's plan IN THE SAME WRITE: templateId = pickTemplate(team).id; a team without a plan deletes templateId (the athlete follows the org default).
-   A cleared team writes the team only (templateId stays, like an athlete with no team in scripts/sync-athlete-plans.js). */
+   A cleared team writes {team: null, templateId: delete} in ONE update: no team = no team plan = the org default (same rule as scripts/sync-athlete-plans.js). */
 function attachPatch(a, team) {
-  if (!team) return { patch: { team: null }, at: null };
-  var at = HubPlanned.attachToTeam(templates, a, team);
-  return { patch: { team: team, templateId: at.templateId === null ? firebase.firestore.FieldValue.delete() : at.templateId }, at: at };
+  var at = HubPlanned.attachToTeam(templates, a, team || null);
+  return { patch: { team: team || null, templateId: at.templateId === null ? firebase.firestore.FieldValue.delete() : at.templateId }, at: at };
 }
 async function saveField(id, field, value, selectEl) {
   var a = findAthlete(id);
@@ -294,7 +293,7 @@ async function saveField(id, field, value, selectEl) {
   var prev = a[field] || null;
   var patch = {}, at = null;
   if (field === 'team') {
-    if (value && !planDataOk) { if (selectEl) selectEl.value = prev || ''; setRowState(id, 'err', 'athl.groups.plansErr'); return; }
+    if (!planDataOk) { if (selectEl) selectEl.value = prev || ''; setRowState(id, 'err', 'athl.groups.plansErr'); return; }
     var ap = attachPatch(a, value); patch = ap.patch; at = ap.at;
     if (at && at.changes && withIndividual[id] && !window.confirm(hubT('athl.groups.confirmIndiv', { name: a.name, old: planName(at.from), plan: planName(at.to) }))) {
       if (selectEl) selectEl.value = prev || '';             // Cancel = nothing written, the team stays as it was
@@ -306,7 +305,7 @@ async function saveField(id, field, value, selectEl) {
     await window.db.collection('users').doc(id).update(patch);
     a[field] = value;                                     // patch in-memory only after success
     if (at) a.templateId = at.templateId;
-    if (at && at.noPlan) setRowState(id, 'warn', 'athl.groups.noPlanWarn', { team: value, name: a.name }, 9000);
+    if (at && at.noPlan && value) setRowState(id, 'warn', 'athl.groups.noPlanWarn', { team: value, name: a.name }, 9000);
     else setRowState(id, 'ok', 'athl.groups.saved', null, 2000);
     if (field === 'team') renderCount();                  // row stays in place until the next filter change
   } catch (err) {
@@ -335,11 +334,11 @@ async function applyBulk() {
   if (!Object.keys(patch).length) { setBulk('err', 'athl.groups.pickField'); return; }
   var per = {}, noPlan = false, moving = [];               // per-athlete patch: the Team also carries that athlete's templateId
   if (patch.team !== undefined) {
-    if (patch.team && !planDataOk) { setBulk('err', 'athl.groups.plansErr'); return; }
+    if (!planDataOk) { setBulk('err', 'athl.groups.plansErr'); return; }
     ids.forEach(function (id) {
       var a = findAthlete(id), ap = attachPatch(a, patch.team), p = Object.assign({}, patch, ap.patch);
       per[id] = { p: p, tid: ap.at ? ap.at.templateId : undefined };
-      if (ap.at) { if (ap.at.noPlan) noPlan = true; if (ap.at.changes && withIndividual[id]) moving.push(a.name + ' (' + planName(ap.at.from) + ')'); }
+      if (ap.at) { if (ap.at.noPlan && patch.team) noPlan = true; if (ap.at.changes && withIndividual[id]) moving.push(a.name + ' (' + planName(ap.at.from) + ')'); }
     });
     if (moving.length && !window.confirm(hubT('athl.groups.confirmIndivN', { n: moving.length, list: moving.join('\n'), plan: planName(HubPlanned.attachToTeam(templates, {}, patch.team).to) }))) { setBulk('ok', 'athl.groups.cancelled'); return; }   // Cancel = nothing written
   }

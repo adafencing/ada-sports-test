@@ -149,6 +149,9 @@ async function users() {
   // coach / assistant -> athlete doc
   for (const [who, label] of [[U.coachA, 'coach'], [U.asstA, 'assistant']]) {
     await allow('users: the ' + label + ' sets an athlete\'s templateId (only that field)', who, db => updateDoc(D(db, 'users/ath2'), { templateId: 'T2' }), 'need');
+    await allow('users: the ' + label + ' sets templateId null (templateId-only write: follow the org default)', who, db => updateDoc(D(db, 'users/ath2'), { templateId: null }), 'need');
+    await allow('users: the ' + label + ' DELETES templateId (templateId-only write)', who, db => updateDoc(D(db, 'users/ath2'), { templateId: deleteField() }), 'need');
+    for (const bad of [123, true, ['T2'], { id: 'T2' }]) await deny('users: the ' + label + ' cannot write a non-string templateId on its own (' + JSON.stringify(bad) + ')', who, db => updateDoc(D(db, 'users/ath2'), { templateId: bad }));
     await deny('users: the ' + label + ' cannot set templateId together with another field', who, db => updateDoc(D(db, 'users/ath2'), { templateId: 'T2', name: 'x' }));
     await deny('users: the ' + label + ' cannot edit an athlete of ANOTHER org', who, db => updateDoc(D(db, 'users/athB'), { templateId: 'T2' }));
     await deny('users: the ' + label + ' cannot edit a field outside the three lists (name)', who, db => updateDoc(D(db, 'users/ath2'), { name: 'Renamed' }));
@@ -167,6 +170,9 @@ async function users() {
     await allow('users attach: the ' + label + ' sets team + templateId (a string) in ONE update', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }), 'need');
     await allow('users attach: the ' + label + ' sets team + programme + location + templateId in ONE update', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U17', programme: 'C', location: 'Dammam', templateId: 'T1' }), 'need');
     await allow('users attach: the ' + label + ' sets team and DELETES templateId (a team without a plan: deleteField)', who, db => updateDoc(D(db, 'users/ath1'), { team: 'U14', templateId: deleteField() }), 'need');
+    await allow('users attach: the ' + label + ' CLEARS the team and deletes templateId in ONE update ({team: null, templateId: deleteField()})', who, db => updateDoc(D(db, 'users/ath1'), { team: null, templateId: deleteField() }), 'need');
+    await allow('users attach: the ' + label + ' clears the team with templateId null', who, db => updateDoc(D(db, 'users/ath2'), { team: null, templateId: null }), 'need');
+    await deny('users attach: the ' + label + ' cannot clear the team with a non-string templateId', who, db => updateDoc(D(db, 'users/ath2'), { team: null, templateId: 5 }));
     await allow('users attach: the ' + label + ' sets team + templateId null', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U20', templateId: null }), 'need');
     await allow('users attach: a batch of combined team + templateId updates (Groups bulk edit)', who, db => { const b = writeBatch(db); b.update(D(db, 'users/ath1'), { team: 'U20', templateId: 'T2' }); b.update(D(db, 'users/ath2'), { team: 'U20', templateId: 'T2' }); return b.commit(); }, 'need');
     for (const bad of [123, true, ['T1'], { id: 'T1' }]) await deny('users attach: the ' + label + ' cannot write a non-string templateId with a team change (' + JSON.stringify(bad) + ')', who, db => updateDoc(D(db, 'users/ath2'), { team: 'U14', templateId: bad }));

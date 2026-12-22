@@ -192,7 +192,12 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   ok('OK on the confirm writes team + templateId together: users/a1 {team:"U20", templateId:"T2"}', gw.length === 3 && gw[2].path === 'users/a1' && sortedJson(gw[2].data) === sortedJson({ team: 'U20', templateId: 'T2' }) && (await confirms()).length === 2, JSON.stringify(gw[2]));
   ok('programme / location changes never ask and never touch templateId: users/a2 {programme:"Academy"} only', await (async () => { await setF('ag-sel-a2-programme', 'Academy'); await waitFor('window.__writes.length===4'); const w = (await writes())[3]; return w.path === 'users/a2' && JSON.stringify(w.data) === '{"programme":"Academy"}' && (await confirms()).length === 2; })());
   await setF('ag-sel-a2-team', ''); await waitFor('window.__writes.length===5'); await sleep(150);
-  ok('clearing the Team writes the team only ({team:null}, templateId untouched)', JSON.stringify((await writes())[4].data) === '{"team":null}');
+  ok('clearing the Team writes {team:null, templateId:delete} in ONE update (no team = the org default); no confirm for an athlete without an individual plan, and no "no plan yet" warning', (await writes())[4].path === 'users/a2' && sortedJson((await writes())[4].data) === sortedJson({ team: null, templateId: '__DELETE__' }) && (await confirms()).length === 2 && (await ev("findAthlete('a2').team === null && findAthlete('a2').templateId === null")) && !/no plan yet/.test(await txt('#ag-state-a2')));
+  // clearing the Team of an individual-plan athlete: same confirm as any plan move (fresh page: Ali is on the Senior plan T1, the default is T2)
+  await openGroups('en'); await setConfirm(false); await setF('ag-sel-a1-team', ''); await sleep(400); cf = await confirms();
+  ok('clearing the Team of an individual-plan athlete asks first: "Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?"; Cancel = nothing written, the select is back at Senior', cf.length === 1 && cf[0] === 'Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?' && (await writes()).length === 0 && (await selVal('ag-sel-a1-team')) === 'Senior', cf[0]);
+  await setConfirm(true); await setF('ag-sel-a1-team', ''); await waitFor('window.__writes.length===1'); await sleep(150);
+  ok('OK writes users/a1 {team:null, templateId:delete} in ONE update', (await writes())[0].path === 'users/a1' && sortedJson((await writes())[0].data) === sortedJson({ team: null, templateId: '__DELETE__' }) && (await ev("findAthlete('a1').templateId === null")));
   // bulk
   await openGroups('en');
   await ev("['a1','a2'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', 'U20'); await setF('ag-bulk-prog', 'Academy'); await setConfirm(false);
@@ -208,7 +213,11 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   await openGroups('en');
   await ev("['a2','a3'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', '__clear__');
   await ev("document.getElementById('ag-bulk-apply').click(); true"); await waitFor('window.__writes.length===2'); await sleep(200);
-  ok('bulk "Team: clear" writes the team only ({team:null}); templateId is not in the write', (await writes()).every(x => JSON.stringify(x.data) === '{"team":null}'));
+  ok('bulk "Team: clear" writes {team:null, templateId:delete} for each athlete in ONE batch update; no confirm (no individual plan), no "no plan" warning', (await writes()).length === 2 && (await writes()).every(x => x.op === 'batchUpdate' && sortedJson(x.data) === sortedJson({ team: null, templateId: '__DELETE__' })) && (await confirms()).length === 0 && !/no plan yet/.test(await txt('#ag-bulk-status')) && (await txt('#ag-bulk-status')) === 'Saved 2 athletes.');
+  await openGroups('en');
+  await ev("['a1','a2'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', '__clear__'); await setConfirm(false);
+  await ev("document.getElementById('ag-bulk-apply').click(); true"); await sleep(500); cf = await confirms();
+  ok('bulk "Team: clear" with an individual-plan athlete: the same confirm lists only Ali with his plan and the default plan; Cancel = nothing written', cf.length === 1 && /1 selected athlete\(s\) have an individual plan based on another plan:\nAli Senior \(Senior Plan\)\n\nMove them to the Default Plan plan\?/.test(cf[0]) && (await writes()).length === 0, cf[0]);
   // assistant: same behaviour
   role = 'assistantCoach'; await openGroups('en');
   await setF('ag-sel-a2-team', 'U20'); await waitFor('window.__writes.length===1'); await sleep(150); gw = await writes();

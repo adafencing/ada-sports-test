@@ -239,7 +239,9 @@ service cloud.firestore {
       allow update: if (isCoach() || isAssistantCoach())
                        && resource.data.role == 'athlete'
                        && resource.data.orgId == myOrgId()
-                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['templateId']);
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['templateId'])
+                       && (request.resource.data.get('templateId', null) == null
+                           || request.resource.data.templateId is string);
       // Hub (/fencing-hub/athlete-groups): coach/assistant may set ONLY the
       // three group fields on an athlete doc in their own org, values validated.
       allow update: if (isCoach() || isAssistantCoach())
