@@ -5,7 +5,7 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
 const OUT = require('os').tmpdir();
 let PAR;
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const PORT = 9444; const BASE = 'http://localhost:5500';
+const PORT = +process.env.CDP_PORT || 9444; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const results = []; const ok = (n, c, x) => { results.push([c ? 'PASS' : 'FAIL', n, x === undefined ? '' : String(x)]); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 140))); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -73,7 +73,7 @@ const FAKE_GATE = (role) => `
 (async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdpv-'));
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + profile, '--window-size=1100,1000', 'about:blank'], { stdio: 'ignore' });
-  let targets; for (let i = 0; i < 40; i++) { try { targets = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (targets.some(t => t.type === 'page')) break; } catch (e) {} await sleep(250); }
+  let targets; for (let i = 0; i < 160; i++) { try { targets = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (targets.some(t => t.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pending = {}; const errors = []; let role = 'coach';
   ws.addEventListener('message', async ev => {

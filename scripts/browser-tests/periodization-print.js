@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const PDF = require('./pdf-text');
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const PORT = 9452; const BASE = 'http://localhost:5500';
+const PORT = +process.env.CDP_PORT || 9452; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const OUT = path.join(__dirname, 'output');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -86,7 +86,7 @@ const ARABIC = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpr-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
-  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
   const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });

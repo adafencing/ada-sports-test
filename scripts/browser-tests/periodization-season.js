@@ -2,7 +2,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const PORT = 9999; const BASE = 'http://localhost:5500'; const OUT = require('os').tmpdir(); let PAR;
+const PORT = +process.env.CDP_PORT || 9999; const BASE = process.env.HUB_BASE || 'http://localhost:5500'; const OUT = require('os').tmpdir(); let PAR;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed 'today' (Wed 16 Dec 2026), so the suite gives the same result on any weekday
 const results = [];
@@ -68,7 +68,7 @@ const FAKE_GATE = (variant, role) => `
 
 (async () => {
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdps-')), '--window-size=1250,1000', 'about:blank'], { stdio: 'ignore' });
-  let t; for (let i = 0; i < 40; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
+  let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let variant = 'none-saved', role = 'coach'; const errors = []; const navs = [];
   ws.addEventListener('message', ev => { const m = JSON.parse(ev.data);
