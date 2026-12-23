@@ -1270,7 +1270,9 @@ var AdjCore = (function () {
   function compKey(c) { return c && c.id ? String(c.id) : String(c && c.title) + '|' + String(c && c.startDate); }
   /* an individually added competition ({id,name,date,endDate?,priority,location?}) in the team competition shape */
   function addedAsTeam(a) {
-    return { id: a.id, title: a.name, startDate: a.date, endDate: a.endDate || a.date, priority: a.priority, location: a.location || '', individual: true };
+    var o = { id: a.id, title: a.name, startDate: a.date, endDate: a.endDate || a.date, priority: a.priority, location: a.location || '', individual: true };
+    if (typeof a.fromTeamId === 'string' && a.fromTeamId) { o.fromTeamId = a.fromTeamId; o.fromTeamName = typeof a.fromTeamName === 'string' ? a.fromTeamName : ''; }   // an own copy of a team competition ("Individual (was <team name>)")
+    return o;
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
@@ -1359,11 +1361,13 @@ var AdjCore = (function () {
     if (c.endDate != null && spanDays(c.date, c.endDate) + 1 > MAX_SPAN_DAYS) return { ok: false, reason: 'span' };
     if (!isPrio(c.priority)) return { ok: false, reason: 'priority' };
     if (c.location != null && (typeof c.location !== 'string' || c.location.length > 80)) return { ok: false, reason: 'location' };
+    if (c.fromTeamId != null && (typeof c.fromTeamId !== 'string' || !c.fromTeamId || c.fromTeamId.length > 100)) return { ok: false, reason: 'fromTeamId' };
+    if (c.fromTeamName != null && (typeof c.fromTeamName !== 'string' || c.fromTeamName.length > 80)) return { ok: false, reason: 'fromTeamName' };
     return { ok: true };
   }
   /* the document written to athleteAdjustments/{org}/athletes/{uid} (without updatedBy / updatedAt): clean copies, no undefined. prio = {competitionKey: 'A'|'B'|'C'} (only valid labels are kept) */
   function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio, ext) {
-    var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); return o; });
+    var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); if (typeof c.fromTeamId === 'string' && c.fromTeamId) { o.fromTeamId = c.fromTeamId; if (c.fromTeamName) o.fromTeamName = String(c.fromTeamName).slice(0, 80); } return o; });
     var cp = {}; Object.keys(prio || {}).forEach(function (k) { if (isPrio(prio[k]) && k.length <= 100) cp[k] = prio[k]; });
     var doc = { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
     // ext = {phaseOverrides, competitionResults} (or the athlete document it comes from): carried over, so a competition edit never wipes them. An empty map is left out.
@@ -1381,9 +1385,23 @@ var AdjCore = (function () {
     var skip = ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).map(String).filter(function (k) { return live[k]; });
     var prio = {}, pm = prioMapOf(adj); Object.keys(pm).forEach(function (k) { if (live[k]) prio[k] = pm[k]; });
     var res = {}, rm = resultsMapOf(adj); Object.keys(rm).forEach(function (k) { if (live[k] || own[k]) res[k] = rm[k]; });
-    return { skip: skip, prio: prio, results: res };
+    return { skip: skip, prio: prio, results: res, add: ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).slice() };   // add = the own competitions, untouched (fromTeamId / fromTeamName stay)
   }
-  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+  /* the athlete edits the name / place / dates of a TEAM competition -> their OWN copy (new id, fromTeamId = the team key, fromTeamName). eff = the competition as the list shows it,
+     tc = the team competition. Priority label, target (own, else the team's - the copy no longer follows the team), result and notes move to the copy. The caller replaces eff by the copy;
+     the team key then drops out of the list, which saves it as skipped. */
+  function forkTeamCompetition(eff, tc) {
+    var tgt = (eff && eff.target) || (eff && eff.teamTarget) || (tc && tc.target) || '';
+    var pr = isPrio(eff && eff.priority) ? eff.priority : prioOf(tc);
+    return { id: 'i' + newId() + newId(), title: eff.title || (tc && tc.title) || '', startDate: eff.startDate, endDate: eff.endDate || eff.startDate, location: eff.location || '', priority: pr,
+      individual: true, fromTeamId: compKey(tc), fromTeamName: String((tc && tc.title) || eff.title || '').slice(0, 80), teamTarget: '', ownTarget: tgt, target: tgt, result: eff.result || '', notes: eff.notes || '' };
+  }
+  /* "Back to team version": the team competition again, with the copy's label / target / result / notes moved back (a target equal to the team's is not kept as an own one) */
+  function unforkCompetition(copy, tc) {
+    var tt = typeof tc.target === 'string' ? tc.target : '', own = copy.target && copy.target !== tt ? copy.target : '';
+    return Object.assign({}, tc, { individual: false, priority: isPrio(copy.priority) ? copy.priority : prioOf(tc), teamTarget: tt, ownTarget: own, target: own, result: copy.result || '', notes: copy.notes || '' });
+  }
+  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, forkTeamCompetition: forkTeamCompetition, unforkCompetition: unforkCompetition, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };

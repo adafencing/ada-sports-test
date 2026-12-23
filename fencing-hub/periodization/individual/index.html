@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4289b555"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=88ba3bce"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -232,7 +232,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=938b8bf4"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=d0922113"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=30dd027c"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -867,7 +867,7 @@ function renderCompetitions(root) {
     var isSk = r.kind === 'team' && skipped.indexOf(r.key) > -1; if (isSk) { tr.dataset.skipped = '1'; tr.className = 'sk'; }
     var title = r.kind === 'team' ? (r.c.title || '') : r.o.name, end = r.kind === 'team' ? (r.c.endDate || r.c.startDate) : (r.o.endDate || r.o.date);
     tr.appendChild(el('td', 'n', rangeLabel(r.date, end)));
-    var nm = el('td', 'nm', title); if (r.kind === 'own') { var tag = el('span', 'ip-owntag', hubT('per.ip.own')); nm.appendChild(document.createTextNode(' ')); nm.appendChild(tag); }
+    var nm = el('td', 'nm', title); if (r.kind === 'own') { var tag = el('span', 'ip-owntag', r.o.fromTeamId ? hubT('per.ip.indWas', { name: r.o.fromTeamName || r.o.fromTeamId }) : hubT('per.ip.own')); nm.appendChild(document.createTextNode(' ')); nm.appendChild(tag); }
     var loc = r.kind === 'team' ? r.c.location : r.o.location; if (loc) nm.appendChild(el('div', 'sub', loc)); tr.appendChild(nm);
     var tp = r.kind === 'team' ? AdjCore.prioOf(r.c) : null, tpc = el('td', 'tp'); if (tp) tpc.appendChild(prioSpan(tp)); else tpc.textContent = '–'; tr.appendChild(tpc);
     var ac = el('td', 'ap');
@@ -1139,7 +1139,7 @@ function renderTimeline(root) {
     (byWeek[w] || []).forEach(function (x) {
       if (x.kind === 'comp') {
         var ep = effPrio(x.c), ind = !!(x.c.individual || x.c.priorityChanged), b = el('span', 'ip-tlpri ' + ep.p + (ind ? ' ind' : ''), ep.p);
-        b.title = (x.c.title || '') + ' · ' + hubT('per.season.prio', { p: ep.p }) + (x.c.individual ? ' · ' + hubT('per.ip.own') : x.c.priorityChanged ? ' · ' + hubT('per.ip.changed') : ''); b.dataset.comp = String(x.c.id == null ? '' : x.c.id); if (ind) b.dataset.individual = '1';
+        b.title = (x.c.title || '') + ' · ' + hubT('per.season.prio', { p: ep.p }) + (x.c.individual ? ' · ' + (x.c.fromTeamId ? hubT('per.ip.indWas', { name: x.c.fromTeamName || x.c.fromTeamId }) : hubT('per.ip.own')) : x.c.priorityChanged ? ' · ' + hubT('per.ip.changed') : ''); b.dataset.comp = String(x.c.id == null ? '' : x.c.id); if (ind) b.dataset.individual = '1';
         ec.appendChild(b);
       } else { var cp = el('span', 'ip-tlcamp', hubT('per.season.camp')); cp.title = x.c.title || ''; ec.appendChild(cp); }
     });

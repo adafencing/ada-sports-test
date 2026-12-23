@@ -942,6 +942,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div id="template-list"></div>
 
             <button class="comp-add-toggle" onclick="promptNewTemplate()">+ New Template</button>
+            <button class="comp-add-toggle" id="tpl-copy-newseason" onclick="openCopyForNewSeason()" style="margin-top:6px">&#10697; Copy plan for new season</button>
             <div class="modal-btns">
               <button class="modal-btn-cancel" onclick="closeTemplatesModalForce()">Close</button>
             </div>
@@ -1508,7 +1509,9 @@ var AdjCore = (function () {
   function compKey(c) { return c && c.id ? String(c.id) : String(c && c.title) + '|' + String(c && c.startDate); }
   /* an individually added competition ({id,name,date,endDate?,priority,location?}) in the team competition shape */
   function addedAsTeam(a) {
-    return { id: a.id, title: a.name, startDate: a.date, endDate: a.endDate || a.date, priority: a.priority, location: a.location || '', individual: true };
+    var o = { id: a.id, title: a.name, startDate: a.date, endDate: a.endDate || a.date, priority: a.priority, location: a.location || '', individual: true };
+    if (typeof a.fromTeamId === 'string' && a.fromTeamId) { o.fromTeamId = a.fromTeamId; o.fromTeamName = typeof a.fromTeamName === 'string' ? a.fromTeamName : ''; }   // an own copy of a team competition ("Individual (was <team name>)")
+    return o;
   }
   /* the athlete's own priority label per team competition: adj.competitionPriority = {competitionKey: 'A'|'B'|'C'} (a LABEL only - it changes no plan) */
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
@@ -1597,11 +1600,13 @@ var AdjCore = (function () {
     if (c.endDate != null && spanDays(c.date, c.endDate) + 1 > MAX_SPAN_DAYS) return { ok: false, reason: 'span' };
     if (!isPrio(c.priority)) return { ok: false, reason: 'priority' };
     if (c.location != null && (typeof c.location !== 'string' || c.location.length > 80)) return { ok: false, reason: 'location' };
+    if (c.fromTeamId != null && (typeof c.fromTeamId !== 'string' || !c.fromTeamId || c.fromTeamId.length > 100)) return { ok: false, reason: 'fromTeamId' };
+    if (c.fromTeamName != null && (typeof c.fromTeamName !== 'string' || c.fromTeamName.length > 80)) return { ok: false, reason: 'fromTeamName' };
     return { ok: true };
   }
   /* the document written to athleteAdjustments/{org}/athletes/{uid} (without updatedBy / updatedAt): clean copies, no undefined. prio = {competitionKey: 'A'|'B'|'C'} (only valid labels are kept) */
   function buildAthleteDoc(athleteUid, addCompetitions, skipIds, prio, ext) {
-    var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); return o; });
+    var add = (addCompetitions || []).map(function (c) { var o = { id: c.id, name: String(c.name).trim(), date: c.date, priority: c.priority }; if (c.endDate && c.endDate !== c.date) o.endDate = c.endDate; if (c.location) o.location = String(c.location).trim(); if (typeof c.fromTeamId === 'string' && c.fromTeamId) { o.fromTeamId = c.fromTeamId; if (c.fromTeamName) o.fromTeamName = String(c.fromTeamName).slice(0, 80); } return o; });
     var cp = {}; Object.keys(prio || {}).forEach(function (k) { if (isPrio(prio[k]) && k.length <= 100) cp[k] = prio[k]; });
     var doc = { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
     // ext = {phaseOverrides, competitionResults} (or the athlete document it comes from): carried over, so a competition edit never wipes them. An empty map is left out.
@@ -1619,9 +1624,23 @@ var AdjCore = (function () {
     var skip = ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).map(String).filter(function (k) { return live[k]; });
     var prio = {}, pm = prioMapOf(adj); Object.keys(pm).forEach(function (k) { if (live[k]) prio[k] = pm[k]; });
     var res = {}, rm = resultsMapOf(adj); Object.keys(rm).forEach(function (k) { if (live[k] || own[k]) res[k] = rm[k]; });
-    return { skip: skip, prio: prio, results: res };
+    return { skip: skip, prio: prio, results: res, add: ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).slice() };   // add = the own competitions, untouched (fromTeamId / fromTeamName stay)
   }
-  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+  /* the athlete edits the name / place / dates of a TEAM competition -> their OWN copy (new id, fromTeamId = the team key, fromTeamName). eff = the competition as the list shows it,
+     tc = the team competition. Priority label, target (own, else the team's - the copy no longer follows the team), result and notes move to the copy. The caller replaces eff by the copy;
+     the team key then drops out of the list, which saves it as skipped. */
+  function forkTeamCompetition(eff, tc) {
+    var tgt = (eff && eff.target) || (eff && eff.teamTarget) || (tc && tc.target) || '';
+    var pr = isPrio(eff && eff.priority) ? eff.priority : prioOf(tc);
+    return { id: 'i' + newId() + newId(), title: eff.title || (tc && tc.title) || '', startDate: eff.startDate, endDate: eff.endDate || eff.startDate, location: eff.location || '', priority: pr,
+      individual: true, fromTeamId: compKey(tc), fromTeamName: String((tc && tc.title) || eff.title || '').slice(0, 80), teamTarget: '', ownTarget: tgt, target: tgt, result: eff.result || '', notes: eff.notes || '' };
+  }
+  /* "Back to team version": the team competition again, with the copy's label / target / result / notes moved back (a target equal to the team's is not kept as an own one) */
+  function unforkCompetition(copy, tc) {
+    var tt = typeof tc.target === 'string' ? tc.target : '', own = copy.target && copy.target !== tt ? copy.target : '';
+    return Object.assign({}, tc, { individual: false, priority: isPrio(copy.priority) ? copy.priority : prioOf(tc), teamTarget: tt, ownTarget: own, target: own, result: copy.result || '', notes: copy.notes || '' });
+  }
+  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, forkTeamCompetition: forkTeamCompetition, unforkCompetition: unforkCompetition, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
@@ -2389,7 +2408,7 @@ function renderCampsList() {
     return `<div class="comp-list-item">
       <div class="comp-info">
         <div class="comp-title">${c.title}</div>
-        <div class="comp-meta">${dateLabel}${c.location ? ' &nbsp;·&nbsp; ' + c.location : ''}</div>
+        <div class="comp-meta">${dateLabel}${c.checkDate ? ' &nbsp;·&nbsp; <span class="check-date-chip" style="background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 6px;font-size:0.7rem;font-weight:700" title="Dates moved by Copy plan for new season - check them">check date</span>' : ''}${c.location ? ' &nbsp;·&nbsp; ' + c.location : ''}</div>
       </div>
       <div class="comp-imp-badge" style="background:${CAMP_COLOR}1a;color:${CAMP_COLOR};">Camp</div>
       <div class="comp-del-btn" onclick="deleteCamp('${c.id}')" title="Remove">&#10005;</div>
@@ -2491,7 +2510,7 @@ function renderCompetitionsList() {
         <div class="comp-list-header" onclick="toggleCompEdit('${c.id}')">
           <div class="comp-info">
             <div class="comp-title">${c.title}</div>
-            <div class="comp-meta">${dateLabel}${c.location?' &nbsp;·&nbsp; '+c.location:''}${c.target?' &nbsp;·&nbsp; '+c.target:(c.teamTarget?' &nbsp;·&nbsp; <span class="ath-team-tgt">Team: '+c.teamTarget+'</span>':'')}</div>
+            <div class="comp-meta">${dateLabel}${c.checkDate?' &nbsp;·&nbsp; <span class="check-date-chip" style="background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 6px;font-size:0.7rem;font-weight:700" title="Dates moved by Copy plan for new season - check them">check date</span>':''}${c.location?' &nbsp;·&nbsp; '+c.location:''}${c.target?' &nbsp;·&nbsp; '+c.target:(c.teamTarget?' &nbsp;·&nbsp; <span class="ath-team-tgt">Team: '+c.teamTarget+'</span>':'')}</div>
           </div>
           <div class="comp-imp-badge" style="background:${pr.color};color:#fff;" title="${pr.title}">${pr.p}</div>
           <div class="comp-del-btn" onclick="event.stopPropagation();confirmDeleteComp(this,'${c.id}')" title="Remove">&#10005;</div>
@@ -2553,6 +2572,7 @@ function selectCompPrio(val) {
 function editCompField(id, field, value) {
   const c = competitions.find(x => x.id === id); if (!c) return;
   c[field] = value;
+  if (field === 'startDate' || field === 'endDate') delete c.checkDate;      // the coach has looked at the dates (flag set by Copy plan for new season)
   const item = document.getElementById('comp-item-'+id); if (!item) return;
   const pr = compPrioInfo(c);
   const titleEl = item.querySelector('.comp-title'); if (titleEl) titleEl.textContent = c.title;
@@ -3741,6 +3761,18 @@ function renderTemplatesList() {
   }).join('');
 }
 
+// Copy plan for new season - the shared implementation is /assets/plan-copy.js (also used by the Hub's Category plans). The copy is a new, unassigned template.
+function openCopyForNewSeason() {
+  if (typeof PlanCopy === 'undefined') { alert('Copy plan is not available (assets/plan-copy.js did not load).'); return; }
+  if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
+  const cur = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null;
+  loadTemplatesList().then(function (list) {
+    if (!list.length) { alert('There is no plan to copy yet.'); return; }
+    PlanCopy.openDialog({ db: window.db, orgId: window.ADA_USER.orgId, uid: window.ADA_USER.uid, templates: list, defaultSourceId: cur,
+      onDone: async function () { await loadTemplatesList(); renderTemplatesList(); if (typeof refreshTemplateSwitcher === 'function') refreshTemplateSwitcher(); } });
+  });
+}
+
 async function promptNewTemplate() {
   if (!window.db || !window.ADA_USER || !window.ADA_USER.orgId) return;
   const name = prompt('Template name:', 'New Template');
@@ -4195,7 +4227,7 @@ function saveAthleteSeason() {
       if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) prio[k] = c.priority;
       if (res.data.target || res.data.result || res.data.notes) results[k] = res.data;     // an entry exists only while the athlete has something of their own
     } else {
-      var a = { id: String(c.id), name: c.title, date: c.startDate, priority: c.priority, location: c.location || '' }; if (c.endDate && c.endDate !== c.startDate) a.endDate = c.endDate;
+      var a = { id: String(c.id), name: c.title, date: c.startDate, priority: c.priority, location: c.location || '' }; if (c.endDate && c.endDate !== c.startDate) a.endDate = c.endDate; if (c.fromTeamId) { a.fromTeamId = String(c.fromTeamId); a.fromTeamName = String(c.fromTeamName || '').slice(0, 80); }
       var v = AdjCore.validateAdded(a); if (!v.ok) { bad = 'Check the competition "' + (c.title || '') + '": ' + v.reason; return; }
       add.push(a);
       if (res.data.target || res.data.result || res.data.notes) results[a.id] = res.data;
@@ -4238,6 +4270,20 @@ function athResetPrio(id) {
   var c = competitions.filter(function (x) { return x.id === id; })[0], tc = athTeamComp(id); if (!c || !tc || seasonMode.readOnly) return;
   c.priority = AdjCore.prioOf(tc); c.importance = COMP_PRIORITY[c.priority].imp; renderSeason(); autoSaveSeason();
 }
+/* editing the name / place / dates of a TEAM competition = the athlete's OWN copy (see AdjCore.forkTeamCompetition); "Back to team version" undoes it */
+function athForkComp(id) {
+  var i = -1; competitions.forEach(function (x, ix) { if (x.id === id) i = ix; });
+  var c = competitions[i], tc = c && athTeamComp(AdjCore.compKey(c)); if (!c || !tc) return null;
+  var nc = athModalComp(AdjCore.forkTeamCompetition(c, tc)); competitions[i] = nc; return nc;
+}
+function athBackToTeam(id) {
+  if (!isAthleteMode() || seasonMode.readOnly) return;
+  var i = -1; competitions.forEach(function (x, ix) { if (x.id === id) i = ix; });
+  var c = competitions[i], tc = c && c.fromTeamId && athTeamComp(c.fromTeamId);
+  if (!c || !tc) { athNotice('The team version of this competition no longer exists.'); return; }
+  competitions[i] = athModalComp(AdjCore.unforkCompetition(c, tc));
+  syncCompetitionEvents(); renderCompetitionsList(); renderSeason(); athRenderBanner(); autoSaveSeason();
+}
 function athRestoreComp(key) {
   var tc = athTeamComp(key); if (!tc || seasonMode.readOnly) return;
   competitions.push(athModalComp(Object.assign({}, tc, { individual: false, teamTarget: tc.target || '', ownTarget: '', target: '', result: '', notes: '' }))); syncCompetitionEvents(); renderSeason(); athRenderBanner(); autoSaveSeason();
@@ -4251,7 +4297,7 @@ function athDiffs() {
   for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
   competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target) tg++; });
-  var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k; }); });
+  var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k || c.fromTeamId === k; }); });   // a team competition the athlete turned into their own copy is not 'removed'
   return { ph: ph, pr: pr, tg: tg, own: own, skipped: skipped, days: Object.keys(m.days).length };
 }
 function athDecorateGrid() {
@@ -4349,15 +4395,36 @@ function athInstallHooks() {
   window.renderCompetitionsList = function () {
     var r = oCL.apply(this, arguments);
     if (isAthleteMode()) competitions.forEach(function (c) {
+      if (c.fromTeamId) {      // the athlete's own copy of a team competition: fully editable, with the note and the way back
+        var it = document.getElementById('comp-item-' + c.id), pn = document.getElementById('comp-edit-' + c.id), mt0 = it && it.querySelector('.comp-meta');
+        if (mt0) { var ch0 = document.createElement('span'); ch0.className = 'ath-chg'; ch0.dataset.athForked = '1'; ch0.textContent = 'Individual (was ' + (c.fromTeamName || 'team competition') + ')'; mt0.appendChild(ch0); }
+        if (pn) {
+          var nt = document.createElement('div'); nt.className = 'ath-fork-note'; nt.style.cssText = 'font-size:0.7rem;color:#6D28D9;margin-bottom:8px;font-weight:700;'; nt.textContent = 'Now individual \u2014 no longer follows team changes';
+          pn.insertBefore(nt, pn.firstChild);
+          if (!seasonMode.readOnly && athTeamComp(c.fromTeamId)) { var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'ath-back-team'; bb.setAttribute('data-back-team', c.id); bb.style.cssText = 'margin-top:8px;border:1px solid #c4b5fd;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:700;font-size:0.72rem;'; bb.textContent = '\u21BA Back to team version'; bb.addEventListener('click', function () { athBackToTeam(c.id); }); pn.appendChild(bb); }
+        }
+        return;
+      }
       if (!athTeamComp(AdjCore.compKey(c))) return;      // an own competition is fully editable
       if (c.target) { var mt = document.querySelector('#comp-item-' + c.id + ' .comp-meta'); if (mt) { var chg = document.createElement('span'); chg.className = 'ath-chg'; chg.textContent = 'changed'; chg.dataset.athTarget = '1'; mt.appendChild(chg); } }
-      var p = document.getElementById('comp-edit-' + c.id); if (p) p.querySelectorAll('input').forEach(function (i) { i.disabled = true; i.title = 'Set by the team plan'; });
+      var p = document.getElementById('comp-edit-' + c.id); if (p) p.querySelectorAll('input').forEach(function (i) { i.title = 'Changing the name, place or dates makes this competition individual for this athlete'; });
       var d = document.querySelector('#comp-item-' + c.id + ' .comp-del-btn'); if (d) d.title = 'Remove from this athlete (the team plan keeps it)';
     });
     return r;
   };
   var oECF = window.editCompField;
-  window.editCompField = function (id, field) { var r = oECF.apply(this, arguments); if (isAthleteMode() && field === 'target') { renderCompetitionsList(); var p = document.getElementById('comp-edit-' + id); if (p) p.classList.add('open'); } return r; };
+  window.editCompField = function (id, field, value) {
+    var FORK = { title: 0, location: 1, startDate: 2, endDate: 3 };
+    if (isAthleteMode() && field in FORK && !seasonMode.readOnly) {
+      var nc = athForkComp(id);
+      if (nc) {      // a team competition: this edit makes it the athlete's own copy (new id); the list is redrawn and the input keeps its focus
+        renderCompetitionsList();      /* the original edit looks the list item up by id before it saves */
+        var r0 = oECF.call(this, nc.id, field, value); renderCompetitionsList(); athRenderBanner();
+        var p0 = document.getElementById('comp-edit-' + nc.id); if (p0) { p0.classList.add('open'); var inp = p0.querySelectorAll('input')[FORK[field]]; if (inp && (field === 'title' || field === 'location')) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} } }
+        return r0;
+      }
+    }
+    var r = oECF.apply(this, arguments); if (isAthleteMode() && field === 'target') { renderCompetitionsList(); var p = document.getElementById('comp-edit-' + id); if (p) p.classList.add('open'); } return r; };
   var oFlush = window.flushPendingSeasonSaves;
   window.flushPendingSeasonSaves = function (oldTarget) { if (isAthleteMode()) return athFlush(); return oFlush.apply(this, arguments); };
   var oGM = window.guardedMicroWrite;
@@ -7197,6 +7264,7 @@ function showSaveError(msg) {
 <script src="../assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
+<script src="/assets/plan-copy.js"></script>
 <div id="micro-conflict-banner" role="alert"><span id="micro-conflict-msg">This week was changed elsewhere. Reload to see the latest version.</span><button type="button" onclick="reloadMicroFromFirestore()">Reload</button></div>
 <div id="save-error-toast"><span id="save-error-msg"></span><button onclick="document.getElementById('save-error-toast').classList.remove('visible')">✕</button></div>
 <script src="/assets/pwa-register.js"></script>
