@@ -142,7 +142,17 @@ var AdjCore = (function () {
     if (Object.keys(cr).length) doc.competitionResults = cr;
     return doc;
   }
-  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+  /* drop what points at a competition that no longer exists: skip ids, priority labels and results whose key is neither a current team competition nor one of the athlete's own.
+     Orphans are ignored on read (effectiveCompetitions never looks at them) and removed here on the next save. -> {skip, prio, results} (copies) */
+  function pruneOrphans(teamComps, adj) {
+    var live = {}; (Array.isArray(teamComps) ? teamComps : []).forEach(function (c) { if (c && c.startDate) live[compKey(c)] = true; });
+    var own = {}; ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) own[String(a.id)] = true; });
+    var skip = ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).map(String).filter(function (k) { return live[k]; });
+    var prio = {}, pm = prioMapOf(adj); Object.keys(pm).forEach(function (k) { if (live[k]) prio[k] = pm[k]; });
+    var res = {}, rm = resultsMapOf(adj); Object.keys(rm).forEach(function (k) { if (live[k] || own[k]) res[k] = rm[k]; });
+    return { skip: skip, prio: prio, results: res };
+  }
+  return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };

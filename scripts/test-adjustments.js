@@ -59,6 +59,19 @@ const TEAM = [
   const dd = ef.filter(c => c.individual)[0];
   check('an added competition has the team shape (title / startDate / endDate / priority / location) and individual:true', eq([dd.title, dd.startDate, dd.endDate, dd.priority, dd.location, dd.individual], ['Doha Open', '2026-11-20', '2026-11-21', 'C', 'Doha', true]), dd);
   check('a one-day added competition ends on its start date', A.effectiveCompetitions([], { addCompetitions: [{ id: 'y', name: 'N', date: '2026-12-01', priority: 'A' }] })[0].endDate === '2026-12-01');
+  // deleted competitions: both deletion paths must give ONE list (what ADA, the hub, the profile and the PDF show), and orphans must not matter
+  { const T3 = [{ id: 'a', title: 'A', startDate: '2026-10-01' }, { id: 'b', title: 'B', startDate: '2026-11-01' }, { id: 'c', title: 'C', startDate: '2026-12-01' }];
+    const names = l => l.map(c => c.id).join();
+    // team mode: 'b' is removed from template.competitions; the athlete document still holds skip / label / result for it
+    const stale = { skipCompetitionIds: ['b'], competitionPriority: { b: 'A', c: 'B' }, competitionResults: { b: { target: 'Final', result: 'Top 4', notes: 'x' }, c: { target: 'Top 8', result: '', notes: '' } }, addCompetitions: [] };
+    check('team-mode delete: the removed competition is gone from the effective list, orphan skip / label / result entries change nothing', names(A.effectiveCompetitions(T3.filter(c => c.id !== 'b'), stale)) === 'a,c' && A.effectiveCompetitions(T3.filter(c => c.id !== 'b'), stale).filter(c => c.id === 'c')[0].priority === 'B');
+    check('team-mode delete: the summary counts only skips of competitions that still exist', A.summary(T3.filter(c => c.id !== 'b'), stale).skipped === 0);
+    // athlete mode: deleting a team competition = skipping it
+    check('athlete-mode delete: the skipped team competition is not in the effective list; the other athletes (no skip) still have it', names(A.effectiveCompetitions(T3, { skipCompetitionIds: ['b'] })) === 'a,c' && names(A.effectiveCompetitions(T3, null)) === 'a,b,c');
+    check('athlete-mode delete of an OWN competition: removed from addCompetitions = gone; its leftover result is ignored', names(A.effectiveCompetitions(T3, { addCompetitions: [], competitionResults: { own1: { target: 'Final', result: '', notes: '' } } })) === 'a,b,c');
+    const pr = A.pruneOrphans(T3.filter(c => c.id !== 'b'), Object.assign({}, stale, { addCompetitions: [{ id: 'own1', name: 'N', date: '2026-11-05', priority: 'C' }], competitionResults: Object.assign({ own1: { target: '', result: 'Top 8', notes: '' }, gone9: { target: 'Final', result: '', notes: '' } }, stale.competitionResults), skipCompetitionIds: ['b', 'c', 'zz'] }));
+    check('pruneOrphans keeps only keys of existing team competitions / own competitions (skip, labels, results)', eq(pr.skip, ['c']) && eq(Object.keys(pr.prio), ['c']) && eq(Object.keys(pr.results).sort(), ['c', 'own1']), pr);
+    check('pruneOrphans: no athlete document / no team list is safe', eq(A.pruneOrphans([], null), { skip: [], prio: {}, results: {} }) && eq(A.pruneOrphans(null, undefined), { skip: [], prio: {}, results: {} })); }
   check('a competition skipped by its key without an id (title|start)', A.effectiveCompetitions(TEAM, { skipCompetitionIds: ['Old no-id|2026-09-01'] }).length === 2);
   check('an unknown skip id changes nothing', A.effectiveCompetitions(TEAM, { skipCompetitionIds: ['nope'] }).length === 3);
   check('garbage in the doc is ignored (not arrays)', A.effectiveCompetitions(TEAM, { skipCompetitionIds: 'x', addCompetitions: 5 }).length === 3);

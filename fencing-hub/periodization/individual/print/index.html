@@ -463,7 +463,8 @@ function renderCompetitions(r) {
   if (!r.atSeason) { s.appendChild(el('div', 'rp-none', hubT('per.print.noPlanData'))); return s; }
   if (r.adjFailed) { s.appendChild(el('div', 'rp-warn', hubT('per.adj.loadErr'))); return s; }
   var doc = r.adj || {}, skip = Array.isArray(doc.skipCompetitionIds) ? doc.skipCompetitionIds.map(String) : [], pm = AdjCore.prioMapOf(doc), rm = AdjCore.resultsMapOf(doc), rows = [];
-  r.teamCompetitions.filter(function (c) { return c && c.startDate; }).forEach(function (c) { rows.push({ date: c.startDate, end: c.endDate || c.startDate, title: c.title, loc: c.location, key: AdjCore.compKey(c), c: c }); });
+  // the same list as ADA, the hub and the profile: team competitions the athlete does not attend (deleted in ADA's athlete mode = skipped) are NOT listed
+  r.teamCompetitions.filter(function (c) { return c && c.startDate && skip.indexOf(AdjCore.compKey(c)) < 0; }).forEach(function (c) { rows.push({ date: c.startDate, end: c.endDate || c.startDate, title: c.title, loc: c.location, key: AdjCore.compKey(c), c: c }); });
   (Array.isArray(doc.addCompetitions) ? doc.addCompetitions : []).forEach(function (o) { if (o && o.date) rows.push({ date: o.date, end: o.endDate || o.date, title: o.name, loc: o.location, own: o }); });
   rows.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   if (!rows.length) { s.appendChild(none()); return s; }
@@ -490,7 +491,7 @@ function renderObjectives(r) {
   else s.appendChild(table([hubT('per.ind.objective'), hubT('per.print.linked')], f.objectives.map(function (o, i) {
     var c = o.competitionId ? compById(r, o.competitionId) : null, linked = el('span');
     if (c) { linked.appendChild(prioBadge(effPrio(c).p)); linked.appendChild(document.createTextNode(' ' + c.title + ' · ' + rangeLabel(c.startDate, c.endDate || c.startDate) + (c.target ? ' · ' + hubT('per.season.target', { r: c.target }) : ''))); }
-    else linked.textContent = o.competitionId ? o.competitionId : '–';
+    else linked.textContent = '–';   // a deleted / skipped competition: never print its raw id
     var tr = el('tr'); tr.appendChild(td((i + 1) + '. ' + o.text)); tr.appendChild(td(linked)); return tr; })));
   s.appendChild(el('h3', 'rp-h3', hubT('per.ind.priorities')));
   if (!f.priorities.length) s.appendChild(none());

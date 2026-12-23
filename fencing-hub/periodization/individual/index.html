@@ -558,6 +558,8 @@ async function writeAthleteDoc(uid, mutate) {
   var snap = await adjRef(uid).get(), cur = snap.exists ? (snap.data() || {}) : {};
   var add = Array.isArray(cur.addCompetitions) ? cur.addCompetitions.slice() : [], skip = Array.isArray(cur.skipCompetitionIds) ? cur.skipCompetitionIds.slice() : [], prio = Object.assign({}, AdjCore.prioMapOf(cur)), res = Object.assign({}, AdjCore.resultsMapOf(cur));
   var next = mutate({ add: add, skip: skip, prio: prio, res: res });
+  // competitions deleted from the team plan: their skip ids / labels / results are dropped on this save (ignored on read anyway)
+  if (ed && ed.plan) { var pr = AdjCore.pruneOrphans(teamCompsOf(ed.plan), { addCompetitions: next.add, skipCompetitionIds: next.skip, competitionPriority: next.prio, competitionResults: next.res }); next.skip = pr.skip; next.prio = pr.prio; next.res = pr.results; }
   var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, Object.assign({}, cur, { competitionResults: next.res })); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   await adjRef(uid).set(data);
   HubPlanned.clearAdjCache();
