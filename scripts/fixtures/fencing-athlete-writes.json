@@ -1,0 +1,91 @@
+{
+  "_about": "Write payloads recorded from the pre-redesign fencing/athlete.html on the frozen clock (Wed 2026-12-16 12:00) with the buildDocs fixture of browser-tests/fencing-athlete.js. Do not edit by hand.",
+  "check": {
+    "op": "set",
+    "path": "checkins/a1/sessions/2026-12-16",
+    "data": {
+      "date": "2026-12-16",
+      "sleep": 4,
+      "fat": 2,
+      "sor": 3,
+      "stress": 5,
+      "mood": 1,
+      "score": 60,
+      "restHR": 58
+    },
+    "merge": true
+  },
+  "log": {
+    "op": "set",
+    "path": "checkins/a1/sessions/2026-12-16",
+    "data": {
+      "date": "2026-12-16",
+      "sessions": [
+        {
+          "id": "s1797418800000",
+          "type": "technical",
+          "name": "Technical",
+          "rpe": 7,
+          "duration": 70,
+          "tl": 490,
+          "note": "felt sharp",
+          "exercises": []
+        }
+      ],
+      "tl": 490,
+      "rpe": 7,
+      "duration": 70,
+      "type": "technical",
+      "name": "Technical",
+      "note": "felt sharp"
+    },
+    "merge": true
+  },
+  "append": {
+    "op": "set",
+    "path": "checkins/a1/sessions/2026-12-16",
+    "data": {
+      "date": "2026-12-16",
+      "sessions": [
+        {
+          "id": "s1797418800000",
+          "type": "technical",
+          "name": "Technical",
+          "rpe": 7,
+          "duration": 70,
+          "tl": 490,
+          "note": "felt sharp",
+          "exercises": []
+        },
+        {
+          "id": "s1797418800000",
+          "type": "tactical",
+          "name": "Tactical",
+          "rpe": 4,
+          "duration": 35,
+          "tl": 140,
+          "note": "",
+          "exercises": []
+        }
+      ],
+      "tl": 630
+    },
+    "merge": true
+  },
+  "injury": {
+    "op": "add",
+    "path": "injuries/a1/reports/auto1",
+    "data": {
+      "date": "2026-12-16",
+      "bodyPart": "Left Knee",
+      "type": "Strain",
+      "severity": "sev",
+      "athleteId": "a1",
+      "orgId": "u1",
+      "teamId": "Senior",
+      "athleteName": "Ali Senior",
+      "read": false,
+      "createdAt": "2026-12-16T11:00:00.000Z"
+    }
+  }
+}

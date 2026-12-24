@@ -18,6 +18,14 @@ var HUB_PERF_TARGETS = {
   U14:    { bouts: 150, lessons: 30, touches: 800 }
 };
 
+/* CES levels, from the OLD stand-alone Fencing Performance app (src/features/dashboard/Dashboard.jsx barColor + metricsCopy.jsx "traffic light"): CES >= 70 green,
+   50-69 yellow, < 50 red. The old app calls them strong / average / weak; the athlete app shows them as above average / average / below average. */
+var HUB_CES_LEVELS = { above: 70, average: 50 };
+function hubCesLevel(v) { return typeof v !== 'number' || !isFinite(v) ? null : v >= HUB_CES_LEVELS.above ? 'above' : v >= HUB_CES_LEVELS.average ? 'average' : 'below'; }
+/* Recovery ring colour bands (Fencing athlete app, Today): the score (0-100) from the existing check-in calculation is green 67-100, yellow 34-66, red 0-33. */
+var HUB_RECOVERY_BANDS = { green: 67, yellow: 34 };
+function hubRecoveryBand(v) { return typeof v !== 'number' || !isFinite(v) ? null : v >= HUB_RECOVERY_BANDS.green ? 'green' : v >= HUB_RECOVERY_BANDS.yellow ? 'yellow' : 'red'; }
+
 /* Hub Home "Training apps" section: live fencing apps on their own sites (open in a new tab). The one place their URLs live.
    id = icon id on Home and the key home.train.<id>.desc in hub-i18n.js; title = the app name (not translated). */
 var HUB_TRAINING_APPS = [
