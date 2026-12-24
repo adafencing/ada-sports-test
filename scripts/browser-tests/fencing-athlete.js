@@ -34,6 +34,14 @@ function buildDocs(HubPerf) {
     Thu: [{ id: 's5', type: 'technical', label: 'AM Blades', duration: 40, rpe: 5, recommended: false }], Fri: REST(), Sat: REST() } };
   // Thursday is an INDIVIDUAL day for this athlete (rest, "Knee")
   docs['athleteAdjustments/u1/athletes/a1/days/' + wk(2, 4)] = { athleteUid: 'a1', date: wk(2, 4), sessions: [], reason: 'Knee', updatedBy: 'u1' };
+  docs['seasonTemplates/u1/templates/T1'].camps = [{ id: 'k1', title: 'Winter Camp', location: 'Riyadh', startDate: wk(5, 0), endDate: wk(5, 4) }, { id: 'k0', title: 'Old Camp', startDate: wk(0, 0), endDate: wk(0, 2) }];
+  docs['seasonTemplates/u1/templates/T1'].competitions.push({ id: 'c0', title: 'Past Open', location: 'Cairo', startDate: wk(0, 3), endDate: wk(0, 3), importance: 3, priority: 'C' });
+  // a NON-default team plan (U20) with its own saved week 2
+  docs['seasonTemplates/u1/templates/T2'] = { name: 'U20 Plan', team: 'U20', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'comp'; }), weekEvents: {}, competitions: [], camps: [] };
+  docs['seasonTemplates/u1/templates/T2/microcycles/week_2'] = { weekIdx: 2, plan: { Sun: [{ id: 'u1', type: 'tactical', label: 'AM U20 Tactical', duration: 30, rpe: 5, recommended: false }], Mon: REST(), Tue: REST(), Wed: REST(), Thu: REST(), Fri: REST(), Sat: REST() } };
+  // week 3 has NO saved microcycle (recommended week), with an individual rest day on its Wednesday; week 4 has a saved but EMPTY plan
+  docs['athleteAdjustments/u1/athletes/a1/days/' + wk(3, 3)] = { athleteUid: 'a1', date: wk(3, 3), sessions: [], reason: 'Travel', updatedBy: 'u1' };
+  docs['seasonTemplates/u1/templates/T1/microcycles/week_4'] = { weekIdx: 4, plan: {} };
   docs['athleteAdjustments/u1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [{ id: 'ind1', name: 'Doha Masters', date: wk(8, 2), priority: 'B', location: 'Doha' }], skipCompetitionIds: [], competitionPriority: { c2: 'A' }, updatedBy: 'u1' };
   // Tuesday was already rated; Monday has an old morning check (7 days of history)
   docs['checkins/a1/sessions/' + wk(2, 2)] = { date: wk(2, 2), sessions: [{ id: 'old1', type: 'strength', name: 'Strength', rpe: 8, duration: 50, tl: 400, note: '', exercises: [] }], tl: 400 };
@@ -256,8 +264,33 @@ function startStatic(port, oldFile) {
   ok('day labels are bigger than body text and session names show; rest days say "Rest"', await ev("parseFloat(getComputedStyle(document.querySelector('#plan-days .dw')).fontSize)>=parseFloat(getComputedStyle(document.body).fontSize)") && /Speed/.test(await txt('#plan-days .day[data-day="0"]')) && /Rest/.test(await txt('#plan-days .day[data-day="1"]')));
   ok('Thursday is an INDIVIDUAL day (tag) and shows as rest', (await count('#plan-days .day[data-day="4"] [data-tag="individual"]')) === 1 && /Rest/.test(await txt('#plan-days .day[data-day="4"]')) && (await count('#plan-days [data-tag="individual"]')) === 1);
   ok('no load numbers on the plan (no TL, AU or "load")', !/\bTL\b|\bAU\b|load/i.test(await txt('#v-plan')));
-  ok('week navigation: prev / next change the week (Sunday-Saturday label)', await ev("(function(){var a=document.getElementById('plan-week-label').textContent;shiftWeek(1);var b=document.getElementById('plan-week-label').textContent;shiftWeek(-1);return a!==b&&document.getElementById('plan-week-label').textContent===a})()"));
-  ok('My competitions: the effective list with the athlete\'s OWN A/B/C priority (Beta Cup is A for this athlete) and the individual competition tagged', (await count('#my-comps [data-comp]')) === 3 && /Individual/.test(await txt('#my-comps [data-comp="ind1"]')) && (await txt('#my-comps [data-comp="c2"] .comp-prio')) === 'A' && (await txt('#my-comps [data-comp="c1"] .comp-prio')) === 'A');
+  ok('week chooser reads "‹  W3 · 13–19 Dec  ›": week number and dates only, no phase name', (await txt('#plan-week-label')) === 'W3 · 13–19 Dec' && !/prep|comp|phase/i.test(await txt('#plan-week-label')) && !(await count('#plan-week-select, #plan-week-jump')) && (await count('#wk-prev, #wk-next')) === 2);
+  ok('week navigation: next shows W4 · 20–26 Dec; tapping the label jumps back to the current week (W3)', await ev("(function(){shiftWeek(1);var a=document.getElementById('plan-week-label').textContent;document.getElementById('plan-week-label').click();return a==='W4 \u00b7 20\u201326 Dec'&&document.getElementById('plan-week-label').textContent==='W3 \u00b7 13\u201319 Dec'&&weekOffset===0})()"));
+  ok('the month change is written in full: the week of 27 Dec reads "W5 · 27 Dec–2 Jan"', await ev("(function(){jumpToWeekOffset(2);var a=document.getElementById('plan-week-label').textContent;jumpToWeekOffset(0);return a==='W5 \u00b7 27 Dec\u20132 Jan'})()"));
+  ok('Coming up: ONE competition row (the next upcoming one, Alpha Open) with the athlete\'s priority A and its dates; a past competition is not shown', (await count('#my-comps [data-comp]')) === 1 && (await ev("document.querySelector('#my-comps [data-comp]').dataset.comp")) === 'c1' && (await txt('#my-comps [data-comp] .comp-prio')) === 'A' && /Alpha Open/.test(await txt('#my-comps [data-comp]')) && /21–22 Dec/.test(await txt('#my-comps [data-comp]')) && !/Past Open/.test(await txt('#my-comps')), await txt('#my-comps'));
+  ok('Coming up: ONE camp row (the next upcoming one, Winter Camp 3–7 Jan), no priority; the past camp is not shown', (await count('#my-comps [data-camp]')) === 1 && /Winter Camp/.test(await txt('#my-comps [data-camp]')) && /3–7 Jan/.test(await txt('#my-comps [data-camp]')) && !(await count('#my-comps [data-camp] .comp-prio')) && !/Old Camp/.test(await txt('#my-comps')), await txt('#my-comps'));
+  ok('Coming up: the athlete\'s OWN priority is shown (team B -> athlete A for Beta Cup) and an individual competition carries the Individual tag', await ev("(function(){var team=[{id:'c2',title:'Beta Cup',startDate:'2026-12-30',endDate:'2026-12-31',importance:3,priority:'B'}];window._competitions=AdjCore.effectiveCompetitions(team,{competitionPriority:{c2:'A'},addCompetitions:[{id:'ind1',name:'Doha Masters',date:'2026-12-20',priority:'B'}]});renderMyComps();var r=document.querySelector('#my-comps [data-comp]');var ok1=r.dataset.comp==='ind1'&&/Individual/.test(r.textContent)&&r.querySelector('.comp-prio').textContent==='B';window._competitions=AdjCore.effectiveCompetitions(team,{competitionPriority:{c2:'A'}});renderMyComps();var r2=document.querySelector('#my-comps [data-comp]');var res=ok1&&r2.dataset.comp==='c2'&&r2.querySelector('.comp-prio').textContent==='A'&&!/Individual/.test(r2.textContent);return res})()"));
+  ok('Coming up: a row is hidden when there is none (no competition and no camp: the whole block disappears)', await ev("(function(){var c=window._competitions,k=window._camps;window._competitions=[];renderMyComps();var a=!document.querySelector('#my-comps [data-comp]')&&!!document.querySelector('#my-comps [data-camp]');window._camps=[];renderMyComps();var b=!document.getElementById('my-comps').children.length&&document.getElementById('my-comps-lbl').style.display==='none';window._competitions=c;window._camps=k;renderMyComps();return a&&b})()"));
+  ok('Plan never lists the full competition list any more', (await count('#my-comps .comp-row')) <= 2);
+
+  // ---- the Plan bug: every week must show the plan the coach sees ----
+  const reload = async (userPatch) => { await ev("Object.assign(window.__docs['users/a1']," + JSON.stringify(userPatch) + "); Object.keys(" + JSON.stringify(userPatch) + ").forEach(function(k){if(" + JSON.stringify(userPatch) + "[k]===null)delete window.__docs['users/a1'][k]}); _planLoaded=false; loadWeekPlan('u1',0); true"); await waitFor("_planLoaded===true && sessions.length===7 && weekOffset===0", 8000); await sleep(400); };
+  const dayTxt = d => txt('#plan-days .day[data-day="' + d + '"]');
+  await reload({ templateId: null });
+  ok('PLAN case 1 - athlete on the DEFAULT plan (no templateId): the saved week shows the team sessions (Sun Speed, Tue Strength, Wed Footwork + Bouting)', /Speed/.test(await dayTxt(0)) && /Strength/.test(await dayTxt(2)) && /Footwork/.test(await dayTxt(3)) && /Bouting/.test(await dayTxt(3)));
+  await reload({ templateId: 'T2' });
+  ok('PLAN case 2 - athlete on a NON-default team plan (U20): that plan\'s sessions, not the default\'s (Sun U20 Tactical, no default-plan Strength on Tuesday)', /U20 Tactical/.test(await dayTxt(0)) && !/Speed/.test(await dayTxt(0)) && !/PM Strength|Strength/.test((await dayTxt(2)).replace(/Extra session/,'')), await dayTxt(0) + ' | ' + await dayTxt(2));
+  await reload({ templateId: 'GONE' });
+  ok('PLAN case 2b - a templateId whose template no longer exists follows the org default (as the hub does), not an empty plan', /Speed/.test(await dayTxt(0)));
+  await reload({ templateId: 'T1' });
+  await ev("shiftWeek(1); true"); await sleep(300);
+  ok('PLAN case 3 - a week with NO saved microcycle (W4) shows the RECOMMENDED week, as the coach sees it: Sunday Activation (day before Alpha Open), Monday Alpha Open (A), Wednesday an individual rest day', /Activation/.test(await dayTxt(0)) && /Alpha Open \(A\)/.test(await dayTxt(1)) && (await count('#plan-days .day:not(.today) .ds .dot')) > 3, await dayTxt(1));
+  ok('PLAN case 4 - an individual day inside that week (Wed, Travel) is merged over the recommended week and tagged Individual', (await count('#plan-days .day[data-day="3"] [data-tag="individual"]')) === 1 && /Rest/.test(await dayTxt(3)) && !/Recovery|Tactical|Technical/.test(await dayTxt(3)), await dayTxt(3));
+  await ev("shiftWeek(1); true"); await sleep(300);
+  ok('PLAN case 5 - a week whose saved microcycle is EMPTY (W5) counts as not saved: the recommended week is shown, not a row of rest days', (await count('#plan-days .day .ds .dot')) >= 3, await txt('#plan-days'));
+  await ev("jumpToWeekOffset(0); true"); await sleep(200);
+  ok('Today follows the same resolver: this week\'s Wednesday still lists AM Footwork + PM Bouting', (await ev("goTab('today'); document.querySelectorAll('#t-sessions .sess').length")) === 2 && (await ev("goTab('plan'); true")));
+  await reload({ templateId: 'T1' });
 
   // ---- Performance ----
   await click('#tab-perf'); await sleep(600);
@@ -306,10 +339,43 @@ function startStatic(port, oldFile) {
 
   // ---- Me ----
   await click('#tab-me'); await sleep(400);
-  ok('Me content order: Profile card, [Link to coach], Sign out, Delete account link; nothing else', eq(await ev("Array.from(document.querySelectorAll('#v-me > *')).map(function(e){return e.id||'card'})"), ['card', 'me-link', 'me-signout', 'me-delete']));
+  ok('Me content order: Profile card, [Link to coach], Link your device, Sign out, Delete account link; nothing else', eq(await ev("Array.from(document.querySelectorAll('#v-me > *')).map(function(e){return e.id||'card'})"), ['card', 'me-link', 'me-devices', 'me-signout', 'me-delete']));
+  ok('Me: the coach is shown by NAME when linked ("Coach: Head Coach"), read from the coach\'s users doc', /^Coach\s*Head Coach$/.test(await txt('#v-me .card .kv:last-child')) && (await txt('#me-coach')) === 'Head Coach', await txt('#v-me .card .kv:last-child'));
+  ok('Me: unlinked -> "Not linked" (no stale name) and the Link to coach button appears', await ev("(function(){var c=window.ADA_USER.coachId;window.ADA_USER.coachId=null;renderMe();var r=document.getElementById('me-coach').textContent!=='Head Coach'&&document.getElementById('me-link').offsetHeight>0;window.ADA_USER.coachId=c;renderMe();return r})()"));
+  ok('Sign out: a full-width button, text centred, light red background with dark red text', await ev("(function(){var b=document.getElementById('me-signout'),c=getComputedStyle(b),r=b.getBoundingClientRect(),p=document.getElementById('v-me').getBoundingClientRect();return Math.abs(r.width-p.width)<2&&c.justifyContent==='center'&&c.backgroundColor==='rgb(253, 236, 236)'&&c.color==='rgb(155, 28, 28)'&&r.height>=44&&parseFloat(c.borderTopWidth)>=1})()"));
   ok('Me: "Link to coach" is hidden because the athlete is linked, shown again when not linked, and opens the invite-code modal', !(await vis('#me-link')) && await ev("(function(){var c=window.ADA_USER.coachId;window.ADA_USER.coachId=null;renderMe();var shown=document.getElementById('me-link').offsetHeight>0;document.getElementById('me-link').click();var open=document.getElementById('clb-modal').classList.contains('open');closeCoachLinkModal();window.ADA_USER.coachId=c;renderMe();return shown&&open})()"));
-  ok('Me: removed - injury history, language card, Polar, install app, check history (no elements, no functions)', !(await count('#me-inj, #me-hist, #me-polar-st, #set-polar-btn, #me-polar-review, #me-install, #me-install-msg, .langbig, #polar-modal, #gender-modal, #polar-banner')) && await ev("['installApp','renderHistory','loadInjuries','connectPolar','openPolarModal','loadPolarPendingMatches','checkPolarRedirectResult'].every(function(f){return typeof window[f]==='undefined'})"));
+  ok('Me: removed - injury history, language card, install app, check history, and Polar controls inside Me (no elements, no functions)', !(await count('#me-inj, #me-hist, #me-polar-st, #set-polar-btn, #me-polar-review, #me-install, #me-install-msg, .langbig')) && await ev("['installApp','renderHistory','loadInjuries'].every(function(f){return typeof window[f]==='undefined'})"));
   ok('the language switch is still in the header on every tab', await ev("['today','plan','perf','me'].every(function(t){goTab(t);var b=document.querySelector('.ah .hub-lang');return b.getBoundingClientRect().width>0&&b.querySelectorAll('button').length===2})") && (await ev("goTab('me'); true")));
+  // ---- Link your device (a list; Polar is the only device now) ----
+  await click('#me-devices'); await sleep(250);
+  ok('"Link your device" opens a sub-screen that is a LIST of device rows (only Polar for now, no placeholders)', (await vis('#sheet-devices')) && (await count('#dev-list > .dev')) === 1 && (await ev("document.querySelector('#dev-list > .dev').dataset.device")) === 'polar' && /Polar/.test(await txt('#dev-list .dev-n b')));
+  ok('Polar, not connected yet: status "Not connected" and a Connect button; no disconnect control', (await txt('#dev-polar .dev-n span')) === 'Not connected' && (await txt('#dev-polar-btn')) === 'Connect Polar' && !(await count('#dev-list [id*=disconnect], #dev-list [onclick*=isconnect]')));
+  await ev("window.__writes=[]; window.polarConnectFn=function(p){window.__polarCall=p;return Promise.resolve({data:{authUrl:'#polar-auth'}})}; true");
+  await click('#dev-polar-btn'); await sleep(200);
+  ok('Connect asks for the gender once (Polar needs it)', await ev("document.getElementById('gender-modal').classList.contains('open')"));
+  await ev("submitGenderAndConnect('male'); true"); await sleep(400);
+  const gw = (await writes()).filter(w => w.path === 'users/a1')[0];
+  ok('the gender is saved on the athlete (merge) and the connect callable is called with the return path of this page, then the browser is sent to Polar\'s authorisation URL', !!gw && gw.merge === true && eq(gw.data, { gender: 'male' }) && (await ev("window.__polarCall&&window.__polarCall.returnPath.indexOf('/fencing/athlete.html')>0")) && (await ev("location.hash")) === '#polar-auth');
+  await ev("history.replaceState({}, '', location.pathname); window.__docs['polarConnections/a1']={status:'active',orgId:'u1'}; _polarConnected=null; refreshPolarStatus(); true"); await sleep(300);
+  ok('Polar connected: status "Connected" and no Connect button (a connected device cannot be connected again)', (await txt('#dev-polar .dev-n span')) === 'Connected' && !(await count('#dev-polar-btn')) && (await ev("document.querySelector('#dev-polar .dev-n span').dataset.status")) === 'on');
+  ok('no "Polar pending" banner on Today while there is nothing to confirm; the device row has no review button', !(await count('#polar-banner')) && !(await count('#dev-polar-review')));
+  await ev("window.__docs['polarPendingMatches/m1']={athleteUid:'a1',status:'pending',name:'Morning session',date:'2026-12-16',durationMin:45,avgHr:132}; loadPolarPendingMatches('a1'); true"); await sleep(400);
+  ok('a synced session waits for confirmation: the Polar row offers "Review synced sessions" and the modal lists the session', (await count('#dev-polar-review')) === 1 && /Morning session/.test(await txt('#polar-match-list')) && /45 min/.test(await txt('#polar-match-list')) && /132/.test(await txt('#polar-match-list')));
+  await ev("closeDevices(); goTab('today'); true"); await sleep(200);
+  ok('the slim "Polar pending" banner is back on Today, only now that there is a synced session', (await count('#polar-banner')) === 1 && /1|synced|Polar/i.test(await txt('#polar-banner')));
+  await click('#polar-banner'); await sleep(150);
+  ok('the banner opens the pending-session modal with Confirm / Reject', await ev("document.getElementById('polar-modal').classList.contains('open')") && (await count('#polar-match-list button')) === 2);
+  await ev("window.confirmPolarMatchFn=function(p){window.__confirmed=p;delete window.__docs['polarPendingMatches/m1'];return Promise.resolve({data:{ok:true}})}; true");
+  await click('#polar-match-m1 .btn:not(.ghost)'); await sleep(500);
+  ok('Confirm calls confirmPolarMatch with the match id; the list refreshes and the banner disappears when nothing is left', (await ev("window.__confirmed&&window.__confirmed.matchId")) === 'm1' && !(await count('#polar-banner')) && (await count('#polar-match-list button')) === 0);
+  await ev("window.__docs['polarPendingMatches/m2']={athleteUid:'a1',status:'pending',name:'Evening',date:'2026-12-16',durationMin:30}; window.rejectPolarMatchFn=function(p){window.__rejected=p;delete window.__docs['polarPendingMatches/m2'];return Promise.resolve({data:{ok:true}})}; loadPolarPendingMatches('a1'); true"); await sleep(400);
+  await click('#polar-match-m2 .btn.ghost'); await sleep(500);
+  ok('Reject calls rejectPolarMatch with the match id and the banner goes away', (await ev("window.__rejected&&window.__rejected.matchId")) === 'm2' && !(await count('#polar-banner')));
+  await ev("closePolarModal(); history.pushState({}, '', '?polar=connected'); checkPolarRedirectResult(); true"); await sleep(200);
+  ok('the /connect callback return (?polar=connected) shows the success message and strips the flag from the URL', /connect/i.test(await txt('#sov-title')) && !/polar=/.test(await ev("location.search")));
+  await ev("history.pushState({}, '', '?polar=error&reason=denied'); checkPolarRedirectResult(); true"); await sleep(200);
+  ok('?polar=error&reason=... shows the error with the reason', /denied/.test(await txt('#sov-sub')) && !/polar=/.test(await ev("location.search")));
+  await ev("goTab('me'); true");
   ok('Delete account is a small text link BELOW Sign out (not a big button)', await ev("(function(){var d=document.getElementById('me-delete'),s=document.getElementById('me-signout');return d.getBoundingClientRect().top>s.getBoundingClientRect().bottom&&d.className==='del-link'&&parseFloat(getComputedStyle(d).fontSize)<parseFloat(getComputedStyle(s).fontSize)&&getComputedStyle(d).textDecorationLine==='underline'})()"));
   await ev("window.__writes=[]; true"); await click('#me-delete');
   ok('Delete account asks for the password first (modal opens, nothing deleted)', await ev("document.getElementById('del-modal-overlay').classList.contains('open')") && !(await writes()).length);
@@ -326,8 +392,8 @@ function startStatic(port, oldFile) {
   ok('Arabic changes wording only: html dir stays ltr and the tab bar did not reorder', (await ev("document.documentElement.dir")) === 'ltr' && (await ev("Array.from(document.querySelectorAll('.tabbar .tab')).map(function(b){return b.id}).join()")) === 'tab-today,tab-plan,tab-perf,tab-me');
   ok('Arabic uses IBM Plex Sans Arabic', /IBM Plex Sans Arabic/.test(await ev("getComputedStyle(document.body).fontFamily")));
   // every screen: no visible Latin-only UI text left (allowed: numbers, EN/AR switch, abbreviations, proper names, units)
-  const ALLOWED = /^(EN|ATT|P-R|ATTp|2IN|CES|RPE|AM|PM|BPM|bpm|kg|IBM|ADA|Team Saudi Fencing|Ali Senior|Alpha Open|Beta Cup|Doha Masters|Doha|Cairo|Karim|Omar|Zed|ali@x|Head Coach|Alpha|Open|Beta|Cup|Masters|Ali|Footwork|Bouting|Speed|Strength|Blades|English|Senior|Tactical|Technical)$/;
-  const latin = () => ev("(function(){var out=[];var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){var p=n.parentElement;if(!p||/^(SCRIPT|STYLE|OPTION)$/.test(p.tagName))continue;var r=p.getBoundingClientRect();if(!r.width||!r.height)continue;var s=getComputedStyle(p);if(s.visibility==='hidden'||s.display==='none')continue;var x=n.nodeValue.replace(/\\s+/g,' ').trim();if(/[A-Za-z]{2,}/.test(x))out.push(x)}return out})()");
+  const ALLOWED = /^(EN|Polar|ATT|P-R|ATTp|2IN|CES|RPE|AM|PM|BPM|bpm|kg|IBM|ADA|Team Saudi Fencing|Ali Senior|Alpha Open|Beta Cup|Doha Masters|Doha|Cairo|Karim|Omar|Zed|ali@x|Head|Coach|Winter|Camp|Riyadh|Morning|Polar|Alpha|Open|Beta|Cup|Masters|Ali|Footwork|Bouting|Speed|Strength|Blades|English|Senior|Tactical|Technical)$/;
+  const latin = () => ev("(function(){var out=[];var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){var p=n.parentElement;if(!p||/^(SCRIPT|STYLE|OPTION)$/.test(p.tagName)||p.closest('#sov'))continue;var r=p.getBoundingClientRect();if(!r.width||!r.height)continue;var s=getComputedStyle(p);if(s.visibility==='hidden'||s.display==='none')continue;var x=n.nodeValue.replace(/\\s+/g,' ').trim();if(/[A-Za-z]{2,}/.test(x))out.push(x)}return out})()");
   const bad = async () => (await latin()).filter(x => !x.split(/[\s·:–,()/%\\-]+/).filter(Boolean).every(w => !/[A-Za-z]{2,}/.test(w) || ALLOWED.test(w)));
   for (const tab of ['today', 'plan', 'perf', 'me']) { await click('#tab-' + tab); await sleep(350); const b = await bad(); ok('Arabic: no untranslated English on the ' + tab + ' tab', b.length === 0, b.slice(0, 6).join(' | ')); }
   await click('#tab-today'); await click('#check-edit'); await sleep(300);
@@ -347,6 +413,16 @@ function startStatic(port, oldFile) {
   await click('#tab-perf'); await click('#pf-log'); await sleep(300);
   { const b = await bad(); ok('Arabic: no untranslated English in the bout sheet', b.length === 0, b.slice(0, 6).join(' | ')); }
   await click('#sheet-bout .sh-x');
+  await click('#tab-plan'); await sleep(300);
+  ok('Arabic week chooser: number and dates only, Arabic month, no phase name', /^أسبوع 3 · 13–19 ديسمبر$/.test(await txt('#plan-week-label')), await txt('#plan-week-label'));
+  { const b = await bad(); ok('Arabic: no untranslated English on the Plan tab with the new Coming up rows', b.length === 0, b.slice(0, 6).join(' | ')); }
+  ok('Arabic: Coming up rows are labelled in Arabic', /المنافسة القادمة/.test(await txt('#my-comps')) && /المعسكر القادم/.test(await txt('#my-comps')));
+  await click('#tab-me'); await click('#me-devices'); await sleep(250);
+  { const b = await bad(); ok('Arabic: no untranslated English in the Link your device list (the device name Polar is a brand)', b.length === 0, b.slice(0, 6).join(' | ')); }
+  await ev("window.__docs['polarPendingMatches/m3']={athleteUid:'a1',status:'pending',name:'Morning',date:'2026-12-16',durationMin:45,avgHr:130}; loadPolarPendingMatches('a1'); openPolarModal(); true"); await sleep(400);
+  { const b = await bad(); ok('Arabic: no untranslated English in the pending-session modal', b.length === 0, b.slice(0, 6).join(' | ')); }
+  ok('Arabic: no layout mirroring in the device row (dir ltr)', (await ev("document.documentElement.dir")) === 'ltr');
+  await ev("closePolarModal(); closeDevices(); delete window.__docs['polarPendingMatches/m3']; loadPolarPendingMatches('a1'); true");
 
   // ===================== 390px phone, English + Arabic =====================
   await setW(390, 844);
@@ -363,6 +439,12 @@ function startStatic(port, oldFile) {
   await click('#tab-perf'); await sleep(400);
   ok('390px: the gauge and the radar fit', await noScrollX() && await ev("(function(){var g=document.getElementById('ces-gauge').getBoundingClientRect(),r=document.getElementById('pf-fam-chart').getBoundingClientRect();return g.right<=window.innerWidth&&r.right<=window.innerWidth&&g.width>100&&r.width>200})()"));
   await click('#pf-log'); await sleep(300); ok('390px: the bout sheet fits', await noScrollX()); await click('#sheet-bout .sh-x');
+  await click('#tab-plan'); await sleep(250);
+  ok('390px: the week chooser (prev | label | next) fits on one line and the Coming up rows fit', await noScrollX() && await ev("(function(){var a=document.getElementById('wk-prev').getBoundingClientRect(),l=document.getElementById('plan-week-label').getBoundingClientRect(),n=document.getElementById('wk-next').getBoundingClientRect();return Math.abs(a.top-l.top)<12&&Math.abs(n.top-l.top)<12&&n.right<=window.innerWidth&&l.height<=60})()"));
+  await click('#tab-me'); await click('#me-devices'); await sleep(250);
+  ok('390px: the device sheet fits and its buttons are at least 44px tall', await noScrollX() && await ev("Array.from(document.querySelectorAll('#dev-list .btn')).every(function(b){return b.getBoundingClientRect().height>=44})"));
+  await click('#sheet-devices .sh-x');
+  ok('390px: Sign out is full width', await ev("Math.abs(document.getElementById('me-signout').getBoundingClientRect().width-document.getElementById('v-me').getBoundingClientRect().width)<2"));
   ok('390px AR: opens', await open('ar'));
   await sleep(500);
   for (const tab of ['today', 'plan', 'perf', 'me']) { await click('#tab-' + tab); await sleep(300); ok('390px AR: no horizontal scroll on ' + tab, await noScrollX()); }

@@ -794,17 +794,10 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `ap.plan.title` | Plan | الخطة |
 | `ap.plan.prev` | Previous week | الأسبوع السابق |
 | `ap.plan.next` | Next week | الأسبوع التالي |
-| `ap.plan.thisWeek` | This week | هذا الأسبوع |
-| `ap.plan.lastWeek` | Last week | الأسبوع الماضي |
-| `ap.plan.nextWeek` | Next week | الأسبوع القادم |
-| `ap.plan.weekN` | Week {n} | الأسبوع {n} |
-| `ap.plan.jump` | Jump to week | انتقل إلى أسبوع |
 | `ap.plan.today` | Today | اليوم |
 | `ap.plan.rest` | Rest | راحة |
 | `ap.plan.individual` | Individual | فردي |
 | `ap.plan.individualRest` | Individual rest day | يوم راحة فردي |
-| `ap.plan.comps` | My competitions | منافساتي |
-| `ap.plan.noComps` | No competitions in your plan. | لا توجد منافسات في خطتك. |
 | `ap.plan.individualWas` | Individual (was {name}) | فردي (كانت {name}) |
 | `ap.plan.compTag` | Competition | منافسة |
 | `ap.plan.campTag` | Camp | معسكر |
@@ -843,6 +836,42 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `ap.sess.dur` | {n} min | {n} د |
 | `ap.me.link` | Link to coach | الربط بالمدرب |
 | `ap.me.signout` | Sign out | تسجيل الخروج |
+| `ap.banner.polar` | Session synced from Polar | حصة تمت مزامنتها من Polar |
+| `ap.banner.polarN` | {n} sessions synced from Polar | {n} حصص تمت مزامنتها من Polar |
+| `ap.banner.polarSub` | Review to add it to your training load | راجعها لإضافتها إلى حمل تدريبك |
+| `ap.polar.connected` | Connected | متصلة |
+| `ap.polar.notConnected` | Not connected | غير متصلة |
+| `ap.polar.connect` | Connect Polar | ربط Polar |
+| `ap.polar.connecting` | Connecting… | جارٍ الربط… |
+| `ap.polar.review` | Review synced sessions | مراجعة الحصص المتزامنة |
+| `ap.polar.failed` | Connection failed | فشل الاتصال |
+| `ap.polar.failedSub` | Could not start Polar connection. | تعذّر بدء الاتصال مع Polar. |
+| `ap.polar.tryAgain` | Please try again. | يرجى المحاولة مرة أخرى. |
+| `ap.polar.okTitle` | Polar connected | تم ربط Polar |
+| `ap.polar.okSub` | Your watch data will sync after your next session. | ستتم مزامنة بيانات ساعتك بعد حصتك القادمة. |
+| `ap.polar.errTitle` | Polar connection failed | فشل ربط Polar |
+| `ap.polar.sheetTitle` | Synced from Polar | تمت المزامنة من Polar |
+| `ap.polar.sheetDesc` | These were auto-matched by date — confirm to add them to your training load, or reject if it's not right. | تمت مطابقتها تلقائيًا حسب التاريخ — أكّد لإضافتها إلى حمل تدريبك، أو ارفضها إن لم تكن صحيحة. |
+| `ap.polar.confirm` | Confirm | تأكيد |
+| `ap.polar.reject` | Reject | رفض |
+| `ap.polar.none` | Nothing pending. | لا يوجد شيء معلّق. |
+| `ap.polar.added` | Session added | تمت إضافة الحصة |
+| `ap.polar.addedSub` | Your training load has been updated. | تم تحديث حمل تدريبك. |
+| `ap.polar.couldNotConfirm` | Could not confirm | تعذّر التأكيد |
+| `ap.polar.couldNotReject` | Could not reject | تعذّر الرفض |
+| `ap.polar.avgHr` | avg {n} bpm | متوسط {n} نبضة/د |
+| `ap.polar.genderTitle` | One more thing | أمر أخير |
+| `ap.polar.genderDesc` | Training load calculated from your Polar watch uses a formula that needs to know your gender. This is only used for this calculation, and only asked once. | يستخدم حساب حمل التدريب من ساعة Polar معادلة تحتاج إلى معرفة جنسك. يُستخدم ذلك لهذا الحساب فقط، ويُطلب مرة واحدة فقط. |
+| `ap.polar.male` | Male | ذكر |
+| `ap.polar.female` | Female | أنثى |
+| `ap.polar.couldNotSave` | Could not save | تعذّر الحفظ |
+| `ap.me.devices` | Link your device | ربط جهازك |
+| `ap.dev.title` | Link your device | ربط جهازك |
+| `ap.plan.weekShort` | W{n} | أسبوع {n} |
+| `ap.plan.backToCurrent` | Back to the current week | العودة إلى الأسبوع الحالي |
+| `ap.plan.comingUp` | Coming up | القادم |
+| `ap.plan.nextComp` | Next competition | المنافسة القادمة |
+| `ap.plan.nextCamp` | Next camp | المعسكر القادم |
 | `ap.me.delete` | Delete account | حذف الحساب |
 | `ap.link.title` | Enter invite code | أدخل رمز الدعوة |
 | `ap.link.desc` | Ask your coach for their invite code. | اطلب من مدربك رمز الدعوة الخاص به. |
