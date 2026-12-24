@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=1667d1b6"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=dec8e211"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -35,11 +35,11 @@ body{min-height:0}
 .ld-fill{height:100%;background:var(--ts-mint);animation:ldAnim 1.1s ease forwards}
 @keyframes ldAnim{from{width:0}to{width:100%}}
 /* ── header ── */
-.m-head{flex-shrink:0;background:var(--ts-green);color:#fff;border-bottom:4px solid var(--ts-mint);padding:8px 12px;display:flex;align-items:center;gap:10px;min-height:62px}
-.m-title{flex:1;min-width:0}
+.m-head{flex-shrink:0;background:var(--ts-green);color:#fff;border-bottom:4px solid var(--ts-mint);padding:14px 16px;display:flex;align-items:center;gap:8px}
+.m-title{flex:1;min-width:0;text-align:left}
 .m-title b{display:block;font-family:var(--ts-head);font-size:1.25rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;overflow-wrap:anywhere}
 .m-title span{display:block;font-size:.875rem;line-height:1.25;color:var(--ts-tint);margin-top:2px;overflow-wrap:anywhere}
-.m-head .hub-lang{margin-inline-start:auto;align-self:center;height:28px;border-radius:14px;overflow:visible}
+.m-head .hub-lang{margin:0;flex-shrink:0;height:28px;border-radius:14px;overflow:visible}
 .m-head .hub-lang-btn:first-child{border-radius:14px 0 0 14px}
 .m-head .hub-lang-btn:last-child{border-radius:0 14px 14px 0}
 .m-head .hub-lang-btn{position:relative;min-height:28px;height:28px;min-width:40px;padding:0 8px;font-size:.75rem;line-height:1}
@@ -48,7 +48,8 @@ body{min-height:0}
 .m-prog[hidden]{display:none}
 .m-prog button{flex:1;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--ts-ink);font:600 .85rem var(--ts-body);cursor:pointer}
 .m-prog button.on{background:var(--ts-mint);color:var(--ts-ink)}
-.m-head .hub-user{min-height:44px}
+.m-head .hub-user{min-height:40px;flex-shrink:0}
+.m-head .hub-user-btn{width:40px;height:40px;min-height:40px;min-width:40px;padding:0;justify-content:center}
 #hub-menu-ada{display:none!important}
 .m-del-link{display:block;width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--red);font:600 .8rem var(--ts-body);text-align:left;cursor:pointer;text-decoration:underline}
 /* ── tabs / screens ── */
@@ -94,6 +95,8 @@ body{min-height:0}
 .at-legend{font-size:.72rem;color:var(--ts-muted)}
 .at-ath{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .at-ath-n{grid-column:1/3;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.at-grp{margin:14px 2px 8px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ts-green)}
+.at-grp:first-child{margin-top:2px}
 .at-ath-t{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green)}
 .at-ath-i{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#F2ECFB;color:#5B21B6}
 .at-sts{display:flex;gap:6px}
@@ -361,7 +364,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
   <header class="m-head">
     <div class="m-title"><b id="m-tab-title"></b><span id="m-sub"></span></div>
     <div class="hub-lang" role="group" data-i18n-aria="ap.lang"><button type="button" class="hub-lang-btn" data-lang="en">EN</button><button type="button" class="hub-lang-btn" data-lang="ar">عربي</button></div>
-    <div class="hub-user" id="hub-user" style="visibility:hidden">
+    <div class="hub-user" id="hub-user" style="display:none">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
     </div>
@@ -632,6 +635,10 @@ window.addEventListener('popstate', function(){
 window.addEventListener('ada:ready', function(e) {
   var u = e.detail || {};
   if (u.error) return;       // auth-gate sends the user to the login page
+
+  // the profile button (language-independent menu: invite codes, change password, sign out): shown only once there is a signed-in user, so the header never has an empty slot
+  var hu = document.getElementById('hub-user');
+  if (hu) { document.getElementById('hub-user-initials').textContent = (u.name || '').split(' ').filter(Boolean).map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2) || '?'; document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach'); hu.style.display = 'flex'; }
 
   // Populate coach from ADA_USER — no setup screen needed
   coach = {
@@ -2591,10 +2598,19 @@ function attSlotName(s) {
   var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
   return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
 }
+/* The list order: by category (Senior, U20, U17, U14), then programme (SOTC, Reserve), names A-Z inside each group; a fencer without a category or a programme goes last, under "Other". */
+function attGroupOf(a) {
+  var t = HUB_TEAMS.indexOf(a.team), p = HUB_PROGRAMMES.map(function (x) { return x.id; }).indexOf(a.programme);
+  if (t < 0 || p < 0) return { idx: HUB_TEAMS.length * HUB_PROGRAMMES.length, label: hubT('mob.att.other') };
+  return { idx: t * HUB_PROGRAMMES.length + p, label: a.team + ' · ' + hubOpt('common.prog', a.programme) };
+}
+function attSortFencers(list) {
+  return list.slice().sort(function (a, b) { return attGroupOf(a).idx - attGroupOf(b).idx || String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }); });
+}
 function attBuildItems() {
   var byId = {};
   at.recs.forEach(function (r) { byId[r.recordId] = r; });
-  return HubAtt.slotsFor(allFencers(), at.planOf).map(function (slot) {
+  return HubAtt.slotsFor(attSortFencers(athletes), at.planOf).map(function (slot) {
     var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, at.date, slot.key), r = byId[id];
     return { recordId: id, rec: r ? r.rec : null, planned: slot };
   });
@@ -2683,7 +2699,7 @@ function attSelect(item, force) {
   attRenderChips(); attRenderRight();
 }
 function attTouch() { at.cur.work.dirty = true; attMsg(''); }
-function attListed() { return at.cur ? HubAtt.listFor(allFencers(), at.cur.item.planned, at.cur.work) : []; }
+function attListed() { return at.cur ? HubAtt.listFor(attSortFencers(athletes), at.cur.item.planned, at.cur.work) : []; }
 
 function attRenderRight() {
   var box = $('at-right');
@@ -2723,7 +2739,10 @@ function attRenderAthletes() {
   box.textContent = '';
   var vis = attListed(), w = at.cur.work, locked = at.cur.locked;
   if (!vis.length) { box.appendChild(el('div', 'm-empty', hubT('att.noAthletes'))); return; }
+  var lastGrp = null;
   vis.forEach(function (a) {
+    var g = attGroupOf(a);
+    if (g.idx !== lastGrp) { lastGrp = g.idx; var gh = el('div', 'at-grp', g.label); gh.dataset.group = String(g.idx); box.appendChild(gh); }
     var row = el('div', 'at-ath' + (locked ? ' locked' : '')); row.dataset.uid = a.id;
     attRowHead(a, row);
     var m0 = w.marks[a.id];
