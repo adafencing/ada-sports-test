@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=20202b70"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=1667d1b6"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -38,8 +38,12 @@ body{min-height:0}
 .m-head{flex-shrink:0;background:var(--ts-green);color:#fff;border-bottom:4px solid var(--ts-mint);padding:8px 12px;display:flex;align-items:center;gap:10px;min-height:62px}
 .m-title{flex:1;min-width:0}
 .m-title b{display:block;font-family:var(--ts-head);font-size:1.25rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;overflow-wrap:anywhere}
-.m-title span{display:block;font-size:.72rem;color:var(--ts-tint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m-head .hub-lang{margin-inline-start:auto}
+.m-title span{display:block;font-size:.875rem;line-height:1.25;color:var(--ts-tint);margin-top:2px;overflow-wrap:anywhere}
+.m-head .hub-lang{margin-inline-start:auto;align-self:center;height:28px;border-radius:14px;overflow:visible}
+.m-head .hub-lang-btn:first-child{border-radius:14px 0 0 14px}
+.m-head .hub-lang-btn:last-child{border-radius:0 14px 14px 0}
+.m-head .hub-lang-btn{position:relative;min-height:28px;height:28px;min-width:40px;padding:0 8px;font-size:.75rem;line-height:1}
+.m-head .hub-lang-btn::after{content:'';position:absolute;left:0;right:0;top:-6px;bottom:-6px}
 .m-prog{display:flex;flex-shrink:0;margin:8px 12px 0;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden;background:#fff}
 .m-prog[hidden]{display:none}
 .m-prog button{flex:1;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--ts-ink);font:600 .85rem var(--ts-body);cursor:pointer}
@@ -83,7 +87,8 @@ body{min-height:0}
 .m-in{min-height:44px;padding:0 10px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 /* ── attendance ── */
 .at-bar{display:flex;align-items:center;justify-content:center;gap:6px}
-.at-arrow{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ts-green);font:700 1.4rem var(--ts-body);cursor:pointer}
+.at-arrow{width:48px;height:48px;border:0;border-radius:50%;background:transparent;color:var(--ts-green);font:700 2rem/1 var(--ts-body);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 4px}
+.at-arrow:active{background:rgba(0,0,0,.08)}
 .at-datebox{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border:1px solid var(--bdr2);border-radius:8px;background:#fff;font:600 .9rem var(--ts-body);color:var(--ts-ink);cursor:pointer;direction:ltr}
 .at-datebox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .at-legend{font-size:.72rem;color:var(--ts-muted)}
@@ -130,8 +135,6 @@ body{min-height:0}
 .td-add{min-height:44px;width:100%;border:1.5px dashed var(--bdr2);border-radius:10px;background:transparent;color:var(--ts-green);font:600 .82rem var(--ts-body);cursor:pointer}
 .td-rest{font-size:.8rem;color:var(--ts-muted);padding:2px 0 8px}
 .td-ev{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;margin-inline-end:4px}
-.td-week-tools{display:flex;gap:8px}
-.td-week-tools .m-btn{flex:1}
 .comp-banner{margin:0}
 /* ── season ── */
 .se-week{min-height:48px}
@@ -152,10 +155,15 @@ body{min-height:0}
 .dt-card{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:12px}
 .dt-card h3{font-size:1.05rem;color:var(--ts-green);margin-bottom:8px}
 .dt-top{display:flex;align-items:center;gap:14px}
-.dt-q{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:.82rem}
-.dt-q span:first-child{width:110px;flex-shrink:0}
-.dt-q .bar{flex:1;height:8px;border-radius:4px;background:var(--s2);overflow:hidden}
-.dt-q .bar i{display:block;height:100%;background:var(--ts-mint)}
+.dt-q{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.82rem}
+.dt-q span:first-child{width:120px;flex-shrink:0}
+.dt-q b{width:14px;text-align:center}
+.seg5{flex:1;display:flex;gap:3px}
+.seg5 i{flex:1;height:8px;border-radius:3px;background:var(--s2)}
+.seg5 i.g{background:#1F9D55}.seg5 i.a{background:#E0A100}.seg5 i.r{background:#D64545}
+.dt-ci{display:flex;flex-direction:column;gap:2px;flex:1}
+.dt-ci small{color:var(--ts-muted);font-size:.78rem}
+.ring.none svg circle:last-child{stroke:#C9D3CD}
 .dt-seg{display:flex;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden;margin-bottom:8px}
 .dt-seg button{flex:1;min-height:44px;border:0;background:#fff;font:600 .82rem var(--ts-body);cursor:pointer}
 .dt-seg button.on{background:var(--ts-mint);color:var(--ts-ink)}
@@ -220,8 +228,9 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 .overlay{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform 0.25s cubic-bezier(0.32,0.72,0,1)}
 .overlay.open{transform:translateX(0)}
 .ov-topbar{flex-shrink:0;padding:10px 14px;background:var(--s1);border-bottom:1px solid var(--bdr);display:flex;align-items:center;gap:10px}
-.ov-back{width:32px;height:32px;border-radius:8px;background:var(--s2);border:1px solid var(--bdr2);display:flex;align-items:center;justify-content:center;font-size:1rem;color:var(--tm);cursor:pointer;flex-shrink:0}
-.ov-back:active{transform:scale(0.93)}
+.ov-back{width:44px;height:44px;margin:-6px 0 -6px -8px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--ts-green);cursor:pointer;flex-shrink:0;background:transparent;border:0;-webkit-tap-highlight-color:transparent}
+.ov-back:active{background:rgba(0,0,0,.08)}
+.ov-back svg{display:block}
 .ov-scroll{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;padding-bottom:24px;scrollbar-width:thin}
 .ov-scroll::-webkit-scrollbar{width:2px}
 .ov-scroll::-webkit-scrollbar-thumb{background:var(--s3)}
@@ -379,7 +388,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
   <!-- ATHLETE DETAIL -->
   <div class="overlay" id="ath-overlay">
     <div class="ov-topbar">
-      <div class="ov-back" id="ath-back" role="button" tabindex="0" onclick="closeOverlay('ath-overlay')" data-i18n-aria="mob.back">←</div>
+      <div class="ov-back" id="ath-back" role="button" tabindex="0" onclick="closeOverlay('ath-overlay')" data-i18n-aria="mob.back"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7l7 7"/></svg></div>
       <div style="flex:1;min-width:0">
         <div style="font-size:1rem;font-weight:700" id="ov-ath-name"></div>
         <div id="ov-ath-sub" style="font-size:.75rem;color:var(--ts-muted)"></div>
@@ -391,7 +400,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
   <!-- SESSION EDITOR -->
   <div class="overlay" id="sess-overlay">
     <div class="ov-topbar">
-      <div class="ov-back" role="button" tabindex="0" onclick="closeOverlay('sess-overlay')" data-i18n-aria="mob.back">←</div>
+      <div class="ov-back" role="button" tabindex="0" onclick="closeOverlay('sess-overlay')" data-i18n-aria="mob.back"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7l7 7"/></svg></div>
       <div style="flex:1">
         <div style="font-size:1rem;font-weight:700" id="ov-sess-title" data-i18n="mob.ed.newTitle">New session</div>
         <div style="font-size:.75rem;color:var(--ts-muted);margin-top:1px" id="ov-sess-date"></div>
@@ -577,7 +586,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
    STATE — Firestore backed
 ═══════════════════════════════════════ */
 var coach    = {};
-var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, restHRToday, acwr, injury}
+var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, checkinAt (HH:MM the check-in was saved, when the doc says so), lastCheckin ({date, score} of the latest earlier check-in), restHRToday, acwr, injury}
 var sessions = {};     // keyed by ISO date: the sessions of the plan on screen (a team plan, or one athlete's individual plan)
 
 /* ═══════════════════════════════════════
@@ -656,7 +665,7 @@ async function bootRoster(u) {
     athletes = rows.map(function (d) {
       var x = d.data() || {};
       return { id: d.id, uid: d.id, name: x.name || hubT('common.athlete'), team: HUB_TEAMS.indexOf(x.team) > -1 ? x.team : (x.team || null), programme: hubProgramme(x.programme), templateId: x.templateId || null,
-        score: null, checkin: null, restHRToday: null, acwr: null, injury: null };
+        score: null, checkin: null, checkinAt: null, lastCheckin: null, restHRToday: null, acwr: null, injury: null };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   } catch (e) { console.error('[ADA] roster load failed', e); athletes = []; }
   try { await Promise.all(athletes.map(loadCheckinsOf)); } catch (e) { console.warn('[ADA] check-ins', e); }
@@ -691,6 +700,17 @@ function acwrZone(v) {
 }
 
 /* today's check-in + the last 28 days (ACWR) of one athlete: checkins/{uid}/sessions/{date} */
+/* The time the athlete saved the morning check, as HH:MM (local, Western digits) - from updatedAt / submittedAt when the check-in doc has one (an ISO string or a Firestore timestamp); null when it does not. */
+function timeOfDoc(d) {
+  var v = d && (d.updatedAt || d.submittedAt); if (!v) return null;
+  var t = typeof v.toDate === 'function' ? v.toDate() : new Date(v);
+  return isNaN(t.getTime()) ? null : t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+/* every fencer: SOTC first, then Reserve (then anyone without a programme), then by name */
+function allFencers() {
+  function rank(a) { return a.programme === 'SOTC' ? 0 : a.programme === 'Reserve' ? 1 : 2; }
+  return athletes.slice().sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
+}
 async function loadCheckinsOf(a) {
   var todayStr = today(), since = (function () { var d = new Date(); d.setDate(d.getDate() - 28); return toISO(d); })();
   var snap = await window.db.collection('checkins').doc(a.id).collection('sessions').where('date', '>=', since).orderBy('date', 'desc').get();
@@ -700,7 +720,10 @@ async function loadCheckinsOf(a) {
     a.score = scoreOfDoc(t);
     if (t.sleep || t.fat || t.sor || t.stress || t.mood) a.checkin = { sleep: t.sleep || 0, fat: t.fat || 0, sor: t.sor || 0, stress: t.stress || 0, mood: t.mood || 0 };
     a.restHRToday = t.restHR ? t.restHR : null;
+    a.checkinAt = timeOfDoc(t);
   }
+  a.lastCheckin = null;
+  docs.some(function (d) { var sc = d.date && d.date !== todayStr ? scoreOfDoc(d) : null; if (sc == null) return false; a.lastCheckin = { date: d.date, score: sc }; return true; });
   a.acwr = calcACWR(docs);
 }
 /* the most recent open injury report: injuries/{uid}/reports {date, bodyPart, type, severity, active?, note?, createdAt} */
@@ -939,30 +962,6 @@ function saveSessionToFirestore(iso, sessData, isNew, idx) {
   return _trackSave(savePromise);
 }
 
-/* The whole week at once (Build week): the same guarded write as one session, with the week's full plan {Sun..Sat: [sessions] | [rest placeholder]}. */
-function saveWeekPlanToFirestore(weekIdx, plan) {
-  var db = window.db;
-  if (!db || !coach.orgId) return Promise.resolve();
-  var docRef = seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_'+weekIdx);
-  if (microConflict) return Promise.resolve();
-  var prev = _microQueue[weekIdx] || Promise.resolve();
-  var savePromise = prev.then(function() {
-    if (microConflict) return;
-    var base = microStampOf(weekIdx), stamp = new Date().toISOString();
-    return db.runTransaction(function(tx) { return tx.get(docRef).then(function(snap) {
-      var cur = snap.exists ? (snap.data().updatedAt || null) : null;
-      if (cur !== base) return false;
-      tx.set(docRef, { weekIdx: weekIdx, plan: plan, updatedAt: stamp }, { merge: true });
-      return true;
-    }); }).then(function(wrote) {
-      if (!wrote) { microConflict = true; showMicroConflict(); return; }
-      microStamps[weekIdx] = stamp;
-    });
-  }).catch(function(e){ console.warn('saveWeekPlanToFirestore:', e.message); });
-  _microQueue[weekIdx] = savePromise;
-  return _trackSave(savePromise);
-}
-
 /* ── Weekly plan write guard (mirrors coach-desktop and the Fencing Hub's runGuardedUpdate) ──
    microStamps[w] = the updatedAt that week had when it was loaded. After a conflict (the week was saved elsewhere)
    nothing more is written until the coach taps Reload. */
@@ -1163,7 +1162,7 @@ function changeWeek(dir){
 
 /* ═══════════════════════════════════════
    TRAINING — the week (Sunday to Saturday) of the plan chosen in the plan bar (a team plan, or one athlete's individual plan) as a day list.
-   Tap a session to edit it, "+ Session" adds one, "Build week" fills the whole week (5+1 recommended week, copy of the previous week, or one of my week templates).
+   Tap a session to edit it, "+ Session" adds one.
    Every write is the existing one: saveSessionToFirestore (team: microcycles/week_N, guarded by microStamps) or saveAthleteDay (athlete mode: athleteAdjustments days).
 ═══════════════════════════════════════ */
 function renderTraining() {
@@ -1199,11 +1198,6 @@ function renderTraining() {
   banner.appendChild(bb); banner.appendChild(rb);
   root.appendChild(banner);
 
-  var tools = el('div', 'td-week-tools');
-  var build = el('button', 'm-btn', hubT('mob.build.btn')); build.type = 'button'; build.id = 'tr-build'; build.addEventListener('click', openBuildWeek);
-  tools.appendChild(build);
-  root.appendChild(tools);
-
   var todayISO = today();
   dates.forEach(function (iso, i) {
     var d = parseLocalDate(iso), list = sessions[iso] || [];
@@ -1237,69 +1231,6 @@ function renderTraining() {
   renderCompBanner();
   athRenderBanner();
   if (isAthleteMode()) athDecorateWeek();
-}
-
-/* ═══ Build week ═══ */
-function weekHasSessions() { return getWeekDates().some(function (iso) { return sessions[iso] && sessions[iso].length; }); }
-function openBuildWeek() {
-  var body = el('div'); body.id = 'bw-body';
-  var mk = function (id, key) { var b = el('button', 'm-btn ghost', hubT(key)); b.type = 'button'; b.id = id; b.style.cssText = 'width:100%;margin-bottom:8px;justify-content:flex-start'; return b; };
-  var rec = mk('bw-rec', 'mob.build.rec'); rec.addEventListener('click', buildRecommendedWeek); body.appendChild(rec);
-  var cp = mk('bw-copy', 'mob.build.copy'); cp.addEventListener('click', buildCopyPrevious); body.appendChild(cp);
-  body.appendChild(el('div', 'm-lbl', hubT('mob.build.templates')));
-  var tl = el('div'); tl.id = 'bw-templates'; tl.style.marginTop = '6px'; tl.appendChild(el('div', 'm-msg', hubT('common.loading'))); body.appendChild(tl);
-  openSheet(hubT('mob.build.title'), body);
-  if (!window.db || !coach.orgId) return;
-  window.db.collection('seasonTemplates').doc(coach.orgId).collection('weekTemplates').get().then(function (snap) {
-    tl.textContent = '';
-    var rows = snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '', plan: x.plan }; }).filter(function (x) { return x.plan && typeof x.plan === 'object'; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name); });
-    if (!rows.length) { tl.appendChild(el('div', 'm-msg', hubT('mob.build.noTemplates'))); return; }
-    rows.forEach(function (t) {
-      var b = el('button', 'm-btn ghost', t.name || hubT('mob.build.unnamed')); b.type = 'button'; b.dataset.template = t.id; b.style.cssText = 'width:100%;margin-bottom:6px;justify-content:flex-start';
-      b.addEventListener('click', function () { applyWeekPlan(getWeekIdxForDate(getWeekDates()[0]), t.plan); });
-      tl.appendChild(b);
-    });
-  }).catch(function (e) { tl.textContent = ''; tl.appendChild(el('div', 'm-msg err', hubT('mob.build.tplError', { err: errText(e) }))); });
-}
-/* the recommended 5+1 week for the phase of this week (the same builder as the hub: HubPlanned.buildWeekPlan with the competitions of the season) */
-function buildRecommendedWeek() {
-  var dates = getWeekDates(), idx = getWeekIdxForDate(dates[0]), phase = weekPhases[idx];
-  if (!phase || phase === 'none') { alert(hubT('mob.build.noPhase')); return; }
-  var pattern = HubPlanned.FENCING_WEEK_PATTERNS[HubPlanned.ACTIVE_WEEK_PATTERN];
-  applyWeekPlan(idx, HubPlanned.buildWeekPlan(pattern, phase, parseLocalDate(dates[0]), competitions, function (c) { return compPrioInfo(c).p; }));
-}
-function buildCopyPrevious() {
-  var dates = getWeekDates(), idx = getWeekIdxForDate(dates[0]);
-  if (idx <= 0) { alert(hubT('mob.build.noPrev')); return; }
-  var plan = {}, any = false;
-  dates.forEach(function (iso, i) {
-    var p = parseLocalDate(iso); p.setDate(p.getDate() - 7);
-    var list = sessions[toISO(p)] || [];
-    if (list.length) any = true;
-    plan[WEEK_DAY_KEYS[i]] = list.map(function (s) { return { type: s.type, label: s.name, duration: s.dur, rpe: s.rpe, note: s.note || '', exercises: (s.exercises || []).map(function (x) { return Object.assign({}, x); }) }; });
-  });
-  if (!any) { alert(hubT('mob.build.prevEmpty')); return; }
-  applyWeekPlan(idx, plan);
-}
-/* plan = {Sun: [{type, label, duration, rpe, note?, exercises?}], ...}; a day without a session becomes the rest placeholder (the same shape the editor's delete writes) */
-function applyWeekPlan(weekIdx, plan) {
-  if (weekHasSessions() && !window.confirm(hubT('mob.build.confirm'))) return Promise.resolve(false);
-  var dates = getWeekDates(), stamp = Date.now(), norm = {};
-  WEEK_DAY_KEYS.forEach(function (dk, i) {
-    var list = ((plan && plan[dk]) || []).filter(function (s) { return s && s.type !== 'rest' && s.id !== 'rest'; }).map(function (s, j) {
-      return { id: s.type + '_' + stamp + '_' + i + '_' + j, type: s.type, label: s.label || '', duration: s.duration || s.dur || 0, rpe: s.rpe || 0, note: s.note || '', exercises: s.exercises || [] };
-    });
-    norm[dk] = list.length ? list : [{ id: 'rest', type: 'rest', duration: 0, rpe: 0, label: '', recommended: true }];
-  });
-  dates.forEach(function (iso, i) {
-    var real = norm[WEEK_DAY_KEYS[i]].filter(function (s) { return s.type !== 'rest'; });
-    if (real.length) sessions[iso] = real.map(function (s) { return athToMobile(s, iso); }); else delete sessions[iso];
-  });
-  closeSheet();
-  renderTraining();
-  if (isAthleteMode()) { dates.forEach(function (iso) { saveAthleteDay(iso); }); return Promise.resolve(true); }
-  return saveWeekPlanToFirestore(weekIdx, norm).then(function () { return true; });
 }
 
 
@@ -2660,15 +2591,10 @@ function attSlotName(s) {
   var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
   return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
 }
-/* every fencer, SOTC then Reserve (then anyone without a programme), then by name */
-function attAll() {
-  function rank(a) { return a.programme === 'SOTC' ? 0 : a.programme === 'Reserve' ? 1 : 2; }
-  return athletes.slice().sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
-}
 function attBuildItems() {
   var byId = {};
   at.recs.forEach(function (r) { byId[r.recordId] = r; });
-  return HubAtt.slotsFor(attAll(), at.planOf).map(function (slot) {
+  return HubAtt.slotsFor(allFencers(), at.planOf).map(function (slot) {
     var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, at.date, slot.key), r = byId[id];
     return { recordId: id, rec: r ? r.rec : null, planned: slot };
   });
@@ -2757,7 +2683,7 @@ function attSelect(item, force) {
   attRenderChips(); attRenderRight();
 }
 function attTouch() { at.cur.work.dirty = true; attMsg(''); }
-function attListed() { return at.cur ? HubAtt.listFor(attAll(), at.cur.item.planned, at.cur.work) : []; }
+function attListed() { return at.cur ? HubAtt.listFor(allFencers(), at.cur.item.planned, at.cur.work) : []; }
 
 function attRenderRight() {
   var box = $('at-right');
@@ -2867,7 +2793,7 @@ async function attSave() {
 
 
 /* ═══════════════════════════════════════
-   ATHLETES — the roster of the programme (filter by category) with today's recovery ring and an open-injury chip, a one-line summary, and a detail view:
+   ATHLETES — every fencer in one list (SOTC, then Reserve, then name; category + programme labels) with today's recovery ring and an open-injury chip, a one-line summary, and a detail view:
    recovery ring + recommendation + today's answers, the open injury, a recovery chart (7 days / 28 days / season), a training-load chart (weeks / days, planned vs
    executed RPE x min, ACWR with a "watch" chip) and quick links. The recovery score, the load numbers and the ACWR are the ones this page always used
    (check-in score = round(sum of the five answers / 25 x 100), TL = RPE x minutes, calcACWR) - nothing is recalculated differently.
@@ -2875,7 +2801,6 @@ async function attSave() {
 var REC_COL = { green: '#1F9D55', yellow: '#E0A100', red: '#D64545' };
 var CES_COL = { above: '#1F9D55', average: '#E0A100', below: '#D64545' };
 var CI_KEYS = ['sleep', 'fat', 'sor', 'stress', 'mood'];
-var arCat = '';                       // category filter of the Athletes list ('' = all)
 var _detail = null;                   // { a, rec: '7'|'28'|'season', load: 'weeks'|'days', docs: {date: checkin doc}, planned: {date: entries[]}, plannedErr, sel: date|null }
 
 function escH(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -2903,25 +2828,13 @@ function renderAthletes() {
   var root = $('ar-root');
   if (!root) return;
   root.textContent = '';
-  var list = progAthletes();
-  var cats = HubAtt.categoriesOf(list);
-  if (arCat && cats.indexOf(arCat) < 0) arCat = '';
-  var shown = list.filter(function (a) { return !arCat || a.team === arCat; });
+  var shown = allFencers();
   var noCi = shown.filter(function (a) { return a.score == null; }).length, inj = shown.filter(function (a) { return a.injury; }).length;
   var bits = [];
   if (inj) bits.push(hubT(inj === 1 ? 'mob.ath.inj1' : 'mob.ath.injN', { n: inj }));
   if (noCi) bits.push(hubT('mob.ath.noCi', { n: noCi }));
   var sum = el('div', 'ar-sum', shown.length ? (bits.length ? bits.join(' · ') : hubT('mob.ath.allGood')) : ''); sum.id = 'ar-summary';
-  if (cats.length > 1) {
-    var chips = el('div', 'm-chips'); chips.id = 'ar-cats';
-    [''].concat(cats).forEach(function (c) {
-      var b = el('button', 'm-chip' + (c === arCat ? ' on' : ''), c || hubT('mob.all')); b.type = 'button'; b.dataset.cat = c; b.setAttribute('aria-pressed', c === arCat ? 'true' : 'false');
-      b.addEventListener('click', function () { arCat = c; renderAthletes(); });
-      chips.appendChild(b);
-    });
-    root.appendChild(chips);
-  }
-  if (!shown.length) { root.appendChild(el('div', 'm-empty', athletes.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes'))); return; }
+  if (!shown.length) { root.appendChild(el('div', 'm-empty', hubT('att.noAthletes'))); return; }
   root.appendChild(sum);
   shown.forEach(function (a) {
     var row = el('button', 'ar-row'); row.type = 'button'; row.dataset.uid = a.id;
@@ -2929,6 +2842,7 @@ function renderAthletes() {
     var b = el('div', 'ar-row-b'); b.appendChild(el('b', null, a.name));
     var meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:3px';
     meta.appendChild(el('span', 'm-tag', a.team || hubT('common.noTeam')));
+    var pg = el('span', 'm-tag prog', a.programme ? hubOpt('common.prog', a.programme) : hubT('mob.noProgramme')); pg.dataset.programme = a.programme || ''; meta.appendChild(pg);
     if (a.injury) { var ic = el('span', 'm-tag red', hubT('mob.ath.injury')); ic.dataset.injury = '1'; meta.appendChild(ic); }
     b.appendChild(meta);
     row.appendChild(b);
@@ -2938,12 +2852,22 @@ function renderAthletes() {
 }
 
 /* ═══ detail ═══ */
-function closeOverlay(id) { var o = $(id); if (o) o.classList.remove('open'); if (id === 'ath-overlay') _detail = null; }
+var _athHist = false;      // the athlete detail owns one history entry, so the phone's / browser's Back returns to the list instead of leaving the app
+function closeOverlay(id) {
+  var o = $(id); if (o) o.classList.remove('open');
+  if (id === 'ath-overlay') { _detail = null; if (_athHist) { _athHist = false; try { window.history.back(); } catch (e) {} } }
+}
+window.addEventListener('popstate', function () {
+  if (!_athHist) return;
+  _athHist = false;
+  var o = $('ath-overlay'); if (o) o.classList.remove('open'); _detail = null;
+});
 function openAthleteDetail(uid) {
   var a = athletes.filter(function (x) { return x.id === uid; })[0];
   if (!a) return;
   _detail = { a: a, rec: '7', load: 'weeks', docs: null, planned: null, plannedErr: false, loadErr: false, sel: null };
   $('ath-overlay').classList.add('open');
+  if (!_athHist) { try { window.history.pushState({ adaAthlete: uid }, ''); _athHist = true; } catch (e) {} }
   renderAthleteDetail();
   loadDetailData();
 }
@@ -2974,16 +2898,20 @@ function renderAthleteDetail() {
   $('ov-ath-sub').textContent = (a.team || hubT('common.noTeam')) + ' · ' + (a.programme ? hubOpt('common.prog', a.programme) : hubT('mob.noProgramme'));
   body.textContent = '';
 
-  // recovery today
+  // recovery today (coach-facing): the ring with the score and when it was submitted, then the five answers of the morning check
   var c1 = el('div', 'dt-card'); c1.id = 'dt-recovery';
   c1.appendChild(el('h3', null, hubT('mob.ath.recovery')));
   var top = el('div', 'dt-top'); top.appendChild(ringNode(a.score, true));
-  var band = hubRecoveryBand(a.score), rec = el('div'); rec.style.flex = '1';
-  var rt = el('b', null, band ? hubT('ap.rec.' + (band === 'green' ? 'ready' : band === 'yellow' ? 'caution' : 'risk')) : hubT('ap.rec.none')); rt.id = 'dt-rec-text';
-  rec.appendChild(rt); if (a.score == null) rec.appendChild(el('div', 'm-msg', hubT('mob.ath.noCheckin')));
-  top.appendChild(rec); c1.appendChild(top);
+  var info = el('div', 'dt-ci');
+  if (a.score != null) {
+    var when = el('b', null, a.checkinAt ? hubT('mob.ath.ciAt', { time: a.checkinAt }) : hubT('mob.ath.ciToday')); when.id = 'dt-ci-when'; info.appendChild(when);
+  } else {
+    var none = el('b', null, hubT('mob.ath.noCheckin')); none.id = 'dt-ci-none'; info.appendChild(none);
+    if (a.lastCheckin) { var lc = el('small', null, hubT('mob.ath.lastCi', { date: attFmt(a.lastCheckin.date), score: a.lastCheckin.score })); lc.id = 'dt-ci-last'; info.appendChild(lc); }
+  }
+  top.appendChild(info); c1.appendChild(top);
   if (a.checkin) CI_KEYS.forEach(function (k) { c1.appendChild(dtAnswerRow(k, a.checkin[k] || 0)); });
-  if (a.restHRToday) { var hr = el('div', 'dt-q'); hr.appendChild(el('span', null, hubT('ap.q.resthr'))); hr.appendChild(el('b', null, String(a.restHRToday))); c1.appendChild(hr); }
+  if (a.restHRToday) { var hr = el('div', 'dt-q'); hr.appendChild(el('span', null, hubT('ap.q.resthr'))); hr.appendChild(el('b', null, String(a.restHRToday))); hr.lastChild.style.width = 'auto'; c1.appendChild(hr); }
   body.appendChild(c1);
 
   // open injury
@@ -3042,10 +2970,14 @@ function renderAthleteDetail() {
   });
   body.appendChild(lk);
 }
+/* one answer of the morning check: its label (the athlete app's own wording) and a 5-segment bar; 4-5 green, 3 amber, 1-2 red. Every item counts the same way in the score
+   (score = sum of the five answers / 25), i.e. a higher number is always the better answer (the athlete app labels 5 "Very fresh", "Feeling great", "Very relaxed"), so no colour is reversed. */
 function dtAnswerRow(k, v) {
-  var r = el('div', 'dt-q'); r.dataset.q = k;
+  var r = el('div', 'dt-q'); r.dataset.q = k; r.dataset.v = String(v || 0);
   r.appendChild(el('span', null, hubT('ap.q.' + k)));
-  var bar = el('span', 'bar'); var i = el('i'); i.style.width = Math.max(0, Math.min(5, v)) / 5 * 100 + '%'; bar.appendChild(i); r.appendChild(bar);
+  var cls = v >= 4 ? 'g' : v === 3 ? 'a' : 'r', seg = el('span', 'seg5'); seg.setAttribute('role', 'img'); seg.setAttribute('aria-label', hubT('ap.d.' + k + '.' + v));
+  for (var i = 1; i <= 5; i++) seg.appendChild(el('i', v && i <= v ? cls : ''));
+  r.appendChild(seg);
   r.appendChild(el('b', null, v ? String(v) : '–'));
   return r;
 }
@@ -3523,8 +3455,8 @@ var TAB_ICONS = {
   performance: '<path d="M12 3l9.5 7l-3.5 11h-12l-3.5 -11z"/><path d="M12 7.5l5.5 4l-2 6.5h-7l-2 -6.5z"/><path d="M12 12v3"/>'
 };
 var curTab = 'attendance';
-var prog = 'SOTC';                               // 'SOTC' | 'Reserve' (Athletes, Performance; Attendance lists every fencer)
-var PROG_TABS = { athletes: true, performance: true };
+var prog = 'SOTC';                               // 'SOTC' | 'Reserve' (Performance only; Attendance and Athletes list every fencer)
+var PROG_TABS = { performance: true };
 var PLAN_TABS = { training: true, season: true };
 
 function show(id) {
