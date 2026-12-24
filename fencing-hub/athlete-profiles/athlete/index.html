@@ -119,7 +119,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
 <script>
@@ -532,7 +532,7 @@ function renderGlance(root) {
   var erow = el('div', 'ap-tagrow'); erow.id = 'ap-events';
   var eff = AdjCore.effectiveCompetitions(Array.isArray(d.competitions) ? d.competitions : [], adjDoc).slice().sort(function (x, y) { return String(x.startDate).localeCompare(String(y.startDate)); });
   eff.forEach(function (cp) { var t = el('span', 'ap-tag'); t.dataset.comp = String(cp.id || ''); t.dataset.prio = AdjCore.prioOf(cp); t.appendChild(el('span', 'ap-pri ' + AdjCore.prioOf(cp), AdjCore.prioOf(cp))); t.appendChild(document.createTextNode(cp.title + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); if (cp.priorityChanged) { t.appendChild(document.createTextNode(' ')); t.appendChild(el('span', 'ap-chg', hubT('per.ip.changed'))); } erow.appendChild(t); });
-  (Array.isArray(d.camps) ? d.camps : []).forEach(function (cp) { var t = el('span', 'ap-tag'); t.appendChild(el('span', 'ap-camp', hubT('per.season.camp'))); t.appendChild(document.createTextNode((cp.title || '') + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); erow.appendChild(t); });
+  AdjCore.effectiveCamps(Array.isArray(d.camps) ? d.camps : [], adjDoc).forEach(function (cp) { var t = el('span', 'ap-tag'); t.appendChild(el('span', 'ap-camp', hubT('per.season.camp'))); t.appendChild(document.createTextNode((cp.title || '') + ' · ' + rangeLabel(cp.startDate, cp.endDate || cp.startDate))); erow.appendChild(t); });
   if (!erow.children.length) erow.appendChild(el('span', 'ap-sub', hubT('athl.profile.glanceNone')));
   c.appendChild(erow);
   if (indivCount !== null) { var iv = el('div', 'ap-hint'); iv.id = 'ap-glance-days'; iv.dataset.n = String(indivCount); iv.textContent = hubT('athl.profile.indivDays') + ': ' + indivCount; c.appendChild(iv); }

@@ -145,6 +145,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-tlpri.A{background:#C2410C}.ip-tlpri.B{background:#204F35}.ip-tlpri.C{background:#6B7A72}
 .ip-tlpri.ind{box-shadow:0 0 0 2px #7C3AED}
 .ip-tlcamp{display:inline-block;padding:1px 7px;border-radius:5px;background:#22c55e22;border:1px solid #22c55e;color:#166534;font-weight:700;font-size:.64rem}
+.ip-tlcamp.ind{box-shadow:0 0 0 2px #7c3aed}
 .ip-tlleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:.78rem;color:var(--ts-muted);align-items:center}
 .ip-tlleg .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid #7C3AED;background:#F5F3FF;margin-inline-end:6px;vertical-align:-2px}
 .ip-otop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}
@@ -232,7 +233,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -560,7 +561,9 @@ async function writeAthleteDoc(uid, mutate) {
   var next = mutate({ add: add, skip: skip, prio: prio, res: res });
   // competitions deleted from the team plan: their skip ids / labels / results are dropped on this save (ignored on read anyway)
   if (ed && ed.plan) { var pr = AdjCore.pruneOrphans(teamCompsOf(ed.plan), { addCompetitions: next.add, skipCompetitionIds: next.skip, competitionPriority: next.prio, competitionResults: next.res }); next.skip = pr.skip; next.prio = pr.prio; next.res = pr.results; }
-  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, Object.assign({}, cur, { competitionResults: next.res })); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  // the athlete's camp changes (made in ADA) are carried over; those pointing at a team camp that no longer exists are dropped
+  var campExt = ed && ed.plan ? (function () { var cp = AdjCore.pruneCampOrphans(Array.isArray(ed.plan.data.camps) ? ed.plan.data.camps : [], cur); return { addCamps: cp.add, skipCampIds: cp.skip, campOverrides: cp.overrides }; })() : {};
+  var data = AdjCore.buildAthleteDoc(uid, next.add, next.skip, next.prio, Object.assign({}, cur, { competitionResults: next.res }, campExt)); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   await adjRef(uid).set(data);
   HubPlanned.clearAdjCache();
   return data;
@@ -1111,7 +1114,7 @@ function renderTimeline(root) {
   if (!ed.plan || ed.key !== ed.curKey) { c.appendChild(el('div', 'ip-sub', hubT('per.adj.otherSeason'))); return; }
   var plan = ed.plan, start = plan.start, doc = ed.adj && ed.adj.doc ? ed.adj.doc : null;
   var team = AdjCore.normPhases(plan.data.weekPhases), eff = AdjCore.effectivePhases(plan.data.weekPhases, doc), ov = AdjCore.phaseOverridesOf(doc);
-  var comps = AdjCore.effectiveCompetitions(teamCompsOf(plan), doc), camps = Array.isArray(plan.data.camps) ? plan.data.camps : [];
+  var comps = AdjCore.effectiveCompetitions(teamCompsOf(plan), doc), camps = AdjCore.effectiveCamps(plan.data.camps, doc);      // team camps - removed + edited for this athlete + their own
   var byWeek = {};
   comps.forEach(function (x) { weeksForRange(start, x.startDate, x.endDate || x.startDate).forEach(function (w) { (byWeek[w] = byWeek[w] || []).push({ kind: 'comp', c: x }); }); });
   camps.forEach(function (x) { if (x && x.startDate) weeksForRange(start, x.startDate, x.endDate || x.startDate).forEach(function (w) { (byWeek[w] = byWeek[w] || []).push({ kind: 'camp', c: x }); }); });
@@ -1141,7 +1144,7 @@ function renderTimeline(root) {
         var ep = effPrio(x.c), ind = !!(x.c.individual || x.c.priorityChanged), b = el('span', 'ip-tlpri ' + ep.p + (ind ? ' ind' : ''), ep.p);
         b.title = (x.c.title || '') + ' · ' + hubT('per.season.prio', { p: ep.p }) + (x.c.individual ? ' · ' + (x.c.fromTeamId ? hubT('per.ip.indWas', { name: x.c.fromTeamName || x.c.fromTeamId }) : hubT('per.ip.own')) : x.c.priorityChanged ? ' · ' + hubT('per.ip.changed') : ''); b.dataset.comp = String(x.c.id == null ? '' : x.c.id); if (ind) b.dataset.individual = '1';
         ec.appendChild(b);
-      } else { var cp = el('span', 'ip-tlcamp', hubT('per.season.camp')); cp.title = x.c.title || ''; ec.appendChild(cp); }
+      } else { var cp = el('span', 'ip-tlcamp' + (x.c.individual || x.c.edited ? ' ind' : ''), hubT('per.season.camp')); cp.title = (x.c.title || '') + (x.c.individual ? ' · ' + hubT('per.ip.own') : x.c.edited ? ' · ' + hubT('per.ip.changed') : ''); if (x.c.individual || x.c.edited) cp.dataset.individual = x.c.individual ? 'own' : 'edited'; ec.appendChild(cp); }
     });
     put(ec, 4, col2);
   }

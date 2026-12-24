@@ -304,7 +304,7 @@
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
 <script>
 /* ═══════════════════════════════════════
    WEEKLY PLAN EDITOR
@@ -905,7 +905,9 @@ function renderTop() {
     if (!c.startDate || weeksForRange(start, c.startDate, c.endDate || c.startDate).indexOf(w) < 0) return;
     var p = effPrio(c).p, b = el('span', 'wk-pri ' + p, p); b.title = (c.title || '') + ' · ' + hubT('per.season.legend.' + p); b.dataset.ev = 'comp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });
-  (Array.isArray(tpl.data.camps) ? tpl.data.camps : []).forEach(function (c) {
+  var shownCamps = Array.isArray(tpl.data.camps) ? tpl.data.camps : [];
+  if (viewUid) shownCamps = AdjCore.effectiveCamps(shownCamps, wk.adjDoc);   // the athlete's own camps: team - removed + edited + their own
+  shownCamps.forEach(function (c) {
     if (!c.startDate || weeksForRange(start, c.startDate, c.endDate || c.startDate).indexOf(w) < 0) return;
     var b = el('span', 'wk-camp', hubT('per.season.camp')); b.title = c.title || ''; b.dataset.ev = 'camp'; evs.appendChild(b); evs.appendChild(document.createTextNode(' '));
   });

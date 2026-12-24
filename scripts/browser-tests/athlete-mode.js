@@ -292,6 +292,82 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   await noneAth(); await pickAth('a1');
   ok('the team start date moved: a warning is shown (not remapped - week 13 keeps its override)', (await count('#ath-start-warn')) === 1 && (await ev("weekPhases[12]")) === 'prep');
   await ev("delete window.__docs[" + JSON.stringify(A1) + "].phaseOverrides; true"); await noneAth();
+  // --- camps of ONE athlete (head coach): edit / remove / add in athlete mode, diff-on-save into athleteAdjustments (addCamps / skipCampIds / campOverrides)
+  {
+    const K1 = { id: 'k1', title: 'Alpha Camp', location: 'Belmeken', startDate: wk(4, 0), endDate: wk(4, 3) }, K2 = { id: 'k2', title: 'Beta Camp', location: 'Doha', startDate: wk(7, 0), endDate: wk(7, 2) };
+    const A2 = 'athleteAdjustments/u1/athletes/a2';
+    const icon = w => "document.querySelectorAll('#full-season-grid .s-week-block')[" + w + "].querySelector('.s-event-camp')";
+    const A1save = async () => { await sleep(1300); return docAt(A1); };
+    await noneAth();
+    await ev("window.__docs[" + JSON.stringify(T1) + "].camps = " + JSON.stringify([K1, K2]) + "; true");
+    await pickAth('a1'); await reset();
+    ok('camps (athlete mode): the athlete sees both team camps, markers on weeks 5 and 8, nothing marked as individual yet', eq(await ev("camps.map(function(c){return c.id}).join()"), 'k1,k2') && (await ev('!!' + icon(4))) && (await ev('!!' + icon(7))) && (await count('.ath-camp-diff')) === 0);
+    ok('camps (athlete mode): the marker is editable for the head coach (pointer cursor)', await ev("(function(){var i=" + icon(4) + ";return i.classList.contains('camp-editable')&&getComputedStyle(i).cursor==='pointer'})()"));
+    // edit a TEAM camp for this athlete
+    await ev(icon(4) + ".click(); true"); await sleep(250);
+    ok('camps (athlete mode): clicking a team camp opens the SAME modal, prefilled, with the athlete note and Delete = "Remove for this athlete"', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display!=='none' && document.getElementById('ce-title').value==='Alpha Camp' && /Ali Senior/.test(document.getElementById('ce-title-h').textContent) && /only/.test(document.getElementById('ce-ath-note').textContent) && document.getElementById('ce-delete').textContent==='Remove for this athlete' && getComputedStyle(document.getElementById('ce-back-team')).display==='none'"));
+    await ev("document.getElementById('ce-end').value='" + wk(4, 0) + "'; document.getElementById('ce-start').value='" + wk(4, 2) + "'; document.getElementById('ce-save').click(); true"); await sleep(1500);
+    ok('camps (athlete mode): end before start is refused here too; nothing written', /End date cannot be before start date/.test(await txt('#ce-err')) && athWrites(await wr()).length === 0);
+    await ev("document.getElementById('ce-title').value='Alpha Camp (Ali)'; document.getElementById('ce-location').value='Riyadh'; document.getElementById('ce-start').value='" + wk(4, 1) + "'; document.getElementById('ce-end').value='" + wk(4, 4) + "'; document.getElementById('ce-save').click(); true");
+    let ad = await A1save(), tw0 = teamWrites(await wr());
+    ok('camps (athlete mode): Save writes a campOverride for k1 (title, location, dates) to the ATHLETE document only; other fields (own competition, label) kept; no addCamps / skipCampIds; the team season doc is not written', eq(ad.campOverrides, { k1: { title: 'Alpha Camp (Ali)', location: 'Riyadh', startDate: wk(4, 1), endDate: wk(4, 4) } }) && !('addCamps' in ad) && !('skipCampIds' in ad) && ad.addCompetitions.length === 1 && ad.competitionPriority.c2 === 'A' && tw0.length <= 0 || (tw0.every(x => x.path === T1 && JSON.stringify(x.data.camps) === JSON.stringify([K1, K2]))), JSON.stringify(ad.campOverrides));
+    ok('camps (athlete mode): the team doc still holds the ORIGINAL camps', eq((await docAt(T1)).camps, [K1, K2]));
+    ok('camps (athlete mode): the edited camp is marked (purple ring, "edited") on the grid and in the Camps list; the other team camp is not', (await ev("(function(){var i=" + icon(4) + ";return i.classList.contains('ath-camp-diff')&&i.dataset.athCamp==='edited'})()")) && (await count('.ath-camp-diff')) === 1);
+    await ev("navigateToMicro(4); true"); await waitFor("document.getElementById('mod-micro').classList.contains('active') && /Alpha Camp \\(Ali\\)/.test(document.getElementById('mc-comp-banner').innerText)", 6000);
+    ok('camps (athlete mode): the athlete\'s Weekly Plan shows the camp banner with THEIR edited title', await ev("/Alpha Camp \\(Ali\\)/.test(document.getElementById('mc-comp-banner').innerText) && getCampForWeek(4).title==='Alpha Camp (Ali)'"));
+    await ev("navigateBackToSeason(); true"); await sleep(800);
+    await ev("openCampsModal(); true"); await sleep(200);
+    ok('camps (athlete mode): the Camps list shows the athlete\'s camps with an "Edited" chip on k1; the add button reads "+ Add camp for this athlete"', (await count('#camp-list [data-ath-camp="edited"]')) === 1 && (await txt('#camp-add-btn')) === '+ Add camp for this athlete' && /Ali Senior/.test(await txt('#camp-modal-title')));
+    await ev("closeCampsModalForce(); true");
+    // a second athlete is unaffected
+    await noneAth(); await reset(); await pickAth('a2');
+    ok('camps: a SECOND athlete is unaffected - sees the original team camps, nothing marked, no athlete write', (await ev("camps.map(function(c){return c.title}).join()")) === 'Alpha Camp,Beta Camp' && (await count('.ath-camp-diff')) === 0 && athWrites(await wr()).length === 0 && !(await docAt(A2)));
+    await noneAth(); await pickAth('a1');
+    // back to team version
+    await ev(icon(4) + ".click(); true"); await sleep(250);
+    ok('camps (athlete mode): an edited team camp shows what the team has and a "Back to team version" button', /Edited for this athlete only/.test(await txt('#ce-ath-note')) && (await ev("getComputedStyle(document.getElementById('ce-back-team')).display")) !== 'none');
+    await ev("document.getElementById('ce-back-team').click(); true"); ad = await A1save();
+    ok('camps (athlete mode): Back to team version drops the override (no camp fields left in the document) and the marker is plain again', !('campOverrides' in ad) && (await count('.ath-camp-diff')) === 0 && (await ev(icon(4) + ".closest('.s-week-block') !== null")) && (await ev("camps.filter(function(c){return c.id==='k1'})[0].title")) === 'Alpha Camp');
+    // remove a team camp for this athlete
+    await ev(icon(7) + ".click(); true"); await sleep(250); await ev("document.getElementById('ce-delete').click(); true"); await sleep(150);
+    ok('camps (athlete mode): Remove for this athlete asks for a second click, and nothing is removed before it', (await txt('#ce-delete')) === 'Click again to remove' && (await ev("camps.length")) === 2);
+    await ev("document.getElementById('ce-delete').click(); true"); ad = await A1save();
+    ok('camps (athlete mode): the second click writes skipCampIds [k2] for this athlete; the marker is gone from the grid; the team doc still has both camps', eq(ad.skipCampIds, ['k2']) && !(await ev('!!' + icon(7))) && eq((await docAt(T1)).camps, [K1, K2]) && (await ev("camps.length")) === 1);
+    ok('camps (athlete mode): the banner lists the removed camp with a Restore button', /Beta Camp/.test(await txt('#ath-camps-skipped')) && (await count('#ath-camps-skipped [data-restore-camp="k2"]')) === 1);
+    await ev("document.querySelector('#ath-camps-skipped [data-restore-camp=\"k2\"]').click(); true"); ad = await A1save();
+    ok('camps (athlete mode): Restore brings the camp back and drops skipCampIds from the document', !('skipCampIds' in ad) && !!(await ev('!!' + icon(7))) && (await ev("camps.length")) === 2);
+    // add an individual camp
+    await ev("openCampsModal(); document.getElementById('camp-title').value='Ali Solo Camp'; document.getElementById('camp-location').value='Cairo'; document.getElementById('camp-start').value='" + wk(14, 0) + "'; document.getElementById('camp-end').value='" + wk(14, 2) + "'; document.getElementById('camp-add-btn').click(); true"); ad = await A1save();
+    const mine = (ad.addCamps || [])[0] || {};
+    ok('camps (athlete mode): "+ Add camp for this athlete" writes ONE addCamps entry {id,title,location,startDate,endDate} to the athlete document; no override / skip; the team doc is unchanged', (ad.addCamps || []).length === 1 && Object.keys(mine).sort().join() === 'endDate,id,location,startDate,title' && mine.title === 'Ali Solo Camp' && mine.location === 'Cairo' && mine.startDate === wk(14, 0) && mine.endDate === wk(14, 2) && !('campOverrides' in ad) && !('skipCampIds' in ad) && eq((await docAt(T1)).camps, [K1, K2]), JSON.stringify(ad.addCamps));
+    await ev("openCampsModal(); true"); await sleep(150);
+    ok('camps (athlete mode): the individual camp is marked (grid ring "own", list chip "Individual camp") and a chip counts it in the banner', (await ev("(function(){var i=" + icon(14) + ";return !!i&&i.dataset.athCamp==='own'})()")) && (await count('#camp-list [data-ath-camp="own"]')) === 1 && /1 own camp/.test(await txt('#ath-chips')));
+    await ev("closeCampsModalForce(); true");
+    // edit the individual camp: updates that entry
+    await ev(icon(14) + ".click(); true"); await sleep(250);
+    ok('camps (athlete mode): an individual camp\'s modal says it is only for this athlete, and Delete stays "Delete"', /only for Ali Senior/.test(await txt('#ce-ath-note')) && (await txt('#ce-delete')) === 'Delete');
+    await ev("document.getElementById('ce-title').value='Ali Solo Camp 2'; document.getElementById('ce-save').click(); true"); ad = await A1save();
+    ok('camps (athlete mode): saving an individual camp updates the SAME addCamps entry (no duplicate, no override)', (ad.addCamps || []).length === 1 && ad.addCamps[0].id === mine.id && ad.addCamps[0].title === 'Ali Solo Camp 2' && !('campOverrides' in ad));
+    await ev(icon(14) + ".click(); true"); await sleep(250); await ev("document.getElementById('ce-delete').click(); document.getElementById('ce-delete').click(); true"); ad = await A1save();
+    ok('camps (athlete mode): deleting an individual camp removes it from addCamps (no skip entry); the document keeps its other fields', !('addCamps' in ad) && !('skipCampIds' in ad) && ad.addCompetitions.length === 1 && !(await ev('!!' + icon(14))));
+    // orphans are pruned on save
+    await ev("window.__docs[" + JSON.stringify(A1) + "].campOverrides = { gone: { title: 'x', location: '', startDate: '" + wk(2, 0) + "', endDate: '" + wk(2, 0) + "' }, k1: { title: 'Alpha Camp (Ali)', location: 'Riyadh', startDate: '" + wk(4, 1) + "', endDate: '" + wk(4, 4) + "' } }; window.__docs[" + JSON.stringify(A1) + "].skipCampIds = ['gone2']; true");
+    await noneAth(); await pickAth('a1');
+    ok('camps: orphans (override / skip for a team camp that no longer exists) are ignored on read: only k1 is edited, both team camps show', (await ev("camps.map(function(c){return c.title}).join()")) === 'Alpha Camp (Ali),Beta Camp');
+    await ev("openCampsModal(); document.getElementById('camp-title').value='Tmp'; document.getElementById('camp-start').value='" + wk(16, 0) + "'; document.getElementById('camp-end').value='" + wk(16, 0) + "'; document.getElementById('camp-add-btn').click(); closeCampsModalForce(); true"); ad = await A1save();
+    ok('camps: the next save prunes the orphans (override "gone" and skip "gone2" are not written back); the valid override of k1 stays; the new own camp is there', eq(Object.keys(ad.campOverrides || {}), ['k1']) && !('skipCampIds' in ad) && (ad.addCamps || []).length === 1);
+    // clean up the athlete document
+    await ev("var d=window.__docs[" + JSON.stringify(A1) + "]; delete d.campOverrides; delete d.skipCampIds; delete d.addCamps; true");
+    // the TEAM plan is unchanged: the same modal in team mode edits the team camp, writes the team doc, nothing to athleteAdjustments
+    await noneAth(); await reset();
+    await ev("camps = " + JSON.stringify([K1, K2]) + "; syncCampEvents(); renderSeason(); true");
+    await ev(icon(4) + ".click(); true"); await sleep(250);
+    ok('camps (team plan, unchanged): the modal has no athlete note / title suffix; Delete is "Delete"; no back button', (await ev("getComputedStyle(document.getElementById('ce-ath-note')).display")) === 'none' && /Edit camp$/.test(await txt('#ce-title-h')) && !/\u2014/.test(await txt('#ce-title-h')) && (await txt('#ce-delete')) === 'Delete' && (await ev("getComputedStyle(document.getElementById('ce-back-team')).display")) === 'none');
+    await ev("document.getElementById('ce-title').value='Alpha Team Edit'; document.getElementById('ce-save').click(); true"); await sleep(1500);
+    w = await wr(); tw = teamWrites(w);
+    ok('camps (team plan, unchanged): Save writes the TEAM doc (camps[0] renamed) and nothing to athleteAdjustments', tw.length >= 1 && tw[tw.length - 1].data.camps[0].title === 'Alpha Team Edit' && athWrites(w).length === 0);
+    await ev("window.__docs[" + JSON.stringify(T1) + "].camps = []; true");
+  }
   // --- pages errors
   ok('no uncaught page errors (desktop head coach)', errors.length === 0, errors[0]);
 
@@ -304,6 +380,21 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   ok('assistant: the paint tool, new competition, result, session editor and phase recommendation are blocked (toast), nothing written', ap === null && (await ev("(function(){var n=competitions.length; addCompetition(); openCompResultModal('c1'); saveCompResult(); applyTemplate(); openSessEditor(2,'Wed',null); return n===competitions.length})()")) && (await wr()).length === 0 && (await count('#sess-editor-overlay.open, #sess-editor-overlay[style*="flex"]')) === 0);
   await ev("navigateToMicro(2); true"); await waitFor("document.getElementById('mod-micro').classList.contains('active')"); await sleep(400);
   ok('assistant: the Weekly Plan shows a1\'s week (view only); the save path writes nothing', (await ev("getMicroPlan(2).Mon[0].type")) === 'rest' && (await ev("microPlans[2].Wed=[{id:'q',type:'technical',label:'x',duration:30,rpe:3,recommended:false}]; autoSaveMicro(2); true")) && (await sleep(900), (await wr()).length === 0) && /View only/.test(await txt('#micro-athlete-banner')));
+  // --- camps (assistant, view only): no edit cursor / modal, no add, no remove, nothing written
+  {
+    await noneAth(); await reset();
+    await ev("window.__docs[" + JSON.stringify(T1) + "].camps = " + JSON.stringify([{ id: 'k1', title: 'Alpha Camp', location: 'Belmeken', startDate: wk(4, 0), endDate: wk(4, 3) }]) + "; true");
+    await pickAth('a1');
+    const ic = "document.querySelectorAll('#full-season-grid .s-week-block')[4].querySelector('.s-event-camp')";
+    ok('camps (assistant, athlete mode): the camp marker is shown but read-only - not editable, no click handler, no pointer cursor', await ev("(function(){var i=" + ic + ";return !!i&&!i.classList.contains('camp-editable')&&!i.getAttribute('onclick')&&getComputedStyle(i).cursor!=='pointer'})()"));
+    await ev(ic + ".click(); openCampEdit('k1'); true"); await sleep(250);
+    ok('camps (assistant, athlete mode): no edit modal opens', (await ev("getComputedStyle(document.getElementById('campedit-overlay')).display")) === 'none');
+    await ev("openCampsModal(); true"); await sleep(200);
+    ok('camps (assistant, athlete mode): the Camps list has no Add button and its rows are plain', (await ev("getComputedStyle(document.getElementById('camp-add-btn')).display")) === 'none' && (await ev("!document.getElementById('camp-item-k1').getAttribute('onclick')")));
+    await ev("closeCampsModalForce(); saveCampEdit(); deleteCampEdit(document.getElementById('ce-delete')); deleteCamp('k1'); addCamp(); true"); await sleep(1500);
+    ok('camps (assistant, athlete mode): Save / Delete / deleteCamp / addCamp do nothing - the camp is intact and nothing is written', (await ev("camps.length")) === 1 && athWrites(await wr()).length === 0 && teamWrites(await wr()).length === 0);
+    await ev("window.__docs[" + JSON.stringify(T1) + "].camps = []; true");
+  }
   ok('no uncaught page errors (desktop assistant)', errors.length === 0, errors[0]);
 
   // (the mobile athlete-mode tests moved to coach-mobile.js: the five-tab mobile page is a different page; desktop stays here)

@@ -353,7 +353,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <div class="shell" id="shell">
@@ -1984,7 +1984,7 @@ function athApplyEffective() {
   var m = seasonMode, t = m.team;
   weekPhases = AdjCore.effectivePhases(t.phases, m.adj);
   competitions = AdjCore.effectiveCompetitions(t.comps, m.adj).map(athModalComp);
-  camps = athJ(t.camps); weekEvents = athJ(t.weekEvents);
+  camps = athJ(AdjCore.effectiveCamps(t.camps, m.adj)); weekEvents = athJ(t.weekEvents);
   syncCompetitionEvents(); syncCampEvents();
   sessions = athBuildSessions();
 }
@@ -2051,7 +2051,8 @@ function saveAthleteSeason() {
   if (bad) { athNotice(bad); return Promise.resolve(); }
   Object.keys(keys).forEach(function (k) { if (!present[k]) skip.push(k); });
   var ov = AdjCore.phaseOverridesFor(t.phases, weekPhases); if (Object.keys(ov).length) ov._start = t.startDate;
-  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results });
+  var cp = AdjCore.pruneCampOrphans(t.camps, m.adj);      // camps are edited on the desktop only: this athlete's camp changes are carried over unchanged
+  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results, addCamps: cp.add, skipCampIds: cp.skip, campOverrides: cp.overrides });
   doc.updatedBy = window.ADA_USER.uid; doc.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   return athRef(m.uid).set(doc).then(function () { if (seasonMode === m) { m.adj = Object.assign({}, doc, { updatedAt: new Date().toISOString() }); athRenderBanner(); renderSeason(); } })
     .catch(function (err) { console.error('[ADA] athlete save failed:', err); athNotice(hubT('mob.am.saveFailed', { err: err.code || err.message || err })); });

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
 <script src="/fencing-hub/assets/hub-i18n.js?v=e15e96bf"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <style>
 /* Fencing athlete app: the Team Saudi Fencing hub look (hub.css tokens). Phone first; a centred column of at most 480px on a wide screen. */
@@ -556,6 +556,7 @@ var AdjCore = (function () {
     Object.keys(rm).forEach(function (k) { var r = rm[k]; if (r && typeof r === 'object' && !Array.isArray(r) && k.length <= 100) cr[k] = { target: String(r.target == null ? '' : r.target), result: String(r.result == null ? '' : r.result), notes: String(r.notes == null ? '' : r.notes) }; });
     if (Object.keys(po).length) { var bs = phaseBaseStartOf(ext); if (bs) po._start = bs; doc.phaseOverrides = po; }
     if (Object.keys(cr).length) doc.competitionResults = cr;
+    var cp2 = buildCampParts(addCampsOf(ext), skipCampIdsOf(ext), campOverridesOf(ext)); Object.keys(cp2).forEach(function (k) { doc[k] = cp2[k]; });   // camp edits (addCamps / skipCampIds / campOverrides) are carried over too
     return doc;
   }
   /* drop what points at a competition that no longer exists: skip ids, priority labels and results whose key is neither a current team competition nor one of the athlete's own.
@@ -582,7 +583,49 @@ var AdjCore = (function () {
     var tt = typeof tc.target === 'string' ? tc.target : '', own = copy.target && copy.target !== tt ? copy.target : '';
     return Object.assign({}, tc, { individual: false, priority: isPrio(copy.priority) ? copy.priority : prioOf(tc), teamTarget: tt, ownTarget: own, target: own, result: copy.result || '', notes: copy.notes || '' });
   }
+  /* ── camps for ONE athlete: adj.addCamps [{id,title,location,startDate,endDate}] (own camps), adj.skipCampIds [team camp ids] (removed for this athlete),
+        adj.campOverrides {teamCampId: {title,location,startDate,endDate}} (a team camp edited for this athlete). Effective camps = team camps - skipped, overrides applied, + own camps. ── */
+  function campFieldsOf(c) { var s = c && c.startDate; return { title: String(c && c.title != null ? c.title : '').trim(), location: String(c && c.location != null ? c.location : '').trim(), startDate: s, endDate: (c && c.endDate) || s }; }
+  function skipCampIdsOf(adj) { return (adj && Array.isArray(adj.skipCampIds) ? adj.skipCampIds : []).map(String); }
+  function addCampsOf(adj) { return adj && Array.isArray(adj.addCamps) ? adj.addCamps.filter(function (a) { return a && isISO(a.startDate); }) : []; }
+  function campOverridesOf(adj) { var m = adj && adj.campOverrides; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function sameCampFields(a, b) { var x = campFieldsOf(a), y = campFieldsOf(b); return x.title === y.title && x.location === y.location && x.startDate === y.startDate && x.endDate === y.endDate; }
+  /* the camps this athlete sees (team camp objects keep their other fields). individual = the athlete's own camp; edited = a team camp with this athlete's override (teamCamp = the team's version) */
+  function effectiveCamps(teamCamps, adj) {
+    var skip = {}; skipCampIdsOf(adj).forEach(function (k) { skip[k] = true; }); var ov = campOverridesOf(adj);
+    var out = (Array.isArray(teamCamps) ? teamCamps : []).filter(function (c) { return c && c.startDate && !skip[compKey(c)]; }).map(function (c) {
+      var o = Object.assign({}, c, { individual: false, edited: false }), x = ov[compKey(c)];
+      if (x && typeof x === 'object' && !Array.isArray(x) && isISO(x.startDate)) { var f = campFieldsOf(x); o.title = f.title || c.title; o.location = f.location; o.startDate = f.startDate; o.endDate = isISO(f.endDate) && f.endDate >= f.startDate ? f.endDate : f.startDate; o.edited = true; o.teamCamp = { title: c.title, location: c.location || '', startDate: c.startDate, endDate: c.endDate || c.startDate }; }
+      return o;
+    });
+    addCampsOf(adj).forEach(function (a) { out.push({ id: String(a.id), title: a.title || '', location: a.location || '', startDate: a.startDate, endDate: isISO(a.endDate) && a.endDate >= a.startDate ? a.endDate : a.startDate, individual: true, edited: false }); });
+    return out.sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)) || String(a.title).localeCompare(String(b.title)); });
+  }
+  /* -> {ok} | {ok:false, reason: 'id'|'title'|'location'|'date'|'end'} */
+  function validateCamp(c) {
+    if (!c || typeof c.id !== 'string' || !c.id || c.id.length > 100) return { ok: false, reason: 'id' };
+    if (typeof c.title !== 'string' || !c.title.trim() || c.title.length > 80) return { ok: false, reason: 'title' };
+    if (c.location != null && (typeof c.location !== 'string' || c.location.length > 80)) return { ok: false, reason: 'location' };
+    if (!isISO(c.startDate)) return { ok: false, reason: 'date' };
+    if (!isISO(c.endDate) || c.endDate < c.startDate) return { ok: false, reason: 'end' };
+    return { ok: true };
+  }
+  /* drop what points at a team camp that no longer exists (skip ids, overrides); the athlete's own camps stay. -> {skip, overrides, add} (copies) */
+  function pruneCampOrphans(teamCamps, adj) {
+    var live = {}; (Array.isArray(teamCamps) ? teamCamps : []).forEach(function (c) { if (c && c.startDate) live[compKey(c)] = true; });
+    var ov = {}, om = campOverridesOf(adj); Object.keys(om).forEach(function (k) { if (live[k]) ov[k] = om[k]; });
+    return { skip: skipCampIdsOf(adj).filter(function (k) { return live[k]; }), overrides: ov, add: addCampsOf(adj).slice() };
+  }
+  /* the three camp fields of the athlete document, clean copies; an empty list / map is left out (-> {addCamps?, skipCampIds?, campOverrides?}) */
+  function buildCampParts(add, skip, overrides) {
+    var out = {}, a = (add || []).map(function (c) { var f = campFieldsOf(c); return { id: String(c.id), title: f.title, location: f.location, startDate: f.startDate, endDate: f.endDate }; });
+    var s = (skip || []).map(String), o = {};
+    Object.keys(overrides || {}).forEach(function (k) { var x = overrides[k]; if (k.length <= 100 && x && typeof x === 'object' && isISO(x.startDate)) o[k] = campFieldsOf(x); });
+    if (a.length) out.addCamps = a; if (s.length) out.skipCampIds = s; if (Object.keys(o).length) out.campOverrides = o;
+    return out;
+  }
   return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, forkTeamCompetition: forkTeamCompetition, unforkCompetition: unforkCompetition, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+    effectiveCamps: effectiveCamps, validateCamp: validateCamp, pruneCampOrphans: pruneCampOrphans, buildCampParts: buildCampParts, campFieldsOf: campFieldsOf, sameCampFields: sameCampFields, skipCampIdsOf: skipCampIdsOf, addCampsOf: addCampsOf, campOverridesOf: campOverridesOf,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
@@ -789,6 +832,7 @@ async function loadWeekPlan(orgId,offset){
       try{ const adjDocSnap=await window.db.collection('athleteAdjustments').doc(orgId).collection('athletes').doc(ADA_UID).get(); if(adjDocSnap.exists) window._myAdj=adjDocSnap.data()||null; }catch(e){ console.warn('[ADA] individual competitions not available:',e.message); }
       // the athlete's own competition list: team competitions - skipped + their own, with THEIR priority labels (a label only)
       window._competitions=AdjCore.effectiveCompetitions(window._competitions||[],window._myAdj);
+      window._camps=AdjCore.effectiveCamps(window._camps||[],window._myAdj);   // this athlete's camps: team - removed + edited + their own
       _seasonPhaseMap=AdjCore.effectivePhases(_seasonPhaseMap,window._myAdj);   // the athlete's own phases (phaseOverrides) on top of the team's
       renderMyComps();
     }

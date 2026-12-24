@@ -132,6 +132,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 /* #1 — cell height doubled (52 → 104px), same width */
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;}
 .ath-team-tgt{color:#9CA3AF;font-style:italic;}
+.s-event-icon.ath-camp-diff{outline:2px solid #7c3aed;outline-offset:1px;}
 .ath-chg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:0.6rem;font-weight:700;}
 .ath-reset{position:absolute;top:0;right:1px;left:auto;z-index:3;background:#7c3aed;color:#fff;border-radius:50%;width:12px;height:12px;line-height:12px;font-size:9px;text-align:center;cursor:pointer;}
 .s-week-block{height:116px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:filter 0.15s;border:1.5px solid transparent;gap:3px;}
@@ -903,8 +904,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
         <!-- Camps modal -->
         <div class="modal-overlay" id="camp-overlay" onclick="closeCampsModal(event)">
           <div class="modal-box comp-modal" onclick="event.stopPropagation()">
-            <div class="modal-title">&#9978; Camps</div>
-            <div class="modal-sub">Add training camps to the season. They'll appear on the Season Plan grid and at the top of the relevant Weekly Plans.</div>
+            <div class="modal-title" id="camp-modal-title">&#9978; Camps</div>
+            <div class="modal-sub" id="camp-modal-sub">Add training camps to the season. They'll appear on the Season Plan grid and at the top of the relevant Weekly Plans.</div>
 
             <div id="camp-list"></div>
 
@@ -930,7 +931,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             </div>
 
             <div class="modal-btns">
-              <button class="modal-btn-save" onclick="addCamp()">Add Camp</button>
+              <button class="modal-btn-save" id="camp-add-btn" onclick="addCamp()">Add Camp</button>
               <button class="modal-btn-cancel" onclick="closeCampsModal()">Close</button>
             </div>
           </div>
@@ -939,7 +940,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
         <!-- Edit camp modal (head coach): the camp's own fields, Save / Delete -->
         <div class="modal-overlay" id="campedit-overlay" onclick="closeCampEdit(event)">
           <div class="modal-box comp-modal" onclick="event.stopPropagation()">
-            <div class="modal-title">&#9978; Edit camp</div>
+            <div class="modal-title" id="ce-title-h">&#9978; Edit camp</div>
+            <div id="ce-ath-note" style="display:none;font-size:0.74rem;font-weight:700;color:#6D28D9;margin-bottom:10px;"></div>
             <div class="modal-field">
               <label>Title</label>
               <input class="modal-input" id="ce-title" type="text">
@@ -962,6 +964,7 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div class="modal-btns">
               <button class="modal-btn-save" id="ce-save" onclick="saveCampEdit()">Save</button>
               <button class="modal-btn-cancel" id="ce-delete" onclick="deleteCampEdit(this)" style="color:var(--red);">Delete</button>
+              <button class="modal-btn-cancel" id="ce-back-team" onclick="athCampBackToTeam()" style="display:none;color:#6D28D9;">&#8634; Back to team version</button>
               <button class="modal-btn-cancel" id="ce-cancel" onclick="closeCampEdit()">Cancel</button>
             </div>
           </div>
@@ -1648,6 +1651,7 @@ var AdjCore = (function () {
     Object.keys(rm).forEach(function (k) { var r = rm[k]; if (r && typeof r === 'object' && !Array.isArray(r) && k.length <= 100) cr[k] = { target: String(r.target == null ? '' : r.target), result: String(r.result == null ? '' : r.result), notes: String(r.notes == null ? '' : r.notes) }; });
     if (Object.keys(po).length) { var bs = phaseBaseStartOf(ext); if (bs) po._start = bs; doc.phaseOverrides = po; }
     if (Object.keys(cr).length) doc.competitionResults = cr;
+    var cp2 = buildCampParts(addCampsOf(ext), skipCampIdsOf(ext), campOverridesOf(ext)); Object.keys(cp2).forEach(function (k) { doc[k] = cp2[k]; });   // camp edits (addCamps / skipCampIds / campOverrides) are carried over too
     return doc;
   }
   /* drop what points at a competition that no longer exists: skip ids, priority labels and results whose key is neither a current team competition nor one of the athlete's own.
@@ -1674,7 +1678,49 @@ var AdjCore = (function () {
     var tt = typeof tc.target === 'string' ? tc.target : '', own = copy.target && copy.target !== tt ? copy.target : '';
     return Object.assign({}, tc, { individual: false, priority: isPrio(copy.priority) ? copy.priority : prioOf(tc), teamTarget: tt, ownTarget: own, target: own, result: copy.result || '', notes: copy.notes || '' });
   }
+  /* ── camps for ONE athlete: adj.addCamps [{id,title,location,startDate,endDate}] (own camps), adj.skipCampIds [team camp ids] (removed for this athlete),
+        adj.campOverrides {teamCampId: {title,location,startDate,endDate}} (a team camp edited for this athlete). Effective camps = team camps - skipped, overrides applied, + own camps. ── */
+  function campFieldsOf(c) { var s = c && c.startDate; return { title: String(c && c.title != null ? c.title : '').trim(), location: String(c && c.location != null ? c.location : '').trim(), startDate: s, endDate: (c && c.endDate) || s }; }
+  function skipCampIdsOf(adj) { return (adj && Array.isArray(adj.skipCampIds) ? adj.skipCampIds : []).map(String); }
+  function addCampsOf(adj) { return adj && Array.isArray(adj.addCamps) ? adj.addCamps.filter(function (a) { return a && isISO(a.startDate); }) : []; }
+  function campOverridesOf(adj) { var m = adj && adj.campOverrides; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function sameCampFields(a, b) { var x = campFieldsOf(a), y = campFieldsOf(b); return x.title === y.title && x.location === y.location && x.startDate === y.startDate && x.endDate === y.endDate; }
+  /* the camps this athlete sees (team camp objects keep their other fields). individual = the athlete's own camp; edited = a team camp with this athlete's override (teamCamp = the team's version) */
+  function effectiveCamps(teamCamps, adj) {
+    var skip = {}; skipCampIdsOf(adj).forEach(function (k) { skip[k] = true; }); var ov = campOverridesOf(adj);
+    var out = (Array.isArray(teamCamps) ? teamCamps : []).filter(function (c) { return c && c.startDate && !skip[compKey(c)]; }).map(function (c) {
+      var o = Object.assign({}, c, { individual: false, edited: false }), x = ov[compKey(c)];
+      if (x && typeof x === 'object' && !Array.isArray(x) && isISO(x.startDate)) { var f = campFieldsOf(x); o.title = f.title || c.title; o.location = f.location; o.startDate = f.startDate; o.endDate = isISO(f.endDate) && f.endDate >= f.startDate ? f.endDate : f.startDate; o.edited = true; o.teamCamp = { title: c.title, location: c.location || '', startDate: c.startDate, endDate: c.endDate || c.startDate }; }
+      return o;
+    });
+    addCampsOf(adj).forEach(function (a) { out.push({ id: String(a.id), title: a.title || '', location: a.location || '', startDate: a.startDate, endDate: isISO(a.endDate) && a.endDate >= a.startDate ? a.endDate : a.startDate, individual: true, edited: false }); });
+    return out.sort(function (a, b) { return String(a.startDate).localeCompare(String(b.startDate)) || String(a.title).localeCompare(String(b.title)); });
+  }
+  /* -> {ok} | {ok:false, reason: 'id'|'title'|'location'|'date'|'end'} */
+  function validateCamp(c) {
+    if (!c || typeof c.id !== 'string' || !c.id || c.id.length > 100) return { ok: false, reason: 'id' };
+    if (typeof c.title !== 'string' || !c.title.trim() || c.title.length > 80) return { ok: false, reason: 'title' };
+    if (c.location != null && (typeof c.location !== 'string' || c.location.length > 80)) return { ok: false, reason: 'location' };
+    if (!isISO(c.startDate)) return { ok: false, reason: 'date' };
+    if (!isISO(c.endDate) || c.endDate < c.startDate) return { ok: false, reason: 'end' };
+    return { ok: true };
+  }
+  /* drop what points at a team camp that no longer exists (skip ids, overrides); the athlete's own camps stay. -> {skip, overrides, add} (copies) */
+  function pruneCampOrphans(teamCamps, adj) {
+    var live = {}; (Array.isArray(teamCamps) ? teamCamps : []).forEach(function (c) { if (c && c.startDate) live[compKey(c)] = true; });
+    var ov = {}, om = campOverridesOf(adj); Object.keys(om).forEach(function (k) { if (live[k]) ov[k] = om[k]; });
+    return { skip: skipCampIdsOf(adj).filter(function (k) { return live[k]; }), overrides: ov, add: addCampsOf(adj).slice() };
+  }
+  /* the three camp fields of the athlete document, clean copies; an empty list / map is left out (-> {addCamps?, skipCampIds?, campOverrides?}) */
+  function buildCampParts(add, skip, overrides) {
+    var out = {}, a = (add || []).map(function (c) { var f = campFieldsOf(c); return { id: String(c.id), title: f.title, location: f.location, startDate: f.startDate, endDate: f.endDate }; });
+    var s = (skip || []).map(String), o = {};
+    Object.keys(overrides || {}).forEach(function (k) { var x = overrides[k]; if (k.length <= 100 && x && typeof x === 'object' && isISO(x.startDate)) o[k] = campFieldsOf(x); });
+    if (a.length) out.addCamps = a; if (s.length) out.skipCampIds = s; if (Object.keys(o).length) out.campOverrides = o;
+    return out;
+  }
   return { SESSION_TYPES: SESSION_TYPES, MAX_SPAN_DAYS: MAX_SPAN_DAYS, pruneOrphans: pruneOrphans, forkTeamCompetition: forkTeamCompetition, unforkCompetition: unforkCompetition, isISO: isISO, isoPlus: isoPlus, prioOf: prioOf, compKey: compKey, addedAsTeam: addedAsTeam,
+    effectiveCamps: effectiveCamps, validateCamp: validateCamp, pruneCampOrphans: pruneCampOrphans, buildCampParts: buildCampParts, campFieldsOf: campFieldsOf, sameCampFields: sameCampFields, skipCampIdsOf: skipCampIdsOf, addCampsOf: addCampsOf, campOverridesOf: campOverridesOf,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
@@ -2417,8 +2463,16 @@ function getCampForDate(date) {
 }
 
 function openCampsModal() {
+  campsModalAthleteUi();
   renderCampsList();
   document.getElementById('camp-overlay').style.display = 'flex';
+}
+/* athlete mode: the list is THIS athlete's camps (team camps + their own); adding makes an individual camp; view-only for an assistant */
+function campsModalAthleteUi() {
+  const ath = typeof isAthleteMode === 'function' && isAthleteMode(), nm = ath ? String(seasonMode.name || 'this athlete').replace(/[<>&]/g, '') : '';
+  document.getElementById('camp-modal-title').innerHTML = ath ? '&#9978; Camps \u2014 ' + nm : '&#9978; Camps';
+  document.getElementById('camp-modal-sub').textContent = ath ? 'The team camps plus the ones only ' + nm + ' has. Click a camp to edit it for this athlete; changes here never touch the team plan.' : "Add training camps to the season. They'll appear on the Season Plan grid and at the top of the relevant Weekly Plans.";
+  const b = document.getElementById('camp-add-btn'); b.textContent = ath ? '+ Add camp for this athlete' : 'Add Camp'; b.style.display = ath && seasonMode.readOnly ? 'none' : '';
 }
 function closeCampsModal(e) {
   if (e && e.target.id !== 'camp-overlay') return;
@@ -2428,6 +2482,12 @@ function closeCampsModalForce() {
   document.getElementById('camp-overlay').style.display = 'none';
 }
 
+function campAthTag(c) {      // athlete mode: marked like an individual competition (purple chip)
+  const tc = athTeamCamp(String(c.id));
+  if (!tc) return ' <span class="ath-chg" data-ath-camp="own">Individual camp</span>';
+  if (athCampDiffers(c, tc)) return ' <span class="ath-chg" data-ath-camp="edited">Edited (team: ' + String(tc.startDate) + ')</span>';
+  return '';
+}
 function renderCampsList() {
   const list = document.getElementById('camp-list');
   if (!camps.length) {
@@ -2439,13 +2499,14 @@ function renderCampsList() {
     const dateLabel = c.startDate === c.endDate
       ? parseLocalDate(c.startDate).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})
       : `${parseLocalDate(c.startDate).toLocaleDateString('en-GB', {day:'numeric', month:'short'})} – ${parseLocalDate(c.endDate).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})}`;
+    const athTag = (typeof isAthleteMode === 'function' && isAthleteMode()) ? campAthTag(c) : '';
     return `<div class="comp-list-item" id="camp-item-${c.id}"${campEditable() ? ` style="cursor:pointer" onclick="openCampEdit('${c.id}')" title="Click to edit"` : ''}>
       <div class="comp-info">
         <div class="comp-title">${c.title}</div>
-        <div class="comp-meta">${dateLabel}${c.checkDate ? ' &nbsp;·&nbsp; <span class="check-date-chip" style="background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 6px;font-size:0.7rem;font-weight:700" title="Dates moved by Copy plan for new season - check them">check date</span>' : ''}${c.location ? ' &nbsp;·&nbsp; ' + c.location : ''}</div>
+        <div class="comp-meta">${dateLabel}${athTag}${c.checkDate ? ' &nbsp;·&nbsp; <span class="check-date-chip" style="background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 6px;font-size:0.7rem;font-weight:700" title="Dates moved by Copy plan for new season - check them">check date</span>' : ''}${c.location ? ' &nbsp;·&nbsp; ' + c.location : ''}</div>
       </div>
       <div class="comp-imp-badge" style="background:${CAMP_COLOR}1a;color:${CAMP_COLOR};">Camp</div>
-      <div class="comp-del-btn" onclick="event.stopPropagation();deleteCamp('${c.id}')" title="Remove">&#10005;</div>
+      <div class="comp-del-btn" onclick="event.stopPropagation();deleteCamp('${c.id}')" title="${(typeof isAthleteMode === 'function' && isAthleteMode() && athTeamCamp(String(c.id))) ? 'Remove for this athlete (the team plan keeps it)' : 'Remove'}">&#10005;</div>
     </div>`;
   }).join('');
 }
@@ -2455,7 +2516,7 @@ var _campEndAutoSet = null;
 /* ── Edit a camp (head coach): the same stored camp object {id, title, location, startDate, endDate[, checkDate]} in the `camps` array of the season document;
    Save / Delete go through the same sync -> render -> autoSaveSeason path as addCamp / deleteCamp. Assistants, HPD and an individual (athlete-mode) season: no click, no cursor, no modal. ── */
 var _campEditId = null;
-function campEditable() { return !!(window.ADA_USER && window.ADA_USER.role === 'coach') && !(typeof isAthleteMode === 'function' && isAthleteMode()); }
+function campEditable() { return !!(window.ADA_USER && window.ADA_USER.role === 'coach') && !(typeof isAthleteMode === 'function' && isAthleteMode() && seasonMode.readOnly); }   // head coach; in an individual (athlete) season only when it is not view-only
 function onCampIconClick(e, id) { if (!campEditable()) return; if (e) e.stopPropagation(); openCampEdit(id); }
 function openCampEdit(id) {
   if (!campEditable()) return;
@@ -2467,6 +2528,7 @@ function openCampEdit(id) {
   document.getElementById('ce-start').value = c.startDate || '';
   document.getElementById('ce-end').value = c.endDate || '';
   document.getElementById('ce-err').style.display = 'none';
+  campEditAthleteUi(c);
   resetCampDeleteBtn();
   document.getElementById('campedit-overlay').style.display = 'flex';
 }
@@ -2493,11 +2555,28 @@ function saveCampEdit() {
   if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
   closeCampEdit();
 }
-function resetCampDeleteBtn() { const b = document.getElementById('ce-delete'); if (!b) return; if (b.dataset.timer) clearTimeout(+b.dataset.timer); delete b.dataset.confirming; delete b.dataset.timer; b.textContent = 'Delete'; b.style.background = ''; b.style.color = 'var(--red)'; }
+/* athlete mode: what Save / Delete mean for THIS camp (an individual camp = the athlete's own; a team camp = an edit / removal for this athlete only) */
+function campEditAthleteUi(c) {
+  const note = document.getElementById('ce-ath-note'), back = document.getElementById('ce-back-team');
+  const ath = typeof isAthleteMode === 'function' && isAthleteMode();
+  note.style.display = ath ? 'block' : 'none'; back.style.display = 'none';
+  if (!ath) { document.getElementById('ce-title-h').innerHTML = '&#9978; Edit camp'; return; }
+  const tc = athTeamCamp(String(c.id));
+  document.getElementById('ce-title-h').innerHTML = '&#9978; Edit camp \u2014 ' + String(seasonMode.name || 'athlete').replace(/[<>&]/g, '');
+  if (!tc) note.textContent = 'This camp is only for ' + (seasonMode.name || 'this athlete') + '. The team plan is not changed.';
+  else if (athCampDiffers(c, tc)) { note.textContent = 'Edited for this athlete only \u2014 team: ' + tc.title + ', ' + tc.startDate + (tc.endDate && tc.endDate !== tc.startDate ? ' \u2192 ' + tc.endDate : '') + '.'; back.style.display = ''; }
+  else note.textContent = 'A team camp: your changes are saved for ' + (seasonMode.name || 'this athlete') + ' only; the team plan is not changed.';
+}
+function resetCampDeleteBtn() { const b = document.getElementById('ce-delete'); if (!b) return; if (b.dataset.timer) clearTimeout(+b.dataset.timer); delete b.dataset.confirming; delete b.dataset.timer; b.textContent = campDeleteLabel();  b.style.background = ''; b.style.color = 'var(--red)'; }
+function campDeleteLabel(confirming) {      // athlete mode: a team camp is REMOVED FOR THIS ATHLETE (skip); the athlete's own camp is deleted
+  const ath = typeof isAthleteMode === 'function' && isAthleteMode(), c = camps.find(x => x.id === _campEditId), team = ath && c && athTeamCamp(String(c.id));
+  if (ath && team) return confirming ? 'Click again to remove' : 'Remove for this athlete';
+  return confirming ? 'Click again to delete' : 'Delete';
+}
 function deleteCampEdit(btn) {      // two clicks, like every other delete in ADA
   if (!campEditable() || !_campEditId) return;
   if (btn.dataset.confirming) { const id = _campEditId; resetCampDeleteBtn(); closeCampEdit(); deleteCamp(id); return; }
-  btn.dataset.confirming = '1'; btn.textContent = 'Click again to delete'; btn.style.background = 'var(--red)'; btn.style.color = '#fff';
+  btn.dataset.confirming = '1'; btn.textContent = campDeleteLabel(true); btn.style.background = 'var(--red)'; btn.style.color = '#fff';
   btn.dataset.timer = String(setTimeout(resetCampDeleteBtn, 3000));
 }
 
@@ -4220,6 +4299,21 @@ function athJ(x) { return JSON.parse(JSON.stringify(x)); }
 function athRef(uid) { return window.db.collection('athleteAdjustments').doc(window.ADA_USER.orgId).collection('athletes').doc(uid); }
 function athNotice(msg) { showSaveError(msg); }
 function athRoster() { return isAthleteMode() ? timAthletes.filter(function (a) { return a.id === seasonMode.uid || a.uid === seasonMode.uid; }) : timAthletes; }
+function athTeamCamp(id) { var l = seasonMode.team.camps; for (var i = 0; i < l.length; i++) if (l[i] && l[i].startDate && AdjCore.compKey(l[i]) === id) return l[i]; return null; }
+function athCampDiffers(c, tc) { return !AdjCore.sameCampFields(c, tc); }
+/* an edited team camp -> the team's version again (its override is dropped on the next save) */
+function athCampBackToTeam() {
+  if (!isAthleteMode() || seasonMode.readOnly || !_campEditId) return;
+  var i = camps.findIndex(function (x) { return x.id === _campEditId; }), tc = i > -1 && athTeamCamp(String(_campEditId)); if (!tc) return;
+  camps[i] = athJ(tc); closeCampEdit(); syncCampEvents(); renderCampsList(); renderSeason(); autoSaveSeason();
+  if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
+}
+/* a removed team camp comes back (its skip is dropped on the next save) */
+function athRestoreCamp(key) {
+  if (!isAthleteMode() || seasonMode.readOnly) return; var tc = athTeamCamp(key); if (!tc || camps.some(function (c) { return AdjCore.compKey(c) === key; })) return;
+  camps.push(athJ(tc)); syncCampEvents(); renderCampsList(); renderSeason(); autoSaveSeason(); athRenderBanner();
+  if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
+}
 function athTeamComp(key) { var l = seasonMode.team.comps; for (var i = 0; i < l.length; i++) if (l[i] && l[i].startDate && AdjCore.compKey(l[i]) === key) return l[i]; return null; }
 // an effective competition in the shape the grid / modals use (importance follows the priority label shown)
 function athModalComp(c) {
@@ -4233,7 +4327,7 @@ function athApplyEffective() {
   var m = seasonMode, t = m.team;
   weekPhases = AdjCore.effectivePhases(t.phases, m.adj);
   competitions = AdjCore.effectiveCompetitions(t.comps, m.adj).map(athModalComp);
-  camps = athJ(t.camps); weekEvents = athJ(t.weekEvents);
+  camps = athJ(AdjCore.effectiveCamps(t.camps, m.adj)); weekEvents = athJ(t.weekEvents);
   syncCompetitionEvents(); syncCampEvents();
 }
 // what an athlete WITHOUT individual days sees in a week: the team's saved week, else the recommended pattern for the athlete's (effective) phase and the TEAM's competitions
@@ -4319,8 +4413,20 @@ function saveAthleteSeason() {
   if (!bad && add.length > 30) bad = 'At most 30 individual competitions.';
   if (bad) { setSeasonAutoSaveStatus('error'); showSaveError(bad); return Promise.resolve(); }
   Object.keys(keys).forEach(function (k) { if (!present[k]) skip.push(k); });
+  /* camps: the in-memory list vs the team's -> addCamps (not a team camp), campOverrides (a team camp that differs), skipCampIds (a team camp that is gone). Rebuilt whole each save, so orphans disappear. */
+  var cKeys = {}, cAdd = [], cOv = {}, cSkip = [], cPresent = {};
+  t.camps.forEach(function (c) { if (c && c.startDate) cKeys[AdjCore.compKey(c)] = c; });
+  camps.forEach(function (c) {
+    var k = AdjCore.compKey(c), tc = cKeys[k], f = AdjCore.campFieldsOf(c), rec = { id: String(c.id), title: f.title, location: f.location, startDate: f.startDate, endDate: f.endDate }, v = AdjCore.validateCamp(rec);
+    if (!v.ok) { bad = bad || ('Check the camp "' + (c.title || '') + '": ' + ({ id: 'id', title: 'a title (1-80 characters) is required', location: 'location: at most 80 characters', date: 'start date', end: 'end date cannot be before the start' }[v.reason] || v.reason)); return; }
+    if (tc) { cPresent[k] = true; if (AdjCore.sameCampFields(c, tc) === false) cOv[k] = { title: f.title, location: f.location, startDate: f.startDate, endDate: f.endDate }; }
+    else cAdd.push(rec);
+  });
+  Object.keys(cKeys).forEach(function (k) { if (!cPresent[k]) cSkip.push(k); });
+  if (!bad && cAdd.length > 30) bad = 'At most 30 individual camps.';
+  if (bad) { setSeasonAutoSaveStatus('error'); showSaveError(bad); return Promise.resolve(); }
   var ov = AdjCore.phaseOverridesFor(t.phases, weekPhases); if (Object.keys(ov).length) ov._start = t.startDate;
-  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results });
+  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results, addCamps: cAdd, skipCampIds: cSkip, campOverrides: cOv });
   doc.updatedBy = window.ADA_USER.uid; doc.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
   return athSave(function () { return athRef(m.uid).set(doc).then(function () { if (seasonMode === m) { m.adj = Object.assign({}, doc, { updatedAt: new Date().toISOString() }); athRenderBanner(); renderSeason(); } }); });
 }
@@ -4380,11 +4486,15 @@ function athDiffs() {
   for (var w = 0; w < NUM_WEEKS; w++) if (weekPhases[w] !== t.phases[w]) ph++;
   t.comps.forEach(function (c) { if (c && c.startDate) keys[AdjCore.compKey(c)] = c; });
   competitions.forEach(function (c) { var tc = keys[AdjCore.compKey(c)]; if (!tc) { own++; return; } if (/^[ABC]$/.test(c.priority) && c.priority !== AdjCore.prioOf(tc)) pr++; if (c.target) tg++; });
+  var cK = {}; t.camps.forEach(function (c) { if (c && c.startDate) cK[AdjCore.compKey(c)] = c; });
+  var cOwn = 0, cEd = 0; camps.forEach(function (c) { var tc = cK[AdjCore.compKey(c)]; if (!tc) cOwn++; else if (athCampDiffers(c, tc)) cEd++; });
+  var cSk = Object.keys(cK).filter(function (k) { return !camps.some(function (c) { return AdjCore.compKey(c) === k; }); });
   var skipped = Object.keys(keys).filter(function (k) { return !competitions.some(function (c) { return AdjCore.compKey(c) === k || c.fromTeamId === k; }); });   // a team competition the athlete turned into their own copy is not 'removed'
-  return { ph: ph, pr: pr, tg: tg, own: own, skipped: skipped, days: Object.keys(m.days).length };
+  return { ph: ph, pr: pr, tg: tg, own: own, skipped: skipped, days: Object.keys(m.days).length, campOwn: cOwn, campEdited: cEd, campSkipped: cSk };
 }
 function athDecorateGrid() {
   var m = seasonMode, g = document.getElementById('full-season-grid'); if (!g || !g.firstChild) return;
+  athDecorateCamps(g);
   var rows = g.firstChild.children; if (rows.length < 6) return;
   function mark(cell, title, fn) {
     cell.classList.add('ath-diff'); cell.style.position = 'relative';
@@ -4401,6 +4511,15 @@ function athDecorateGrid() {
       if (!tc) { if (pc) { pc.classList.add('ath-diff'); pc.dataset.athDiff = 'own'; } return; }
       if (pc && /^[ABC]$/.test(comp.priority) && comp.priority !== AdjCore.prioOf(tc)) { mark(pc, 'Reset to the team priority (' + AdjCore.prioOf(tc) + ')', function () { athResetPrio(comp.id); }); pc.dataset.athDiff = 'priority'; }
     })(w);
+  }
+}
+/* camp markers of this athlete that differ from the team's: purple ring (own camp / edited team camp), like individual competitions */
+function athDecorateCamps(g) {
+  var blocks = g.querySelectorAll('.s-week-block');
+  for (var w = 0; w < NUM_WEEKS; w++) {
+    var b = blocks[w], c = b && getCampForWeek(w); if (!c) continue;
+    var tc = athTeamCamp(String(c.id)), kind = !tc ? 'own' : athCampDiffers(c, tc) ? 'edited' : ''; if (!kind) continue;
+    b.querySelectorAll('.s-event-camp, .s-event-both-camp').forEach(function (i) { i.classList.add('ath-camp-diff'); i.dataset.athCamp = kind; i.title = (c.title || 'Camp') + (kind === 'own' ? ' (individual camp)' : ' (edited for this athlete; team: ' + tc.title + ', ' + tc.startDate + ')'); });
   }
 }
 function athDecorateMicro() {
@@ -4425,13 +4544,18 @@ function athRenderBanner() {
     var box = line(sb, 'ath-line', true);
     box.appendChild(el('div', 'font-size:0.74rem;color:var(--muted)', m.readOnly ? 'View only \u2014 the head coach edits individual seasons. Purple = this athlete differs from the team plan.' : 'Everything you change here is saved for this athlete only (purple = differs from the team plan, \u21BA = reset to the team). Whatever you do not change follows the team plan.'));
     var chips = el('div', ''); chips.id = 'ath-chips';
-    if (df.ph) chips.appendChild(chip(df.ph + ' phase' + (df.ph > 1 ? 's' : ''))); if (df.pr) chips.appendChild(chip(df.pr + ' priority')); if (df.tg) chips.appendChild(chip(df.tg + ' target' + (df.tg > 1 ? 's' : ''))); if (df.own) chips.appendChild(chip(df.own + ' own competition' + (df.own > 1 ? 's' : ''))); if (df.days) chips.appendChild(chip(df.days + ' individual day' + (df.days > 1 ? 's' : '')));
-    if (!(df.ph || df.pr || df.tg || df.own || df.days || df.skipped.length)) chips.appendChild(el('span', 'font-size:0.72rem;color:var(--muted)', 'No individual changes yet \u2014 this season is the team plan.'));
+    if (df.ph) chips.appendChild(chip(df.ph + ' phase' + (df.ph > 1 ? 's' : ''))); if (df.pr) chips.appendChild(chip(df.pr + ' priority')); if (df.tg) chips.appendChild(chip(df.tg + ' target' + (df.tg > 1 ? 's' : ''))); if (df.own) chips.appendChild(chip(df.own + ' own competition' + (df.own > 1 ? 's' : ''))); if (df.campOwn) chips.appendChild(chip(df.campOwn + ' own camp' + (df.campOwn > 1 ? 's' : ''))); if (df.campEdited) chips.appendChild(chip(df.campEdited + ' camp' + (df.campEdited > 1 ? 's' : '') + ' edited')); if (df.days) chips.appendChild(chip(df.days + ' individual day' + (df.days > 1 ? 's' : '')));
+    if (!(df.ph || df.pr || df.tg || df.own || df.days || df.skipped.length || df.campOwn || df.campEdited || df.campSkipped.length)) chips.appendChild(el('span', 'font-size:0.72rem;color:var(--muted)', 'No individual changes yet \u2014 this season is the team plan.'));
     box.appendChild(chips);
     if (df.skipped.length) {
       var sk = el('div', 'margin-top:4px;font-size:0.74rem;color:var(--muted)', 'Removed from this athlete: '); sk.id = 'ath-skipped';
       df.skipped.forEach(function (k) { var tc = athTeamComp(k); var b = el('span', 'display:inline-flex;align-items:center;gap:4px;margin-right:8px', (tc && tc.title) || k); if (!m.readOnly) { var r = el('button', 'border:1px solid #c4b5fd;background:#fff;border-radius:6px;padding:0 6px;cursor:pointer;font-size:0.72rem', '\u21BA Restore'); r.type = 'button'; r.dataset.restore = k; r.addEventListener('click', function () { athRestoreComp(k); }); b.appendChild(r); } sk.appendChild(b); });
       box.appendChild(sk);
+    }
+    if (df.campSkipped.length) {
+      var ck = el('div', 'margin-top:4px;font-size:0.74rem;color:var(--muted)', 'Camps removed from this athlete: '); ck.id = 'ath-camps-skipped';
+      df.campSkipped.forEach(function (k) { var tc = athTeamCamp(k); var b = el('span', 'display:inline-flex;align-items:center;gap:4px;margin-right:8px', (tc && tc.title) || k); if (!m.readOnly) { var r = el('button', 'border:1px solid #c4b5fd;background:#fff;border-radius:6px;padding:0 6px;cursor:pointer;font-size:0.72rem', '\u21BA Restore'); r.type = 'button'; r.dataset.restoreCamp = k; r.addEventListener('click', function () { athRestoreCamp(k); }); b.appendChild(r); } ck.appendChild(b); });
+      box.appendChild(ck);
     }
     var start = AdjCore.phaseBaseStartOf(m.adj);
     if (start && start !== m.team.startDate) { var w = el('div', 'margin-top:4px;font-size:0.74rem;font-weight:700;color:#b45309', 'The team start date moved (' + start + ' \u2192 ' + m.team.startDate + '). This athlete\u2019s phase changes are numbered by week, so they may now sit on the wrong weeks \u2014 check them.'); w.id = 'ath-start-warn'; box.appendChild(w); }
@@ -4459,7 +4583,8 @@ function athInstallHooks() {
     };
   }
   ['enterPaintMode', 'openEventPopup', 'addCompetition', 'editCompField', 'editCompPrio', 'deleteCompetition', 'saveCompResult', 'deleteCompResult', 'openSessEditor', 'saveSessEditor', 'applyTemplate', 'confirmApplyTemplate', 'openCopyPlanModal', 'toggleDeleteMode'].forEach(function (n) { wrap(n, 'edit'); });
-  ['confirmResetSeason', 'showAutoPeriodizeModal', 'wizApply', 'addCamp', 'deleteCamp', 'openCampFromWeek', 'updateSeasonDates'].forEach(function (n) { wrap(n, 'never'); });
+  ['confirmResetSeason', 'showAutoPeriodizeModal', 'wizApply', 'updateSeasonDates'].forEach(function (n) { wrap(n, 'never'); });
+  ['addCamp', 'deleteCamp', 'openCampFromWeek'].forEach(function (n) { wrap(n, 'edit'); });      // camps: this athlete's own / edited / removed (athleteAdjustments), head coach only
   var oSave = window.saveEventPopup;
   window.saveEventPopup = function () {
     if (isAthleteMode()) {
@@ -4524,7 +4649,7 @@ function athInstallHooks() {
   window.getMicroPlan = function (w) { if (isAthleteMode() && !microPlans[w]) { microPlans[w] = athEffectiveWeek(w); return microPlans[w]; } return oGMP.apply(this, arguments); };
   var oSD = window.syncDatePickers;
 }
-var ATH_NEVER = { confirmResetSeason: 'A new season starts the team plan - not available for one athlete.', showAutoPeriodizeModal: 'Auto Periodization changes the team plan - paint this athlete\u2019s phases instead.', wizApply: 'Auto Periodization changes the team plan.', addCamp: 'Camps belong to the team plan (read-only here).', deleteCamp: 'Camps belong to the team plan (read-only here).', openCampFromWeek: 'Camps belong to the team plan (read-only here).', updateSeasonDates: 'The season dates belong to the team plan.' };
+var ATH_NEVER = { confirmResetSeason: 'A new season starts the team plan - not available for one athlete.', showAutoPeriodizeModal: 'Auto Periodization changes the team plan - paint this athlete\u2019s phases instead.', wizApply: 'Auto Periodization changes the team plan.', deleteCamp: 'To remove a camp for this athlete, open it (click it) and choose Remove for this athlete.', updateSeasonDates: 'The season dates belong to the team plan.' };
 athInstallHooks();
 
 
