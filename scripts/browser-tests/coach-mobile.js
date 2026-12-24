@@ -87,7 +87,7 @@ const FAKE_GATE = (role, extra) => `
       commit: function () { if (window.__failBatch) return Promise.reject({ code: 'permission-denied', message: 'denied' }); return ops.reduce(function (pr, f) { return pr.then(f); }, Promise.resolve()); } }; } };
   window.ADA_USER = { uid: '${UIDS[role]}', role: '${role === 'athlete' ? 'athlete' : role}', orgId: 'u1', name: 'User', email: 'c@x', discipline: 'fencing', assignedAthletes: null, coachId: 'u1' };
   ${extra || ''}
-  setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
+  setTimeout(function () { if (window.__lateInit) return; window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
 
 
@@ -97,7 +97,7 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpath-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
-  let id = 0; const pend = {}; let role = 'coach'; let EXTRA = ''; const errors = [];
+  let id = 0; const pend = {}; let role = 'coach'; let EXTRA = ''; const errors = [], consoleErrors = [];
   const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   ws.addEventListener('message', e => { const m = JSON.parse(e.data);
     if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
@@ -105,6 +105,7 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
       if (/auth-gate\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }], body: Buffer.from(FAKE_GATE(role, EXTRA)).toString('base64') });
       else if (/pwa-register|\/sw\.js/.test(u)) send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 404, body: '' });
       else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push((m.params.args || []).map(a => a.value || a.description || '').join(' '));
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval failed'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
@@ -369,6 +370,22 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     const opts = await ev("JSON.stringify(Array.from(document.querySelectorAll('#cr-placement option')).map(function(o){return o.textContent}))").then(JSON.parse);
     return chips.length === 4 && chips.every(c => /[\u0600-\u06FF]/.test(c) && !/Footwork|Isolated/.test(c)) && opts.some(o => /دور 16/.test(o)) && !opts.some(o => /Round 16/.test(o)); })());
   ok('English: the recommendation chips read as before (4 for prep / technical, first = Footwork patterns...)', await (async () => { await openMob('en', 'training', 'SOTC'); await ev("refreshExerciseRecsMob('technical', 'prep'); true"); const chips = await sels('#mob-exercise-rec-list .mob-exercise-rec-chip'); return chips.length === 4 && chips[0] === 'Footwork patterns: shadow movement 15–20 min'; })());
+  /* ── READY GATE: the language module fires BEFORE Firebase / sign-in / the coach doc are ready (window.db is still undefined): no console error, no data read, and Attendance loads ONCE ── */
+  const LATE = "window.__lateInit = true; window.__attLoads = 0; var __db = window.db; window.db = undefined; var __oc = __db.collection; " +
+    "__db.collection = function (c) { if (c === 'attendance') window.__attLoads++; return __oc.apply(this, arguments); }; " +
+    "setTimeout(function () { try { if (window.hubApplyLang) hubApplyLang(); } catch (e) {} window.dispatchEvent(new CustomEvent('hub:lang')); window.__langEarly = true; }, 250); " +
+    "setTimeout(function () { window.__langEarlyDb = typeof window.db; window.db = __db; window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 900);";
+  EXTRA = LATE;
+  for (const [lang, tab] of [['en', 'attendance'], ['ar', 'attendance'], ['en', 'training'], ['en', 'season'], ['en', 'athletes'], ['en', 'performance']]) {
+    consoleErrors.length = 0; const e0 = errors.length;
+    const up = await openMob(lang, tab, 'SOTC'); await sleep(900);
+    const st = await ev("JSON.stringify({ early: window.__langEarly === true, dbWhenLangFired: window.__langEarlyDb, att: window.__attLoads, tab: curTab, ready: typeof appReady === 'undefined' || appReady })").then(JSON.parse);
+    ok('ready gate (' + lang + ', ' + tab + '): language applied before init (db still ' + st.dbWhenLangFired + '), page comes up on the ' + tab + ' tab', up && st.early && st.dbWhenLangFired === 'undefined' && st.ready && st.tab === tab, JSON.stringify(st));
+    ok('ready gate (' + lang + ', ' + tab + '): no console errors and no uncaught errors', consoleErrors.length === 0 && errors.length === e0, consoleErrors[0] || errors[errors.length - 1]);
+    if (tab === 'attendance') ok('ready gate (' + lang + '): Attendance loads exactly once (no duplicate load, no load before ready)', st.att === 1 && await count('#at-root .at-bar') === 1, 'attendance reads: ' + st.att);
+  }
+  EXTRA = '';
+
   ok('no uncaught page errors', errors.length === 0, errors[0]);
 
   console.log(results.filter(Boolean).length + '/' + results.length + ' passed');

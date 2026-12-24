@@ -2677,6 +2677,7 @@ async function attLoadPlans(date) {
   return out;
 }
 async function attLoadDay(keepRecordId) {
+  if (!appReady || !window.db || !coach.orgId) return;   // never before init (db / coach / org not there yet)
   var tok = ++at.tok, box = $('at-right');
   if (!box) return;
   box.textContent = '';
@@ -3100,6 +3101,7 @@ function pfSeasonStart(key) {
 }
 
 async function pfLoad() {
+  if (!appReady || !window.db || !coach.orgId) return;   // never before init
   var tok = ++pf.tok;
   pf.loaded = false; pf.err = null;
   try {
@@ -3544,7 +3546,12 @@ function goTab(tab) {
   renderPlanBar();
   renderTab(tab);
 }
+/* READY GATE: nothing reads Firestore until the page is initialised (Firebase + sign-in + coach / org + roster loaded = enterApp() has run). Before that window.db and
+   coach.orgId do not exist, and the language module (hubApplyLang -> hub:lang) can fire at any moment. A render requested before ready is remembered (_queuedTab) and satisfied
+   by the ONE render enterApp() does through goTab(curTab) - never a second load; a language change before ready only re-labels the static markup (data-i18n), no data load. */
+var appReady = false, _queuedTab = null;
 function renderTab(tab) {
+  if (!appReady) { _queuedTab = tab; return; }
   if (tab === 'attendance') { HubPlanned.clearCache(); renderAttendance(); }   // plans are read per page visit: a week saved in Training (or on the desktop) must show here, not an earlier cached read
   else if (tab === 'training') renderTraining();
   else if (tab === 'season') renderSeason();
@@ -3579,7 +3586,7 @@ function renderPlanBar() {
 
 /* ═══ language: everything is re-rendered from state ═══ */
 window.addEventListener('hub:lang', function () {
-  if (!$('layer-app') || $('layer-app').style.display === 'none') return;
+  if (!appReady) return;       // before init: hubApplyLang has already translated the static text; the first render (enterApp) draws everything in the current language
   buildNav(); paintHeader(); renderPlanBar();
   if (curTab === 'attendance' && $('at-sess')) { attRenderChips(); attRenderRight(); }      // wording only: the marks being taken stay as they are
   else renderTab(curTab);
@@ -3589,6 +3596,7 @@ window.addEventListener('hub:lang', function () {
 });
 
 function enterApp() {
+  appReady = true; _queuedTab = null;     // ready: the goTab(curTab) below is the single first render (it also answers any render asked for earlier)
   show('layer-app');
   prog = loadProg();
   curTab = readTab();
