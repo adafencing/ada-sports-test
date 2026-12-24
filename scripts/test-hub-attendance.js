@@ -34,9 +34,9 @@ check('counts', j(A.counts(w2, list)) === '{"P":1,"I":0,"A":1,"other":0,"none":0
 
 const nw = A.makeWork(null, { title: ' Fencing ', type: 'fencing' }); nw.marks.b = { s: 'P', note: '' }; nw.lessons.b = true;
 const b = A.buildSave({ work: nw, user: { orgId: 'o', uid: 'u' }, date: '2026-12-16', programme: 'SOTC', programmeAthletes: A.athletesIn(R, 'SOTC') }, FV);
-check('buildSave (new): the existing fields + programme, takenBy / sourceRef on create, teams = the athletes categories', j(Object.keys(b.data).sort()) === j(['date', 'lessons', 'location', 'marks', 'orgId', 'programme', 'sourceRef', 'takenBy', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()) && b.data.programme === 'SOTC' && j(b.data.teams) === '["Senior","U20"]' && b.data.title === 'Fencing' && b.data.takenBy === 'u', b.data);
-const old = A.makeWork({ type: 'fencing', title: 'X', teams: ['U17'], marks: { c: { s: 'P' } }, lessons: { c: true } });
-old.lessons = {}; delete old.marks.c;
+check('buildSave (new): the existing fields (no programme), takenBy / sourceRef on create, teams = the athletes categories', j(Object.keys(b.data).sort()) === j(['date', 'lessons', 'location', 'marks', 'orgId', 'sourceRef', 'takenBy', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()) && !('programme' in b.data) && j(b.data.teams) === '["Senior","U20"]' && b.data.title === 'Fencing' && b.data.takenBy === 'u', b.data);
+const old = A.makeWork({ type: 'fencing', title: 'X', teams: ['U17'], marks: { b: { s: 'P' }, c: { s: 'P' } }, lessons: { b: true, c: true } });
+old.lessons = {}; delete old.marks.b;
 const b2 = A.buildSave({ work: old, user: { orgId: 'o', uid: 'u' }, date: 'd', programme: 'SOTC', programmeAthletes: A.athletesIn(R, 'SOTC') }, FV);
-check('buildSave (existing): removed mark / lesson are delete markers, earlier teams kept (U17 stays, then Senior, U20), no takenBy', b2.data.marks.c.__del === 1 && b2.data.lessons.c.__del === 1 && j(b2.data.teams) === '["Senior","U20","U17"]' && !('takenBy' in b2.data));
+check('buildSave (existing): removed mark / lesson are delete markers, earlier teams kept (U17 stays, then Senior, U20), no takenBy', b2.data.marks.b.__del === 1 && b2.data.lessons.b.__del === 1 && !('c' in b2.data.marks) && !('c' in b2.data.lessons) && j(b2.data.teams) === '["Senior","U20","U17"]' && !('takenBy' in b2.data));
 console.log('hub-attendance: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

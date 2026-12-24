@@ -116,8 +116,21 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('Bader -> I disables his lesson button', await ev("document.querySelector('#at-ath .at-ls[data-uid=s2]').disabled"));
   await ev('window.__writes.length=0; true'); await save(); let w = await writes();
   const rec1 = w.filter(x => /^attendance\//.test(x.path))[0], mir = w.filter(x => /^lessonLog\//.test(x.path));
-  ok('save: ONE batch, record id date_slotKey, programme SOTC, teams = the athletes categories, marks + lessons, mirror entry for the tick', rec1 && rec1.path === 'attendance/o1/records/2026-12-16_am_fencing' && rec1.data.programme === 'SOTC' && eq(rec1.data.teams, ['Senior', 'U20']) && rec1.data.marks.s1.s === 'P' && rec1.data.marks.s2.s === 'I' && eq(rec1.data.lessons, { s1: true }) && mir.length === 1 && mir[0].path === 'lessonLog/o1/entries/2026-12-16_am_fencing_s1' && new Set(w.map(x => x.batch)).size === 1, JSON.stringify(w.map(x => x.path)));
-  ok('save keeps the existing fields and only ADDS programme', eq(Object.keys(rec1.data).sort(), ['date', 'lessons', 'location', 'marks', 'orgId', 'programme', 'takenBy', 'sourceRef', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()), Object.keys(rec1.data).sort().join());
+  ok('save: ONE batch, record id date_slotKey, NO programme field, teams = the athletes categories, marks + lessons, mirror entry for the tick', rec1 && rec1.path === 'attendance/o1/records/2026-12-16_am_fencing' && !('programme' in rec1.data) && eq(rec1.data.teams, ['Senior', 'U20']) && rec1.data.marks.s1.s === 'P' && rec1.data.marks.s2.s === 'I' && eq(rec1.data.lessons, { s1: true }) && mir.length === 1 && mir[0].path === 'lessonLog/o1/entries/2026-12-16_am_fencing_s1' && new Set(w.map(x => x.batch)).size === 1, JSON.stringify(w.map(x => x.path)));
+  ok('save keeps the existing fields and keeps exactly the existing fields (no programme: nothing reads it)', eq(Object.keys(rec1.data).sort(), ['date', 'lessons', 'location', 'marks', 'orgId', 'takenBy', 'sourceRef', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()), Object.keys(rec1.data).sort().join());
+
+  // ---- SOTC and Reserve share ONE record per slot: a save sends only the shown athletes' marks + lessons (merge) and never overwrites the other programme's
+  {
+    const P1 = 'attendance/o1/records/2026-12-16_am_fencing';
+    await ev("var d=window.__docs['" + P1 + "']; d.marks.r1={s:'P',note:'by reserve'}; d.lessons=Object.assign({}, d.lessons, {r1:true}); true");   // a Reserve athlete was saved into this slot by another coach / device
+    await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
+    await ev("document.querySelectorAll('#at-sess .at-sc')[0].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
+    await markBtn('s2', 'A'); await ev('window.__writes.length=0; true'); await save(); const wp = await writes(); const rp = wp.filter(x => x.path === P1)[0];
+    const after = await ev("JSON.stringify(window.__docs['" + P1 + "'])").then(JSON.parse);
+    ok('SOTC save into a record that already holds a Reserve athlete: the write names ONLY the SOTC athletes (marks s1, s2; lessons s1), no r1 anywhere', !!rp && eq(Object.keys(rp.data.marks).sort(), ['s1', 's2']) && Object.keys(rp.data.lessons || {}).every(k => k === 's1') && rp.merge === true, JSON.stringify(rp && rp.data));
+    ok('...and the stored record keeps the Reserve mark AND lesson (r1: P "by reserve", lesson true) next to the new SOTC marks (s2 = A)', after.marks.r1 && after.marks.r1.s === 'P' && after.marks.r1.note === 'by reserve' && after.lessons.r1 === true && after.marks.s2.s === 'A' && after.lessons.s1 === true, JSON.stringify(after));
+    await ev("var d=window.__docs['" + P1 + "']; delete d.marks.r1; delete d.lessons.r1; true"); await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);   // tidy: back to the plain fixture for the Reserve checks below
+  }
   await ev(pick('Reserve')); await sleep(400); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0");
   ok('Reserve (legacy C read as Reserve): union of the U17 plan (AM S&C) + Dina\'s individual day (PM Fencing)', eq(await chips(), ['AM · S&C', 'PM · Fencing']), JSON.stringify(await chips()));
   await ev("document.querySelectorAll('#at-sess .at-sc')[1].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===1");
@@ -127,7 +140,18 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('the AM S&C slot lists Cesar only: Dina has her own day instead (not in the team slot)', eq(await rows(), ['Cesar U17|U17']), JSON.stringify(await rows()));
   await ev('window.__writes.length=0; true'); await markBtn('r1', 'P'); await ev("window.confirm=function(){return true}; true"); await save(); w = await writes();
   const rec2 = w.filter(x => /^attendance\//.test(x.path))[0];
-  ok('Reserve save: programme Reserve, teams [U17], only the listed athletes marks are sent', rec2 && rec2.data.programme === 'Reserve' && eq(rec2.data.teams, ['U17']) && eq(Object.keys(rec2.data.marks).sort(), ['r1']), JSON.stringify(rec2 && rec2.data));
+  ok('Reserve save: no programme field, teams [U17], only the listed athletes marks are sent', rec2 && !('programme' in rec2.data) && eq(rec2.data.teams, ['U17']) && eq(Object.keys(rec2.data.marks).sort(), ['r1']), JSON.stringify(rec2 && rec2.data));
+
+  {
+    const P2 = rec2.path;
+    await ev("var d=window.__docs['" + P2 + "']; d.marks.s1={s:'P',note:'by sotc'}; d.lessons=Object.assign({}, d.lessons, {s1:true}); true");   // a SOTC athlete is in the Reserve slot's record
+    await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
+    await ev("document.querySelectorAll('#at-sess .at-sc')[0].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===1");
+    await click('#at-ath .at-ls[data-uid=r1]'); await ev('window.__writes.length=0; true'); await save(); const wq = await writes(); const rq = wq.filter(x => x.path === P2)[0];
+    const after2 = await ev("JSON.stringify(window.__docs['" + P2 + "'])").then(JSON.parse);
+    ok('Reserve save into a record that holds a SOTC athlete: the write names ONLY r1 (marks + lessons), never s1', !!rq && eq(Object.keys(rq.data.marks), ['r1']) && Object.keys(rq.data.lessons || {}).every(k => k === 'r1') && rq.merge === true, JSON.stringify(rq && rq.data));
+    ok('...and the stored record keeps the SOTC mark AND lesson (s1: P "by sotc", lesson true) next to the Reserve ones', after2.marks.s1 && after2.marks.s1.s === 'P' && after2.marks.s1.note === 'by sotc' && after2.lessons.s1 === true && after2.marks.r1.s === 'P' && after2.lessons.r1 === true, JSON.stringify(after2));
+  }
   // legacy L / E marks of an old record still display
   await ev("setDate('2026-12-15'); true"); await waitFor("curDate==='2026-12-15' && document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
   await ev("document.querySelector('#at-sess .at-sc').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");

@@ -2,9 +2,9 @@
    Needs hub-constants.js (HUB_TEAMS) first. Pure functions + ONE save, so every surface writes exactly the same record.
 
    Record: attendance/{orgId}/records/{date}_{slotKey}  (id scheme unchanged; HubPlanned.recordIdFor resolves the legacy {date}_day_* alias).
-     { orgId, date, time, type:'fencing'|'sc', title, location, teams:[categories], programme:'SOTC'|'Reserve', marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
+     { orgId, date, time, type:'fencing'|'sc', title, location, teams:[categories], marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
    + the lessonLog mirror lessonLog/{org}/entries/{recordId}_{uid} (one batch with the record). Both programmes share one record per slot (marks are keyed by athlete), so a save only
-   touches the marks of the athletes it lists (merge:true); `programme` is the programme saved last and `teams` always keeps the categories of earlier saves.
+   touches the marks AND lessons of the athletes it lists (the programme's athletes), never the other programme's, so saving one programme can't overwrite the other; the record has no `programme` field (nothing reads it: a record belongs to a programme through the athletes it marks); `teams` always keeps the categories of earlier saves.
    Taking buttons are P (present), I (injured / ill), A (absent). Legacy L (late) and E (excused) marks in old records are kept as loaded, still shown, still counted by Reports. */
 var HubAtt = (function () {
   var CODES = ['P', 'I', 'A'], LEGACY = ['L', 'E'];
@@ -90,16 +90,17 @@ var HubAtt = (function () {
   /* The record document + the lesson mirror ops for a save (pure). FV = firebase.firestore.FieldValue.
      teams: the categories already on the record plus the categories of the programme's athletes, ordered by HUB_TEAMS. */
   function buildSave(a, FV) {
-    var work = a.work, marks = {}, lessons = {}, anyLesson = false, teams = work.teams.slice();
-    Object.keys(work.marks).forEach(function (k) { marks[k] = { s: work.marks[k].s, note: work.marks[k].note || '' }; });
-    Object.keys(work.origMarks).forEach(function (k) { if (!work.marks[k]) marks[k] = FV.delete(); });
-    Object.keys(work.lessons).forEach(function (k) { var m = work.marks[k]; if (work.lessons[k] && m && (m.s === 'P' || m.s === 'L')) { lessons[k] = true; anyLesson = true; } });
-    Object.keys(work.origLessons).forEach(function (k) { if (!lessons[k]) { lessons[k] = FV.delete(); anyLesson = true; } });
+    var work = a.work, marks = {}, lessons = {}, anyLesson = false, teams = work.teams.slice(), mine = {};
+    (a.programmeAthletes || []).forEach(function (x) { mine[x.id] = true; });   // only these athletes' marks / lessons are written (merge:true keeps everyone else's)
+    Object.keys(work.marks).forEach(function (k) { if (mine[k]) marks[k] = { s: work.marks[k].s, note: work.marks[k].note || '' }; });
+    Object.keys(work.origMarks).forEach(function (k) { if (mine[k] && !work.marks[k]) marks[k] = FV.delete(); });
+    Object.keys(work.lessons).forEach(function (k) { var m = work.marks[k]; if (mine[k] && work.lessons[k] && m && (m.s === 'P' || m.s === 'L')) { lessons[k] = true; anyLesson = true; } });
+    Object.keys(work.origLessons).forEach(function (k) { if (mine[k] && !lessons[k]) { lessons[k] = FV.delete(); anyLesson = true; } });
     categoriesOf(a.programmeAthletes).forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
     teams.sort(function (x, y) { return teamRank(x) - teamRank(y); });
     var data = {
       orgId: a.user.orgId, date: a.date, time: work.time || '', type: work.type, title: String(work.title || '').trim(),
-      location: work.location || '', teams: teams, programme: a.programme, marks: marks,
+      location: work.location || '', teams: teams, marks: marks,
       updatedBy: a.user.uid, updatedAt: FV.serverTimestamp()
     };
     if (anyLesson) data.lessons = lessons;

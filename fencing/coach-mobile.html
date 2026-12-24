@@ -11,15 +11,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=ead3fa99"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=942e7a60"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
 :root{
   --bg:var(--ts-bg);--s1:#EEF3F0;--s2:#E3ECE7;--s3:#C9D6CD;
   --bdr:var(--ts-border);--bdr2:#C9D3CD;
-  --tx:var(--ts-ink);--tm:#3F5148;--tl:var(--ts-muted);--muted:var(--ts-muted);
-  --coral:var(--ts-warn);--teal:var(--ts-green);--green:#1F9D55;--amber:#E0A100;--red:#D64545;--blue:#2F6FDE;--purple:#7C4DCC;--pink:#DB2777;
+  --tx:var(--ts-ink);--tm:#3F5148;--tl:var(--ts-muted);
+  --coral:var(--ts-warn);--teal:var(--ts-green);--green:#1F9D55;--red:#D64545;--blue:#2F6FDE;--purple:#7C4DCC;
   --mono:var(--ts-body);--sans:var(--ts-body);
 }
 html,body{height:100%;background:#14301F;font-family:var(--ts-body);overflow:hidden}
@@ -231,9 +231,6 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 .sf-lbl{font-family:var(--mono);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--tl)}
 .sf-input{width:100%;padding:10px 12px;border-radius:8px;border:1.5px solid var(--bdr2);background:#fff;font-family:var(--sans);font-size:0.9rem;color:var(--tx);outline:none;transition:border 0.15s}
 .sf-input:focus{border-color:rgba(22,101,52,0.4)}
-.sf-select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238FA585' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
-.sf-slider{width:100%;height:4px;accent-color:var(--teal);cursor:pointer}
-.sf-slider-val{font-family:var(--mono);font-size:0.88rem;font-weight:600;color:var(--tx);margin-top:4px}
 .mob-dur-row{display:flex;align-items:center;gap:12px;margin:6px 0;}
 .mob-dur-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--bdr2);background:var(--s2);color:var(--tx);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background 0.12s;}
 .mob-dur-btn:active{background:var(--teal);border-color:var(--teal);color:#fff;}
@@ -249,7 +246,6 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 .btn:active{transform:scale(0.97)}
 .btn-primary{background:var(--teal);border-color:var(--teal);color:#fff}
 .btn-secondary{background:var(--s2);border-color:var(--bdr2);color:var(--tx)}
-.btn-danger{background:rgba(220,38,38,0.07);border-color:rgba(220,38,38,0.25);color:var(--red)}
 .btn-full{width:100%;padding:13px;border-radius:10px;background:var(--teal);border:none;font-family:var(--sans);font-size:0.88rem;font-weight:800;color:#fff;cursor:pointer;transition:opacity 0.15s}
 .btn-full:active{opacity:0.85}
 .ath-diff{outline:2px solid #7c3aed !important;outline-offset:-2px;position:relative;}
@@ -263,17 +259,9 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 .tl-wbody{flex:1;padding:6px 8px 6px 4px;min-height:38px;display:flex;flex-direction:column;justify-content:center}
 .tl-wdates{font-family:var(--mono);font-size:0.72rem;font-weight:600}
 .tl-wevents{display:flex;gap:4px;padding:0 8px;align-items:center;flex-shrink:0;min-width:36px;justify-content:flex-end}
-.tl-ev{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:0.58rem;font-weight:700;border:1.5px solid rgba(0,0,0,0.15);cursor:pointer;flex-shrink:0;transition:transform 0.12s}
-.tl-ev:active{transform:scale(0.85)}
-.tl-ev-add{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;border:1.5px dashed var(--bdr2);color:var(--tl);cursor:pointer;flex-shrink:0;transition:all 0.12s;background:transparent}
-.tl-ev-add:hover{border-color:var(--teal);color:var(--teal)}
-.tl-ev-add:active{transform:scale(0.85)}
 .tl-wlabel{font-family:var(--mono);font-size:0.7rem;margin-top:1px;opacity:0.85}
 
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;gap:10px;text-align:center}
-.empty-icon{font-size:2.5rem;opacity:0.25}
-.empty-title{font-family:var(--mono);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--tl)}
-.empty-sub{font-size:0.82rem;color:var(--tl);line-height:1.6;max-width:240px}
 .modal-bg{position:absolute;inset:0;z-index:80;background:rgba(26,41,24,0.5);display:none;align-items:flex-end}
 .modal-bg.open{display:flex}
 .modal-sheet{background:var(--bg);border-radius:20px 20px 0 0;width:100%;padding:20px 18px 32px;max-height:85%;overflow-y:auto}
@@ -350,7 +338,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=083bae54"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=dfa665e7"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <div class="shell" id="shell">
 
@@ -589,7 +577,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
    STATE — Firestore backed
 ═══════════════════════════════════════ */
 var coach    = {};
-var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, lastCheckin, restHRToday, acwr, injury}
+var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, restHRToday, acwr, injury}
 var sessions = {};     // keyed by ISO date: the sessions of the plan on screen (a team plan, or one athlete's individual plan)
 
 /* ═══════════════════════════════════════
@@ -610,7 +598,6 @@ function today(){ return toISO(new Date()); }
 function toISO(d){ return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; }
 function parseLocalDate(s){ var p=s.split('-'); return new Date(parseInt(p[0]),parseInt(p[1])-1,parseInt(p[2])); }
 function p2(n){ return String(n).padStart(2,'0'); }
-function fmtDate(d){ return hubFmtDate(toISO(d), 'short'); }
 
 /* Per-type default duration + RPE: the SAME values as desktop's sessionTypes (fencing/coach-desktop.html) and the hub Weekly plan's TYPE_DEFAULTS;
    scripts/test-weekly-rows.js compares all three, so they cannot drift. Used only for a NEW session (an existing session keeps its own values when its type changes). */
@@ -669,7 +656,7 @@ async function bootRoster(u) {
     athletes = rows.map(function (d) {
       var x = d.data() || {};
       return { id: d.id, uid: d.id, name: x.name || hubT('common.athlete'), team: HUB_TEAMS.indexOf(x.team) > -1 ? x.team : (x.team || null), programme: hubProgramme(x.programme), templateId: x.templateId || null,
-        score: null, checkin: null, lastCheckin: null, restHRToday: null, acwr: null, injury: null };
+        score: null, checkin: null, restHRToday: null, acwr: null, injury: null };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   } catch (e) { console.error('[ADA] roster load failed', e); athletes = []; }
   try { await Promise.all(athletes.map(loadCheckinsOf)); } catch (e) { console.warn('[ADA] check-ins', e); }
@@ -711,7 +698,6 @@ async function loadCheckinsOf(a) {
   var t = docs.filter(function (d) { return d.date === todayStr; })[0] || null;
   if (t) {
     a.score = scoreOfDoc(t);
-    a.lastCheckin = t.date || todayStr;
     if (t.sleep || t.fat || t.sor || t.stress || t.mood) a.checkin = { sleep: t.sleep || 0, fat: t.fat || 0, sor: t.sor || 0, stress: t.stress || 0, mood: t.mood || 0 };
     a.restHRToday = t.restHR ? t.restHR : null;
   }
@@ -1083,7 +1069,7 @@ function renderCompBanner() {
   metaEl.textContent = hubT('perf.prioN', { p: imp.p }) + loc + ' · ' + dates;
 
   if (comp.result) {
-    resultEl.textContent = comp.result + (comp.notes ? ' · ' + comp.notes : '');
+    resultEl.textContent = hubOpt('per.season.rank', comp.result) + (comp.notes ? ' · ' + comp.notes : '');
     resultEl.style.color = color;
     btnEl.textContent = hubT('mob.cr.edit');
     btnEl.style.background = color + '18';
@@ -1317,45 +1303,14 @@ function applyWeekPlan(weekIdx, plan) {
 }
 
 
-// Ported verbatim from squash/coach-mobile.html's structured exercise
-// builder. EXERCISE_REC below is NOT part of that port — it's Fencing's own
-// existing phase/type recommendation content, copied from
-// fencing/coach-desktop.html's own EXERCISE_REC (not squash's, which is
-// squash-specific drill content) since refreshExerciseRecsMob() depends on
-// it and no mobile copy existed yet.
-const EXERCISE_REC = {
-  prep: {
-    conditioning:['Continuous aerobic run 25–35 min @ Zone 2 (60–70% HRmax)','Aerobic intervals: 4×4 min @ Zone 3 · 3 min active rest','General circuit: squats, lunges, push-ups, pull-ups · 3×10','Cycling or rowing 30 min @ moderate pace — cross-training base'],
-    strength:['Lower body compound: back squat 4×5 @ 75% 1RM','Upper body push/pull: bench press + bent-over row 3×8','Core stability: plank progressions, anti-rotation holds · 3×30 sec','Olympic lifting intro: power clean 3×5 @ technique focus'],
-    technical:['Footwork patterns: shadow movement 15–20 min','Isolated skill repetition: 3×10 min blocks with rest','Solo drill sequences at low intensity — quality over speed','Video review + deliberate practice on one technical element'],
-    recovery:['Easy jog or walk 15–20 min @ Zone 1','Foam rolling: quads, hip flexors, upper back · 10–15 min','Static stretching: full body, 30 sec holds','Cold water immersion 10–12 min @ 14°C (optional)'],
-  },
-  phys: {
-    conditioning:['Speed endurance intervals: 6×30 sec max effort + 90 sec rest','Sport-specific footwork circuits: 5×2 min @ high intensity','Power endurance: 8×20 sec explosive effort + 40 sec rest','Repeated sprint ability: 10×10m with 30 sec rest'],
-    strength:['Max strength phase: squat/deadlift 5×3 @ 85–90% 1RM','Explosive power: jump squats, medicine ball throws · 4×6','Sport-specific resistance: partner resistance drills','Rotational power: cable rotations, landmine press · 3×8'],
-    technical:['Technical combinations at 70–80% speed · 3×10 min','Isolated pattern drilling against a partner at controlled intensity','Video analysis of own recent performance — 1 correction focus','Tactical variation: apply one new strategy to practiced skills'],
-    recovery:['Contrast hydrotherapy: 3×(2 min warm / 1 min cold)','Aqua jogging or swimming 15–20 min','Therapeutic massage of primary loaded muscle groups','Progressive muscle relaxation + breathing 15 min'],
-  },
-  precomp: {
-    technical:['Competition-speed technical rehearsal: 3×8 min rounds','Sharpening: full combination sequences at 90–95% speed','Competition simulation warm-up routine — rehearse exactly','Refine one competition-specific strategy with partner'],
-    tactical:['Match-plan rehearsal: entry strategies, defensive patterns','Video scouting of likely opponents — 30–40 min session','Mental rehearsal + visualisation: 15–20 min','Pre-competition tactical debrief with coach'],
-    recovery:['Full-body massage 45–60 min','Cold water immersion 12–15 min @ 12–14°C post key sessions','9 hrs sleep; no screens 60 min before bed','Nutrition: carb load 2 days pre-competition'],
-  },
-  comp: {
-    technical:['Pre-competition activation: technical warm-up 20–25 min at 80% intensity','Maintenance drilling: 30–40 min at moderate intensity · mid-week only','Post-competition technical debrief — identify 1–2 correction points','Light technical touch session: low fatigue, high confidence focus'],
-    tactical:['Competition week strategy review: 20–30 min','Opponent analysis if known: key patterns, preferred entries','Mental preparation: visualisation, competition routine rehearsal'],
-    recovery:['CWI immediately post-competition: 10–15 min @ 12°C','Carbohydrate + protein intake within 30 min of finish','Active recovery: 15–20 min easy movement day after competition','Sleep priority: 9+ hrs in competition week'],
-  },
-  trans: {
-    conditioning:['Cross-training: cycling, swimming, hiking — 30 min @ own pace','General movement circuit: bodyweight only, low intensity','Recreational activity of own choice — maintain enjoyment','Yoga or mobility flow: 30–40 min'],
-    technical:['Light skill maintenance: 30–40 min, no partner pressure','Focus on enjoyment — free practice without correction pressure','Optional: introduce one new technical element for curiosity'],
-    recovery:['Full passive rest days — no structured exercise','Sleep at own schedule: recovery debt repayment','Deep tissue massage of chronic problem areas','Mindfulness or breathing practice: 10–15 min daily'],
-  },
-  off: {
-    conditioning:['Recreational activity of own choice: 30–40 min','Unstructured movement — walks, leisure sports, gardening','No performance targets — enjoyment only'],
-    recovery:['Full passive rest — no structured recovery protocol','Sleep at own schedule','Socialise and disconnect from sport mentally'],
-  },
-};
+// The structured exercise builder (session exercises: My library / Built-in / Custom picker, sets, supersets).
+/* The phase / type exercise recommendations: the text is in hub-i18n (mob.rec.<phase>.<type>.<n>, EN + AR); only how many there are stays here. */
+var EXERCISE_REC_COUNT = {"prep":{"conditioning":4,"strength":4,"technical":4,"recovery":4},"phys":{"conditioning":4,"strength":4,"technical":4,"recovery":4},"precomp":{"technical":4,"tactical":4,"recovery":4},"comp":{"technical":4,"tactical":3,"recovery":4},"trans":{"conditioning":4,"technical":3,"recovery":4},"off":{"conditioning":3,"recovery":3}};
+function exerciseRecsFor(phase, typeId) {
+  var n = EXERCISE_REC_COUNT[phase] && EXERCISE_REC_COUNT[phase][typeId] || 0, out = [];
+  for (var i = 0; i < n; i++) out.push(hubT('mob.rec.' + phase + '.' + typeId + '.' + i));
+  return out;
+}
 
 // Canonical exercise category taxonomy — identical id/label pairs to
 // coach-desktop.html's Stage B/Bug-2 EXERCISE_CATEGORIES. Keep both files in
@@ -1416,7 +1371,7 @@ function loadExerciseData(orgId) {
 function refreshExerciseRecsMob(typeId, phase) {
   var sec  = document.getElementById('mob-exercise-rec-section');
   var list = document.getElementById('mob-exercise-rec-list');
-  var recs = EXERCISE_REC[phase]?.[typeId];
+  var recs = exerciseRecsFor(phase, typeId);
   if (recs && recs.length) {
     list.innerHTML = recs.map(function(r) { return '<span class="mob-exercise-rec-chip">' + r + '</span>'; }).join('');
     sec.style.display = 'block';
@@ -2707,7 +2662,7 @@ function attRecSort(a, b) {
   return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
 }
 function attRecordIsMine(r) {
-  if (r.programme === prog) return true;
+  if (!Object.keys(r.marks || {}).length) return true;   // an empty record: nobody is marked yet, both programmes show it
   var set = {}; progAthletes().forEach(function (a) { set[a.id] = true; });
   return Object.keys(r.marks || {}).some(function (k) { return set[k]; });
 }
@@ -2944,7 +2899,7 @@ async function attSave() {
   var item = at.cur.item, btn = $('at-save');
   btn.disabled = true; attMsg(hubT('att.saving'));
   try {
-    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: window.ADA_USER, date: at.date, recordId: item.recordId, programme: prog, programmeAthletes: progAthletes(), work: w });
+    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: window.ADA_USER, date: at.date, recordId: item.recordId, programmeAthletes: progAthletes(), work: w });
   } catch (e) {
     console.error('[ADA] attendance save failed', e);
     btn.disabled = false;

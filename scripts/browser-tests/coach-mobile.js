@@ -59,7 +59,8 @@ const FAKE_GATE = (role, extra) => `
   function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, ref: mkdoc(p), data: function () { return clone(data); } }; }
   function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
   function stamp(d) { var o = clone(d); Object.keys(o).forEach(function (k) { if (o[k] && o[k].__sv) o[k] = '2026-12-18T00:00:00.000Z'; }); return o; }
-  function applySet(p, d, o) { window.__docs[p] = (o && o.merge) ? Object.assign({}, window.__docs[p] || {}, stamp(d)) : stamp(d); }
+  function deepMerge(a, b) { var o = Object.assign({}, a || {}); Object.keys(b).forEach(function (k) { var v = b[k]; o[k] = (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? deepMerge(o[k], v) : v; }); return o; }   /* Firestore set(merge:true) merges nested maps */
+  function applySet(p, d, o) { window.__docs[p] = (o && o.merge) ? deepMerge(window.__docs[p], stamp(d)) : stamp(d); }
   function mkdoc(p) { return { path: p, id: p.split('/').pop(), collection: function (c) { return mkcol(p + '/' + c); },
     get: function () { if (window.__deny[p.split('/')[0]]) return Promise.reject({ code: 'permission-denied', message: 'denied' }); return Promise.resolve(snap(p, window.__docs[p] || null)); },
     set: function (d, o) { window.__writes.push({ op: 'set', path: p, data: stamp(d) }); applySet(p, d, o); return Promise.resolve(); },
@@ -159,8 +160,15 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('I (injured/ill) leaves the lesson disabled', (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-ls').disabled")) === true);
   await reset(); await click('#at-save'); await sleep(800);
   const aw = await wr(); const rec = aw.find(x => /^attendance\/u1\/records\//.test(x.path));
-  ok('Save: one record under attendance/u1/records with marks {a1:P, a2:I}, lessons {a1:true}, programme SOTC and the existing fields', !!rec && rec.data.marks.a1.s === 'P' && rec.data.marks.a2.s === 'I' && rec.data.lessons && rec.data.lessons.a1 === true && rec.data.programme === 'SOTC' && ['orgId', 'date', 'type', 'title', 'location', 'teams', 'takenBy', 'updatedBy'].every(k => k in rec.data), JSON.stringify(rec && Object.keys(rec.data)));
+  ok('Save: one record under attendance/u1/records with marks {a1:P, a2:I}, lessons {a1:true}, NO programme field, and the existing fields', !!rec && rec.data.marks.a1.s === 'P' && rec.data.marks.a2.s === 'I' && rec.data.lessons && rec.data.lessons.a1 === true && !('programme' in rec.data) && ['orgId', 'date', 'type', 'title', 'location', 'teams', 'takenBy', 'updatedBy'].every(k => k in rec.data), JSON.stringify(rec && Object.keys(rec.data)));
   ok('Save also writes the lessonLog mirror for the lesson', aw.some(x => /^lessonLog\//.test(x.path)) , JSON.stringify(aw.map(x => x.path)));
+  // SOTC and Reserve share one record per slot: a save names only the shown programme's athletes and never overwrites the other programme's marks / lessons
+  await ev("var d=window.__docs['" + rec.path + "']; d.marks.a3={s:'P',note:'reserve'}; d.lessons=Object.assign({}, d.lessons, {a3:true}); true");
+  await ev("attSetDate('" + wk(2, 1) + "'); true"); await sleep(400); await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(800);
+  if ((await count('#at-sess .at-sc')) > 0) { await ev("document.querySelector('#at-sess .at-sc').click(); true"); await sleep(400); }
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.A').click(); true"); await reset(); await click('#at-save'); await sleep(800);
+  const cw = (await wr()).find(x => x.path === rec.path); const cd = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
+  ok('mobile: a SOTC save into a record that holds a Reserve athlete names only a1/a2 (marks) and a1 (lessons); the Reserve mark AND lesson (a3) survive in the stored record', !!cw && eq(Object.keys(cw.data.marks).sort(), ['a1', 'a2']) && Object.keys(cw.data.lessons || {}).every(k => k === 'a1') && cd.marks.a3 && cd.marks.a3.note === 'reserve' && cd.lessons.a3 === true && cd.marks.a2.s === 'A', JSON.stringify(cw && cw.data));
   await click('#m-prog button[data-prog=Reserve]'); await sleep(600);
   ok('toggling to Reserve lists the Reserve athletes (Cesar, Dana)', eq((await sels('#at-ath .at-ath-n')), ['Cesar Under20U20', 'Dana Under17U17']) || (await count('#at-ath .at-ath')) === 2, JSON.stringify(await sels('#at-ath .at-ath-n')));
   ok('"All present" marks every listed athlete P', await (async () => { await ev("document.getElementById('at-all').click(); true"); return (await count('#at-ath .at-st.P.on')) === 2; })());
@@ -239,6 +247,11 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   // ============ Arabic ============
   ok('Arabic: loads, tabs translated, layout stays LTR', await openMob('ar') && eq(await sels('#m-nav button'), ['الحضور', 'التدريب', 'الموسم', 'اللاعبون', 'الأداء']) && (await ev("document.documentElement.dir")) === 'ltr', JSON.stringify(await sels('#m-nav button')));
   ok('Arabic: no raw i18n keys leak into any tab', await (async () => { for (const t of ['attendance', 'training', 'season', 'athletes', 'performance']) { await ev("goTab('" + t + "'); true"); await sleep(1200); if (/\bmob\.[a-z]+\.|\bper\.[a-z]+\.|\batt\.[a-z]+\b/.test(await ev("document.getElementById('layer-app').innerText"))) return false; } return true; })());
+  ok('Arabic: exercise recommendations (EXERCISE_REC) and competition-result labels are translated, not English', await (async () => {
+    await ev("refreshExerciseRecsMob('technical', 'prep'); true"); const chips = await sels('#mob-exercise-rec-list .mob-exercise-rec-chip');
+    const opts = await ev("JSON.stringify(Array.from(document.querySelectorAll('#cr-placement option')).map(function(o){return o.textContent}))").then(JSON.parse);
+    return chips.length === 4 && chips.every(c => /[\u0600-\u06FF]/.test(c) && !/Footwork|Isolated/.test(c)) && opts.some(o => /دور 16/.test(o)) && !opts.some(o => /Round 16/.test(o)); })());
+  ok('English: the recommendation chips read as before (4 for prep / technical, first = Footwork patterns...)', await (async () => { await openMob('en', 'training', 'SOTC'); await ev("refreshExerciseRecsMob('technical', 'prep'); true"); const chips = await sels('#mob-exercise-rec-list .mob-exercise-rec-chip'); return chips.length === 4 && chips[0] === 'Footwork patterns: shadow movement 15–20 min'; })());
   ok('no uncaught page errors', errors.length === 0, errors[0]);
 
   console.log(results.filter(Boolean).length + '/' + results.length + ' passed');

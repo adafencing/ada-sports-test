@@ -131,11 +131,11 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await markBtn('a2', 'P'); await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes(); const wA = w[0];
     ok(label + ': ticking Ali writes the record + ONE mirror entry lessonLog/o1/entries/2026-12-16_x_one_a1 in the same batch', w.length === 2 && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     const fieldsA = Object.keys(wA.data).filter(k => k !== 'lessons').sort().join(), fieldsB = Object.keys(wB.data).sort().join();
-    ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, programme, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
-      !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,programme,teams,time,title,type,updatedAt,updatedBy', fieldsB);
+    ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
+      !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,teams,time,title,type,updatedAt,updatedBy', fieldsB);
     ok(label + ': with a lesson the write has the SAME other fields plus lessons {a1: true}', fieldsA === fieldsB && JSON.stringify(wA.data.lessons) === '{"a1":true}', fieldsA + ' ' + JSON.stringify(wA.data.lessons));
     ok(label + ': the marks / note payload is unchanged by the lesson feature (a1 P, a2 P, a3 L with empty notes), in both writes', JSON.stringify(wB.data.marks) === '{"a1":{"s":"P","note":""},"a2":{"s":"P","note":""},"a3":{"s":"L","note":""}}' && JSON.stringify(wA.data.marks) === JSON.stringify(wB.data.marks), JSON.stringify(wB.data.marks));
-    ok(label + ': the other values are identical too (orgId, date, type, title, location, teams, updatedBy)', ['orgId', 'date', 'type', 'title', 'location', 'teams', 'programme', 'updatedBy'].every(k => JSON.stringify(wA.data[k]) === JSON.stringify(wB.data[k])) && wB.data.orgId === 'o1' && wB.data.date === '2026-12-16' && wB.data.updatedBy === 'u1');
+    ok(label + ': the other values are identical too (orgId, date, type, title, location, teams, updatedBy)', ['orgId', 'date', 'type', 'title', 'location', 'teams', 'updatedBy'].every(k => JSON.stringify(wA.data[k]) === JSON.stringify(wB.data[k])) && wB.data.orgId === 'o1' && wB.data.date === '2026-12-16' && wB.data.updatedBy === 'u1');
 
     // ---- removing the last tick of a record: delete marker, and un-ticking by changing the mark
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');

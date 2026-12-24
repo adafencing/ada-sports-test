@@ -204,9 +204,13 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   // ===================== HUB: Attendance =====================
   ok('attendance opens on the Monday with individual days', await open('/fencing-hub/attendance/?date=' + MON + '&team=Senior', 'en', "!!document.getElementById('at-sess')"));
   await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await click('#at-sess .at-sc'); await waitFor("document.querySelectorAll('#at-ath .at-ath').length>0"); await sleep(300);
-  // by programme the day's chips are the union of the slots of every SOTC athlete: a1 rests that Monday (in no slot), a2 has its own technical day (tagged Individual in its chip)
+  // by programme the day's chips = the union of the slots of every SOTC athlete. a1 has an individual REST day on that Monday, so a1 is in no slot of its own - but once a1 is marked in a
+  // slot's record (the coach took it anyway) a1 is listed there and must carry the Individual tag; a2 (own technical day) carries it in its own slot. Nobody else is ever tagged.
+  const chipIds = await ev("JSON.stringify(Array.from(document.querySelectorAll('#at-sess .at-sc')).map(function(c){return c.dataset.record}))").then(JSON.parse);
+  await ev("(function(){var ids=" + JSON.stringify(chipIds) + ";ids.forEach(function(id){window.__docs['attendance/u1/records/'+id]={orgId:'u1',date:'" + MON + "',time:'',type:'fencing',title:'Seeded',teams:['Senior'],marks:{a1:{s:'P',note:''}},takenBy:'u1',updatedBy:'u1'}});return true})()");
+  await ev("setDate('" + SUN + "'); true"); await sleep(300); await ev("setDate('" + MON + "'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(400);
   const indTags = []; for (let k = 0; k < await count('#at-sess .at-sc'); k++) { await ev("document.querySelectorAll('#at-sess .at-sc')[" + k + "].click(); true"); await sleep(250); indTags.push(await ev("Array.from(document.querySelectorAll('#at-ath .at-ath')).filter(function(r){return r.querySelector('[data-individual=\"1\"]')}).map(function(r){return r.dataset.uid}).join()")); }
-  ok('Attendance: a2 carries the "Individual" tag in its own chip on that Monday; nobody else does', indTags.filter(Boolean).length >= 1 && indTags.every(t => t === '' || t === 'a2'), JSON.stringify(indTags));
+  ok('Attendance: a1 (individual REST day, listed because marked) carries the "Individual" tag in every slot where it appears; a2 (own technical day) in its own slot; nobody else', indTags.length >= 1 && indTags.every(t => t.split(',').includes('a1') && t.split(',').every(u => u === 'a1' || u === 'a2')) && indTags.some(t => t.split(',').includes('a2')), JSON.stringify(indTags));
 
   console.log(errors.length ? 'PAGE ERRORS: ' + errors.slice(0, 5).join(' | ') : 'no page errors');
   ok('no uncaught page errors', errors.length === 0, errors[0]);
