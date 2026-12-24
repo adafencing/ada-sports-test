@@ -24,10 +24,10 @@ function buildFixture(nowMs) {
   docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null, inviteCode: 'ABC123', assistantInviteCode: 'XYZ789' };
   docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
   docs['users/hp1'] = { name: 'Director', role: 'hpd', orgId: 'o1' };
-  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a3'] = { name: 'Cesar Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a3'] = { name: 'Cesar Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', programme: 'SOTC' };
   // Senior has TWO templates: the decoy sorts first by name, the real one is the default
   docs['seasonTemplates/o1/templates/T0'] = { name: 'Aaa Senior (old)', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'trans'; }), competitions: [], camps: [] };
   docs['seasonTemplates/o1/templates/T1'] = { name: 'Zulu Senior', team: 'Senior', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, updatedAt: '2026-01-01T00:00:00.000Z',
@@ -344,9 +344,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await ev("window.__confirms=[]; true"); await signOutMenu();
   ok('season: with NOTHING unsaved there is no question at all', await waitFor("location.pathname==='/login.html'", 8000) && true);
   // attendance: its own guard
-  await open(PAGES.att, 'en', { ready: "document.querySelectorAll('#at-list .at-item').length>0 && !!document.getElementById('hub-user-btn')" });
-  await click('#at-list .at-item'); await waitFor("!!document.getElementById('at-ath')");
-  await ev("window.__confirms=[]; window.__confirmAnswer=false; cur.dirty = true; true"); await signOutMenu(); await sleep(300);
+  await open(PAGES.att, 'en', { ready: "document.querySelectorAll('#at-sess .at-sc').length>0 && !!document.getElementById('hub-user-btn')" });
+  await click('#at-sess .at-sc'); await waitFor("!!document.getElementById('at-ath')");
+  await ev("window.__confirms=[]; window.__confirmAnswer=false; cur.work.dirty = true; true"); await signOutMenu(); await sleep(300);
   ok('attendance: an unsaved record -> the attendance guard ("unsaved changes for this session") is asked first; "Cancel" keeps the session', (await ev('window.__confirms.length')) === 1 && /unsaved changes for this session/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null);
   // mesocycle: guard asked with the synthetic event too
   await open(PAGES.meso, 'en', { ready: "document.querySelectorAll('.ms-card').length>0 && !!document.getElementById('hub-user-btn')" });

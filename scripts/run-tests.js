@@ -41,7 +41,7 @@ const fmt = (ms) => (ms < 60000 ? (ms / 1000).toFixed(1) + 's' : Math.floor(ms /
 const UNIT = ['test-adjustments', 'test-athlete-profile', 'test-backfill-lesson-log', 'test-backfill-org-doc', 'test-hub-attendance', 'test-migrate-programme-reserve', 'test-fencing-weekplan', 'test-hub-comments', 'test-individual-plans', 'test-mesocycle',
   'test-perf-metrics', 'test-periodization', 'test-plan-copy', 'test-planned-sessions', 'test-sync-athlete-plans', 'test-weekly-rows'];   // each runs both time zones itself where it matters
 const CHECKS = ['test-auth-gate', 'test-service-workers'];    // plain node tests, in --full always; in --fast through the areas below
-const BROWSER = ['adjustments', 'athlete-mode', 'athlete-profiles', 'attendance', 'attendance-lessons', 'attendance-programme', 'fencing-ada', 'fencing-athlete', 'home', 'hub-hpd', 'hub-signout', 'performance', 'plan-copy', 'periodization-calendar',
+const BROWSER = ['adjustments', 'athlete-mode', 'athlete-profiles', 'coach-mobile', 'attendance', 'attendance-lessons', 'attendance-programme', 'fencing-ada', 'fencing-athlete', 'home', 'hub-hpd', 'hub-signout', 'performance', 'plan-copy', 'periodization-calendar',
   'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick',
   'periodization-weeks', 'signup-links'];
 const RULES = [{ id: 'test-rules', project: 'demo-ada-rules' }, { id: 'test-rules-performance', project: 'demo-ada-rules-perf' }, { id: 'test-rules-lessonlog', project: 'demo-ada-rules-ll' }, { id: 'test-rules-adjustments', project: 'demo-ada-rules-aa' }];
@@ -51,7 +51,7 @@ const AREAS = {
     browser: ['plan-copy', 'periodization-calendar', 'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick', 'periodization-weeks', 'adjustments'] },
   performance:  { unit: ['test-perf-metrics'], browser: ['performance'] },
   profiles:     { unit: ['test-athlete-profile', 'test-sync-athlete-plans'], browser: ['athlete-profiles'] },
-  ada:          { unit: ['test-fencing-weekplan', 'test-auth-gate'], browser: ['fencing-ada', 'fencing-athlete', 'athlete-mode', 'plan-copy', 'signup-links'] },
+  ada:          { unit: ['test-fencing-weekplan', 'test-auth-gate'], browser: ['fencing-ada', 'fencing-athlete', 'athlete-mode', 'coach-mobile', 'plan-copy', 'signup-links'] },
   'hub-home':   { unit: ['test-hub-comments'], browser: ['home', 'hub-hpd', 'hub-signout'] },
   rules:        { unit: [], browser: [], rules: true },
   scripts:      { unit: ['test-backfill-lesson-log', 'test-backfill-org-doc', 'test-migrate-programme-reserve', 'test-sync-athlete-plans'], browser: [] },

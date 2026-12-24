@@ -1183,6 +1183,13 @@ different org). **Known limitations, none fixed:**
    *coach-side* rule; the athlete resolver instead falls back silently to
    the legacy singleton.
 
+## Fencing: programmes (SOTC / Reserve), attendance by programme, five-tab coach mobile
+
+- **Programmes are SOTC and Reserve.** Legacy `C` and `Academy` values on `users/{uid}.programme` are READ as Reserve (`hubProgramme()` in `hub-constants.js`); nothing is rewritten by the pages. `scripts/migrate-programme-reserve.js` (dry-run by default, `--project` required, `--apply --confirm-project=<same id>`, idempotent) rewrites them; **it has not been run against any project**. The Firestore rules still accept `C`/`Academy` as legacy values — **tightening the rules to SOTC/Reserve only must come AFTER the migration has been run on every project** (paste the live rules first; they are not in the repo).
+- **Attendance is taken by programme** (hub Attendance page, standalone attendance app, coach mobile): shared logic in `fencing-hub/assets/hub-attendance.js` (`HubAtt`). Record id `{date}_{slotKey}` is unchanged; the record gains `programme` and keeps `teams` (union of the athletes' categories) + `lessons` + the `lessonLog` mirror. Marks are P / I / A (legacy L / E still display, count in Reports and are kept on save). **Both programmes share one record per slot**: the `programme` field is the one saved last — a design decision, not a bug. Reports has a programme filter alongside the category filter.
+- **`fencing/coach-mobile.html` is five tabs** (Attendance, Training, Season, Athletes, Performance, last tab remembered per device), in Fencing Hub style, EN/AR via `hub-i18n.js` (`mob.*` keys). **Removed from mobile** (still on desktop/hub where they existed): Home/briefing, notes, injury editing, remove-athlete, the individual-plan (`IndPlan`) panel and its own `AdjCore` copy (mobile now uses `hub-planned.js`'s), the camps modal (camps are read-only), Publish/Draft (one Save), assistant-code UI (the hub profile menu has invite codes; delete-account lives in that menu). Training adds "Build week" (recommended 5+1, copy previous, week templates). Session save/delete are per-index (deleting one session no longer wipes the day). Competition-result option labels and `EXERCISE_REC` text are still English-only. Test: `scripts/browser-tests/coach-mobile.js` (390px, EN + AR; in `--fast ada`).
+- `HubPlanned.getAthleteRange()` (added to `hub-planned.js`) returns the planned entries per date for one athlete (team week as saved or recommended, athlete phase overrides, athlete day docs); used by the mobile load chart; covered in `scripts/test-planned-sessions.js`.
+
 ## Known bug classes to watch for
 
 - **No debounce on an autosave-style function without explicit

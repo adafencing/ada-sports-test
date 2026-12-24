@@ -18,7 +18,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['fencing/athlete.html', 'fencing-hub/index.html', 'fencing-hub/athlete-profiles/index.html', 'fencing-hub/athlete-profiles/athlete/index.html', 'fencing-hub/athlete-profiles/groups/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/mesocycle/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'fencing-hub/performance/index.html', 'apps/attendance/login.html'];
+const PAGES = ['fencing/athlete.html', 'fencing/coach-mobile.html', 'fencing-hub/index.html', 'fencing-hub/athlete-profiles/index.html', 'fencing-hub/athlete-profiles/athlete/index.html', 'fencing-hub/athlete-profiles/groups/index.html', 'fencing-hub/attendance/index.html', 'fencing-hub/attendance/reports/index.html', 'fencing-hub/periodization/index.html', 'fencing-hub/periodization/season/index.html', 'fencing-hub/periodization/mesocycle/index.html', 'fencing-hub/periodization/weeks/index.html', 'fencing-hub/periodization/individual/index.html', 'fencing-hub/periodization/individual/print/index.html', 'fencing-hub/performance/index.html', 'apps/attendance/login.html'];
 const EXTRA_JS = ['assets/auth-gate.js'];   // gateText('common.*', ...) keys
 
 // ---- load dictionaries

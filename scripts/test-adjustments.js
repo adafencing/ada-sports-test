@@ -21,7 +21,7 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const tz = process.env.TZ;
 const noIds = v => JSON.parse(JSON.stringify(v, function (k, x) { return k === 'id' && this && typeof this.type === 'string' ? undefined : x; }));   // session ids are random; competition ids are data
 
-const FILES = ['fencing-hub/assets/hub-planned.js', 'fencing/coach-desktop.html', 'fencing/coach-mobile.html', 'fencing/athlete.html'];
+const FILES = ['fencing-hub/assets/hub-planned.js', 'fencing/coach-desktop.html', 'fencing/athlete.html'];   // coach-mobile.html no longer carries its own copy: it loads hub-planned.js (checked below)
 function coreOf(src) { const a = src.indexOf('/* ADJ-CORE-BEGIN'), b = src.indexOf('/* ADJ-CORE-END */'); return a < 0 || b < 0 ? null : src.slice(a, b + '/* ADJ-CORE-END */'.length); }
 const norm = s => (s || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
 function load(src) { const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, parseInt, Promise, RegExp, console }); vm.runInContext(coreOf(src) + '\n;this.A = AdjCore;', ctx); return ctx.A; }
@@ -235,12 +235,18 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   console.log('test-adjustments (' + tz + '): ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('CRASH', e); process.exit(2); });
 
+/* coach mobile (five tabs) uses the hub's AdjCore through hub-planned.js and has no AdjCore / IndPlan / plan-form copy of its own */
+{
+  const mob = read('fencing/coach-mobile.html');
+  check('coach-mobile loads hub-planned.js (which carries AdjCore)', /<script src="\/fencing-hub\/assets\/hub-planned\.js(\?v=[0-9a-f]{8})?"><\/script>/.test(mob));
+  check('coach-mobile has no private copy of AdjCore, IndPlan or the plan form', !/ADJ-CORE-BEGIN|IND-PLAN-BEGIN|PLAN-FORM-BEGIN|var AdjCore =|var IndPlan =/.test(mob));
+}
+
 /* ───────── IndPlan (ADA coach desktop + mobile): identical copies, syntax, and the data it writes ───────── */
 {
   const panelOf = src => { const a = src.indexOf('/* IND-PLAN-BEGIN'), b = src.indexOf('/* IND-PLAN-END */'); return a < 0 || b < 0 ? null : src.slice(a, b + '/* IND-PLAN-END */'.length); };
   const d = panelOf(read('fencing/coach-desktop.html')), m = panelOf(read('fencing/coach-mobile.html'));
-  check('IndPlan exists in coach-desktop and coach-mobile', !!d && !!m && /var IndPlan = \(function/.test(d));
-  check('IndPlan in coach-mobile is identical to coach-desktop', !!d && !!m && norm(d) === norm(m));
+  check('IndPlan exists in coach-desktop and is NOT in coach-mobile (removed from the five-tab mobile)', !!d && !m && /var IndPlan = \(function/.test(d));
   check('IndPlan is not in athlete.html or any other vertical, and the old AdjPanel is gone', !panelOf(read('fencing/athlete.html')) && ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].every(v => ['athlete', 'coach-desktop', 'coach-mobile'].every(p => !/IndPlan|AdjPanel|athleteAdjustments/.test(read(v + '/' + p + '.html')))) && ['fencing/coach-desktop.html', 'fencing/coach-mobile.html'].every(p => !/AdjPanel/.test(read(p))));
   let syn = true; try { new Function(coreOf(read('fencing/coach-desktop.html')) + '\n' + d); } catch (e) { syn = false; }
   check('IndPlan parses', syn);
@@ -258,8 +264,8 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   const NAMES = ['pad', 'toISO', 'parseISO', 'isISODate', 'isSeasonKey', 'tsToISO', 'statusOf', 'needsDraftConfirm', 'statusAfterEdit', 'canApprove', 'str', 'numOrNull', 'oneOf', 'formFromDoc', 'checkText', 'checkRange', 'validateSection', 'sectionValue', 'planDoc', 'buildSectionWrite', 'buildApproveWrite', 'writePlan', 'saveSection', 'approvePlan'];
   const fnSrc = (src, name) => { const m = new RegExp('^\\s*(async )?function ' + name + '\\(', 'm').exec(src); if (!m) return null; let i = src.indexOf('{', src.indexOf(')', m.index)), dd = 0, j = i; for (; j < src.length; j++) { if (src[j] === '{') dd++; else if (src[j] === '}') { dd--; if (dd === 0) { j++; break; } } } return src.slice(m.index, j); };
   const hubSrc = read('fencing-hub/periodization/individual/index.html');
-  const pfD = pfOf(read('fencing/coach-desktop.html')), pfM = pfOf(read('fencing/coach-mobile.html'));
-  check('the plan form block is identical in coach-desktop and coach-mobile', !!pfD && norm(pfD) === norm(pfM));
+  const pfD = pfOf(read('fencing/coach-desktop.html'));
+  check('the plan form block exists in coach-desktop only', !!pfD && !pfOf(read('fencing/coach-mobile.html')));
   const diffFns = NAMES.filter(n => !pfD || !fnSrc(pfD, n) || norm(fnSrc(pfD, n)) !== norm(fnSrc(hubSrc, n)));
   check('the plan form logic (' + NAMES.length + ' functions: field lists, limits, validation, section values, write shapes, status rules) is a verbatim copy of the Hub\'s', diffFns.length === 0, diffFns);
   const constOf = src => { const x = src.indexOf('var PILLARS ='); return norm(src.slice(x, src.indexOf('var SECTIONS', x) + 200).split('/* ─').shift()); };

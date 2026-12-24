@@ -31,7 +31,7 @@ function walk(d) {
 }
 function targets() {
   const list = walk(path.join(ROOT, 'fencing-hub')).filter(f => f.endsWith('.html'));
-  ['apps/attendance/login.html', 'fencing/athlete.html', 'sw.js', 'apps/attendance/sw.js'].forEach(f => list.push(path.join(ROOT, f)));
+  ['apps/attendance/login.html', 'fencing/athlete.html', 'fencing/coach-mobile.html', 'sw.js', 'apps/attendance/sw.js'].forEach(f => list.push(path.join(ROOT, f)));
   return list;
 }
 

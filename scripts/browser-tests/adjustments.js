@@ -21,9 +21,9 @@ function buildFixture() {
   docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'u1', assignedAthletes: null };
   docs['users/u2'] = { name: 'Assistant', role: 'assistantCoach', orgId: 'u1' };
   docs['users/u3'] = { name: 'Director', role: 'hpd', orgId: 'u1' };
-  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'u1', team: 'Senior' };
-  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'u1', team: 'Senior' };
-  docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'u1', team: 'Senior' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'u1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'u1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'u1', team: 'Senior', programme: 'SOTC' };
   docs['athleteSeasonOverrides/a3'] = { weekPhases: phases, startDate: wk(0), endDate: wk(52), competitions: [] };
   docs['seasonTemplates/u1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, camps: [], updatedAt: '2026-01-01T00:00:00.000Z',
     competitions: [{ id: 'c1', title: 'Alpha Open', location: 'Doha', startDate: wk(3, 1), endDate: wk(3, 2), importance: 5, priority: 'A' }, { id: 'c2', title: 'Beta Cup', location: 'Riyadh', startDate: wk(6, 1), endDate: wk(6, 2), importance: 3, priority: 'B' }] };
@@ -40,9 +40,9 @@ function buildFixture() {
   // a second and a third team plan: U20 (two athletes WITH an individual plan, one without) and U17 (nobody with one)
   docs['seasonTemplates/u1/templates/T2'] = { name: 'U20 Plan', team: 'U20', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, camps: [], competitions: [], updatedAt: '2026-01-01T00:00:00.000Z' };
   docs['seasonTemplates/u1/templates/T3'] = { name: 'U17 Plan', team: 'U17', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, camps: [], competitions: [], updatedAt: '2026-01-01T00:00:00.000Z' };
-  docs['users/a4'] = { name: 'Dana U20', role: 'athlete', orgId: 'u1', team: 'U20', templateId: 'T2' };
-  docs['users/a5'] = { name: 'Bea U20', role: 'athlete', orgId: 'u1', team: 'U20', templateId: 'T2' };
-  docs['users/a6'] = { name: 'Eli U20', role: 'athlete', orgId: 'u1', team: 'U20', templateId: 'T2' };      // U20, NO individual plan
+  docs['users/a4'] = { name: 'Dana U20', role: 'athlete', orgId: 'u1', team: 'U20', programme: 'SOTC', templateId: 'T2' };
+  docs['users/a5'] = { name: 'Bea U20', role: 'athlete', orgId: 'u1', team: 'U20', programme: 'SOTC', templateId: 'T2' };
+  docs['users/a6'] = { name: 'Eli U20', role: 'athlete', orgId: 'u1', team: 'U20', programme: 'SOTC', templateId: 'T2' };      // U20, NO individual plan
   docs['athleteAdjustments/u1/athletes/a4'] = { athleteUid: 'a4', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, updatedBy: 'u1' };
   docs['athleteAdjustments/u1/athletes/a5'] = { athleteUid: 'a5', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, updatedBy: 'u1' };
   return { docs: docs, wk: wk, phases: phases };
@@ -202,9 +202,11 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
 
 
   // ===================== HUB: Attendance =====================
-  ok('attendance opens on the Monday with individual days', await open('/fencing-hub/attendance/?date=' + MON + '&team=Senior', 'en', "!!document.getElementById('at-list')"));
-  await waitFor("document.querySelectorAll('#at-list .at-item').length>0"); await click('#at-list .at-item'); await waitFor("document.querySelectorAll('#at-ath .at-ath').length>0"); await sleep(300);
-  ok('Attendance: a1 and a2 carry the "Individual" tag on that Monday and stay in the list (still markable); nobody else does', (await count('#at-ath .at-ath [data-individual="1"]')) === 2 && (await count('#at-ath .at-ath')) >= 2, await count('#at-ath .at-ath [data-individual="1"]'));
+  ok('attendance opens on the Monday with individual days', await open('/fencing-hub/attendance/?date=' + MON + '&team=Senior', 'en', "!!document.getElementById('at-sess')"));
+  await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await click('#at-sess .at-sc'); await waitFor("document.querySelectorAll('#at-ath .at-ath').length>0"); await sleep(300);
+  // by programme the day's chips are the union of the slots of every SOTC athlete: a1 rests that Monday (in no slot), a2 has its own technical day (tagged Individual in its chip)
+  const indTags = []; for (let k = 0; k < await count('#at-sess .at-sc'); k++) { await ev("document.querySelectorAll('#at-sess .at-sc')[" + k + "].click(); true"); await sleep(250); indTags.push(await ev("Array.from(document.querySelectorAll('#at-ath .at-ath')).filter(function(r){return r.querySelector('[data-individual=\"1\"]')}).map(function(r){return r.dataset.uid}).join()")); }
+  ok('Attendance: a2 carries the "Individual" tag in its own chip on that Monday; nobody else does', indTags.filter(Boolean).length >= 1 && indTags.every(t => t === '' || t === 'a2'), JSON.stringify(indTags));
 
   console.log(errors.length ? 'PAGE ERRORS: ' + errors.slice(0, 5).join(' | ') : 'no page errors');
   ok('no uncaught page errors', errors.length === 0, errors[0]);
@@ -298,29 +300,7 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   ok('ADA Individual plan (assistant): the objectives form is view only - the saved values are shown, every field disabled, no Save, no Approve, no add / remove', (await count('#adj-obj [data-save], #adj-obj [data-edit], #adj-obj-approve')) === 0 && (await count('#adj-obj input:not([disabled]), #adj-obj textarea:not([disabled]), #adj-obj select:not([disabled])')) === 0 && (await count('#adj-obj section[data-sec]')) === 4 && /View only/.test(await txt('#adj-s2')));
   await ev("IndPlan.close(); true");
 
-  const MOB = '/fencing/coach-mobile.html';
-  role = 'coach'; await setW(390, 800);
-  ok('ADA mobile (head coach) loads with the Individual plan button (and no AdjPanel, no fork code)', await open(MOB, 'en', "typeof IndPlan !== 'undefined' && !!document.getElementById('adj-open-btn')") && (await ev("typeof AdjPanel")) === 'undefined' && /Individual plan/.test(await txt('#adj-open-btn')));
-  await sleep(1500);
-  await ev("goTab('sezona'); true"); await waitFor("!!document.getElementById('season-select')");
-  const tplOpts = () => ev("Array.from(document.querySelectorAll('#season-select option')).map(function(o){return o.textContent.replace(/ \\(default\\)/,'')}).sort().join('|')");
-  ok('ADA mobile: the Season header has the two dropdowns; LEFT lists every team plan', (await tplOpts()) === 'Senior Plan|U17 Plan|U20 Plan' && (await count('#indiv-select')) === 1, await tplOpts());
-  ok('ADA mobile: RIGHT = "— None —" + Ali only (Senior athletes with an individual plan)', (await optsOf('#indiv-select')) === '=— None —|a1=Ali Senior', await optsOf('#indiv-select'));
-  await setField('#indiv-select', 'a1'); await waitFor("isAthleteMode()"); await sleep(400);
-  ok('ADA mobile: picking Ali shows his season in the same Season tab (athlete mode); the dropdowns stay; no overlay; no horizontal overflow', (await count('#adj-overlay')) === 0 && (await ev('isAthleteMode()')) && /Individual season: Ali Senior/.test(await txt('#athlete-mode-banner')) && (await count('#season-select')) === 1 && (await ev("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1")));
-  await setField('#indiv-select', ''); await sleep(300);
-  ok('ADA mobile: "— None —" returns to the team season (team mode, banner hidden)', (await ev('seasonMode.kind')) === 'team' && (await ev("document.getElementById('athlete-mode-banner').style.display")) === 'none');
-  await setField('#indiv-select', 'a1'); await waitFor("isAthleteMode()");
-  await setField('#season-select', String(await ev("Array.from(document.querySelectorAll('#season-select option')).filter(function(o){return /U20/.test(o.textContent)})[0].value"))); await sleep(1500);
-  ok('ADA mobile: changing the team plan loads U20 Plan, resets the right dropdown and refreshes it (Bea, Dana)', (await ev("currentSeasonTarget.templateId")) === 'T2' && (await ev("document.getElementById('indiv-select').value")) === '' && (await optsOf('#indiv-select')) === '=— None —|a5=Bea U20|a4=Dana U20' && (await count('#adj-inline')) === 0, await optsOf('#indiv-select'));
-  await setField('#season-select', String(await ev("Array.from(document.querySelectorAll('#season-select option')).filter(function(o){return /U17/.test(o.textContent)})[0].value"))); await sleep(1500);
-  ok('ADA mobile: the empty team (U17): right dropdown only "— None —", disabled, tooltip', (await optsOf('#indiv-select')) === '=— None —' && (await ev("document.getElementById('indiv-select').disabled")) && (await ev("document.getElementById('indiv-select').title")) === 'No individual plans in this team');
-  await ev("goTab('tim'); true");
-  await openPlan('a1');
-  ok('ADA mobile: the same two sections in the same order at 390px (no Individual days), no horizontal overflow', (await ev("Array.from(document.querySelectorAll('#adj-s1, #adj-s2, #adj-s3')).map(function(s){return s.firstChild.textContent}).join('|')")) === '1 · Competitions|2 · Objectives & priorities' && !(await count('#adj-days, #adj-editor, [id^="adj-edit-"]')) && await ev("(function(){var o=document.getElementById('adj-overlay');return o.scrollWidth<=o.clientWidth+1})()"));
-  ok('ADA mobile: section 2 is the same layout (4 summary cards in ONE column at 390px, an Edit/Add button each, status chip)', (await count('#adj-obj section[data-sec]')) === 4 && (await count('#adj-obj [data-edit]')) === 4 && (await count('#adj-obj [data-save]')) === 0 && (await count('#adj-obj-status')) === 1 && (await ev("(function(){var c=document.querySelectorAll('#adj-obj section[data-sec]');return Math.abs(c[0].getBoundingClientRect().left-c[1].getBoundingClientRect().left)<2})()")));
-  ok('ADA mobile: controls are at least 40px tall', await ev("Array.from(document.querySelectorAll('#adj-overlay button, #adj-overlay select')).every(function(b){return b.getBoundingClientRect().height>=39})"), await ev("Array.from(document.querySelectorAll('#adj-overlay button, #adj-overlay select')).filter(function(b){return b.getBoundingClientRect().height<39}).map(function(b){return (b.id||b.className||b.tagName)+':'+Math.round(b.getBoundingClientRect().height)}).join()"));
-  await ev("IndPlan.close(); true");
+  // (the mobile Individual plan panel is gone with the five-tab mobile page: its two Season dropdowns are covered by coach-mobile.js)
   await setW(1400, 1000);
 
   // ===================== athlete.html =====================

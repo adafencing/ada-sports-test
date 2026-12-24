@@ -92,15 +92,16 @@ function fakeDb(docs, opts) {
   const reads = [];
   HP.clearCache();   // the page cache is per page load; every fake db is a new "page"
   function snapDoc(p) { return { id: p.split('/').pop(), exists: Object.prototype.hasOwnProperty.call(docs, p), data() { return docs[p]; } }; }
-  function node(p) {
+  function node(p, wheres) {
     return {
+      where(f, op, v) { return node(p, (wheres || []).concat([[f, op, v]])); },
       doc(id) { return node(p + '/' + id); },
       collection(name) { return node(p + '/' + name); },
       get() {
         reads.push(p);
         if (opts.failFirst && opts.failFirst(p) && !(opts._failed = opts._failed || {})[p]) { opts._failed[p] = 1; return Promise.reject(new Error('boom ' + p)); }
         if (opts.denyAll) return Promise.reject({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
-        const kids = Object.keys(docs).filter(k => k.indexOf(p + '/') === 0 && k.slice(p.length + 1).indexOf('/') < 0);
+        const kids = Object.keys(docs).filter(k => k.indexOf(p + '/') === 0 && k.slice(p.length + 1).indexOf('/') < 0).filter(k => (wheres || []).every(w => { const a = docs[k][w[0]]; return w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : a === w[2]; }));
         if (p.split('/').length % 2 === 1) return Promise.resolve({ docs: kids.map(k => snapDoc(k)) });   // a collection
         return Promise.resolve(snapDoc(p));
       }
@@ -319,6 +320,24 @@ const run = fn => fn();
     check('recordIdFor: a record saved as {date}_day_fencing is the record of the am_fencing slot (not "Not in current plan")', HP.recordIdFor(has(['2026-09-08_day_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_day_fencing');
     check('recordIdFor: the am_ record wins when both exist; with none, the new id is used (new records are am_*)', HP.recordIdFor(has(['2026-09-08_day_fencing', '2026-09-08_am_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing' && HP.recordIdFor(has([]), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing');
     check('recordIdFor: the _2 family aliases too (day_sc_2); pm_* slots never alias; other dates never match', HP.recordIdFor(has(['2026-09-08_day_sc_2']), '2026-09-08', 'am_sc_2') === '2026-09-08_day_sc_2' && HP.recordIdFor(has(['2026-09-08_day_fencing']), '2026-09-08', 'pm_fencing') === '2026-09-08_pm_fencing' && HP.recordIdFor(has(['2026-09-09_day_fencing']), '2026-09-08', 'am_fencing') === '2026-09-08_am_fencing');
+  }
+
+  /* ───────── getAthleteRange (the coach mobile load chart): planned entries per date for ONE athlete ───────── */
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a1';
+    const docs = { [T + '/T1']: tpl(), [T + '/T1/microcycles/week_0']: { plan: { Sun: [{ type: 'technical', duration: 60, rpe: 6, label: 'Saved Sun' }], Mon: [{ type: 'rest', duration: 0, rpe: 0 }] } },
+      [AD]: { athleteUid: 'a1' }, [AD + '/days/2026-09-08']: { date: '2026-09-08', sessions: [{ id: 'x', type: 'recovery', duration: 30, rpe: 2, label: 'Own' }], reason: 'knee' },
+      [AD + '/days/2026-09-09']: { date: '2026-09-09', sessions: [], reason: 'ill' } };
+    const db = fakeDb(docs);
+    const r = await HP.getAthleteRange(db, 'o1', 'a1', 'Senior', '2026-09-06', '2026-09-10');
+    check('range: the saved team week is used (Sunday = the saved session), rest days are left out', r['2026-09-06'].length === 1 && r['2026-09-06'][0].label === 'Saved Sun' && r['2026-09-07'].length === 0, r['2026-09-06']);
+    check('range: the athlete\'s own day replaces the team day (Tue = Own 30x2); an own empty day is an empty list (not the team plan)', r['2026-09-08'].length === 1 && r['2026-09-08'][0].label === 'Own' && r['2026-09-09'].length === 0, [r['2026-09-08'], r['2026-09-09']]);
+    const before = await HP.getAthleteRange(fakeDb(docs), 'o1', 'a1', 'Senior', '2026-08-30', '2026-09-05');
+    check('range: dates before the season are ABSENT (nothing is made up)', Object.keys(before).length === 0, before);
+    const noTeam = await HP.getAthleteRange(fakeDb(docs), 'o1', 'a1', 'U17', '2026-09-06', '2026-09-08');
+    check('range: a team without a template gives an empty result', Object.keys(noTeam).length === 0, noTeam);
+    let rejected = false; try { await HP.getAthleteRange(fakeDb(docs, { denyAll: true }), 'o1', 'a1', 'Senior', '2026-09-06', '2026-09-08'); } catch (e) { rejected = true; }
+    check('range: a failed read rejects (the caller can show an error instead of a blank chart)', rejected);
   }
 
   console.log((fail ? 'FAILED ' : 'ok ') + tz + ': ' + pass + ' passed, ' + fail + ' failed');

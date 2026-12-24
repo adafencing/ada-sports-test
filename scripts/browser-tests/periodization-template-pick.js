@@ -22,9 +22,9 @@ function buildFixture() {
   docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
   docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
   docs['users/hp1'] = { name: 'Director', role: 'hpd', orgId: 'o1' };
-  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', programme: 'Reserve' };
   function blocks(codes, size) { return codes.map(function (c, i) { return { id: 'm' + i, code: c, phase: i === 0 ? 'prep' : i === 1 ? 'phys' : 'comp', startWeek: i * size, endWeek: i * size + size - 1, objective: '', notes: '' }; }); }
   function plan(label, type) { return { Sun: [{ id: 'x1', type: type, label: label, duration: 60, rpe: 6, recommended: false }], Mon: REST(), Tue: REST(), Wed: REST(), Thu: REST(), Fri: REST(), Sat: REST() }; }
   var base = { team: 'Senior', startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, competitions: [], camps: [], updatedAt: '2026-01-01T00:00:00.000Z' };
@@ -140,11 +140,11 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await open(WEEKS + '?cat=Senior#week-12', WEEKS_READY);
   ok('weekly plan: the same default template (tpl.id = TZ), the saved Zeta session', (await ev('tpl.id')) === 'TZ' && /Zeta strength/.test(await txt('#wk-board')) && !/Alpha/.test(await txt('#wk-board')));
   // ---- Attendance
-  await open(ATT + '?date=' + DAY + '&team=Senior', "typeof HubPlanned!=='undefined' && !!document.getElementById('at-list')");
+  await open(ATT + '?date=' + DAY + '&team=Senior', "typeof HubPlanned!=='undefined' && !!document.getElementById('at-sess')");
   await sleep(600);
   const plan = await ev("HubPlanned.getPlan(window.db,'o1','Senior','" + DAY + "').then(function(p){return JSON.stringify({id:p.templateId,labels:p.sessions.map(function(s){return s.label||s.title||s.type})})})").then(JSON.parse);
   ok('attendance: HubPlanned opens the default template TZ for that day (the Zeta session)', plan.id === 'TZ' && plan.labels.length === 1 && !/Alpha/.test(plan.labels.join()), JSON.stringify(plan));
-  ok('attendance: the list for that day shows the default plan\'s session (S&C), not Alpha\'s (Fencing)', /S&C/.test(await txt('#at-list')) && !/Fencing/.test(await txt('#at-list')), await txt('#at-list'));
+  ok('attendance: the list for that day shows the default plan\'s session (S&C), not Alpha\'s (Fencing)', /S&C/.test(await txt('#at-sess')) && !/Fencing/.test(await txt('#at-sess')), await txt('#at-sess'));
 
   // ---- Home: "Open comments" for a mesocycle comment opens the Mesocycle page on that block
   EXTRA = { 'hpdComments/o1/comments/m1': { targetType: 'mesocycle', targetId: 'TZ_meso_2', text: 'Block 3 looks heavy', authorUid: 'hp1', authorRole: 'hpd', parentId: null, resolved: false, createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' } };

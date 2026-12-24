@@ -23,11 +23,11 @@ function buildFixture(nowMs) {
   docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
   docs['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
   docs['users/hp1'] = { name: 'Director', role: 'hpd', orgId: 'o1' };
-  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  docs['users/a3'] = { name: 'Cesar Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
+  docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  docs['users/a3'] = { name: 'Cesar Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
   docs['athleteAdjustments/o1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, updatedBy: 'u1' };   // Ali has an individual plan
-  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20' };
+  docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', programme: 'SOTC' };
   // Senior has TWO templates: the decoy sorts first by name, the real one is the default
   docs['seasonTemplates/o1/templates/T0'] = { name: 'Aaa Senior (old)', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases.map(function () { return 'trans'; }), competitions: [], camps: [] };
   docs['seasonTemplates/o1/templates/T1'] = { name: 'Zulu Senior', team: 'Senior', isDefault: true, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, updatedAt: '2026-01-01T00:00:00.000Z',
@@ -119,7 +119,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const READY = { home: "document.getElementById('hub-user').style.visibility==='visible'", plans: "document.querySelectorAll('.pl-card').length>0", season: "document.querySelectorAll('a.sx-wk').length===52",
     meso: "document.querySelectorAll('.ms-card').length>0", weeks: "document.getElementById('wk-body').style.display==='block' && document.querySelectorAll('#wk-board .wk-day').length===7",
     ind: "document.querySelectorAll('#ip-rows a.ip-open').length>0", roster: "document.querySelectorAll('.rs-card').length>0", profile: "document.getElementById('ap-body').style.display==='block'",
-    groups: "document.querySelectorAll('#ag-body tr').length>0", att: "document.querySelectorAll('#at-list .at-item').length>0", rep: "document.getElementById('rp-body').style.display!=='none' && document.getElementById('rp-status').style.display==='none'" };
+    groups: "document.querySelectorAll('#ag-body tr').length>0", att: "document.querySelectorAll('#at-sess .at-sc').length>0", rep: "document.getElementById('rp-body').style.display!=='none' && document.getElementById('rp-status').style.display==='none'" };
   async function open(page, lang, o) {
     o = o || {};
     await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
@@ -148,7 +148,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     roster: "document.querySelectorAll('.rs-card').length>0 && document.querySelectorAll('.rs-card input, .rs-card select').length===0",
     profile: "!document.getElementById('ap-edit') && !document.getElementById('ap-create') && !!document.getElementById('ap-reports')",
     groups: "document.querySelectorAll('#ag-body select:not([disabled])').length===0 && document.querySelectorAll('#ag-body input[type=checkbox]').length===0 && document.getElementById('ag-bulk').style.display==='none'",
-    att: "document.getElementById('at-extra').style.display==='none' && document.getElementById('at-tab-reports').style.display!=='none'"
+    att: "!document.getElementById('at-extra') && document.getElementById('at-tab-reports').style.display!=='none'"
   };
 
   // ===================== HPD =====================
@@ -175,8 +175,8 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     const r = {}; for (const pg of ['season', 'meso', 'weeks', 'profile', 'groups', 'att', 'roster', 'plans']) { await open(pg, 'en'); await sleep(300); r[pg] = !!(await ev("!!document.getElementById('hub-cm-btn')")); }
     return r.season && r.meso && r.weeks && r.profile && !r.groups && !r.att && !r.roster && !r.plans; })());
   // attendance: the HPD sees a record read-only
-  await open('att', 'en'); await click('#at-list .at-item'); await waitFor("!!document.getElementById('at-ath')");
-  ok('hpd attendance: a record opens READ-ONLY - every field and mark button disabled, no Save bar, no "+ New session", the Reports tab is available', await ev("Array.from(document.querySelectorAll('#at-right input, #at-right select, #at-right button')).every(function(e){return e.disabled})&&!document.getElementById('at-save')&&document.getElementById('at-extra').style.display==='none'&&document.getElementById('at-tab-reports').style.display!=='none'"));
+  await open('att', 'en'); await click('#at-sess .at-sc'); await waitFor("!!document.getElementById('at-ath')");
+  ok('hpd attendance: a record opens READ-ONLY - every field and mark button disabled, no Save bar, no "+ New session", the Reports tab is available', await ev("Array.from(document.querySelectorAll('#at-right input, #at-right select, #at-right button')).every(function(e){return e.disabled})&&!document.getElementById('at-save')&&!document.getElementById('at-extra')&&document.getElementById('at-tab-reports').style.display!=='none'"));
   ok('hpd attendance: nothing written', (await writes()).length === 0);
   // reports: allowed (the assistant is not), CSV exports work
   await open('rep', 'en');

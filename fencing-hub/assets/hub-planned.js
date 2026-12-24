@@ -448,10 +448,33 @@ var HubPlanned = (function () {
     return base;
   }
   async function getPlannedSessions(db, orgId, team, dateISO) { return (await getPlan(db, orgId, team, dateISO)).sessions; }
+  /* The planned entries (type, label, duration, rpe, ...) of ONE athlete for every date from fromISO to toISO (inclusive): {date: entries[]}, rest days left out. Same sources as
+     getAthletePlan (the team week as saved, else the recommended week of the athlete's own phase; then the athlete's own day document), but with the entries instead of the slots,
+     so a load chart can add up duration x rpe. A date outside the season, or a team without a template, is simply absent (nothing is made up). Rejects when a read fails. */
+  async function getAthleteRange(db, orgId, athleteUid, team, fromISO, toISO_) {
+    var out = {}, tpl = pickTemplate(await loadTemplates(db, orgId), team);
+    if (!tpl || !isISO(tpl.startDate) || !isISO(fromISO) || !isISO(toISO_)) return out;
+    var adjP = await loadAthleteDoc(db, orgId, athleteUid), days = await loadAthleteDays(db, orgId, athleteUid, fromISO, toISO_);
+    var ovr = AdjCore.phaseOverridesOf(adjP), own = Object.assign({}, tpl, { weekPhases: AdjCore.effectivePhases(tpl.weekPhases, adjP) });
+    var weeks = {};
+    for (var d = fromISO; d <= toISO_; d = isoPlus(d, 1)) {
+      var w = weekIndexForDate(tpl.startDate, d);
+      if (w < 0 || w >= NUM_WEEKS) continue;
+      if (!weeks[w]) {
+        var saved = await loadMicro(db, orgId, tpl.id, w);
+        weeks[w] = (saved && typeof saved === 'object' && Object.keys(saved).length) ? saved : recommendedPlan(ovr[String(w)] !== undefined ? own : tpl, w);
+      }
+      var entries = weeks[w][dayKeyForDate(tpl.startDate, d)];
+      var adj = days[d];
+      if (adj && Array.isArray(adj.sessions)) entries = AdjCore.effectiveDay(null, adj).entries;
+      out[d] = (Array.isArray(entries) ? entries : []).filter(function (e) { return e && e.type !== 'rest'; });
+    }
+    return out;
+  }
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
-    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
+    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();
