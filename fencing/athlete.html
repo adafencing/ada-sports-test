@@ -868,7 +868,7 @@ function renderCheckCard() {
   var host = $('t-check'); if (!host) return;
   if (todayWell) {
     var tm = '';
-    if (todayWell.updatedAt) { var d = new Date(todayWell.updatedAt); tm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+    if (todayWell.updatedAt) { var u = todayWell.updatedAt, d = (u && typeof u.toDate === 'function') ? u.toDate() : new Date(u); if (!isNaN(d.getTime())) tm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }      // a saved doc holds a Firestore Timestamp, the just-saved local copy an ISO string
     host.innerHTML = '<div class="card check-card done" id="check-card" data-state="done"><div class="check-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>'
       + '<div class="check-t"><b>' + esc(t('ap.check.doneTitle')) + '</b>' + (tm ? '<span>' + esc(t('ap.check.doneSub', { time: tm })) + '</span>' : '') + '</div>'
       + '<button type="button" class="pill" id="check-edit" onclick="openCheck()">' + esc(t('ap.check.edit')) + '</button></div>';
@@ -1054,6 +1054,7 @@ function saveWellness() {
   var today = toISO(new Date());
   var dataToSave = { date: today, sleep: sleep, fat: fat, sor: sor, stress: stress, mood: mood, score: score };
   if (restHRVal) dataToSave.restHR = restHRVal;
+  dataToSave.updatedAt = firebase.firestore.FieldValue.serverTimestamp();      // when the check-in was saved (the coach's recovery card shows it)
   todayWell = Object.assign({}, todayWell || {}, dataToSave, { updatedAt: new Date().toISOString() });
   closeCheck(); showSuccess('ok', t('ap.check.saved'), t('ap.check.savedSub')); renderToday();
   window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(today)

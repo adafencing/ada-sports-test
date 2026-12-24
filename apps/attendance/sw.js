@@ -9,7 +9,7 @@
  * cache key changes whenever an asset changes (cache.match uses the full URL, query included).
  * Bump CACHE_VERSION when this file's behaviour or the precache list changes.
  */
-const CACHE_VERSION = 'ts-attendance-v31';
+const CACHE_VERSION = 'ts-attendance-v32';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 

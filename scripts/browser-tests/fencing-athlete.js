@@ -190,7 +190,12 @@ function startStatic(port, oldFile) {
   await ev("window.__writes=[]; true"); await click('#ck-save'); await sleep(500);
   const cw = (await writes()).filter(w => w.path === SESSDOC);
   ok('saving writes the check-in to checkins/a1/sessions/<today> with merge:true', cw.length === 1 && cw[0].merge === true && cw[0].op === 'set');
-  ok('the check-in payload is IDENTICAL to the one the pre-redesign page wrote (same fields, same score, same restHR)', cw.length === 1 && eq(cw[0], REC.check), JSON.stringify(cw[0]) + ' vs ' + JSON.stringify(REC.check));
+  const cwNoTime = JSON.parse(JSON.stringify(cw[0] || {})); const cwDoc = cwNoTime.data || cwNoTime; const stampSeen = JSON.stringify(cwDoc.updatedAt); delete cwDoc.updatedAt;
+  ok('the check-in payload is the one the pre-redesign page wrote (same fields, same score, same restHR) plus ONE new field, updatedAt = serverTimestamp() (the fake resolves it to the frozen clock)', cw.length === 1 && eq(cwNoTime, REC.check) && stampSeen === JSON.stringify('2026-12-16T12:00:00.000Z'), JSON.stringify(cw[0]) + ' vs ' + JSON.stringify(REC.check));
+  ok('the "Morning check done" card shows the saved time HH:MM after saving (local ISO copy) and after a reload where the doc holds a Firestore Timestamp (toDate) - never "Invalid Date"', await (async () => {
+    await sleep(500); const t1 = await txt('#check-card'); const okLocal = /\d{2}:\d{2}/.test(t1) && !/Invalid/.test(t1);
+    await ev("todayWell = Object.assign({}, todayWell, { updatedAt: { toDate: function () { return new Date(2026, 11, 16, 7, 5, 0); } } }); renderCheckCard(); true"); await sleep(100);   // a doc read back from Firestore holds a Timestamp
+    const t2 = await txt('#check-card'); return okLocal && /07:05/.test(t2) && !/Invalid/.test(t2); })(), await txt('#check-card'));
   ok('score = round((4+2+3+5+1)/25*100) = 60 and the recovery ring is yellow with the number 60 (no %)', (await txt('#rec-num')) === '60' && (await ev("document.getElementById('rec-ring').dataset.band")) === 'yellow' && !/%/.test(await txt('#rec-ring')));
   ok('after saving, the card collapses to the compact done state', (await ev("document.getElementById('check-card').dataset.state")) === 'done' && /Morning check done/.test(await txt('#check-card')));
   ok('recommendation text beside the ring: "Train with caution"; no band explanation', (await txt('#rec-say')) === 'Train with caution' && !/67|34|band/i.test(await txt('#rec-card')));
