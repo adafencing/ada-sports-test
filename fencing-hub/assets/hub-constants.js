@@ -20,6 +20,7 @@ var HUB_PERF_TARGETS = {
 
 /* CES levels, from the OLD stand-alone Fencing Performance app (src/features/dashboard/Dashboard.jsx barColor + metricsCopy.jsx "traffic light"): CES >= 70 green,
    50-69 yellow, < 50 red. The old app calls them strong / average / weak; the athlete app shows them as above average / average / below average. */
+/* CES is a WHOLE PERCENT 0-100 everywhere (old React app: Math.round(clamp01(points / attempts) * 100); hub-perf.js HubPerf.ces: the same). Levels from the old app's dashboard: >= 70 above average (green), 50-69 average (yellow), < 50 below average (red). Compare a CES with these directly - never a 0-1 decimal. */
 var HUB_CES_LEVELS = { above: 70, average: 50 };
 function hubCesLevel(v) { return typeof v !== 'number' || !isFinite(v) ? null : v >= HUB_CES_LEVELS.above ? 'above' : v >= HUB_CES_LEVELS.average ? 'average' : 'below'; }
 /* Recovery ring colour bands (Fencing athlete app, Today): the score (0-100) from the existing check-in calculation is green 67-100, yellow 34-66, red 0-33. */

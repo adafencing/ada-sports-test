@@ -171,7 +171,10 @@ function startStatic(port, oldFile) {
   ok('the check opens as a full-screen sheet with "0 of 6" progress, six questions, one Save', (await vis('#sheet-check')) && /0 of 6/.test(await txt('#ck-prog')) && (await count('#ck-body .q')) === 6 && (await count('#ck-save')) === 1 && await ev("document.getElementById('sheet-check').getBoundingClientRect().width>=Math.min(window.innerWidth,480)-2"));
   ok('exactly the existing questions: sleep quality, fatigue level, muscle soreness, stress level, mood + resting heart rate (optional)', eq(await ev("Array.from(document.querySelectorAll('#ck-body .q-n')).map(function(e){return e.textContent})"), ['Sleep quality', 'Fatigue level', 'Muscle soreness', 'Stress level', 'Mood', 'Resting heart rate']));
   ok('every scale is 1-5 with the worse word at the left end and the better word at the right end, big tap targets', (await count('#ck-body .opt')) === 25 && await ev("Array.from(document.querySelectorAll('#ck-body .opt')).every(function(b){var r=b.getBoundingClientRect();return r.width>=44&&r.height>=44})") && await ev("Array.from(document.querySelectorAll('#ck-body .q[data-q]')).slice(0,5).every(function(q){return q.querySelectorAll('.q-e span').length===2})"));
-  ok('colours run worse -> better (red ... green) on every question', await ev("Array.from(document.querySelectorAll('#ck-body .q[data-q=sleep] .opt')).map(function(b){return b.style.getPropertyValue('--c')}).join()") === '#D64545,#EF8A2E,#D9AE00,#7BBB4A,#1F9D55');
+  for (const k of ['sleep', 'fat', 'sor', 'stress', 'mood']) {
+    ok('question ' + k + ': options 1..5 are coloured red -> orange -> amber -> light green -> green (1 = worst, 5 = best), same on every question', await ev("Array.from(document.querySelectorAll('#ck-body .q[data-q=" + k + "] .opt')).map(function(b){return b.style.getPropertyValue('--c')}).join()") === '#D64545,#EF8A2E,#D9AE00,#7BBB4A,#1F9D55');
+    ok('question ' + k + ': picking 1 paints its description red and 5 green (a worse answer is never green)', await ev("(function(){ciSet('" + k + "',1);var a=document.getElementById('ck-d-" + k + "');var r=a.style.color+'|'+a.textContent;ciSet('" + k + "',5);var b=document.getElementById('ck-d-" + k + "');return r+'#'+b.style.color+'|'+b.textContent})()").then(x => { const [lo, hi] = x.split('#'); const c = v => v.split('|')[0].replace(/\s/g, ''); return c(lo) === 'rgb(214,69,69)' && c(hi) === 'rgb(31,157,85)' && lo.split('|')[1] !== hi.split('|')[1]; }));
+  }
   ok('resting heart rate is a large -/+ stepper', (await vis('#hr-minus')) && (await vis('#hr-plus')) && await ev("document.getElementById('hr-plus').getBoundingClientRect().height>=44"));
   const setCheck = async () => { await ev("ciSet('sleep',4);ciSet('fat',2);ciSet('sor',3);ciSet('stress',5);ciSet('mood',1);true"); await ev("document.getElementById('input-resthr').value='58';hrInput('58');true"); };
   await setCheck();
@@ -194,6 +197,11 @@ function startStatic(port, oldFile) {
   ok('band green (score 100)', (await band(S(5, 5, 5, 5, 5))).indexOf('green|100|') === 0);
   ok('the ring arc length follows the score (100 = full circle)', await ev("Math.abs(parseFloat(document.getElementById('rec-arc').getAttribute('stroke-dashoffset')))<1"));
 
+  for (const k of ['sleep', 'fat', 'sor', 'stress', 'mood']) {
+    const score = async (v) => { await ev("openCheck(); ['sleep','fat','sor','stress','mood'].forEach(function(q){ciSet(q,q==='" + k + "'?" + v + ":3)}); window.__writes=[]; true"); await click('#ck-save'); await sleep(250); const w = (await writes()).filter(x => x.path === SESSDOC)[0]; return w && w.data.score; };
+    const lo = await score(1), hi = await score(5);
+    ok('question ' + k + ': 5 is better than 1 in the recovery score (answer 1 -> ' + lo + ', answer 5 -> ' + hi + ', others 3)', lo === 52 && hi === 68);
+  }
   // ---- training report ----
   await ev("window.__writes=[]; true");
   await click('#t-sessions .sess[data-idx="0"] button[data-act="rate"]'); await sleep(300);
@@ -267,6 +275,7 @@ function startStatic(port, oldFile) {
   ok('CES edge 70 is above, 50 is average', (await lvl(14)).indexOf('above|70|') === 0 && (await lvl(10)).indexOf('average|50|') === 0);
   ok('CES below average (6/20 = 30): red', (await lvl(6)) === 'below|30|#D64545');
   ok('CES level colours come from hub-constants (HUB_CES_LEVELS)', await ev("HUB_CES_LEVELS.above===70&&HUB_CES_LEVELS.average===50"));
+  ok('CES units: hub-perf CES and HUB_CES_LEVELS are both whole percents 0-100 (the old React app: Math.round(clamp01(points/attempts)*100), strong >= 70, average >= 50)', await ev("HubPerf.ces({attack:{att:10,pts:7},parry:{att:0,pts:0},counter:{att:0,pts:0},second:{att:0,pts:0}})===70&&HubPerf.ces({attack:{att:10,pts:10},parry:{att:0,pts:0},counter:{att:0,pts:0},second:{att:0,pts:0}})===100&&hubCesLevel(70)==='above'&&hubCesLevel(69)==='average'&&hubCesLevel(50)==='average'&&hubCesLevel(49)==='below'"));
   // radar: two series in different colours + legend + abbreviations
   await ev("(function(){var d=window.__docs;Object.keys(d).forEach(function(k){if(k.indexOf('performance/u1/bouts/')===0)delete d[k]});var f=window.__fx.key;function a(n,p){var o={};['attack','parry','counter','second'].forEach(function(x){o[x]={att:n,pts:Math.round(n*p)}});return o}d['performance/u1/bouts/c1']={athleteUid:'a1',date:'2026-12-10',seasonKey:f,kind:'competition',priority:'A',opponent:'K',result:'W',scoreFor:15,scoreAgainst:9,actions:a(10,.8),notes:'',enteredBy:'u1',enteredRole:'coach',verified:true,verifiedBy:'u1'};d['performance/u1/bouts/t1']={athleteUid:'a1',date:'2026-12-12',seasonKey:f,kind:'training',opponent:'O',result:'L',scoreFor:8,scoreAgainst:10,actions:a(10,.5),notes:'',enteredBy:'a1',enteredRole:'athlete',verified:false,verifiedBy:null};_loadingBouts=false;loadBouts()})()"); await sleep(400);
   ok('radar: competition (coral) and training (teal) polygons in two clearly different colours + a legend naming both', (await ev("document.querySelector('#pf-radar polygon[data-series=comp]').getAttribute('stroke')")) === '#E4573D' && (await ev("document.querySelector('#pf-radar polygon[data-series=train]').getAttribute('stroke')")) === '#0E8F83' && (await count('#pf-radar-legend span')) === 2);
