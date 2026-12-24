@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=67470857"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=1350ea4c"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=9d0f8b15"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <style>
@@ -137,15 +137,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* me */
 .kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .kv:last-child{border-bottom:0}.kv b{text-align:end;overflow-wrap:anywhere}
-.inj{padding:8px 0;border-bottom:1px solid var(--ts-border)}.inj:last-child{border-bottom:0}
-.inj b{display:block}.inj span{font-size:.85rem;color:var(--ts-muted)}
 .me-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;margin-bottom:8px;border:1px solid var(--ts-border);border-radius:12px;background:#fff;font-weight:600;font-size:1rem;text-align:start}
-.me-btn.red{color:var(--bad);border-color:#F2C4C4}
-.langbig{display:flex;border:1.5px solid var(--ts-border);border-radius:12px;overflow:hidden}
-.langbig button{flex:1;min-height:48px;border:0;background:#fff;font-weight:700;font-size:1rem}
-.langbig button.on{background:var(--ts-mint);color:var(--ts-ink)}
-.hist-line{padding:6px 0;font-size:.9rem}
-.dots{display:flex;gap:8px;padding:6px 0}.dots i{width:14px;height:14px;border-radius:50%;background:#DDE6E0}.dots i.on{background:var(--ok)}
+.del-link{display:block;margin:22px auto 6px;background:none;border:0;color:var(--ts-muted);font:inherit;font-size:.85rem;text-decoration:underline;min-height:44px;padding:0 12px;cursor:pointer}
 /* sheets */
 .sheet{position:fixed;top:0;bottom:0;left:50%;width:min(100%,480px);transform:translateX(-50%);background:var(--ts-bg);z-index:100;display:none;flex-direction:column}
 .sheet.open{display:flex}
@@ -237,8 +230,6 @@ textarea.f-in{resize:vertical;min-height:84px}
 .modal-box input[type=text],.modal-box input[type=password]{width:100%;min-height:52px;border:1.5px solid var(--ts-border);border-radius:10px;padding:0 12px;font:inherit;font-size:1.1rem;margin-bottom:8px}
 .modal-box .row{display:flex;gap:10px;margin-top:8px}.modal-box .row .btn{flex:1}
 .mstat{min-height:1.3em;font-size:.9rem;font-weight:600;margin-bottom:6px}.mstat.err{color:var(--bad)}.mstat.ok{color:var(--ok)}
-.pm{border:1px solid var(--ts-border);border-radius:12px;padding:10px;margin-bottom:8px}
-.pm .row{margin-top:8px}
 .toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:300;display:none;background:var(--ts-ink);color:#fff;border-radius:16px;padding:18px 24px;text-align:center;min-width:220px;max-width:86vw;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.show{display:block}.toast b{display:block;font-size:1.1rem}.toast span{font-size:.9rem;opacity:.85}
 </style>
@@ -302,22 +293,9 @@ textarea.f-in{resize:vertical;min-height:84px}
         <div class="kv"><span data-i18n="ap.me.role">Role</span><b data-i18n="ap.me.roleAthlete">Athlete</b></div>
         <div class="kv"><span data-i18n="ap.me.coach">Coach</span><b id="me-coach">–</b></div>
       </div>
-      <div class="card"><h2 data-i18n="ap.lang">Language</h2>
-        <div class="langbig" role="group" data-i18n-aria="ap.lang"><button type="button" data-lang="en">English</button><button type="button" data-lang="ar">عربي</button></div>
-      </div>
-      <div class="card"><h2 data-i18n="ap.me.injuries">Injury history</h2><div id="me-inj"></div></div>
-      <div class="card"><h2 data-i18n="ap.me.checkHistory">Check history</h2><div id="me-hist"></div></div>
-      <div class="card"><h2 data-i18n="ap.me.polar">Polar watch</h2>
-        <div class="kv"><span id="me-polar-st">–</span><b></b></div>
-        <button type="button" class="me-btn" id="set-polar-btn" onclick="connectPolar()" data-i18n="ap.polar.connect">Connect Polar</button>
-        <button type="button" class="me-btn" id="me-polar-review" onclick="openPolarModal()" style="display:none" data-i18n="ap.polar.review">Review synced sessions</button>
-      </div>
       <button type="button" class="me-btn" id="me-link" onclick="openCoachLinkModal()" data-i18n="ap.me.link">Link to coach</button>
-      <button type="button" class="me-btn" id="me-install" onclick="installApp()" data-i18n="ap.me.install">Install app</button>
-      <div class="muted" id="me-install-msg" style="margin:-2px 2px 10px;font-size:.88rem"></div>
       <button type="button" class="me-btn" id="me-signout" onclick="doSignOut()" data-i18n="ap.me.signout">Sign out</button>
-      <div class="sec-h" data-i18n="ap.me.danger">Danger zone</div>
-      <button type="button" class="me-btn red" id="me-delete" onclick="openDeleteModal()" data-i18n="ap.me.delete">Delete account</button>
+      <button type="button" class="del-link" id="me-delete" onclick="openDeleteModal()" data-i18n="ap.me.delete">Delete account</button>
     </section>
   </main>
 
@@ -387,18 +365,6 @@ textarea.f-in{resize:vertical;min-height:84px}
   <input type="text" id="clb-code-input" maxlength="8" placeholder="ABC123" autocomplete="off" autocapitalize="characters" dir="ltr">
   <div class="mstat" id="clb-status"></div>
   <div class="row"><button type="button" class="btn ghost" onclick="closeCoachLinkModal()" data-i18n="ap.cancel">Cancel</button><button type="button" class="btn" id="clb-link-btn" onclick="submitCoachLink()" disabled data-i18n="ap.link.btn">Link</button></div>
-</div></div>
-
-<!-- Polar pending matches -->
-<div class="modal" id="polar-modal"><div class="modal-box">
-  <h3 data-i18n="ap.polar.sheetTitle">Synced from Polar</h3><p data-i18n="ap.polar.sheetDesc"></p>
-  <div id="polar-match-list"></div>
-  <div class="row"><button type="button" class="btn ghost" onclick="closePolarModal()" data-i18n="ap.close">Close</button></div>
-</div></div>
-<div class="modal" id="gender-modal"><div class="modal-box">
-  <h3 data-i18n="ap.polar.genderTitle">One more thing</h3><p data-i18n="ap.polar.genderDesc"></p>
-  <div class="row"><button type="button" class="btn ghost" onclick="submitGenderAndConnect('male')" data-i18n="ap.polar.male">Male</button><button type="button" class="btn ghost" onclick="submitGenderAndConnect('female')" data-i18n="ap.polar.female">Female</button></div>
-  <div class="row"><button type="button" class="btn ghost" onclick="document.getElementById('gender-modal').classList.remove('open')" data-i18n="ap.cancel">Cancel</button></div>
 </div></div>
 
 <!-- Delete account -->
@@ -833,7 +799,6 @@ function fmtN(n) { return String(n); }                               // digits a
 var curTab = 'today';
 var _planLoaded = false;          // renderWeek ran at least once
 var _notesOpen = false;
-var _polarPending = [];
 function goTab(id) {
   id = String(id || 'today').replace(/^s-/, '');
   if (['today', 'plan', 'perf', 'me'].indexOf(id) < 0) id = 'today';
@@ -846,7 +811,7 @@ function goTab(id) {
   var main = $('views'); if (main) main.scrollTop = 0;
   if (id === 'plan') renderPlan();
   if (id === 'perf') { loadBouts(); renderPerf(); }
-  if (id === 'me') { renderMe(); refreshPolarStatus(); loadInjuries(); }
+  if (id === 'me') { renderMe(); }
 }
 function showSuccess(icon, title, sub) {
   var o = $('sov'); $('sov-title').textContent = title || ''; $('sov-sub').textContent = sub || '';
@@ -882,7 +847,7 @@ function renderCheckCard() {
       + '<button type="button" class="pill" id="check-edit" onclick="openCheck()">' + esc(t('ap.check.edit')) + '</button></div>';
   } else {
     host.innerHTML = '<div class="card check-card todo" id="check-card" data-state="todo"><div class="check-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>'
-      + '<div class="check-t"><b>' + esc(t('ap.check.todoTitle')) + '</b><span>' + esc(t('ap.check.todoSub')) + '</span></div>'
+      + '<div class="check-t"><b>' + esc(t('ap.check.todoTitle')) + '</b></div>'
       + '<button type="button" class="btn" id="check-start" onclick="openCheck()">' + esc(t('ap.check.start')) + '</button></div>';
   }
 }
@@ -904,7 +869,6 @@ function renderRecovery() {
 function renderBanners() {
   var host = $('t-banners'); if (!host) return; var u = window.ADA_USER || {}, h = '';
   if (!u.coachId) h += '<button type="button" class="banner" id="coach-link-banner" onclick="openCoachLinkModal()"><div><b>' + esc(t('ap.banner.link')) + '</b><span>' + esc(t('ap.banner.linkSub')) + '</span></div></button>';
-  if (_polarPending.length) h += '<button type="button" class="banner" id="polar-banner" onclick="openPolarModal()"><div><b>' + esc(_polarPending.length > 1 ? t('ap.banner.polarN', { n: _polarPending.length }) : t('ap.banner.polar')) + '</b><span>' + esc(t('ap.banner.polarSub')) + '</span></div></button>';
   host.innerHTML = h;
 }
 /* the sessions of a given week offset, built from the in-memory season caches (no Firestore): {sessions, weekDates, logged{dayIdx: [session]}, weekIdx} */
@@ -956,7 +920,7 @@ function sessRow(ps, logged, idx, canLog, day, off, extra) {
   var name = extra ? (logged ? plannedTitle({ label: logged.name || '', type: logged.type }) : t('ap.rep.extra')) : plannedTitle(ps);
   var dur = extra ? (logged && (logged.duration || logged.dur) || 0) : ps.dur;
   var col = extra ? ((SESS_TYPES[logged && logged.type] && SESS_TYPES[logged.type].col) || '#67C29A') : ps.col;
-  var meta = typeName(extra ? logged && logged.type : ps.type) + (dur ? ' · ' + t('ap.polar.min', { n: dur }) : '');
+  var meta = typeName(extra ? logged && logged.type : ps.type) + (dur ? ' · ' + t('ap.sess.dur', { n: dur }) : '');
   var btn = '';
   if (logged) btn = '<button type="button" class="pill done" data-act="edit" onclick="openRate(' + off + ',' + day + ',' + idx + ')">' + esc(t('ap.sess.rated', { n: logged.rpe })) + '</button>';
   else if (canLog) btn = '<button type="button" class="pill" data-act="rate" onclick="openRate(' + off + ',' + day + ',' + idx + ')">' + esc(t('ap.sess.rate')) + '</button>';
@@ -1901,17 +1865,8 @@ function saveInjury() {
     teamId: window.ADA_USER ? window.ADA_USER.teamId : '',
     athleteName: window.ADA_USER ? window.ADA_USER.name : '',
     read: false, createdAt: new Date().toISOString()
-  }).then(function () { loadInjuries(); }).catch(function (e) { console.warn('Injury save:', e.message); });
+  }).catch(function (e) { console.warn('Injury save:', e.message); });
 }
-var _injuries = [];
-function loadInjuries() {
-  if (!ADA_UID || !window.db) return;
-  window.db.collection('injuries').doc(ADA_UID).collection('reports').get().then(function (snap) {
-    _injuries = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return (a.createdAt || a.date || '') < (b.createdAt || b.date || '') ? 1 : -1; });
-    renderMe();
-  }).catch(function (e) { console.warn('[ADA] injury history:', e.message); });
-}
-
 /* ═══ ME ═══ */
 function renderMe() {
   var u = window.ADA_USER || {};
@@ -1919,42 +1874,6 @@ function renderMe() {
   set('me-name', u.name || '–'); set('me-email', u.email || '–');
   set('me-coach', u.orgName || (u.coachId ? t('ap.me.linked') : t('ap.me.notLinked')));
   var lb = $('me-link'); if (lb) lb.style.display = u.coachId ? 'none' : '';
-  var ij = $('me-inj'); if (ij) ij.innerHTML = _injuries.length ? _injuries.slice(0, 10).map(function (r) { return '<div class="inj"><b>' + esc(hubOpt('ap.body', r.bodyPart)) + ' · ' + esc(hubOpt('ap.itype', r.type)) + '</b><span>' + esc(r.date && HubPerf.isISO(r.date) ? hubFmtDate(r.date, 'short') : '') + ' · ' + esc(t('ap.sev.' + (r.severity || 'mild'))) + '</span></div>'; }).join('') : '<div class="muted">' + esc(t('ap.me.noInjuries')) + '</div>';
-  renderHistory();
-  var im = $('me-install-msg'); if (im) im.textContent = _installKey ? t(_installKey) : '';
-  var pr = $('me-polar-review'); if (pr) pr.style.display = _polarPending.length ? '' : 'none';
-}
-/* the 7-day trend, streak, best score and (on the first day of the week) the weekly summary: the check-in history that used to sit on Today */
-function renderHistory() {
-  var host = $('me-hist'); if (!host) return;
-  var docs = _wellDocs; if (!docs.length) { host.innerHTML = '<div class="muted">' + esc(t('ap.me.noHistory')) + '</div>'; return; }
-  var scores = docs.map(function (x) { return x.score; }), dates = docs.map(function (x) { return x.date; }), h = '';
-  var last = docs[docs.length - 1];
-  h += '<div class="hist-line"><b>' + esc(t('ap.me.lastCheck')) + ':</b> ' + esc(hubFmtDate(last.date, 'day')) + ' · ' + last.score + '</div>';
-  h += '<div class="hist-line">' + CI_KEYS.map(function (k) { return esc(t('ap.q.' + k)) + ' <b style="color:' + CI_COL[(last[k] || 3) - 1] + '">' + (last[k] || '–') + '</b>'; }).join(' · ') + '</div>';
-  if (scores.length >= 2) {
-    var half = Math.floor(scores.length / 2), avg = function (a) { return Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length); };
-    var diff = avg(scores.slice(scores.length - half)) - avg(scores.slice(0, half));
-    var tr = diff >= 4 ? t('ap.hist.trendUp', { d: diff }) : diff <= -4 ? t('ap.hist.trendDown', { d: diff }) : t('ap.hist.trendFlat');
-    h += '<div class="hist-line">' + esc(t('ap.hist.trend', { t: tr, avg: avg(scores.slice(scores.length - half)) })) + '</div>';
-  }
-  var dots = '', count = 0;
-  for (var i = 6; i >= 0; i--) { var day = new Date(); day.setDate(day.getDate() - i); var on = dates.indexOf(toISO(day)) >= 0; if (on) count++; dots += '<i class="' + (on ? 'on' : '') + '"></i>'; }
-  h += '<div class="dots" aria-hidden="true">' + dots + '</div><div class="hist-line">' + esc(count === 7 ? t('ap.hist.perfect') : t('ap.hist.streak', { n: count })) + '</div>';
-  var best = Math.max.apply(null, scores), bi = scores.indexOf(best);
-  h += '<div class="hist-line">' + esc(t('ap.hist.best', { n: best, day: docs[bi] ? t('ap.hist.bestOn', { day: hubFmtDate(docs[bi].date, 'wd') }) : '' })) + '</div>';
-  if (new Date().getDay() === WEEK_START) { var wa = Math.round(scores.reduce(function (x, y) { return x + y; }, 0) / scores.length); h += '<div class="hist-line"><b>' + esc(t('ap.hist.weekly', { n: scores.length, avg: wa, trend: scores.length >= 2 ? t(scores[scores.length - 1] > scores[0] ? 'ap.hist.improving' : 'ap.hist.declining') : '–' })) + '</b></div>'; }
-  host.innerHTML = h;
-}
-var _deferredInstall = null;
-window.addEventListener('beforeinstallprompt', function (e) { _deferredInstall = e; });
-var _installKey = null;
-function installApp() {
-  var msg = $('me-install-msg'); if (!msg) return;
-  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-  if (standalone) { _installKey = 'ap.install.installed'; msg.textContent = t(_installKey); return; }
-  if (_deferredInstall) { try { var pr = _deferredInstall.prompt(); if (pr && pr.catch) pr.catch(function () { _installKey = 'ap.install.other'; msg.textContent = t(_installKey); }); } catch (e) { _installKey = 'ap.install.other'; msg.textContent = t(_installKey); } _deferredInstall = null; return; }
-  _installKey = /iphone|ipad|ipod/i.test(window.navigator.userAgent) ? 'ap.install.ios' : 'ap.install.other'; msg.textContent = t(_installKey);
 }
 function doSignOut() { firebase.auth().signOut().then(function () { window.location.href = '/login.html'; }); }
 
@@ -1985,80 +1904,6 @@ async function confirmDeleteAccount() {
     window.location.href = '/login.html';
   } catch (e) { setDelStatus(t('ap.del.error', { err: e.message || t('ap.del.failed') })); btn.disabled = false; }
 }
-
-/* ═══ POLAR ═══ */
-function polarConnectFn(payload) { return firebase.app().functions('asia-southeast1').httpsCallable('startPolarConnection')(payload); }
-function connectPolar() {
-  var u = window.ADA_USER;
-  if (u && !u.gender) { $('gender-modal').classList.add('open'); return; }     // Polar's formula needs the gender: asked once
-  startPolarConnectionFlow();
-}
-function submitGenderAndConnect(g) {
-  $('gender-modal').classList.remove('open');
-  var uid = window.ADA_USER && window.ADA_USER.uid;
-  if (!uid || !window.db) { startPolarConnectionFlow(); return; }
-  window.db.collection('users').doc(uid).set({ gender: g }, { merge: true })
-    .then(function () { if (window.ADA_USER) window.ADA_USER.gender = g; startPolarConnectionFlow(); })
-    .catch(function (err) { console.error('Failed to save gender:', err); showSuccess('warn', t('ap.polar.couldNotSave'), t('ap.polar.tryAgain')); });
-}
-function startPolarConnectionFlow() {
-  var btn = $('set-polar-btn'); if (btn) { btn.disabled = true; btn.textContent = t('ap.polar.connecting'); }
-  polarConnectFn({ returnPath: window.location.origin + window.location.pathname })
-    .then(function (res) {
-      if (res && res.data && res.data.authUrl) window.location.href = res.data.authUrl;
-      else { showSuccess('warn', t('ap.polar.failed'), t('ap.polar.failedSub')); if (btn) { btn.disabled = false; btn.textContent = t('ap.polar.connect'); } }
-    })
-    .catch(function (err) { console.error('startPolarConnection failed:', err); showSuccess('warn', t('ap.polar.failed'), (err && err.message) || t('ap.polar.tryAgain')); if (btn) { btn.disabled = false; btn.textContent = t('ap.polar.connect'); } });
-}
-/* ?polar=connected | error&reason=... (the callback's return flag): show the matching message, then strip it from the URL */
-function checkPolarRedirectResult() {
-  try {
-    var params = new URLSearchParams(window.location.search), polar = params.get('polar');
-    if (!polar) return;
-    if (polar === 'connected') showSuccess('ok', t('ap.polar.okTitle'), t('ap.polar.okSub'));
-    else if (polar === 'error') showSuccess('warn', t('ap.polar.errTitle'), t('ap.polar.tryAgain') + ' (' + (params.get('reason') || 'unknown') + ')');
-    window.history.replaceState({}, document.title, window.location.origin + window.location.pathname);
-  } catch (e) { console.error('checkPolarRedirectResult failed:', e); }
-}
-var _polarConnected = null;
-function refreshPolarStatus() {
-  var u = window.ADA_USER, st = $('me-polar-st'), btn = $('set-polar-btn');
-  var paint = function () { if (st) st.textContent = _polarConnected ? t('ap.polar.connected') : t('ap.polar.notConnected'); if (btn) { btn.textContent = _polarConnected ? '✓ ' + t('ap.polar.connected') : t('ap.polar.connect'); btn.disabled = !!_polarConnected; btn.style.opacity = _polarConnected ? '.6' : '1'; } };
-  if (_polarConnected !== null || !u || !u.uid || !window.db) { paint(); return; }
-  window.db.collection('polarConnections').doc(u.uid).get().then(function (d) { _polarConnected = !!(d.exists && d.data().status === 'active'); paint(); }).catch(function () { _polarConnected = false; paint(); });
-}
-function confirmPolarMatchFn(payload) { return firebase.app().functions('asia-southeast1').httpsCallable('confirmPolarMatch')(payload); }
-function rejectPolarMatchFn(payload) { return firebase.app().functions('asia-southeast1').httpsCallable('rejectPolarMatch')(payload); }
-function loadPolarPendingMatches(uid) {
-  if (!uid || !window.db) return;
-  window.db.collection('polarPendingMatches').where('athleteUid', '==', uid).get().then(function (snap) {
-    var pending = []; snap.forEach(function (d) { var m = d.data(); if (m.status === 'pending') { m._id = d.id; pending.push(m); } });
-    renderPolarPending(pending);
-  }).catch(function (err) { console.error('Failed to load Polar pending matches:', err); });
-}
-function renderPolarPending(pending) {
-  _polarPending = pending || []; var list = $('polar-match-list');
-  if (list) list.innerHTML = _polarPending.length ? _polarPending.map(function (m) {
-    var d = m.date || m.startTime || '', dur = m.durationMin || m.duration || '', hr = m.avgHr || m.averageHeartRate || '';
-    return '<div class="pm" id="polar-match-' + esc(m._id) + '"><b>' + esc(m.name || m.sport || t('ap.sess.unnamed')) + '</b><div class="muted" style="font-size:.88rem">' + esc(String(d).slice(0, 10)) + (dur ? ' · ' + esc(t('ap.polar.min', { n: dur })) : '') + (hr ? ' · ' + esc(t('ap.polar.avgHr', { n: hr })) : '') + '</div>'
-      + '<div class="row"><button type="button" class="btn ghost" onclick="polarRejectMatch(\'' + esc(m._id) + '\')">' + esc(t('ap.polar.reject')) + '</button><button type="button" class="btn" onclick="polarConfirmMatch(\'' + esc(m._id) + '\')">' + esc(t('ap.polar.confirm')) + '</button></div></div>';
-  }).join('') : '<div class="muted" style="text-align:center;padding:16px 0">' + esc(t('ap.polar.none')) + '</div>';
-  renderBanners(); var pr = $('me-polar-review'); if (pr) pr.style.display = _polarPending.length ? '' : 'none';
-}
-function polarConfirmMatch(matchId) {
-  var card = $('polar-match-' + matchId); if (card) card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-  confirmPolarMatchFn({ matchId: matchId }).then(function () {
-    showSuccess('ok', t('ap.polar.added'), t('ap.polar.addedSub'));
-    loadPolarPendingMatches(ADA_UID); loadLastCheckin(ADA_UID);
-  }).catch(function (err) { console.error('confirmPolarMatch failed:', err); showSuccess('warn', t('ap.polar.couldNotConfirm'), (err && err.message) || t('ap.polar.tryAgain')); if (card) card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
-}
-function polarRejectMatch(matchId) {
-  var card = $('polar-match-' + matchId); if (card) card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-  rejectPolarMatchFn({ matchId: matchId }).then(function () { loadPolarPendingMatches(ADA_UID); })
-    .catch(function (err) { console.error('rejectPolarMatch failed:', err); showSuccess('warn', t('ap.polar.couldNotReject'), (err && err.message) || t('ap.polar.tryAgain')); if (card) card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
-}
-function openPolarModal() { $('polar-modal').classList.add('open'); }
-function closePolarModal() { $('polar-modal').classList.remove('open'); }
 
 /* ═══ LINK TO COACH (invite code through the lookupCoachByInviteCode callable, as before) ═══ */
 var clbResolvedCoach = null, clbCheckTimer = null;
@@ -2108,11 +1953,9 @@ function renderAll() {
   if ($('sheet-check').classList.contains('open')) { renderCheck(); }
   if ($('sheet-bout').classList.contains('open') && btCtx) { var c = btCtx; $('bt-title').textContent = t(c.old ? 'perf.mEdit' : 'perf.mAdd'); buildBoutForm(); }
   if (_planLoaded) { syncWeekSelect(_seasonPhaseMap); }
-  refreshPolarStatus(); renderPolarPending(_polarPending);
 }
 window.addEventListener('hub:lang', renderAll);
 window.addEventListener('ada:ready', function () {
-  checkPolarRedirectResult();
   var u = window.ADA_USER;
   if (u && !u.error) {
     ADA_UID = u.uid;
@@ -2121,9 +1964,7 @@ window.addEventListener('ada:ready', function () {
     loadWeekPlan(u.orgId, 0);
     if (!u.orgId) renderPlan();
     loadLastCheckin(u.uid);
-    loadInjuries();
     loadBouts();
-    loadPolarPendingMatches(u.uid);
   } else renderAll();
 });
 

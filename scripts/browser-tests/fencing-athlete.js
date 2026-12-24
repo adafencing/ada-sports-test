@@ -158,7 +158,7 @@ function startStatic(port, oldFile) {
   ok('<html dir> is ltr (Arabic changes wording only)', (await ev("document.documentElement.dir")) === 'ltr');
 
   // ---- Today ----
-  ok('Today: the amber "Morning check not done" card with "Start check" while today\'s check is missing', (await txt('#check-card')).indexOf('Morning check not done') === 0 && (await txt('#check-start')) === 'Start check' && (await ev("document.getElementById('check-card').dataset.state")) === 'todo');
+  ok('Today: the amber "Morning check not done" card with "Start check" while today\'s check is missing', (await txt('#check-card')).indexOf('Morning check not done') === 0 && (await txt('#check-card .check-t')) === 'Morning check not done' && !(await count('#check-card .check-t span')) && (await txt('#check-start')) === 'Start check' && (await ev("document.getElementById('check-card').dataset.state")) === 'todo');
   ok('the check card is on Today only (not inside any other tab)', (await count('#check-card')) === 1 && (await ev("document.getElementById('v-today').contains(document.getElementById('check-card'))")));
   ok('a check-in doc written by a SESSION LOG does not count as a check (Tuesday\'s doc has no score): still "not done"', (await ev("document.getElementById('check-card').dataset.state")) === 'todo');
   ok('recovery card: label "Recovery", empty grey ring with a dash and a hint before the check', (await txt('#rec-card .rec-l')) === 'Recovery' && (await txt('#rec-num')) === '–' && (await ev("document.getElementById('rec-ring').dataset.band")) === 'none');
@@ -306,10 +306,18 @@ function startStatic(port, oldFile) {
 
   // ---- Me ----
   await click('#tab-me'); await sleep(400);
-  ok('Me: profile, injury history (the report just sent), check history, language, Polar, install, sign out, delete account', (await txt('#me-name')) === 'Ali Senior' && /Left knee/.test(await txt('#me-inj')) && (await count('#me-hist .hist-line')) > 0 && (await count('.langbig button')) === 2 && (await count('#set-polar-btn')) === 1 && (await count('#me-install')) === 1 && (await count('#me-signout')) === 1 && (await count('#me-delete')) === 1, [await txt('#me-name'), await txt('#me-inj'), await count('#me-hist .hist-line')].join(' | '));
-  ok('Me: the Polar status line, and "Link to coach" hidden because the athlete is linked', (await txt('#me-polar-st')).length > 0 && !(await vis('#me-link')));
-  await click('#me-install'); ok('Install app explains how to install when the browser offers no prompt', (await txt('#me-install-msg')).length > 5);
-  await click('#me-delete'); ok('Delete account asks for the password first', await ev("document.getElementById('del-modal-overlay').classList.contains('open')")); await ev("document.getElementById('del-modal-overlay').classList.remove('open'); true");
+  ok('Me content order: Profile card, [Link to coach], Sign out, Delete account link; nothing else', eq(await ev("Array.from(document.querySelectorAll('#v-me > *')).map(function(e){return e.id||'card'})"), ['card', 'me-link', 'me-signout', 'me-delete']));
+  ok('Me: "Link to coach" is hidden because the athlete is linked, shown again when not linked, and opens the invite-code modal', !(await vis('#me-link')) && await ev("(function(){var c=window.ADA_USER.coachId;window.ADA_USER.coachId=null;renderMe();var shown=document.getElementById('me-link').offsetHeight>0;document.getElementById('me-link').click();var open=document.getElementById('clb-modal').classList.contains('open');closeCoachLinkModal();window.ADA_USER.coachId=c;renderMe();return shown&&open})()"));
+  ok('Me: removed - injury history, language card, Polar, install app, check history (no elements, no functions)', !(await count('#me-inj, #me-hist, #me-polar-st, #set-polar-btn, #me-polar-review, #me-install, #me-install-msg, .langbig, #polar-modal, #gender-modal, #polar-banner')) && await ev("['installApp','renderHistory','loadInjuries','connectPolar','openPolarModal','loadPolarPendingMatches','checkPolarRedirectResult'].every(function(f){return typeof window[f]==='undefined'})"));
+  ok('the language switch is still in the header on every tab', await ev("['today','plan','perf','me'].every(function(t){goTab(t);var b=document.querySelector('.ah .hub-lang');return b.getBoundingClientRect().width>0&&b.querySelectorAll('button').length===2})") && (await ev("goTab('me'); true")));
+  ok('Delete account is a small text link BELOW Sign out (not a big button)', await ev("(function(){var d=document.getElementById('me-delete'),s=document.getElementById('me-signout');return d.getBoundingClientRect().top>s.getBoundingClientRect().bottom&&d.className==='del-link'&&parseFloat(getComputedStyle(d).fontSize)<parseFloat(getComputedStyle(s).fontSize)&&getComputedStyle(d).textDecorationLine==='underline'})()"));
+  await ev("window.__writes=[]; true"); await click('#me-delete');
+  ok('Delete account asks for the password first (modal opens, nothing deleted)', await ev("document.getElementById('del-modal-overlay').classList.contains('open')") && !(await writes()).length);
+  await click('#del-modal-confirm'); ok('confirming with an empty password is refused with a message and nothing is deleted', (await txt('#del-modal-status')).length > 5 && !(await writes()).length);
+  await ev("document.getElementById('del-modal-pw').value='x'; true"); await click('#del-modal-confirm'); await sleep(300);
+  ok('with a password the same checks as before run first (re-authentication needs a signed-in user); no data is deleted without it', (await txt('#del-modal-status')).length > 5 && !(await writes()).filter(w => w.op === 'delete').length);
+  await ev("document.getElementById('del-modal-overlay').classList.remove('open'); true");
+  
   ok('page loaded without script errors so far', !errors.filter(e => e && !/ERR_|favicon/i.test(e)).length, errors.slice(0, 2).join(' || '));
 
   // ===================== language: remembered per device =====================
@@ -318,7 +326,7 @@ function startStatic(port, oldFile) {
   ok('Arabic changes wording only: html dir stays ltr and the tab bar did not reorder', (await ev("document.documentElement.dir")) === 'ltr' && (await ev("Array.from(document.querySelectorAll('.tabbar .tab')).map(function(b){return b.id}).join()")) === 'tab-today,tab-plan,tab-perf,tab-me');
   ok('Arabic uses IBM Plex Sans Arabic', /IBM Plex Sans Arabic/.test(await ev("getComputedStyle(document.body).fontFamily")));
   // every screen: no visible Latin-only UI text left (allowed: numbers, EN/AR switch, abbreviations, proper names, units)
-  const ALLOWED = /^(EN|ATT|P-R|ATTp|2IN|CES|RPE|AM|PM|Polar|BPM|bpm|kg|IBM|ADA|Team Saudi Fencing|Ali Senior|Alpha Open|Beta Cup|Doha Masters|Doha|Cairo|Karim|Omar|Zed|ali@x|Head Coach|Alpha|Open|Beta|Cup|Masters|Ali|Footwork|Bouting|Speed|Strength|Blades|English|Senior|Tactical|Technical)$/;
+  const ALLOWED = /^(EN|ATT|P-R|ATTp|2IN|CES|RPE|AM|PM|BPM|bpm|kg|IBM|ADA|Team Saudi Fencing|Ali Senior|Alpha Open|Beta Cup|Doha Masters|Doha|Cairo|Karim|Omar|Zed|ali@x|Head Coach|Alpha|Open|Beta|Cup|Masters|Ali|Footwork|Bouting|Speed|Strength|Blades|English|Senior|Tactical|Technical)$/;
   const latin = () => ev("(function(){var out=[];var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){var p=n.parentElement;if(!p||/^(SCRIPT|STYLE|OPTION)$/.test(p.tagName))continue;var r=p.getBoundingClientRect();if(!r.width||!r.height)continue;var s=getComputedStyle(p);if(s.visibility==='hidden'||s.display==='none')continue;var x=n.nodeValue.replace(/\\s+/g,' ').trim();if(/[A-Za-z]{2,}/.test(x))out.push(x)}return out})()");
   const bad = async () => (await latin()).filter(x => !x.split(/[\s·:–,()/%\\-]+/).filter(Boolean).every(w => !/[A-Za-z]{2,}/.test(w) || ALLOWED.test(w)));
   for (const tab of ['today', 'plan', 'perf', 'me']) { await click('#tab-' + tab); await sleep(350); const b = await bad(); ok('Arabic: no untranslated English on the ' + tab + ' tab', b.length === 0, b.slice(0, 6).join(' | ')); }

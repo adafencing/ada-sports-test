@@ -614,7 +614,6 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `ap.greet.evening` | Good evening | مساء الخير |
 | `ap.greet.athlete` | Athlete | لاعب |
 | `ap.check.todoTitle` | Morning check not done | لم يتم فحص الصباح |
-| `ap.check.todoSub` | Takes 30 seconds · your coach sees it | يستغرق 30 ثانية · يراه مدربك |
 | `ap.check.start` | Start check | ابدأ الفحص |
 | `ap.check.doneTitle` | Morning check done | تم فحص الصباح |
 | `ap.check.doneSub` | Saved today · {time} | تم الحفظ اليوم · {time} |
@@ -679,9 +678,6 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `ap.sess.unnamed` | Training | تدريب |
 | `ap.banner.link` | Link to your coach | اربط حسابك بمدربك |
 | `ap.banner.linkSub` | Enter your coach's invite code to connect | أدخل رمز دعوة مدربك للربط |
-| `ap.banner.polar` | Session synced from Polar | حصة تمت مزامنتها من Polar |
-| `ap.banner.polarN` | {n} sessions synced from Polar | {n} حصص تمت مزامنتها من Polar |
-| `ap.banner.polarSub` | Review to add it to your training load | راجعها لإضافتها إلى حمل تدريبك |
 | `ap.type.technical` | Technical | فني |
 | `ap.type.tactical` | Tactical | تكتيكي |
 | `ap.type.strength` | Strength | قوة |
@@ -844,58 +840,10 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `ap.me.coach` | Coach | المدرب |
 | `ap.me.notLinked` | Not linked | غير مرتبط |
 | `ap.me.linked` | Linked | مرتبط |
-| `ap.me.injuries` | Injury history | سجل الإصابات |
-| `ap.me.noInjuries` | No injuries reported. | لا توجد إصابات مبلغ عنها. |
-| `ap.me.checkHistory` | Check history | سجل الفحوصات |
-| `ap.me.noHistory` | No checks yet. | لا توجد فحوصات بعد. |
-| `ap.me.lastCheck` | Last check | آخر فحص |
-| `ap.hist.trendUp` | Improving (+{d}) | في تحسن (+{d}) |
-| `ap.hist.trendDown` | Declining ({d}) | في تراجع ({d}) |
-| `ap.hist.trendFlat` | Stable | مستقر |
-| `ap.hist.trend` | 7-day trend: {t} · avg {avg} | اتجاه 7 أيام: {t} · المتوسط {avg} |
-| `ap.hist.best` | Best this week: {n}{day} | الأفضل هذا الأسبوع: {n}{day} |
-| `ap.hist.bestOn` |  on {day} |  يوم {day} |
-| `ap.hist.streak` | {n} of 7 days checked in | {n} من 7 أيام تم فيها الفحص |
-| `ap.hist.perfect` | Perfect week! | أسبوع مثالي! |
-| `ap.hist.weekly` | Last week: {n} checks · avg recovery {avg} · {trend} | الأسبوع الماضي: {n} فحوصات · متوسط التعافي {avg} · {trend} |
-| `ap.hist.improving` | improving | في تحسن |
-| `ap.hist.declining` | declining | في تراجع |
-| `ap.me.polar` | Polar watch | ساعة Polar |
-| `ap.polar.connected` | Connected | متصلة |
-| `ap.polar.notConnected` | Not connected | غير متصلة |
-| `ap.polar.connect` | Connect Polar | ربط Polar |
-| `ap.polar.connecting` | Connecting… | جارٍ الربط… |
-| `ap.polar.review` | Review synced sessions | مراجعة الحصص المتزامنة |
-| `ap.polar.failed` | Connection failed | فشل الاتصال |
-| `ap.polar.failedSub` | Could not start Polar connection. | تعذّر بدء الاتصال مع Polar. |
-| `ap.polar.tryAgain` | Please try again. | يرجى المحاولة مرة أخرى. |
-| `ap.polar.okTitle` | Polar connected | تم ربط Polar |
-| `ap.polar.okSub` | Your watch data will sync after your next session. | ستتم مزامنة بيانات ساعتك بعد حصتك القادمة. |
-| `ap.polar.errTitle` | Polar connection failed | فشل ربط Polar |
-| `ap.polar.sheetTitle` | Synced from Polar | تمت المزامنة من Polar |
-| `ap.polar.sheetDesc` | These were auto-matched by date — confirm to add them to your training load, or reject if it's not right. | تمت مطابقتها تلقائيًا حسب التاريخ — أكّد لإضافتها إلى حمل تدريبك، أو ارفضها إن لم تكن صحيحة. |
-| `ap.polar.confirm` | Confirm | تأكيد |
-| `ap.polar.reject` | Reject | رفض |
-| `ap.polar.none` | Nothing pending. | لا يوجد شيء معلّق. |
-| `ap.polar.added` | Session added | تمت إضافة الحصة |
-| `ap.polar.addedSub` | Your training load has been updated. | تم تحديث حمل تدريبك. |
-| `ap.polar.couldNotConfirm` | Could not confirm | تعذّر التأكيد |
-| `ap.polar.couldNotReject` | Could not reject | تعذّر الرفض |
-| `ap.polar.min` | {n} min | {n} د |
-| `ap.polar.avgHr` | avg {n} bpm | متوسط {n} نبضة/د |
-| `ap.polar.genderTitle` | One more thing | أمر أخير |
-| `ap.polar.genderDesc` | Training load calculated from your Polar watch uses a formula that needs to know your gender. This is only used for this calculation, and only asked once. | يستخدم حساب حمل التدريب من ساعة Polar معادلة تحتاج إلى معرفة جنسك. يُستخدم ذلك لهذا الحساب فقط، ويُطلب مرة واحدة فقط. |
-| `ap.polar.male` | Male | ذكر |
-| `ap.polar.female` | Female | أنثى |
-| `ap.polar.couldNotSave` | Could not save | تعذّر الحفظ |
-| `ap.me.install` | Install app | تثبيت التطبيق |
-| `ap.install.installed` | The app is installed on this device. | التطبيق مثبّت على هذا الجهاز. |
-| `ap.install.ios` | In Safari tap Share, then "Add to Home Screen". | في Safari اضغط على «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». |
-| `ap.install.other` | Open the browser menu and choose "Install app" or "Add to Home screen". | افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». |
+| `ap.sess.dur` | {n} min | {n} د |
 | `ap.me.link` | Link to coach | الربط بالمدرب |
 | `ap.me.signout` | Sign out | تسجيل الخروج |
 | `ap.me.delete` | Delete account | حذف الحساب |
-| `ap.me.danger` | Danger zone | منطقة الخطر |
 | `ap.link.title` | Enter invite code | أدخل رمز الدعوة |
 | `ap.link.desc` | Ask your coach for their invite code. | اطلب من مدربك رمز الدعوة الخاص به. |
 | `ap.link.checking` | Checking code… | جارٍ التحقق من الرمز… |
