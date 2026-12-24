@@ -28,7 +28,7 @@ function buildFixture() {
   docs['seasonTemplates/u1/templates/T1'] = mk('Senior Plan', 'Senior', true);
   docs['seasonTemplates/u1/templates/T2'] = mk('U20 Plan', 'U20', false);
   docs['seasonTemplates/u1/templates/T3'] = mk('U17 Plan', 'U17', false);
-  var plan = { Sun: [{ id: 's1', type: 'technical', label: 'AM Speed', duration: 60, rpe: 6, recommended: false }], Mon: [{ id: 's2', type: 'strength', label: 'AM Strength', duration: 50, rpe: 8, recommended: false }],
+  var plan = { Sun: [{ id: 's1', type: 'technical', label: 'AM Speed', duration: 60, rpe: 6, recommended: false }, { id: 's1b', type: 'strength', label: 'PM Strength', duration: 50, rpe: 7, recommended: false }], Mon: [{ id: 's2', type: 'strength', label: 'AM Strength', duration: 50, rpe: 8, recommended: false }],
     Tue: [{ id: 's3', type: 'technical', label: 'AM Bouting', duration: 45, rpe: 6, recommended: false }], Wed: REST(), Thu: REST(), Fri: REST(), Sat: REST() };
   ['T1', 'T2', 'T3'].forEach(function (t) { docs['seasonTemplates/u1/templates/' + t + '/microcycles/week_2'] = { weekIdx: 2, updatedAt: '2026-02-02T10:00:00.000Z', updatedBy: 'ada-user', plan: JSON.parse(JSON.stringify(plan)) }; });
   docs['athleteAdjustments/u1/athletes/a1'] = { athleteUid: 'a1', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, updatedBy: 'u1' };
@@ -137,41 +137,81 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   // ============ boot, five tabs, last-tab memory ============
   ok('coach mobile (EN) loads', await openMob('en'));
   ok('exactly FIVE tabs in order: Attendance, Training, Season, Athletes, Performance', eq(await sels('#m-nav button'), ['Attendance', 'Training', 'Season', 'Athletes', 'Performance']), JSON.stringify(await sels('#m-nav button')));
-  ok('opens on Attendance the first time; header has the SOTC | Reserve toggle and the profile menu button', (await txt('#m-tab-title')) === 'Attendance' && (await count('#m-prog button')) === 2 && (await count('#hub-user-btn')) === 1);
-  ok('legacy programme "C" reads as Reserve: SOTC has 2 athletes, Reserve has 2 (Cesar from C, Dana)', eq(await sels('#m-prog button'), ['SOTC · 2', 'Reserve · 2']), JSON.stringify(await sels('#m-prog button')));
+  ok('opens on Attendance the first time; the header has the language switch EN | عربي and the profile menu button, and NO SOTC | Reserve filter on this tab', (await txt('#m-tab-title')) === 'Attendance' && (await count('#m-nav button')) === 5 && (await count('.m-head .hub-lang-btn')) === 2 && (await count('#hub-user-btn')) === 1 && !(await visible('#m-prog')));
+  ok('legacy programme "C" reads as Reserve: on the Athletes tab the filter shows SOTC 2 and Reserve 2 (Cesar from C, Dana)', await (async () => { await click('#tab-athletes'); await sleep(600); const r = eq(await sels('#m-prog button'), ['SOTC · 2', 'Reserve · 2']); await click('#tab-attendance'); await sleep(300); return r; })());
   ok('removed features are gone: no Home/briefing/notes/injury-edit/Individual-plan panel/Select Athlete/camps modal ids in the page', (await ev("['layer-briefing','layer-pregled','layer-notes','indplan-root','camp-overlay','assistant-code-block'].filter(function(i){return !!document.getElementById(i)}).length")) === 0);
   await click('#tab-athletes'); await sleep(500);
   ok('tab choice is remembered per device (localStorage)', (await ev("localStorage.getItem('" + TAB_KEY + "')")) === 'athletes');
   ok('reopening lands on the last used tab (Athletes)', await openMob('en', 'athletes') && (await txt('#m-tab-title')) === 'Athletes');
 
-  // ============ Attendance by programme ============
-  ok('re-open on Attendance (SOTC)', await openMob('en', 'attendance', 'SOTC'));
-  await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(800);
-  if ((await count('#at-sess .at-sc')) > 0) { await ev("document.querySelector('#at-sess .at-sc').click(); true"); await sleep(400); }
+  // ============ Attendance: one list of ALL fencers, sessions from the day's plan, saved one by one, locked after saving ============
+  const dmy = (iso) => iso.split('-').reverse().join('/');
+  const stubConfirm = (ret) => ev("window.__confirms = []; window.confirm = function (m) { window.__confirms.push(String(m)); return " + (ret ? 'true' : 'false') + "; }; true");
+  const gotoDay = async (iso) => { await ev("attSetDate('" + iso + "'); true"); await sleep(900); };
+  ok('re-open on Attendance', await openMob('en', 'attendance', 'SOTC'));
+  await stubConfirm(true);
+  ok('header: title "Attendance" in full (not truncated) and the subtitle is "Team Saudi" (not the coach name)', (await txt('#m-tab-title')) === 'Attendance' && (await txt('#m-sub')) === 'Team Saudi' && (await ev("(function(){var e=document.getElementById('m-tab-title');return e.scrollWidth<=e.clientWidth&&getComputedStyle(e).textOverflow!=='ellipsis'})()")) === true, await txt('#m-sub'));
+  ok('the language switch "EN | عربي" sits on the right of the green header, before the profile button', await (async () => { const r = await ev("(function(){var l=document.querySelector('.m-head .hub-lang').getBoundingClientRect(),u=document.getElementById('hub-user').getBoundingClientRect(),t=document.getElementById('m-tab-title').getBoundingClientRect();return [Math.round(l.left),Math.round(u.left),Math.round(t.left),document.querySelector('.hub-lang-btn.on').textContent.trim(),document.documentElement.dir]})()"); return r[0] > r[2] && r[0] < r[1] && r[3] === 'EN' && r[4] === 'ltr'; })());
+  await gotoDay(wk(2, 0));
   await waitFor("document.querySelectorAll('#at-ath .at-ath').length > 0", 8000); await sleep(300);
-  ok('SOTC attendance lists only SOTC athletes, each with a category chip', eq(await sels('#at-ath .at-ath-n'), ['Ali SeniorSenior', 'Bader SeniorSenior']), JSON.stringify(await sels('#at-ath .at-ath-n')));
-  ok('the Sunday has a planned session chip (from the team plan)', (await count('#at-sess .at-sc')) >= 1);
+  ok('date control: small centered "‹ dd/mm/yyyy ›" with Western digits; the long weekday line is gone', (await txt('#at-datetext')) === dmy(wk(2, 0)) && /^\d{2}\/\d{2}\/\d{4}$/.test(await txt('#at-datetext')) && !(await visible('.at-datelabel')) && (await count('#at-prev')) === 1 && (await count('#at-next')) === 1, await txt('#at-datetext'));
+  ok('the date is plain text in a small bordered box; the date input lies over it (tapping opens the native picker)', (await ev("(function(){var b=document.getElementById('at-datebox'),i=document.getElementById('at-date'),r=b.getBoundingClientRect(),s=getComputedStyle(b),ir=i.getBoundingClientRect();return i.type==='date'&&parseFloat(s.borderTopWidth)>=1&&r.width<200&&r.width>70&&Math.abs(ir.width-r.width)<4&&Math.abs((r.left+r.width/2)-195)<40;})()")) === true, await ev("(function(){var b=document.getElementById('at-datebox'),r=b.getBoundingClientRect(),i=document.getElementById('at-date').getBoundingClientRect();return JSON.stringify([r.left,r.width,i.width,getComputedStyle(b).borderTopWidth])})()"));
+  ok('NO SOTC | Reserve filter on Attendance and ALL fencers in one list: SOTC first, then Reserve, then by name, with the category label beside each name', eq(await sels('#at-ath .at-ath-n'), ['Ali SeniorSenior', 'Bader SeniorSenior', 'Cesar Under20U20', 'Dana Under17U17']) && !(await visible('#m-prog')), JSON.stringify(await sels('#at-ath .at-ath-n')));
+  ok('removed: "+ New session", the session title row with "All present", and the "Session details" card', (await ev("['at-extra','at-all','at-meta'].filter(function(i){return !!document.getElementById(i)}).length + document.querySelectorAll('.at-head, #at-right details, .at-add').length")) === 0);
+  ok('chips come only from the day\'s plan: Sunday has two (AM Fencing, PM S&C), nothing else', eq(await sels('#at-sess .at-sc'), ['AM · Fencing', 'PM · S&C']), JSON.stringify(await sels('#at-sess .at-sc')));
   const rowsSz = await ev("JSON.stringify(Array.from(document.querySelectorAll('#at-ath .at-ath')[0].querySelectorAll('.at-st,.at-ls')).map(function(b){var r=b.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),b.textContent.trim()]}))").then(JSON.parse);
   ok('P / I / A + lesson buttons are at least 40x40', rowsSz.length === 4 && rowsSz.every(s => s[0] >= 40 && s[1] >= 40), JSON.stringify(rowsSz));
   ok('lesson button is disabled until the athlete is marked P', (await ev("document.querySelector('#at-ath .at-ath .at-ls').disabled")) === true);
   await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-st.P').click(); true");
   ok('after P the lesson button is enabled', (await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').disabled")) === false);
-  await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.I').click(); true");
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.I').click(); document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.P').click(); document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.A').click(); true");
   ok('I (injured/ill) leaves the lesson disabled', (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-ls').disabled")) === true);
-  await reset(); await click('#at-save'); await sleep(800);
+  // unsaved changes + switching chip -> "Discard changes?" (cancel keeps the marks and the chip; OK moves on)
+  await stubConfirm(false); await click('#at-sess .at-sc[data-record$="pm_sc"]'); await sleep(300);
+  ok('unsaved changes + another chip: asks "Discard changes?" and, when cancelled, stays on the AM session with the marks intact', (await ev("window.__confirms.length")) === 1 && (await ev("window.__confirms[0]")) === 'Discard changes?' && (await ev("document.querySelector('#at-sess .at-sc.on').dataset.record")).endsWith('am_fencing') && (await count('#at-ath .at-st.P.on')) === 2, await ev("window.__confirms[0]"));
+  ok('unsaved changes + another date: asks as well, and cancelling keeps the date', await (async () => { await ev("window.__confirms = []; attSetDate('" + wk(2, 1) + "'); true"); await sleep(200); return (await ev("window.__confirms.length")) === 1 && (await txt('#at-datetext')) === dmy(wk(2, 0)); })());
+  await stubConfirm(true);
+  await reset(); await click('#at-save'); await sleep(900);
   const aw = await wr(); const rec = aw.find(x => /^attendance\/u1\/records\//.test(x.path));
-  ok('Save: one record under attendance/u1/records with marks {a1:P, a2:I}, lessons {a1:true}, NO programme field, and the existing fields', !!rec && rec.data.marks.a1.s === 'P' && rec.data.marks.a2.s === 'I' && rec.data.lessons && rec.data.lessons.a1 === true && !('programme' in rec.data) && ['orgId', 'date', 'type', 'title', 'location', 'teams', 'takenBy', 'updatedBy'].every(k => k in rec.data), JSON.stringify(rec && Object.keys(rec.data)));
-  ok('Save also writes the lessonLog mirror for the lesson', aw.some(x => /^lessonLog\//.test(x.path)) , JSON.stringify(aw.map(x => x.path)));
-  // SOTC and Reserve share one record per slot: a save names only the shown programme's athletes and never overwrites the other programme's marks / lessons
-  await ev("var d=window.__docs['" + rec.path + "']; d.marks.a3={s:'P',note:'reserve'}; d.lessons=Object.assign({}, d.lessons, {a3:true}); true");
-  await ev("attSetDate('" + wk(2, 1) + "'); true"); await sleep(400); await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(800);
-  if ((await count('#at-sess .at-sc')) > 0) { await ev("document.querySelector('#at-sess .at-sc').click(); true"); await sleep(400); }
-  await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.A').click(); true"); await reset(); await click('#at-save'); await sleep(800);
-  const cw = (await wr()).find(x => x.path === rec.path); const cd = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
-  ok('mobile: a SOTC save into a record that holds a Reserve athlete names only a1/a2 (marks) and a1 (lessons); the Reserve mark AND lesson (a3) survive in the stored record', !!cw && eq(Object.keys(cw.data.marks).sort(), ['a1', 'a2']) && Object.keys(cw.data.lessons || {}).every(k => k === 'a1') && cd.marks.a3 && cd.marks.a3.note === 'reserve' && cd.lessons.a3 === true && cd.marks.a2.s === 'A', JSON.stringify(cw && cw.data));
-  await click('#m-prog button[data-prog=Reserve]'); await sleep(600);
-  ok('toggling to Reserve lists the Reserve athletes (Cesar, Dana)', eq((await sels('#at-ath .at-ath-n')), ['Cesar Under20U20', 'Dana Under17U17']) || (await count('#at-ath .at-ath')) === 2, JSON.stringify(await sels('#at-ath .at-ath-n')));
-  ok('"All present" marks every listed athlete P', await (async () => { await ev("document.getElementById('at-all').click(); true"); return (await count('#at-ath .at-st.P.on')) === 2; })());
+  ok('Save (AM Fencing): ONE record attendance/u1/records/<date>_am_fencing with marks a1 P, a2 I, a3 P, a4 A, lessons {a1}, NO programme field, and the existing fields', !!rec && rec.path.endsWith('_am_fencing') && rec.data.marks.a1.s === 'P' && rec.data.marks.a2.s === 'I' && rec.data.marks.a3.s === 'P' && rec.data.marks.a4.s === 'A' && eq(Object.keys(rec.data.lessons || {}), ['a1']) && !('programme' in rec.data) && ['orgId', 'date', 'type', 'title', 'location', 'teams', 'takenBy', 'updatedBy'].every(k => k in rec.data), JSON.stringify(rec && Object.keys(rec.data)));
+  ok('Save also writes the lessonLog mirror for the lesson, and nothing for the PM session', aw.some(x => /^lessonLog\//.test(x.path)) && !aw.some(x => /pm_sc/.test(x.path)), JSON.stringify(aw.map(x => x.path)));
+  ok('after Save: the chip shows ✓, the line says "Saved", the button is "Edit" and the rows are LOCKED (no P/I/A buttons, only the chosen mark + the lesson icon)', (await sels('#at-sess .at-sc'))[0] === 'AM · Fencing ✓' && (await txt('#at-msg')) === 'Saved' && (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await count('#at-ath .at-ath .at-mk')) === 4 && (await count('#at-ath .at-lesson')) === 1 && (await count('#at-ath .at-ath[data-uid=a1] .at-lesson')) === 1 && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-mk').dataset.mark")) === 'I', JSON.stringify(await sels('#at-sess .at-sc')));
+  await click('#at-save'); await sleep(300);
+  ok('Edit unlocks the rows (P / I / A back, current marks shown) and the button turns back into Save', (await txt('#at-save')) === 'Save' && (await count('#at-ath .at-st')) === 12 && (await count('#at-ath .at-st.P.on')) === 2);
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.A').click(); true");
+  // second session saved on its own
+  await stubConfirm(true); await click('#at-sess .at-sc[data-record$="pm_sc"]'); await sleep(400);
+  ok('switching chip (confirmed): the PM session opens empty and editable (its own record, nothing marked)', (await ev("document.querySelector('#at-sess .at-sc.on').dataset.record")).endsWith('pm_sc') && (await txt('#at-save')) === 'Save' && (await count('#at-ath .at-st.on')) === 0);
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-st.A').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.P').click(); true");
+  await reset(); await click('#at-save'); await sleep(900);
+  const pw = await wr(); const prec = pw.find(x => /^attendance\/u1\/records\//.test(x.path));
+  ok('Save (PM S&C): its own record <date>_pm_sc (a1 A, a2 P) — the AM record is not touched', !!prec && prec.path.endsWith('_pm_sc') && prec.data.marks.a1.s === 'A' && prec.data.marks.a2.s === 'P' && !pw.some(x => /am_fencing/.test(x.path)), JSON.stringify(pw.map(x => x.path)));
+  const am = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
+  ok('the AM record still holds its own marks (a2 I from the first save: the unsaved edit to A was discarded by the switch)', am.marks.a1.s === 'P' && am.marks.a2.s === 'I', JSON.stringify(am.marks));
+  // reopening a saved session opens it locked
+  await gotoDay(wk(2, 1)); await gotoDay(wk(2, 0));
+  ok('reopening the day: both chips show ✓ and the first saved session opens LOCKED with button "Edit"', eq(await sels('#at-sess .at-sc'), ['AM · Fencing ✓', 'PM · S&C ✓']) && (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await count('#at-ath .at-mk')) === 4, JSON.stringify(await sels('#at-sess .at-sc')));
+  await click('#at-sess .at-sc[data-record$="pm_sc"]'); await sleep(300);
+  ok('and the other saved session opens locked too (no prompt: nothing was changed)', (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-mk').dataset.mark")) === 'P');
+  // marks of people outside the list survive a save
+  await ev("var d=window.__docs['" + rec.path + "']; d.marks.zz={s:'P',note:'someone else'}; d.lessons=Object.assign({}, d.lessons, {zz:true}); true");
+  await gotoDay(wk(2, 1)); await gotoDay(wk(2, 0)); await click('#at-save'); await sleep(200);
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.I').click(); true"); await reset(); await click('#at-save'); await sleep(900);
+  const mw = (await wr()).find(x => x.path === rec.path); const md = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
+  ok('a save names only the listed fencers (a1–a4): a mark and lesson held by someone not listed survive in the stored record', !!mw && Object.keys(mw.data.marks).every(k => /^a[1-4]$/.test(k)) && Object.keys(mw.data.lessons || {}).every(k => k === 'a1') && md.marks.zz && md.marks.zz.note === 'someone else' && md.lessons.zz === true && md.marks.a4.s === 'I', JSON.stringify(mw && mw.data));
+  // no plan
+  await gotoDay(wk(2, 3));
+  ok('a day with no training (rest day): no chips, "No training planned", no rows and no Save button', (await count('#at-sess .at-sc')) === 0 && (await txt('#at-none')) === 'No training planned' && (await count('#at-ath .at-ath')) === 0 && (await count('#at-save')) === 0, await txt('#at-right'));
+  // language switch: wording only, all five tabs, remembered
+  await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(500);
+  ok('language switch EN -> عربي: title, subtitle and the tab bar change, the layout stays LTR, the choice is remembered', (await txt('#m-tab-title')) === 'الحضور' && (await txt('#m-sub')) === 'المنتخب السعودي' && (await ev("document.documentElement.dir")) === 'ltr' && (await ev("localStorage.getItem('hub.lang')")) === 'ar' && (await sels('#m-nav button'))[0] === 'الحضور' && (await txt('#at-none')) === 'لا يوجد تدريب مخطط', await txt('#m-tab-title'));
+  ok('Arabic: the date stays dd/mm/yyyy with Western digits', (await txt('#at-datetext')) === dmy(wk(2, 3)));
+  ok('the switch applies to all five tabs (each title is Arabic, subtitle stays "المنتخب السعودي")', await (async () => { const out = []; for (const t of ['training', 'season', 'athletes', 'performance', 'attendance']) { await click('#tab-' + t); await sleep(500); out.push([await txt('#m-tab-title'), await txt('#m-sub')]); } return out.every(o => /[\u0600-\u06FF]/.test(o[0]) && o[1] === 'المنتخب السعودي') && new Set(out.map(o => o[0])).size === 5; })());
+  ok('Arabic attendance: reopen remembered (still Arabic), Sunday chips are Arabic and the lock/Edit label is Arabic', await (async () => { await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(1000); const ch = await sels('#at-sess .at-sc'); return ch.length === 2 && ch.every(c => /[\u0600-\u06FF]/.test(c) && /✓/.test(c)) && (await txt('#at-save')) === 'تعديل'; })());
+  await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(400);
+  ok('and back to EN: wording returns, the open saved session stays locked', (await txt('#m-tab-title')) === 'Attendance' && (await txt('#at-save')) === 'Edit');
+  ok('mid-edit, switching language keeps the marks being taken (no reload of the day)', await (async () => { await click('#at-save'); await sleep(200); await ev("document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.A').click(); true"); await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(400); const r = (await count('#at-ath .at-ath[data-uid=a3] .at-st.A.on')) === 1 && (await ev("at.cur.work.dirty")) === true; await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(300); return r; })());
+
 
   // ============ Training ============
   ok('Training tab (SOTC) opens; plan bar has the team plan + Team/athlete selectors', await openMob('en', 'training', 'SOTC') && await waitFor("document.getElementById('season-select') && document.querySelectorAll('#tr-root .td-day').length === 7", 15000));

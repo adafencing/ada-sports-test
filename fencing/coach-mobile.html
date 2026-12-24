@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=942e7a60"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=20202b70"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -37,11 +37,12 @@ body{min-height:0}
 /* ── header ── */
 .m-head{flex-shrink:0;background:var(--ts-green);color:#fff;border-bottom:4px solid var(--ts-mint);padding:8px 12px;display:flex;align-items:center;gap:10px;min-height:62px}
 .m-title{flex:1;min-width:0}
-.m-title b{display:block;font-family:var(--ts-head);font-size:1.35rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-title b{display:block;font-family:var(--ts-head);font-size:1.25rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;overflow-wrap:anywhere}
 .m-title span{display:block;font-size:.72rem;color:var(--ts-tint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m-prog{display:flex;border:1px solid rgba(255,255,255,.45);border-radius:10px;overflow:hidden;flex-shrink:0}
+.m-head .hub-lang{margin-inline-start:auto}
+.m-prog{display:flex;flex-shrink:0;margin:8px 12px 0;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden;background:#fff}
 .m-prog[hidden]{display:none}
-.m-prog button{min-height:44px;min-width:60px;padding:0 10px;border:0;background:transparent;color:#fff;font:600 .8rem var(--ts-body);cursor:pointer}
+.m-prog button{flex:1;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--ts-ink);font:600 .85rem var(--ts-body);cursor:pointer}
 .m-prog button.on{background:var(--ts-mint);color:var(--ts-ink)}
 .m-head .hub-user{min-height:44px}
 #hub-menu-ada{display:none!important}
@@ -81,19 +82,10 @@ body{min-height:0}
 .m-msg.ok{color:#1b4d33}.m-msg.err{color:#8a1f17}
 .m-in{min-height:44px;padding:0 10px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .9rem var(--ts-body);max-width:100%}
 /* ── attendance ── */
-.at-bar{display:flex;align-items:center;gap:6px}
-.at-bar .m-btn{padding:0 12px;font-size:1.1rem}
-.at-bar input[type=date]{flex:1;min-width:0;font-weight:600}
-.at-datelabel{font-size:.82rem;font-weight:600;color:var(--ts-green)}
-.at-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.at-head h2{font-size:1.15rem;color:var(--ts-green)}
-.at-meta{background:#fff;border:1px solid var(--ts-border);border-radius:10px;padding:8px 12px}
-.at-meta summary{min-height:36px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--ts-green)}
-.at-grid{display:grid;gap:8px;padding:6px 0 4px}
-.at-fld{display:flex;flex-direction:column;gap:3px}
-.at-seg{display:flex;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden}
-.at-seg button{flex:1;min-height:44px;border:0;background:#fff;font:600 .85rem var(--ts-body);cursor:pointer}
-.at-seg button.on{background:var(--ts-mint);color:var(--ts-ink)}
+.at-bar{display:flex;align-items:center;justify-content:center;gap:6px}
+.at-arrow{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ts-green);font:700 1.4rem var(--ts-body);cursor:pointer}
+.at-datebox{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border:1px solid var(--bdr2);border-radius:8px;background:#fff;font:600 .9rem var(--ts-body);color:var(--ts-ink);cursor:pointer;direction:ltr}
+.at-datebox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .at-legend{font-size:.72rem;color:var(--ts-muted)}
 .at-ath{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .at-ath-n{grid-column:1/3;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -107,6 +99,13 @@ body{min-height:0}
 .at-ls{min-height:44px;padding:0 12px;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:600 .8rem var(--ts-body);cursor:pointer;justify-self:end}
 .at-ls.on{background:var(--ts-mint);border-color:var(--ts-mint)}
 .at-ls:disabled{opacity:.4;cursor:not-allowed}
+.at-ath.locked{grid-template-columns:1fr}
+.at-done{display:flex;align-items:center;gap:10px;min-height:34px}
+.at-mk{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border-radius:10px;font:700 .95rem var(--ts-body);color:#fff}
+.at-mk.P{background:#1F9D55}.at-mk.I{background:#E0A100}.at-mk.A{background:#D64545}
+.at-lesson{display:inline-flex;color:var(--ts-green)}
+.at-dash{color:var(--ts-muted)}
+.at-note-t{font-size:.8rem;color:var(--ts-muted)}
 .at-legacy{grid-column:1/3;font-size:.72rem;font-weight:600;color:var(--ts-warn)}
 .at-nt{grid-column:1/3;width:100%}
 .at-savebar{display:flex;align-items:center;gap:10px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}
@@ -352,13 +351,14 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 
   <header class="m-head">
     <div class="m-title"><b id="m-tab-title"></b><span id="m-sub"></span></div>
-    <div class="m-prog" id="m-prog" role="group" hidden></div>
+    <div class="hub-lang" role="group" data-i18n-aria="ap.lang"><button type="button" class="hub-lang-btn" data-lang="en">EN</button><button type="button" class="hub-lang-btn" data-lang="ar">عربي</button></div>
     <div class="hub-user" id="hub-user" style="visibility:hidden">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
       <div class="hub-user-name" id="hub-user-name"></div>
     </div>
   </header>
 
+  <div class="m-prog" id="m-prog" role="group" hidden></div>
   <div id="m-planbar"></div>
 
   <!-- 1 ATTENDANCE -->
@@ -2641,61 +2641,56 @@ function setWeekPhase(w, key) {
 
 
 /* ═══════════════════════════════════════
-   ATTENDANCE BY PROGRAMME (SOTC | Reserve) — the same model, the same single save (HubAtt) and the same record as the hub Attendance page.
-   Record: attendance/{orgId}/records/{date}_{key} (key = am_fencing | pm_sc | ...; {date}_x_{base36} = a session added by hand). The session chips of a day = the de-duplicated
-   union of the planned slots of the programme's athletes (their category's team plan, or their own individual day: HubPlanned.getAthletePlan).
-   Rows: name + category chip, P / I / A (44px) and the lesson tick (enabled only with P). Legacy L / E marks of old records still show and are kept on save.
+   ATTENDANCE — one list of ALL fencers (SOTC first, then Reserve, then by name), taken per planned session.
+   The session chips of a day come ONLY from that day's effective training plan (HubAtt.slotsFor over every fencer's plan: their category's team plan, or their own individual
+   day - HubPlanned.getAthletePlan, the same source as the hub Attendance page). No plan = "No training planned".
+   Each session saves on its own into attendance/{orgId}/records/{date}_{slotKey} (HubAtt.save: one batch with the lessonLog mirror; only the listed athletes' marks / lessons
+   are written, merge:true keeps everyone else's). After a save (and when a saved session is opened) the rows are LOCKED: only the chosen mark and the lesson icon show; Edit unlocks.
+   Rows: name + category label, P / I / A (44px) and the lesson tick (enabled only with P). Legacy L / E marks of old records still show and are kept on save.
 ═══════════════════════════════════════ */
 var at = { date: '', recs: [], planOf: {}, items: [], cur: null, tok: 0 };
 
 function attPad(n) { return String(n).padStart(2, '0'); }
+function attFmt(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }      // dd/mm/yyyy, Western digits (EN and AR)
 function attRecordsCol() { return window.db.collection('attendance').doc(coach.orgId).collection('records'); }
 function attMsg(text, kind) { var m = $('at-msg'); if (!m) return; m.className = 'm-msg' + (kind ? ' ' + kind : ''); m.textContent = text || ''; }
-function confirmDiscardAtt() { return !(at.cur && at.cur.work.dirty) || window.confirm(hubT('att.confirmDiscard')); }
+function confirmDiscardAtt() { return !(at.cur && at.cur.work.dirty) || window.confirm(hubT('mob.att.discard')); }
 function markName(c) { return hubT('common.mark.' + c + '.name'); }
 function attSlotName(s) {
   var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
   return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
 }
-function attRecSort(a, b) {
-  var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
-  return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
+/* every fencer, SOTC then Reserve (then anyone without a programme), then by name */
+function attAll() {
+  function rank(a) { return a.programme === 'SOTC' ? 0 : a.programme === 'Reserve' ? 1 : 2; }
+  return athletes.slice().sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
 }
-function attRecordIsMine(r) {
-  if (!Object.keys(r.marks || {}).length) return true;   // an empty record: nobody is marked yet, both programmes show it
-  var set = {}; progAthletes().forEach(function (a) { set[a.id] = true; });
-  return Object.keys(r.marks || {}).some(function (k) { return set[k]; });
-}
-function attBuildItems(keepDrafts) {
-  var byId = {}, used = {};
+function attBuildItems() {
+  var byId = {};
   at.recs.forEach(function (r) { byId[r.recordId] = r; });
-  var items = HubAtt.slotsFor(progAthletes(), at.planOf).map(function (slot) {
+  return HubAtt.slotsFor(attAll(), at.planOf).map(function (slot) {
     var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, at.date, slot.key), r = byId[id];
-    used[id] = true;
-    return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, planned: slot };
+    return { recordId: id, rec: r ? r.rec : null, planned: slot };
   });
-  at.recs.filter(function (r) { return !used[r.recordId] && attRecordIsMine(r.rec); }).sort(attRecSort).forEach(function (r) {
-    items.push({ recordId: r.recordId, source: 'record', rec: r.rec, planned: null });
-  });
-  if (keepDrafts) at.items.forEach(function (i) { if (i.source === 'draft') items.push(i); });
-  return items;
 }
-function attItemTitle(i) { var r = i.rec; return i.planned ? attSlotName(i.planned) : (r && r.title ? r.title : hubT('att.newSessionH')); }
 
 function renderAttendance() {
   var root = $('at-root');
   root.textContent = '';
   if (!at.date) at.date = today();
   var bar = el('div', 'at-bar');
-  var prev = el('button', 'm-btn ghost', '‹'); prev.type = 'button'; prev.id = 'at-prev'; prev.setAttribute('aria-label', hubT('att.prevDay'));
+  var prev = el('button', 'at-arrow', '‹'); prev.type = 'button'; prev.id = 'at-prev'; prev.setAttribute('aria-label', hubT('att.prevDay'));
   prev.addEventListener('click', function () { attShift(-1); });
-  var inp = el('input', 'm-in'); inp.type = 'date'; inp.id = 'at-date'; inp.value = at.date; inp.setAttribute('aria-label', hubT('att.date'));
+  /* the date is plain text in a small bordered box; the (invisible) native date input lies over it, so a tap opens the device's date picker */
+  var box = el('label', 'at-datebox'); box.id = 'at-datebox';
+  var txt = el('span', null, attFmt(at.date)); txt.id = 'at-datetext'; box.appendChild(txt);
+  var inp = el('input'); inp.type = 'date'; inp.id = 'at-date'; inp.value = at.date; inp.setAttribute('aria-label', hubT('att.date'));
   inp.addEventListener('change', function () { attSetDate(inp.value); });
-  var next = el('button', 'm-btn ghost', '›'); next.type = 'button'; next.id = 'at-next'; next.setAttribute('aria-label', hubT('att.nextDay'));
+  box.appendChild(inp);
+  var next = el('button', 'at-arrow', '›'); next.type = 'button'; next.id = 'at-next'; next.setAttribute('aria-label', hubT('att.nextDay'));
   next.addEventListener('click', function () { attShift(1); });
-  bar.appendChild(prev); bar.appendChild(inp); bar.appendChild(next);
+  bar.appendChild(prev); bar.appendChild(box); bar.appendChild(next);
   root.appendChild(bar);
-  var dl = el('div', 'at-datelabel', hubFmtDate(at.date, 'long')); dl.id = 'at-datelabel'; root.appendChild(dl);
   var sess = el('div', 'm-chips'); sess.id = 'at-sess'; root.appendChild(sess);
   var right = el('div'); right.id = 'at-right'; right.style.cssText = 'display:flex;flex-direction:column;gap:10px'; root.appendChild(right);
   attLoadDay();
@@ -2712,24 +2707,19 @@ function attRenderChips() {
   var box = $('at-sess');
   if (!box) return;
   box.textContent = '';
-  if (!at.items.length) box.appendChild(el('span', 'm-msg', hubT('att.noPlanned')));
   at.items.forEach(function (i) {
     var taken = !!i.rec, on = at.cur && at.cur.item === i;
-    var b = el('button', 'm-chip at-sc' + (on ? ' on' : '') + (taken ? ' done' : ''), attItemTitle(i) + (taken ? ' ✓' : '')); b.type = 'button';
+    var b = el('button', 'm-chip at-sc' + (on ? ' on' : '') + (taken ? ' done' : ''), attSlotName(i.planned) + (taken ? ' ✓' : '')); b.type = 'button';
     b.dataset.record = i.recordId; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (!i.planned && i.rec) b.title = hubT('att.notInPlan');
     b.addEventListener('click', function () { attSelect(i, false); });
     box.appendChild(b);
   });
-  var add = el('button', 'm-chip at-add', hubT('att.newSession')); add.type = 'button'; add.id = 'at-extra';
-  add.addEventListener('click', attAddNew);
-  box.appendChild(add);
 }
-/* the plan of every athlete for the date (team plan, or their own individual day); never rejects: an unreadable plan = "no plan" (the ad-hoc way still works) */
+/* the plan of every fencer for the date (team plan, or their own individual day); never rejects: an unreadable plan = "no plan" */
 async function attLoadPlans(date) {
   var out = {};
   await Promise.all(athletes.map(async function (a) {
-    if (!a.team || !a.programme) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
+    if (!a.team) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
     try { out[a.id] = await HubPlanned.getAthletePlan(window.db, coach.orgId, a.id, a.team, date); }
     catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
   }));
@@ -2756,107 +2746,73 @@ async function attLoadDay(keepRecordId) {
   if (tok !== at.tok) return;
   at.recs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
   at.planOf = plans;
-  at.items = attBuildItems(false);
-  attRenderChips();
-  var pick = keepRecordId && at.items.filter(function (i) { return i.recordId === keepRecordId || (i.planned && at.date + '_' + i.planned.key === keepRecordId); })[0];
-  if (pick) attSelect(pick, true);
-  else { var first = at.items.filter(function (x) { return !x.rec; })[0] || at.items[0]; if (first) attSelect(first, true); else { at.cur = null; attRenderChips(); attRenderRight(); } }
+  at.items = attBuildItems();
+  var pick = keepRecordId && at.items.filter(function (i) { return i.recordId === keepRecordId; })[0];
+  var first = pick || at.items.filter(function (x) { return !x.rec; })[0] || at.items[0];
+  if (first) attSelect(first, true); else { at.cur = null; attRenderChips(); attRenderRight(); }
 }
 function attSelect(item, force) {
   if (!force && at.cur && at.cur.item !== item && !confirmDiscardAtt()) return;
-  at.items = at.items.filter(function (i) { return i.source !== 'draft' || i === item; });
-  at.cur = { item: item, work: HubAtt.makeWork(item.rec, item.planned ? { type: item.planned.type, title: item.planned.label || attSlotName(item.planned) } : null) };
+  at.cur = { item: item, locked: !!item.rec, work: HubAtt.makeWork(item.rec, { type: item.planned.type, title: item.planned.label || attSlotName(item.planned) }) };
   attRenderChips(); attRenderRight();
 }
-function attAddNew() {
-  if (at.cur && !confirmDiscardAtt()) return;
-  var item = { recordId: at.date + '_x_' + Date.now().toString(36), source: 'draft', rec: null, planned: null };
-  at.items = at.items.filter(function (i) { return i.source !== 'draft'; });
-  at.items.push(item);
-  attSelect(item, true);
-}
 function attTouch() { at.cur.work.dirty = true; attMsg(''); }
-function attListed() { return at.cur ? HubAtt.listFor(progAthletes(), at.cur.item.planned, at.cur.work) : []; }
-function attField(label, node) { var f = el('div', 'at-fld'); f.appendChild(el('span', 'm-lbl', label)); f.appendChild(node); return f; }
+function attListed() { return at.cur ? HubAtt.listFor(attAll(), at.cur.item.planned, at.cur.work) : []; }
 
 function attRenderRight() {
   var box = $('at-right');
   if (!box) return;
   box.textContent = '';
-  var noProg = athletes.filter(function (a) { return !a.programme; }).length;
-  if (noProg) box.appendChild(el('div', 'm-msg', hubT('att.noProgrammeNote', { n: noProg })));
   if (!at.cur) {
-    box.appendChild(el('div', 'm-empty', progAthletes().length ? hubT('att.noPlanned') : (athletes.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes'))));
+    var none = el('div', 'm-empty', athletes.length ? hubT('mob.att.noTraining') : hubT('att.noAthletes')); none.id = 'at-none';
+    box.appendChild(none);
     return;
   }
-  var w = at.cur.work, item = at.cur.item;
-  var head = el('div', 'at-head');
-  head.appendChild(el('h2', null, item.planned ? attSlotName(item.planned) : w.isNew ? hubT('att.newSessionH') : (w.title || hubT('att.tabTake'))));
-  var all = el('button', 'm-btn', hubT('att.allPresent')); all.type = 'button'; all.id = 'at-all';
-  all.addEventListener('click', function () { if (HubAtt.allPresent(w, attListed())) { attMsg(''); attRenderAthletes(); } });
-  head.appendChild(all);
-  box.appendChild(head);
-
-  var det = el('details', 'at-meta'); det.id = 'at-meta'; if (w.isNew && !item.planned) det.open = true;
-  det.appendChild(el('summary', null, hubT('att.details')));
-  var grid = el('div', 'at-grid');
-  var title = el('input', 'm-in'); title.type = 'text'; title.maxLength = 120; title.value = w.title;
-  title.setAttribute('aria-label', hubT('att.fTitleAria'));
-  title.addEventListener('input', function () { w.title = title.value; attTouch(); });
-  grid.appendChild(attField(hubT('att.fTitle'), title));
-  var time = el('input', 'm-in'); time.type = 'time'; time.value = w.time; time.setAttribute('aria-label', hubT('att.fTime'));
-  time.addEventListener('input', function () { w.time = time.value; attTouch(); });
-  grid.appendChild(attField(hubT('att.fTime'), time));
-  var loc = el('select', 'm-in'); loc.setAttribute('aria-label', hubT('att.fLocation'));
-  var opts = HUB_LOCATIONS.slice();
-  if (w.location && opts.indexOf(w.location) < 0) opts.push(w.location);
-  if (!w.location) { var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0); }
-  opts.forEach(function (l) { var o = el('option', null, hubOpt('common.loc', l)); o.value = l; loc.appendChild(o); });
-  loc.value = w.location;
-  loc.addEventListener('change', function () { w.location = loc.value; attTouch(); });
-  grid.appendChild(attField(hubT('att.fLocation'), loc));
-  var seg = el('div', 'at-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', hubT('att.sessionType'));
-  [['fencing', hubT('common.fencing')], ['sc', hubT('common.sc')]].forEach(function (t) {
-    var b = el('button', w.type === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.setAttribute('aria-pressed', w.type === t[0] ? 'true' : 'false');
-    b.addEventListener('click', function () {
-      w.type = t[0]; attTouch();
-      Array.prototype.forEach.call(seg.children, function (c, i) { var on = ['fencing', 'sc'][i] === w.type; c.className = on ? 'on' : ''; c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    });
-    seg.appendChild(b);
-  });
-  grid.appendChild(attField(hubT('att.fType'), seg));
-  det.appendChild(grid);
-  box.appendChild(det);
-
-  box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
+  if (!at.cur.locked) box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
   box.appendChild(ath);
   var sb = el('div', 'at-savebar');
-  var save = el('button', 'm-btn', hubT('att.save')); save.type = 'button'; save.id = 'at-save';
-  save.addEventListener('click', attSave);
-  sb.appendChild(save);
+  var btn = el('button', 'm-btn', hubT(at.cur.locked ? 'mob.att.edit' : 'att.save')); btn.type = 'button'; btn.id = 'at-save'; btn.dataset.mode = at.cur.locked ? 'edit' : 'save';
+  btn.addEventListener('click', at.cur.locked ? attEdit : attSave);
+  sb.appendChild(btn);
   var m = el('span', 'm-msg'); m.id = 'at-msg'; m.setAttribute('role', 'status');
   sb.appendChild(m);
   box.appendChild(sb);
+  if (at.cur.locked) attMsg(hubT('att.saved'), 'ok');
   attRenderAthletes();
 }
+function attEdit() { if (!at.cur) return; at.cur.locked = false; attMsg(''); attRenderRight(); }
 
+var AT_LESSON_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/></svg>';
+function attRowHead(a, row) {
+  var nm = el('div', 'at-ath-n', a.name);
+  nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
+  var pl = at.planOf[a.id];
+  if (pl && pl.individual) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (pl.reason ? ': ' + pl.reason : ''); nm.appendChild(ind); }
+  row.appendChild(nm);
+}
 function attRenderAthletes() {
   var box = $('at-ath');
   if (!box) return;
   box.textContent = '';
-  var vis = attListed(), w = at.cur.work;
-  if (!vis.length) {
-    box.appendChild(el('div', 'm-empty', progAthletes().length ? hubT('att.noPlanned') : hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) })));
-    return;
-  }
+  var vis = attListed(), w = at.cur.work, locked = at.cur.locked;
+  if (!vis.length) { box.appendChild(el('div', 'm-empty', hubT('att.noAthletes'))); return; }
   vis.forEach(function (a) {
-    var row = el('div', 'at-ath'); row.dataset.uid = a.id;
-    var nm = el('div', 'at-ath-n', a.name);
-    nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
-    var pl = at.planOf[a.id];
-    if (pl && pl.individual) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (pl.reason ? ': ' + pl.reason : ''); nm.appendChild(ind); }
-    row.appendChild(nm);
+    var row = el('div', 'at-ath' + (locked ? ' locked' : '')); row.dataset.uid = a.id;
+    attRowHead(a, row);
+    var m0 = w.marks[a.id];
+    if (locked) {      // saved: only the chosen mark and the lesson icon (and the note, when there is one)
+      var shown = el('div', 'at-done');
+      if (m0) {
+        if (HubAtt.CODES.indexOf(m0.s) > -1) { var mk = el('span', 'at-mk ' + m0.s, hubT('common.mark.' + m0.s + '.btn')); mk.title = markName(m0.s); mk.dataset.mark = m0.s; shown.appendChild(mk); }
+        else { var lg0 = el('span', 'at-legacy', hubT('common.mark.' + m0.s + '.name')); lg0.dataset.legacy = '1'; shown.appendChild(lg0); }
+        if ((m0.s === 'P' || m0.s === 'L') && w.lessons[a.id]) { var li = el('span', 'at-lesson'); li.innerHTML = AT_LESSON_ICON; li.dataset.lesson = '1'; li.setAttribute('aria-label', hubT('att.lesson')); shown.appendChild(li); }
+      } else shown.appendChild(el('span', 'at-dash', '–'));
+      row.appendChild(shown);
+      if (m0 && m0.note) row.appendChild(el('div', 'at-note-t', m0.note));
+      box.appendChild(row);
+      return;
+    }
     var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', hubT('att.statusFor', { name: a.name }));
     var legacy = el('span', 'at-legacy'); legacy.dataset.legacy = '1';
     var note = el('input', 'm-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = hubT('att.note');
@@ -2889,17 +2845,16 @@ function attRenderAthletes() {
   });
 }
 
-/* save: HubAtt.save = one batch (the record + the lessonLog mirror) with the same fields as the hub, plus `programme`. Marks of athletes not listed are not sent (merge:true keeps them). */
+/* save: HubAtt.save = one batch (the record + the lessonLog mirror) with the same fields as the hub. Only the listed athletes' marks / lessons are sent (merge:true keeps everyone else's). */
 async function attSave() {
   if (!at.cur) return;
   var w = at.cur.work;
-  if (!w.title.trim()) { var d = $('at-meta'); if (d) d.open = true; attMsg(hubT('att.enterTitle'), 'err'); return; }
   var un = HubAtt.unmarkedCount(w, attListed());
   if (un > 0 && !window.confirm(un === 1 ? hubT('att.unmarked1') : hubT('att.unmarkedN', { n: un }))) return;
   var item = at.cur.item, btn = $('at-save');
   btn.disabled = true; attMsg(hubT('att.saving'));
   try {
-    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: window.ADA_USER, date: at.date, recordId: item.recordId, programmeAthletes: progAthletes(), work: w });
+    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: window.ADA_USER, date: at.date, recordId: item.recordId, programmeAthletes: attListed(), work: w });
   } catch (e) {
     console.error('[ADA] attendance save failed', e);
     btn.disabled = false;
@@ -2907,8 +2862,7 @@ async function attSave() {
     return;
   }
   w.dirty = false;
-  await attLoadDay(item.recordId);
-  attMsg(hubT('att.saved'), 'ok');
+  await attLoadDay(item.recordId);      // reopens the saved session, locked: chip ✓, "Saved", button "Edit"
 }
 
 
@@ -3083,7 +3037,7 @@ function renderAthleteDetail() {
   var lk = el('div', 'dt-links'); lk.id = 'dt-links';
   [['training', 'mob.tab.training'], ['attendance', 'mob.tab.attendance'], ['performance', 'mob.tab.performance']].forEach(function (x) {
     var b = el('button', 'm-btn ghost', hubT(x[1])); b.type = 'button'; b.dataset.go = x[0];
-    b.addEventListener('click', function () { var u = a.id; closeOverlay('ath-overlay'); if (a.programme && (x[0] === 'attendance' || x[0] === 'performance') && a.programme !== prog) { prog = a.programme; saveProg(); } if (x[0] === 'performance') pfOpenAfter = u; goTab(x[0]); });
+    b.addEventListener('click', function () { var u = a.id; closeOverlay('ath-overlay'); if (a.programme && x[0] === 'performance' && a.programme !== prog) { prog = a.programme; saveProg(); } if (x[0] === 'performance') pfOpenAfter = u; goTab(x[0]); });
     lk.appendChild(b);
   });
   body.appendChild(lk);
@@ -3569,8 +3523,8 @@ var TAB_ICONS = {
   performance: '<path d="M12 3l9.5 7l-3.5 11h-12l-3.5 -11z"/><path d="M12 7.5l5.5 4l-2 6.5h-7l-2 -6.5z"/><path d="M12 12v3"/>'
 };
 var curTab = 'attendance';
-var prog = 'SOTC';                               // 'SOTC' | 'Reserve' (Attendance, Athletes, Performance)
-var PROG_TABS = { attendance: true, athletes: true, performance: true };
+var prog = 'SOTC';                               // 'SOTC' | 'Reserve' (Athletes, Performance; Attendance lists every fencer)
+var PROG_TABS = { athletes: true, performance: true };
 var PLAN_TABS = { training: true, season: true };
 
 function show(id) {
@@ -3601,7 +3555,7 @@ function buildNav() {
 }
 function paintHeader() {
   $('m-tab-title').textContent = hubT('mob.tab.' + curTab);
-  $('m-sub').textContent = (coach.orgName || '') + (coach.discipline ? ' · ' + coach.discipline : '');
+  $('m-sub').textContent = hubT('mob.subtitle');
   var box = $('m-prog');
   box.hidden = !PROG_TABS[curTab];
   box.textContent = '';
@@ -3617,7 +3571,6 @@ function paintHeader() {
 }
 function setProg(p) {
   if (p === prog) return;
-  if (curTab === 'attendance' && !confirmDiscardAtt()) return;
   prog = p; saveProg();
   paintHeader();
   renderTab(curTab);
@@ -3668,7 +3621,9 @@ function renderPlanBar() {
 /* ═══ language: everything is re-rendered from state ═══ */
 window.addEventListener('hub:lang', function () {
   if (!$('layer-app') || $('layer-app').style.display === 'none') return;
-  buildNav(); paintHeader(); renderPlanBar(); renderTab(curTab);
+  buildNav(); paintHeader(); renderPlanBar();
+  if (curTab === 'attendance' && $('at-sess')) { attRenderChips(); attRenderRight(); }      // wording only: the marks being taken stay as they are
+  else renderTab(curTab);
   if ($('ath-overlay').classList.contains('open') && _detail) renderAthleteDetail();
   if ($('sess-overlay').classList.contains('open')) { renderMobRpeGrid(); }
   closeSheet();
