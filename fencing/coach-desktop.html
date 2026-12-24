@@ -148,6 +148,9 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
   background:#FF6F61; color:#fff;
   box-shadow:0 2px 8px rgba(255,111,97,0.7);
 }
+.s-event-icon.camp-editable{cursor:pointer;}
+.s-event-icon.camp-editable:hover{filter:brightness(1.1);}
+.s-event-icon.s-event-camp:not(.camp-editable), .s-event-icon.s-event-both-camp:not(.camp-editable){cursor:default;}   /* read-only for assistants / HPD / an individual season: no edit cursor (the week block itself keeps its own) */
 .s-event-icon.s-event-camp{
   top:4px; right:4px; left:auto;
   width:26px; height:26px; border-radius:7px;
@@ -929,6 +932,37 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div class="modal-btns">
               <button class="modal-btn-save" onclick="addCamp()">Add Camp</button>
               <button class="modal-btn-cancel" onclick="closeCampsModal()">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit camp modal (head coach): the camp's own fields, Save / Delete -->
+        <div class="modal-overlay" id="campedit-overlay" onclick="closeCampEdit(event)">
+          <div class="modal-box comp-modal" onclick="event.stopPropagation()">
+            <div class="modal-title">&#9978; Edit camp</div>
+            <div class="modal-field">
+              <label>Title</label>
+              <input class="modal-input" id="ce-title" type="text">
+            </div>
+            <div class="modal-field">
+              <label>Location</label>
+              <input class="modal-input" id="ce-location" type="text">
+            </div>
+            <div class="grid-2">
+              <div class="modal-field" style="margin-bottom:0;">
+                <label>Start date</label>
+                <input class="modal-input" id="ce-start" type="date">
+              </div>
+              <div class="modal-field" style="margin-bottom:0;">
+                <label>End date</label>
+                <input class="modal-input" id="ce-end" type="date">
+              </div>
+            </div>
+            <div id="ce-err" role="alert" style="display:none;color:var(--red);font-size:0.78rem;font-weight:600;margin-top:10px;"></div>
+            <div class="modal-btns">
+              <button class="modal-btn-save" id="ce-save" onclick="saveCampEdit()">Save</button>
+              <button class="modal-btn-cancel" id="ce-delete" onclick="deleteCampEdit(this)" style="color:var(--red);">Delete</button>
+              <button class="modal-btn-cancel" id="ce-cancel" onclick="closeCampEdit()">Cancel</button>
             </div>
           </div>
         </div>
@@ -2405,19 +2439,68 @@ function renderCampsList() {
     const dateLabel = c.startDate === c.endDate
       ? parseLocalDate(c.startDate).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})
       : `${parseLocalDate(c.startDate).toLocaleDateString('en-GB', {day:'numeric', month:'short'})} – ${parseLocalDate(c.endDate).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})}`;
-    return `<div class="comp-list-item">
+    return `<div class="comp-list-item" id="camp-item-${c.id}"${campEditable() ? ` style="cursor:pointer" onclick="openCampEdit('${c.id}')" title="Click to edit"` : ''}>
       <div class="comp-info">
         <div class="comp-title">${c.title}</div>
         <div class="comp-meta">${dateLabel}${c.checkDate ? ' &nbsp;·&nbsp; <span class="check-date-chip" style="background:#FEF3C7;color:#92400E;border-radius:8px;padding:0 6px;font-size:0.7rem;font-weight:700" title="Dates moved by Copy plan for new season - check them">check date</span>' : ''}${c.location ? ' &nbsp;·&nbsp; ' + c.location : ''}</div>
       </div>
       <div class="comp-imp-badge" style="background:${CAMP_COLOR}1a;color:${CAMP_COLOR};">Camp</div>
-      <div class="comp-del-btn" onclick="deleteCamp('${c.id}')" title="Remove">&#10005;</div>
+      <div class="comp-del-btn" onclick="event.stopPropagation();deleteCamp('${c.id}')" title="Remove">&#10005;</div>
     </div>`;
   }).join('');
 }
 
 // When Start Date is picked, default End Date to the same date
 var _campEndAutoSet = null;
+/* ── Edit a camp (head coach): the same stored camp object {id, title, location, startDate, endDate[, checkDate]} in the `camps` array of the season document;
+   Save / Delete go through the same sync -> render -> autoSaveSeason path as addCamp / deleteCamp. Assistants, HPD and an individual (athlete-mode) season: no click, no cursor, no modal. ── */
+var _campEditId = null;
+function campEditable() { return !!(window.ADA_USER && window.ADA_USER.role === 'coach') && !(typeof isAthleteMode === 'function' && isAthleteMode()); }
+function onCampIconClick(e, id) { if (!campEditable()) return; if (e) e.stopPropagation(); openCampEdit(id); }
+function openCampEdit(id) {
+  if (!campEditable()) return;
+  const c = camps.find(x => x.id === id); if (!c) return;
+  _campEditId = id;
+  if (typeof closeEventPopup === 'function') closeEventPopup();
+  document.getElementById('ce-title').value = c.title || '';
+  document.getElementById('ce-location').value = c.location || '';
+  document.getElementById('ce-start').value = c.startDate || '';
+  document.getElementById('ce-end').value = c.endDate || '';
+  document.getElementById('ce-err').style.display = 'none';
+  resetCampDeleteBtn();
+  document.getElementById('campedit-overlay').style.display = 'flex';
+}
+function closeCampEdit(e) {
+  if (e && e.target.id !== 'campedit-overlay') return;
+  document.getElementById('campedit-overlay').style.display = 'none';
+  _campEditId = null;
+}
+function campEditError(msg) { const el = document.getElementById('ce-err'); el.textContent = msg; el.style.display = 'block'; }
+function saveCampEdit() {
+  if (!campEditable()) return;
+  const c = camps.find(x => x.id === _campEditId); if (!c) { closeCampEdit(); return; }
+  const title = document.getElementById('ce-title').value.trim();
+  const location = document.getElementById('ce-location').value.trim();
+  const start = document.getElementById('ce-start').value;
+  const end = document.getElementById('ce-end').value || start;
+  if (!title || !start) { campEditError('Please enter at least a title and start date.'); return; }
+  if (end < start) { campEditError('End date cannot be before start date.'); return; }       // ISO dates compare as text
+  const datesChanged = c.startDate !== start || c.endDate !== end;
+  c.title = title; c.location = location; c.startDate = start; c.endDate = end;
+  if (datesChanged) delete c.checkDate;          // the coach has looked at the dates (flag set by Copy plan for new season)
+  syncCampEvents(); renderSeason(); autoSaveSeason();
+  renderCampsList();
+  if (typeof renderMicro === 'function' && document.getElementById('mod-micro').classList.contains('active')) renderMicro();
+  closeCampEdit();
+}
+function resetCampDeleteBtn() { const b = document.getElementById('ce-delete'); if (!b) return; if (b.dataset.timer) clearTimeout(+b.dataset.timer); delete b.dataset.confirming; delete b.dataset.timer; b.textContent = 'Delete'; b.style.background = ''; b.style.color = 'var(--red)'; }
+function deleteCampEdit(btn) {      // two clicks, like every other delete in ADA
+  if (!campEditable() || !_campEditId) return;
+  if (btn.dataset.confirming) { const id = _campEditId; resetCampDeleteBtn(); closeCampEdit(); deleteCamp(id); return; }
+  btn.dataset.confirming = '1'; btn.textContent = 'Click again to delete'; btn.style.background = 'var(--red)'; btn.style.color = '#fff';
+  btn.dataset.timer = String(setTimeout(resetCampDeleteBtn, 3000));
+}
+
 function onCampStartChange() {
   const start = document.getElementById('camp-start').value;
   const endEl = document.getElementById('camp-end');
@@ -2751,11 +2834,11 @@ function renderSeason() {
       oncontextmenu="openEventPopup(event,${w});return false;"
       title="W${w+1} ${getWeekDateLabel(w)} &#8212; ${pc.label}">
       ${ev ? (ev.type==='both'
-        ? `<div class="s-event-icon s-event-comp" style="line-height:1;" title="${ev.label||'Competition'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div><div class="s-event-icon s-event-both-camp" style="line-height:1;" title="${ev.label||'Camp'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
+        ? `<div class="s-event-icon s-event-comp" style="line-height:1;" title="${ev.label||'Competition'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div><div class="s-event-icon s-event-both-camp${campEditable()?' camp-editable':''}" style="line-height:1;" title="${ev.label||'Camp'}"${campEditable()&&ev.campId?` onclick="onCampIconClick(event,'${ev.campId}')"`:''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
         : ev.type==='match'
         ? `<div class="s-event-icon s-event-comp" style="line-height:1;" title="${ev.label||'Competition'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div>`
         : ev.type==='camp'
-        ? `<div class="s-event-icon s-event-camp" style="line-height:1;" title="${ev.label||'Camp'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
+        ? `<div class="s-event-icon s-event-camp${campEditable()?' camp-editable':''}" style="line-height:1;" title="${ev.label||'Camp'}"${campEditable()&&ev.campId?` onclick="onCampIconClick(event,'${ev.campId}')"`:''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-9"/></svg></div>`
         : `<div class="s-event-icon" style="line-height:1;" title="${ev.label||''}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>`
       ) : ''}
       <div class="s-week-num" style="${isNone?'color:rgba(100,116,139,0.9);':''}">${w+1}</div>

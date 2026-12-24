@@ -102,6 +102,65 @@ const FAKE_GATE = (role) => `
     await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
     ok('desktop (' + r + ') loaded', await open('/fencing/coach-desktop.html', "typeof competitions !== 'undefined' && competitions.length===5 && document.querySelectorAll('.s-imp-cell').length>0"));
     if (r === 'coach') await genConfirmTests('desktop');
+    // ---- Season: edit a camp (head coach only): click the camp marker -> edit modal (prefilled) with Save / Delete; assistants / HPD / athlete mode: read-only ----
+    {
+      const L = r + ' camps';
+      const weekIso = (w, d) => ev("(function(){var s=getWeekStartDate(" + w + ");s.setDate(s.getDate()+" + (d || 0) + ");return toISO(s)})()");
+      const campWrites = () => ev("JSON.stringify(window.__writes.filter(function(w){return w.data && w.data.camps}).map(function(w){return w.data.camps}))").then(JSON.parse);
+      const s4 = await weekIso(4, 0), e4 = await weekIso(4, 3), s5 = await weekIso(5, 0), e5 = await weekIso(5, 2);
+      await ev("camps = [{ id: 'camp_t1', title: 'Alpha Camp', location: 'Belmeken', startDate: '" + s4 + "', endDate: '" + e4 + "', mystery: 'keep' }]; syncCampEvents(); renderSeason(); window.__writes.length = 0; true");
+      const icon = "document.querySelectorAll('.s-week-block')[4].querySelector('.s-event-camp')";
+      ok(L + ': the camp marker is on week 5 of the grid', await ev("!!" + icon));
+      if (r === 'coach') {
+        ok(L + ' (head coach): the marker shows a pointer cursor and is marked editable', await ev("(function(){var i=" + icon + ";return i.classList.contains('camp-editable')&&getComputedStyle(i).cursor==='pointer'})()"));
+        await ev(icon + ".click(); true"); await sleep(300);
+        ok(L + ': clicking the marker opens the edit modal, prefilled (title, location, start, end) - not the weekly plan', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display!=='none' && document.getElementById('ce-title').value==='Alpha Camp' && document.getElementById('ce-location').value==='Belmeken' && document.getElementById('ce-start').value==='" + s4 + "' && document.getElementById('ce-end').value==='" + e4 + "' && !document.getElementById('mod-micro').classList.contains('active')"));
+        // validation
+        await ev("document.getElementById('ce-end').value='" + (await weekIso(3, 0)) + "'; document.getElementById('ce-save').click(); true"); await sleep(200);
+        ok(L + ': end before start is refused with a message; the modal stays open; nothing is written; the camp is unchanged', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display!=='none' && /End date cannot be before start date/.test(document.getElementById('ce-err').textContent) && getComputedStyle(document.getElementById('ce-err')).display!=='none' && camps[0].endDate==='" + e4 + "' && window.__writes.length===0"));
+        await ev("document.getElementById('ce-end').value='" + e4 + "'; document.getElementById('ce-title').value='   '; document.getElementById('ce-save').click(); true"); await sleep(200);
+        ok(L + ': an empty title is refused too', await ev("/title and start date/.test(document.getElementById('ce-err').textContent) && camps[0].title==='Alpha Camp' && window.__writes.length===0"));
+        // Cancel keeps everything
+        await ev("document.getElementById('ce-title').value='Changed but cancelled'; document.getElementById('ce-cancel').click(); true"); await sleep(150);
+        ok(L + ': Cancel closes the modal and changes nothing', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display==='none' && camps[0].title==='Alpha Camp' && window.__writes.length===0"));
+        // edit name, location and dates -> the SAME stored camp, markers + weekly plan refresh
+        await ev(icon + ".click(); true"); await sleep(200);
+        await ev("document.getElementById('ce-title').value='Alpha Camp 2'; document.getElementById('ce-location').value='Riyadh'; document.getElementById('ce-start').value='" + s5 + "'; document.getElementById('ce-end').value='" + e5 + "'; document.getElementById('ce-save').click(); true");
+        await waitFor("window.__writes.some(function(w){return w.data && w.data.camps})", 6000);
+        const cw = await campWrites(), last = cw[cw.length - 1] || [];
+        ok(L + ': Save updates the SAME camp (no duplicate: one camp, same id, other fields kept) and writes the season document with the new values', last.length === 1 && last[0].id === 'camp_t1' && last[0].title === 'Alpha Camp 2' && last[0].location === 'Riyadh' && last[0].startDate === s5 && last[0].endDate === e5 && last[0].mystery === 'keep', JSON.stringify(last));
+        ok(L + ': the modal closed and the grid moved the marker at once (week 5 no longer, week 6 yes, label = the new title)', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display==='none' && !document.querySelectorAll('.s-week-block')[4].querySelector('.s-event-camp') && !!document.querySelectorAll('.s-week-block')[5].querySelector('.s-event-camp') && weekEvents[5].campId==='camp_t1' && weekEvents[5].label==='Alpha Camp 2' && !weekEvents[4]"));
+        await ev("navigateToMicro(5); true"); await waitFor("document.getElementById('mod-micro').classList.contains('active') && /Alpha Camp 2/.test(document.getElementById('mc-comp-banner').innerText)", 6000);
+        ok(L + ': the Weekly Plan of the new week shows the camp banner with the new name', await ev("/Alpha Camp 2/.test(document.getElementById('mc-comp-banner').innerText) && getCampForWeek(5).title==='Alpha Camp 2'"));
+        await ev("showModule && showModule('season'); true").catch(() => {});
+        // the Camps list: a row opens the same editor; x still deletes
+        await ev("openCampsModal(); true"); await sleep(150);
+        ok(L + ': in the Camps list a row is clickable (pointer) and opens the same edit modal, prefilled', await ev("(function(){var row=document.getElementById('camp-item-camp_t1');if(!row||getComputedStyle(row).cursor!=='pointer')return false;row.click();return document.getElementById('ce-title').value==='Alpha Camp 2'&&getComputedStyle(document.getElementById('campedit-overlay')).display!=='none'})()"));
+        // delete with confirm
+        await ev("window.__writes.length = 0; document.getElementById('ce-delete').click(); true"); await sleep(150);
+        ok(L + ': Delete asks first ("Click again to delete"); the camp is still there', await ev("document.getElementById('ce-delete').textContent==='Click again to delete' && camps.length===1 && window.__writes.length===0"));
+        await ev("document.getElementById('ce-delete').click(); true"); await waitFor("window.__writes.some(function(w){return w.data && w.data.camps})", 6000);
+        const dw = await campWrites();
+        ok(L + ': the second click deletes it: camps empty in the stored season, marker and weekly-plan banner gone, modal closed', dw.length >= 1 && dw[dw.length - 1].length === 0 && await ev("camps.length===0 && !weekEvents[5] && !document.querySelectorAll('.s-week-block')[5].querySelector('.s-event-camp') && getComputedStyle(document.getElementById('campedit-overlay')).display==='none'"));
+        // athlete mode keeps its behaviour: no camp editing there (the marker is not wired, the opener refuses)
+        await ev("camps = [{ id: 'camp_t2', title: 'Beta Camp', location: 'X', startDate: '" + s4 + "', endDate: '" + e4 + "' }]; syncCampEvents(); renderSeason(); window.__realAM = window.isAthleteMode; window.isAthleteMode = function () { return true; }; true");
+        ok(L + ': in athlete mode camps keep their current behaviour: campEditable() is false and the opener / Save / Delete do nothing', await ev("(function(){var no=campEditable()===false;openCampEdit('camp_t2');var closed=getComputedStyle(document.getElementById('campedit-overlay')).display==='none';_campEditId='camp_t2';saveCampEdit();deleteCampEdit(document.getElementById('ce-delete'));_campEditId=null;return no&&closed&&camps.length===1&&camps[0].title==='Beta Camp'})()"));
+        await ev("window.isAthleteMode = window.__realAM; true");
+      } else {
+        ok(L + ' (assistant coach): the marker is read-only - no editable class, no pointer cursor, no click handler', await ev("(function(){var i=" + icon + ";return !i.classList.contains('camp-editable')&&!i.getAttribute('onclick')&&getComputedStyle(i).cursor!=='pointer'})()"));
+        await ev(icon + ".click(); openCampEdit('camp_t1'); true"); await sleep(250);
+        ok(L + ': clicking it (or calling the opener) opens no edit modal and writes nothing', await ev("getComputedStyle(document.getElementById('campedit-overlay')).display==='none' && window.__writes.length===0"));
+        await ev("saveCampEdit(); deleteCampEdit(document.getElementById('ce-delete')); true");
+        ok(L + ': even called directly, Save / Delete do nothing for an assistant (camp intact, no write)', await ev("camps.length===1 && camps[0].title==='Alpha Camp' && window.__writes.length===0"));
+        await ev("openCampsModal(); true"); await sleep(150);
+        ok(L + ': in the Camps list the rows are plain (no pointer, no click-to-edit)', await ev("(function(){var row=document.getElementById('camp-item-camp_t1');return !!row&&!row.getAttribute('onclick')&&getComputedStyle(row).cursor!=='pointer'})()"));
+        await ev("closeCampsModalForce(); true");
+      }
+      // HPD (view only): same as the assistant
+      await ev("window.__role0 = ADA_USER.role; ADA_USER.role = 'hpd'; renderSeason(); true");
+      ok(L + ' (HPD): the marker is read-only', await ev("(function(){var i=" + icon + ";if(!i)return true;return !i.classList.contains('camp-editable')&&!i.getAttribute('onclick')})()"));
+      await ev("ADA_USER.role = window.__role0; camps = []; syncCampEvents(); renderSeason(); true");
+    }
     ok('desktop (' + r + '): "← Fencing Hub" button links to /fencing-hub/, >= 44px, visible in the top bar', await ev("(function(){var a=document.querySelector('.topbar a.hub-back');if(!a)return false;var r=a.getBoundingClientRect();return a.getAttribute('href')==='/fencing-hub/' && /Fencing Hub/.test(a.textContent) && a.textContent.indexOf('\\u2190')===0 && r.height>=44 && r.width>0 && getComputedStyle(a).display!=='none'})()"));
     // ---- Sunday weeks (fencing): the week starts on the Sunday on/before the season start; Fri + Sat are the weekend ----
     ok('desktop (' + r + '): season week 0 starts on the Sunday on/before the start date; week 3 = Sunday + 21 days',
