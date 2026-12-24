@@ -4,7 +4,7 @@
 // Run with the repo served on :5500 (see home.js header for the serve config).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9463; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -23,7 +23,7 @@ const FIREBASE_STUB = `(function(){
 })();`;
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdps-')), '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdps-'), '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; const errors = [];
@@ -37,7 +37,7 @@ const FIREBASE_STUB = `(function(){
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 8000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com/firebasejs*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com/firebasejs*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const open = async q => { await send('Page.navigate', { url: BASE + '/signup.html' + q }); await sleep(500); await waitFor("!!document.getElementById('f-code') && typeof window.__calls !== 'undefined'"); await sleep(900); };
   const STATE = "(function(){var d=function(i){return getComputedStyle(document.getElementById(i)).display};return JSON.stringify({tab:document.querySelector('.role-tab.active, .tab.active, [id^=tab-].active')&&document.querySelector('.role-tab.active, .tab.active, [id^=tab-].active').id,athField:d('code-field'),astField:d('assistant-code-field'),ath:document.getElementById('f-code').value,ast:document.getElementById('f-assistant-code').value,athSt:document.getElementById('code-status').textContent,astSt:document.getElementById('assistant-code-status').textContent,sport:document.getElementById('sport-select').value,sportDis:document.getElementById('sport-select').disabled,sports:Array.from(document.getElementById('sport-select').options).map(function(o){return o.value}).join(','),calls:window.__calls.map(function(c){return c[0]+':'+c[1].code})})})()";

@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const OUT = require('os').tmpdir();
 let PAR;
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9444; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const results = []; const ok = (n, c, x) => { results.push([c ? 'PASS' : 'FAIL', n, x === undefined ? '' : String(x)]); console.log((c ? 'PASS' : 'FAIL') + '  ' + n + (x === undefined ? '' : '  ' + String(x).slice(0, 140))); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -71,7 +71,7 @@ const FAKE_GATE = (role) => `
 })();`;
 
 (async () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdpv-'));
+  const profile = H.profileDir('cdpv-');
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + profile, '--window-size=1100,1000', 'about:blank'], { stdio: 'ignore' });
   let targets; for (let i = 0; i < 160; i++) { try { targets = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (targets.some(t => t.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
@@ -91,11 +91,11 @@ const FAKE_GATE = (role) => `
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result && r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description || '').slice(0, 300)); return r.result && r.result.result && r.result.result.value; };
   const waitFor = async (e, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(250); } return false; };
   PAR = require('./parity')(ev, ok);
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const nav = async (url, lang) => {
     await send('Page.navigate', { url: 'about:blank' }); await sleep(200);
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(300);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(300);
     await ev("localStorage.setItem('hub.lang','" + lang + "'); localStorage.setItem('ts:attendance:category','All'); true");
     await send('Page.navigate', { url }); await sleep(800);
   };

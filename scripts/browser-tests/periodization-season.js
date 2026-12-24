@@ -1,7 +1,7 @@
 // Real Chrome (CDP): Season timeline page + the ADA deep link, with a stubbed gate and a fake Firestore (fixture dates are relative to "today").
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9999; const BASE = process.env.HUB_BASE || 'http://localhost:5500'; const OUT = require('os').tmpdir(); let PAR;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed 'today' (Wed 16 Dec 2026), so the suite gives the same result on any weekday
@@ -67,7 +67,7 @@ const FAKE_GATE = (variant, role) => `
 })();`;
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdps-')), '--window-size=1250,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdps-'), '--window-size=1250,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let variant = 'none-saved', role = 'coach'; const errors = []; const navs = [];
@@ -81,13 +81,13 @@ const FAKE_GATE = (variant, role) => `
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
   PAR = require('./parity')(ev, ok);
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*coach-desktop*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*coach-desktop*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   const SEASON = BASE + '/fencing-hub/periodization/season/';
   const open = async (url, lang, opts) => {
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); " + (opts && opts.cat ? "localStorage.setItem('ts:periodization:seasonCategory','" + opts.cat + "');" : (opts && opts.keep ? '' : "localStorage.removeItem('ts:periodization:seasonCategory');")) + " true");
     await send('Page.navigate', { url: url }); await sleep(600);
   };

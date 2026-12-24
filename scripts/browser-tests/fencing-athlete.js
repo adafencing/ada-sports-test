@@ -6,7 +6,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os'); const http = require('http');
 const { frozenClockSource } = require('./frozen-clock');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9480; let BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const REPO = path.resolve(__dirname, '..', '..'); const FIXTURE = path.join(REPO, 'scripts', 'fixtures', 'fencing-athlete-writes.json');
 const RECORD = process.argv.includes('--record');
@@ -99,7 +99,7 @@ function startStatic(port, oldFile) {
   let srv = null;
   if (!RECORD && !process.env.HUB_BASE) { srv = await startStatic(5611, null); BASE = 'http://localhost:5611'; }
   if (RECORD) { if (!process.env.OLD_ATHLETE) throw new Error('OLD_ATHLETE=<path to the pre-redesign athlete.html> is required with --record'); srv = await startStatic(5611, process.env.OLD_ATHLETE); BASE = 'http://localhost:5611'; }
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpfa-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpfa-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; const errors = [];
@@ -113,13 +113,13 @@ function startStatic(port, oldFile) {
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval failed'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const ATH = '/fencing/athlete.html';
   const READY = "typeof renderWeek === 'function' && window._planLoaded !== undefined && document.querySelectorAll('#t-sessions .sess').length > 0";
   const open = async (lang, ready) => {
-    await send('Page.navigate', { url: BASE + (srv ? '/__blank' : '/favicon.ico') }); await waitFor("location.protocol==='http:' && document.readyState!=='loading'", 8000); await sleep(150);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await waitFor("location.protocol==='http:' && document.readyState!=='loading'", 8000); await sleep(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true");
     await send('Page.navigate', { url: BASE + ATH }); await sleep(500);
     return waitFor(ready || READY, 20000);

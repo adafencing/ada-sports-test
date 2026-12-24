@@ -1,7 +1,7 @@
 // Real Chrome (CDP) test of fencing-hub/periodization/ with a stubbed gate + fake Firestore that RECORDS writes.
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const OUT = require('os').tmpdir(); let PAR; const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const OUT = require('os').tmpdir(); let PAR; const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9666; const BASE = process.env.HUB_BASE || 'http://localhost:5500'; const URL_ = BASE + '/fencing-hub/periodization/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -37,7 +37,7 @@ const FAKE_GATE = (role) => `
 })();`;
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpp-')), '--window-size=1200,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpp-'), '--window-size=1200,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -50,11 +50,11 @@ const FAKE_GATE = (role) => `
   const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   const load = async (lang) => {
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(300);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(300);
     await ev("localStorage.setItem('hub.lang','" + lang + "'); true");
     await send('Page.navigate', { url: URL_ }); await sleep(600);
     await waitFor("document.querySelectorAll('.pl-card').length===4");

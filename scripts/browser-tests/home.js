@@ -2,7 +2,7 @@
 // Run with the repo served on :5500 (npx serve . -l 5500 -c <config with cleanUrls ["/fencing-hub/**"]>); add "/fencing-hub" and "/fencing-hub/" to that list so serve returns Home instead of a directory listing.
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9446; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -11,7 +11,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   setTimeout(function(){ window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60); })();`;
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdph-')), '--window-size=1100,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdph-'), '--window-size=1100,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -25,10 +25,10 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }, { urlPattern: '*pwa-register*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }, { urlPattern: '*pwa-register*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const PAR = require('./parity')(ev, ok);
-  const open = async lang => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+  const open = async lang => { await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
     await ev("localStorage.setItem('hub.lang','" + lang + "'); true"); await send('Page.navigate', { url: BASE + '/fencing-hub/' }); await sleep(600);
     await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");

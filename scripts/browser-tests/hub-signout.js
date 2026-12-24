@@ -4,7 +4,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const { FROZEN_MS, frozenClockSource } = require('./frozen-clock');   // a fixed Wednesday: the fixtures (weekday-dependent planned sessions) behave the same on any day
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9461; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -109,7 +109,7 @@ const D9 = 'seasonTemplates/o1/templates/T1/microcycles/week_9', D10 = 'seasonTe
 const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t + s.duration * s.rpe, 0);
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpso-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpso-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -124,7 +124,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com/firebasejs*' }, { urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com/firebasejs*' }, { urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const setW = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h || 900, deviceScaleFactor: 1, mobile: w < 600 });
@@ -137,7 +137,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     att: '/fencing-hub/attendance/', rep: '/fencing-hub/attendance/reports/' };   // (the print / PDF page has no top bar, so no button there)
   async function open(url, lang, o) {
     o = o || {};
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(200);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(200);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); localStorage.setItem('ts:periodization:weeklyWeek','{\"tpl\":\"T1\",\"w\":9}'); localStorage.setItem('fake.session', " + JSON.stringify(SESSION(role)) + "); localStorage.removeItem('fake.resets'); localStorage.removeItem('fake.signouts'); true");
     await send('Page.navigate', { url: BASE + url + (o.hash || '') }); await sleep(400);
     return waitFor(o.ready || "!!document.getElementById('hub-user-btn')", 20000);
@@ -295,7 +295,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('the header toggle still works and the open menu follows it (back to English)', (await txt('#hub-menu-pw')) === 'Change password' && (await ev("document.querySelector('#hub-user-menu .hub-menu-lang-btn.on').getAttribute('data-lang')")) === 'en');
 
   // ---------- control: with a session the login page forwards into the app (so "does not redirect back" below is a real test) ----------
-  role = 'coach'; await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(200);
+  role = 'coach'; await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(200);
   await ev("localStorage.setItem('fake.session', " + JSON.stringify(SESSION('coach')) + "); true");
   await send('Page.navigate', { url: BASE + '/login.html' }); await sleep(1500);
   ok('control: /login.html with a live session forwards a fencing coach to the Fencing Hub first (the stub login behaves like the real one)', (await where()) === '/fencing-hub/', await where());

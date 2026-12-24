@@ -87,7 +87,7 @@ function run(cmd, args, o) {   // -> Promise<{code, out, ms}>   (never rejects)
   });
 }
 process.on('exit', () => { live.forEach(killTree); });
-process.on('SIGINT', () => { live.forEach(killTree); process.exit(130); });
+process.on('SIGINT', () => { live.forEach(killTree); cleanTmp(); process.exit(130); });
 
 /* ───────────────────────── a watched static server ───────────────────────── */
 class WatchedServer {
@@ -202,11 +202,16 @@ function listAreas() {
   console.log('--full: ' + UNIT.length + ' unit + ' + CHECKS.length + ' node checks (auth gate, service workers) + check-i18n + stamp-assets --check + attendance build + ' + BROWSER.length + ' browser + ' + RULES.length + ' rules suites.');
 }
 
+var TEST_TMP = null;
+function cleanTmp() { if (TEST_TMP) { require('./browser-tests/chrome-helper').removeRoot(TEST_TMP); TEST_TMP = null; } }
 async function main() {
   if (flag('rules-child')) { await rulesChild(val('rules-child', '')); return 0; }
   if (flag('list') || argv.length === 0) { listAreas(); return argv.length === 0 ? 1 : 0; }
   const full = flag('full'), fast = flag('fast');
   if (full === fast) { console.error('Use exactly one of --fast <area>... or --full  (--list shows the areas).'); return 1; }
+  // one per-run temp root for every Chrome profile and every downloaded file of every browser suite (browser-tests/chrome-helper.js
+  // reads it from ADA_TEST_TMP); removed when the run ends, so nothing lands in the user's profile or Downloads folder
+  TEST_TMP = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'ada-run-')); process.env.ADA_TEST_TMP = TEST_TMP;
   let unit = [], checks = [], browser = [], rules = [], needsApp = false, extra = [];
   if (full) {
     unit = UNIT.slice(); checks = CHECKS.slice(); browser = BROWSER.slice(); rules = RULES.slice(); needsApp = true;
@@ -285,4 +290,4 @@ async function main() {
   if (failed.length) console.log('FAILED: ' + failed.map((r) => r.id).join(', ') + '\nFull logs: ' + LOGS);
   return failed.length ? 1 : 0;
 }
-main().then((c) => { process.exitCode = c; setTimeout(() => process.exit(c), 200); }).catch((e) => { console.error('run-tests crashed:', e); live.forEach(killTree); process.exit(2); });
+main().then((c) => { cleanTmp(); process.exitCode = c; setTimeout(() => process.exit(c), 200); }).catch((e) => { console.error('run-tests crashed:', e); live.forEach(killTree); cleanTmp(); process.exit(2); });

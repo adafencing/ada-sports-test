@@ -2,7 +2,7 @@
 // fake Firestore that records every read and write. Run with the repo served on :5500 (see home.js header).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9453; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -81,7 +81,7 @@ const todayISO = AGO(0);
 const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d)) a--; return a; };
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpa-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpa-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -95,11 +95,11 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(150); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const PAR = require('./parity')(ev, ok);
   const ROSTER = BASE + '/fencing-hub/athlete-profiles/', PROFILE = BASE + '/fencing-hub/athlete-profiles/athlete/';
-  const prep = async (lang, cat) => { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "');" + (cat === undefined ? "localStorage.setItem('ts:periodization:seasonCategory','Senior');" : cat ? "localStorage.setItem('ts:periodization:seasonCategory','" + cat + "');" : '') + " true"); };
+  const prep = async (lang, cat) => { await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "');" + (cat === undefined ? "localStorage.setItem('ts:periodization:seasonCategory','Senior');" : cat ? "localStorage.setItem('ts:periodization:seasonCategory','" + cat + "');" : '') + " true"); };
   const openRoster = async (lang, cat) => { await prep(lang, cat); await send('Page.navigate', { url: ROSTER }); await sleep(500); await waitFor("document.querySelectorAll('.rs-card').length>0 && !/…/.test(document.getElementById('rs-grid').textContent)", 20000); await sleep(200); };
   const openProfile = async (uid, lang, keep) => { if (!keep) await prep(lang); await send('Page.navigate', { url: PROFILE + '?uid=' + uid }); await sleep(500); await waitFor("document.getElementById('ap-body').style.display==='block' || /not found/i.test(document.getElementById('ap-status').textContent)", 20000); await sleep(200); };
   const exists = s => ev("!!document.querySelector('" + s + "')");

@@ -4,7 +4,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const PDF = require('./pdf-text');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9452; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const OUT = path.join(__dirname, 'output');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -85,7 +85,7 @@ const ARABIC = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpr-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpr-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -99,11 +99,11 @@ const ARABIC = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 20000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(150); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const PAR = require('./parity')(ev, ok);
   const open = async (query, lang) => {
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true");
     await send('Page.navigate', { url: BASE + '/fencing-hub/periodization/individual/print/?' + query }); await sleep(500);
     const ready = await waitFor("document.documentElement.dataset.ready==='1' || /./.test(document.getElementById('rp-status').textContent) && document.getElementById('rp-status').style.display!=='none' && document.getElementById('rp-status').className.indexOf('err')>-1", 25000);
@@ -241,7 +241,7 @@ const ARABIC = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
   ok('assistant: a bundle works too', await open('team=Senior&season=' + KEY, 'en') && (await ev("document.querySelectorAll('.rp-wrap').length")) === 2);
   ok('the report page never wrote anything (all runs)', (await nW()) === 0);
   role = 'coach';
-  await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("localStorage.setItem('hub.lang','en'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); true");
+  await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250); await ev("localStorage.setItem('hub.lang','en'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); true");
   await send('Page.navigate', { url: BASE + '/fencing-hub/periodization/individual/?uid=a1&season=' + KEY }); await sleep(500); await waitFor("!!document.getElementById('ip-print-one')");
   ok('editor header has "Print / Save PDF" -> print/?uid=a1&season=' + KEY, (await ev("document.getElementById('ip-print-one').textContent")) === 'Print / Save PDF' && (await ev("document.getElementById('ip-print-one').getAttribute('href')")) === '/fencing-hub/periodization/individual/print/?uid=a1&season=' + KEY + '&range=meso');
   await send('Page.navigate', { url: BASE + '/fencing-hub/periodization/individual/' }); await sleep(500); await waitFor("document.querySelectorAll('#ip-rows .ip-row').length>0");

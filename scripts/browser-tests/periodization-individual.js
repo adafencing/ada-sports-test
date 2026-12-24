@@ -2,7 +2,7 @@
 // write (and merges like Firestore does: nested maps merge, arrays replace). Run with the repo served on :5500 (see home.js header).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const H = require('./chrome-helper'); const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = +process.env.CDP_PORT || 9451; const BASE = process.env.HUB_BASE || 'http://localhost:5500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -75,7 +75,7 @@ const FX = buildFixture(), KEY = FX.key, PREV = FX.prev, wk = FX.wk;
 const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
 
 (async () => {
-  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'cdpi-')), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=' + PORT, '--user-data-dir=' + H.profileDir('cdpi-'), '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
   let t; for (let i = 0; i < 160; i++) { try { t = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); if (t.some(x => x.type === 'page')) break; } catch (e) {} await sleep(250); }
   const ws = new WebSocket(t.find(x => x.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pend = {}; let role = 'coach'; const errors = [];
@@ -89,19 +89,19 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(150); } return false; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
+  await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const PAR = require('./parity')(ev, ok);
   const URL = BASE + '/fencing-hub/periodization/individual/';
   const stub = () => ev("window.__confirms=[]; window.__ans=true; window.confirm=function(m){window.__confirms.push(m);return window.__ans!==false}; true");
   const openList = async (lang, cat) => {
-    await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
     await ev("sessionStorage.removeItem('__lastWrites'); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','" + (cat || 'Senior') + "'); true");
     await send('Page.navigate', { url: URL }); await sleep(500);
     await waitFor("document.querySelectorAll('#ip-rows .ip-lrow[data-uid]').length>0 || /No .* athlete|has an individual plan yet/.test(document.getElementById('ip-rows').textContent)"); await sleep(200); await stub();
   };
   const openEditor = async (uid, season, lang, keepStore) => {
-    if (!keepStore) { await send('Page.navigate', { url: BASE + '/favicon.ico' }); await sleep(250); await ev("sessionStorage.removeItem('__lastWrites'); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); }
+    if (!keepStore) { await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250); await ev("sessionStorage.removeItem('__lastWrites'); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); }
     await send('Page.navigate', { url: URL + '?uid=' + uid + (season ? '&season=' + season : '') }); await sleep(500);
     await waitFor("!!document.getElementById('ip-comps-card') || /not found|No season/.test(document.getElementById('ip-status').textContent)"); await sleep(200); await stub();
   };
