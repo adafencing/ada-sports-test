@@ -4,9 +4,12 @@
 var HUB_TEAMS = ['Senior', 'U20', 'U17', 'U14'];
 var HUB_PROGRAMMES = [
   { id: 'SOTC',    label: 'SOTC' },
-  { id: 'C',       label: 'C athlete' },
-  { id: 'Academy', label: 'Academy' }
+  { id: 'Reserve', label: 'Reserve' }
 ];
+/* C athlete and Academy were merged into Reserve (scripts/migrate-programme-reserve.js). Until every user doc is migrated, a stored 'C' / 'Academy' is READ as Reserve.
+   The Firestore rules still accept the legacy values (tighten them to SOTC / Reserve only after the migration has run on every project). */
+var HUB_LEGACY_RESERVE = ['C', 'Academy'];
+function hubProgramme(p) { return HUB_LEGACY_RESERVE.indexOf(p) > -1 ? 'Reserve' : (p === 'SOTC' || p === 'Reserve' ? p : null); }
 var HUB_LOCATIONS = ['Dammam', 'Riyadh'];
 
 /* Performance Analysis: Season Efficiency (SE, rolling 365 days) targets per team: the bouts, the lessons (attendance records ticked "Lesson") and the touches (points scored)

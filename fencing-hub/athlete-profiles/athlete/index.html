@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e5244fa2"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=b8e58e57"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -118,7 +118,7 @@
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=9d0f8b15"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=30dd027c"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
@@ -305,7 +305,7 @@ async function load() {
   catch (e) { console.error('[hub] profile load failed', e); setStatus(hubT('athl.profile.loadError', { err: errText(e) })); return; }
   var x = snap.exists ? snap.data() : null;
   if (!x || x.role !== 'athlete' || x.orgId !== user.orgId || (Array.isArray(assigned) && assigned.indexOf(qUid) < 0 && assigned.indexOf(x.uid) < 0)) { setStatus(hubT('athl.profile.notFound')); return; }
-  a = { id: snap.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: x.programme || null, location: x.location || null, templateId: x.templateId || null, raw: x };
+  a = { id: snap.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme), location: x.location || null, templateId: x.templateId || null, raw: x };
   try {
     var ts = await tplCol().get();
     templates = ts.docs.map(function (d) { var t = d.data(); return { id: d.id, name: t.name || '(untitled)', isDefault: !!t.isDefault, team: t.team || null, data: t }; });

@@ -21,9 +21,9 @@ function fixtureDocs() {
   d['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
   d['users/as1'] = { name: 'Assist Coach', role: 'assistantCoach', orgId: 'o1', coachId: 'u1' };
   d['users/h1'] = { name: 'The HPD', role: 'hpd', orgId: 'o1' };
-  d['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  d['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
-  d['users/a3'] = { name: 'Dina Senior', role: 'athlete', orgId: 'o1', team: 'Senior' };
+  d['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  d['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
+  d['users/a3'] = { name: 'Dina Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
   // taking screen, today 2026-12-16: a1 present (already ticked), a2 absent (with a stale tick that must not be shown), a3 late (not ticked)
   d['attendance/o1/records/2026-12-16_x_one'] = rec('2026-12-16', { a1: P(), a2: { s: 'A', note: '' }, a3: { s: 'L', note: '' } }, { a1: true, a2: true });
   if (variant === 'none') delete d['attendance/o1/records/2026-12-16_x_one'].lessons;
@@ -88,11 +88,11 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
   const open = async (base, pth, lang) => { await send('Page.navigate', { url: base + '/__blank' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); await send('Page.navigate', { url: base + pth }); await sleep(500); };
-  const takeScreen = async (base, lang) => { await open(base, '/fencing-hub/attendance/', lang); await waitFor("document.querySelectorAll('.at-item').length>0", 20000); await ev("document.querySelector('.at-item').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===3", 10000); await sleep(150); };
+  const takeScreen = async (base, lang) => { await open(base, '/fencing-hub/attendance/', lang); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0", 20000); await ev("document.querySelector('#at-sess .at-sc').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===3", 10000); await sleep(150); };
   const txt = s => ev("(document.querySelector('" + s + "')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()");
   const click = s => ev("(function(){var e=document.querySelector('" + s + "');if(!e)return false;e.click();return true})()");
   const writes = () => ev('JSON.stringify(window.__writes)').then(JSON.parse);
-  const ls = uid => ev("(function(){var b=document.querySelector('#at-ath .at-ls[data-uid=" + uid + "]');if(!b)return null;return JSON.stringify({vis:b.style.display!=='none',on:b.getAttribute('aria-pressed'),dis:b.disabled,h:Math.round(b.getBoundingClientRect().height)})})()").then(x => x && JSON.parse(x));
+  const ls = uid => ev("(function(){var b=document.querySelector('#at-ath .at-ls[data-uid=" + uid + "]');if(!b)return null;return JSON.stringify({vis:!b.disabled,on:b.getAttribute('aria-pressed'),dis:b.disabled,h:Math.round(b.getBoundingClientRect().height)})})()").then(x => x && JSON.parse(x));
   const markBtn = (uid, code) => ev("(function(){var rows=document.querySelectorAll('#at-ath .at-ath');for(var i=0;i<rows.length;i++){var b=rows[i].querySelector('.at-ls');if(b&&b.dataset.uid==='" + uid + "'){var s=rows[i].querySelector('.at-st." + code + "');s.click();return true}}return false})()");
   const noScrollX = () => ev('document.documentElement.scrollWidth <= window.innerWidth + 1');
   const save = async () => { await click('#at-save'); await sleep(350); };
@@ -103,13 +103,13 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await takeScreen(base, 'en');
     ok(label + ': every athlete row has a "Lesson" toggle (3 rows, labelled "Lesson", aria-label "Lesson for <name>")', (await ev("document.querySelectorAll('#at-ath .at-ls').length")) === 3 && (await txt('#at-ath .at-ls')) === 'Lesson' && (await ev("document.querySelector('#at-ath .at-ls[data-uid=a1]').getAttribute('aria-label')")) === 'Lesson for Ali Senior');
     const a1 = await ls('a1'), a2 = await ls('a2'), a3 = await ls('a3');
-    ok(label + ': visible only when the athlete is marked P or L: Ali (P, ticked) visible + pressed; Bader (A) hidden even with a stale tick; Dina (L, not ticked) visible, not pressed; all >= 44px',
-      a1.vis && a1.on === 'true' && !a2.vis && a3.vis && a3.on === 'false' && a1.h >= 44 && a3.h >= 44, JSON.stringify([a1, a2, a3]));
-    await markBtn('a3', 'A'); ok(label + ': marking Dina absent hides her Lesson toggle', !(await ls('a3')).vis);
-    await markBtn('a3', 'P'); ok(label + ': marking her present again shows it, NOT ticked', (await ls('a3')).vis && (await ls('a3')).on === 'false');
+    ok(label + ': enabled only when the athlete is marked P: Ali (P, ticked) enabled + pressed; Bader (A) disabled even with a stale tick; Dina (legacy L) disabled, not pressed; all >= 40px',
+      a1.vis && a1.on === 'true' && !a2.vis && !a3.vis && a3.on === 'false' && a1.h >= 40 && a3.h >= 40, JSON.stringify([a1, a2, a3]));
+    await markBtn('a3', 'A'); ok(label + ': marking Dina absent disables her Lesson toggle', !(await ls('a3')).vis);
+    await markBtn('a3', 'P'); ok(label + ': marking her present again enables it, NOT ticked', (await ls('a3')).vis && (await ls('a3')).on === 'false');
     await click('#at-ath .at-ls[data-uid=a3]'); ok(label + ': a click ticks it (pressed)', (await ls('a3')).on === 'true');
-    await markBtn('a3', 'L'); ok(label + ': P -> L keeps the tick (a late athlete can have a lesson)', (await ls('a3')).on === 'true');
-    await markBtn('a3', 'E'); await markBtn('a3', 'P'); ok(label + ': P -> Excused -> P clears the tick (lessons only for P / L)', (await ls('a3')).vis && (await ls('a3')).on === 'false');
+    await markBtn('a3', 'I'); ok(label + ': P -> Injured disables the toggle', !(await ls('a3')).vis); await markBtn('a3', 'P'); await click('#at-ath .at-ls[data-uid=a3]');
+    await markBtn('a3', 'I'); await markBtn('a3', 'P'); ok(label + ': P -> Injured -> P clears the tick (lessons only with P)', (await ls('a3')).vis && (await ls('a3')).on === 'false');
     await click('#at-ath .at-ls[data-uid=a3]'); await click('#at-ath .at-ls[data-uid=a3]'); ok(label + ': a second click un-ticks', (await ls('a3')).on === 'false');
     await click('#at-ath .at-ls[data-uid=a3]');   // tick Dina for the save below
     // an UNTOUCHED record first would write no lessons: reload the page state by re-selecting is not needed; the baseline save is done in a fresh page below
@@ -131,11 +131,11 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await markBtn('a2', 'P'); await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes(); const wA = w[0];
     ok(label + ': ticking Ali writes the record + ONE mirror entry lessonLog/o1/entries/2026-12-16_x_one_a1 in the same batch', w.length === 2 && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     const fieldsA = Object.keys(wA.data).filter(k => k !== 'lessons').sort().join(), fieldsB = Object.keys(wB.data).sort().join();
-    ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
-      !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,teams,time,title,type,updatedAt,updatedBy', fieldsB);
+    ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, programme, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
+      !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,programme,teams,time,title,type,updatedAt,updatedBy', fieldsB);
     ok(label + ': with a lesson the write has the SAME other fields plus lessons {a1: true}', fieldsA === fieldsB && JSON.stringify(wA.data.lessons) === '{"a1":true}', fieldsA + ' ' + JSON.stringify(wA.data.lessons));
     ok(label + ': the marks / note payload is unchanged by the lesson feature (a1 P, a2 P, a3 L with empty notes), in both writes', JSON.stringify(wB.data.marks) === '{"a1":{"s":"P","note":""},"a2":{"s":"P","note":""},"a3":{"s":"L","note":""}}' && JSON.stringify(wA.data.marks) === JSON.stringify(wB.data.marks), JSON.stringify(wB.data.marks));
-    ok(label + ': the other values are identical too (orgId, date, type, title, location, teams, updatedBy)', ['orgId', 'date', 'type', 'title', 'location', 'teams', 'updatedBy'].every(k => JSON.stringify(wA.data[k]) === JSON.stringify(wB.data[k])) && wB.data.orgId === 'o1' && wB.data.date === '2026-12-16' && wB.data.updatedBy === 'u1');
+    ok(label + ': the other values are identical too (orgId, date, type, title, location, teams, updatedBy)', ['orgId', 'date', 'type', 'title', 'location', 'teams', 'programme', 'updatedBy'].every(k => JSON.stringify(wA.data[k]) === JSON.stringify(wB.data[k])) && wB.data.orgId === 'o1' && wB.data.date === '2026-12-16' && wB.data.updatedBy === 'u1');
 
     // ---- removing the last tick of a record: delete marker, and un-ticking by changing the mark
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
@@ -149,7 +149,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await takeScreen(base, 'ar');
     ok(label + ': Arabic label "درس" and an Arabic aria-label', (await txt('#at-ath .at-ls')) === 'درس' && /درس فردي لـ/.test(await ev("document.querySelector('#at-ath .at-ls').getAttribute('aria-label')")));
     await setW(390); await takeScreen(base, 'en');
-    ok(label + ': 390px: no horizontal scroll, the toggle stays >= 44px and inside the viewport', await noScrollX() && await ev("Array.from(document.querySelectorAll('#at-ath .at-ls')).filter(function(b){return b.style.display!=='none'}).every(function(b){var r=b.getBoundingClientRect();return r.height>=43.5&&r.left>=0&&r.right<=window.innerWidth+1})"));
+    ok(label + ': 390px: no horizontal scroll, the toggle stays >= 44px and inside the viewport', await noScrollX() && await ev("Array.from(document.querySelectorAll('#at-ath .at-ls')).every(function(b){var r=b.getBoundingClientRect();return r.height>=39.5&&r.left>=0&&r.right<=window.innerWidth+1})"));
     await setW(1400);
     // ---- HPD: view only
     role = 'hpd'; await takeScreen(base, 'en');

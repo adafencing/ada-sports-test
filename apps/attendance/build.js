@@ -93,6 +93,7 @@ copyDir(path.join(ROOT, 'fencing-hub', 'attendance'), path.join('fencing-hub', '
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub.css'), 'fencing-hub/assets/hub.css');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-constants.js'), 'fencing-hub/assets/hub-constants.js');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-planned.js'), 'fencing-hub/assets/hub-planned.js');
+copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-attendance.js'), 'fencing-hub/assets/hub-attendance.js');
 copyFile(path.join(ROOT, 'fencing-hub', 'assets', 'hub-i18n.js'), 'fencing-hub/assets/hub-i18n.js');
 
 // shared assets

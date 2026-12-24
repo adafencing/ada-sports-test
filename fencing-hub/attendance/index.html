@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e5244fa2"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=b8e58e57"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -76,6 +76,16 @@
 .at-msg{font-size:.85rem;font-weight:600}
 .at-msg.ok{color:var(--ts-green)}
 .at-msg.err{color:var(--ts-warn)}
+.at-prog{margin-bottom:12px}.at-prog .at-chip{min-width:110px;font-size:1rem}
+.at-sess{margin:10px 0 14px}.at-sess .at-chip.done{border-color:var(--ts-green);color:var(--ts-green)}.at-sess .at-chip.on.done{color:#fff}
+.at-sess .at-add{border-style:dashed;background:transparent}
+.at-empty-inline{color:var(--ts-muted);font-size:.9rem;align-self:center}
+.at-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}.at-head h2{margin:0}
+.at-all{background:var(--ts-mint,#4ade80);color:#0b3d22}
+.at-meta{margin-bottom:12px}.at-meta summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--ts-green)}
+.at-legacy{padding:0 8px;border-radius:20px;font-size:.72rem;font-weight:700;background:#FEF3C7;color:#92400E}
+.at-st{height:44px;min-width:44px}.at-ls:disabled{opacity:.4;cursor:not-allowed}
+
 </style>
 </head>
 <body>
@@ -111,25 +121,19 @@
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
-  <div class="at-chips at-cats" id="at-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
+  <div class="at-chips at-prog" id="at-prog" role="group" aria-label="Programme" data-i18n-aria="rep.programme"></div>
   <div class="at-bar">
-    <button class="at-btn ghost" id="at-prev" type="button" aria-label="Previous day" data-i18n-aria="att.prevDay"><span class="hub-arrow">&larr;</span></button>
+    <button class="at-btn ghost at-nav" id="at-prev" type="button" aria-label="Previous day" data-i18n-aria="att.prevDay"><span class="hub-arrow">&larr;</span></button>
     <input class="at-in at-date" id="at-date" type="date" aria-label="Date" data-i18n-aria="att.date">
-    <button class="at-btn ghost" id="at-next" type="button" aria-label="Next day" data-i18n-aria="att.nextDay"><span class="hub-arrow">&rarr;</span></button>
+    <button class="at-btn ghost at-nav" id="at-next" type="button" aria-label="Next day" data-i18n-aria="att.nextDay"><span class="hub-arrow">&rarr;</span></button>
     <button class="at-btn ghost" id="at-today" type="button" data-i18n="att.today">Today</button>
     <span class="at-datelabel" id="at-datelabel"></span>
   </div>
 
-  <div class="at-cols">
-    <section class="at-panel" aria-label="Sessions" data-i18n-aria="att.sessions">
-      <h2 data-i18n="att.sessions">Sessions</h2>
-      <div class="at-list" id="at-list"></div>
-      <div class="at-savebar"><button class="at-btn ghost" id="at-extra" type="button" data-i18n="att.newSession">+ New session</button></div>
-    </section>
-    <section class="at-panel" aria-label="Athletes" data-i18n-aria="att.athletesRegion" id="at-right">
-      <div class="at-empty" data-i18n="common.loading">Loading…</div>
-    </section>
-  </div>
+  <div class="at-chips at-sess" id="at-sess" role="group" aria-label="Sessions" data-i18n-aria="att.sessions"></div>
+  <section class="at-panel" aria-label="Athletes" data-i18n-aria="att.athletesRegion" id="at-right">
+    <div class="at-empty" data-i18n="common.loading">Loading…</div>
+  </section>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -139,36 +143,30 @@
 <script src="/assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
-<script src="/fencing-hub/assets/hub-constants.js?v=9d0f8b15"></script>
+<script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=30dd027c"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=dfa665e7"></script>
 <script>
 /* ═══════════════════════════════════════
-   CONSTANTS + STATE
-   Record: attendance/{orgId}/records/{date}_{key}. The session list comes from the Weekly plan of each team (HubPlanned, read-only):
-   key = am_fencing | pm_sc | ... (see hub-planned.js; a session without AM/PM is am_*, and old records {date}_day_* still match it). A session added by hand is {date}_x_{base36} (ad-hoc); older plan-slot ids
-   like {date}_strength1 still open and save. A saved record that matches no planned key is listed as "Not in current plan".
-   The category filter (All | one of HUB_TEAMS) decides which athletes are listed, which sessions are shown,
-   and the teams[] of a NEW session. teams[] is not an editable field (a planned session adds the team(s) whose plan it came from on save).
-   In All, one planned session shared by several teams is ONE item (one record) with those teams as tags.
-   All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, team names, locations) never change.
+   ATTENDANCE BY PROGRAMME (SOTC | Reserve)
+   Record: attendance/{orgId}/records/{date}_{key}. The session chips of a day = the de-duplicated union of the planned slots of the programme's athletes (their category's team plan,
+   or their own individual day: HubPlanned.getAthletePlan), see hub-attendance.js (HubAtt: slots, marks, the one save). key = am_fencing | pm_sc | ... (a session without AM/PM is am_*,
+   old records {date}_day_* still match it). A session added by hand is {date}_x_{base36} (ad-hoc). A saved record the plan does not list shows as "Not in current plan".
+   Rows show the athlete's category as a chip. Buttons P / I / A + the lesson tick (only with P); legacy L / E marks in old records still show.
+   All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, categories, locations, programmes) never change.
 ═══════════════════════════════════════ */
-var CODES = ['P', 'L', 'E', 'I', 'A'];
-var CAT_KEY = 'ts:attendance:category';
+var PROG_KEY = 'ts:attendance:programme';
 
 var user = null;
-var roster = [];            // [{id, name, team}]
+var roster = [];            // [{id, name, team, programme}]
 var curDate = '';
-var cat = 'All';            // 'All' | HUB_TEAMS[i]
+var prog = 'SOTC';          // 'SOTC' | 'Reserve'
 var dayRecs = [];           // [{recordId, rec}] the records saved for the date
-var indivDay = {};          // uid -> the athlete's individual day document for the date (athleteAdjustments); an athlete in it is tagged "Individual" (still markable)
-var planRes = {};           // team -> HubPlanned.getPlan() result for the date ({status, sessions})
-var dayItems = [];          // [{recordId, source:'record'|'planned'|'draft', rec, teams, planned}]  (planned = the plan slot, or null)
-var cur = null;             // working copy of the selected item
+var planOf = {};            // uid -> HubPlanned.getAthletePlan() result for the date ({status, sessions, individual})
+var dayItems = [];          // [{recordId, source:'record'|'planned'|'draft', rec, planned}]  (planned = the slot, or null)
+var cur = null;             // {item, work}
 var loadTok = 0;
 
-/* ═══════════════════════════════════════
-   HELPERS
-═══════════════════════════════════════ */
 function el(tag, cls, text) {
   var n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -189,121 +187,87 @@ function setMsg(text, kind) {
   m.className = 'at-msg' + (kind ? ' ' + kind : '');
   m.textContent = text || '';
 }
-function confirmDiscard() {
-  return !(cur && cur.dirty) || window.confirm(hubT('att.confirmDiscard'));
-}
+function confirmDiscard() { return !(cur && cur.work.dirty) || window.confirm(hubT('att.confirmDiscard')); }
 function markName(c) { return hubT('common.mark.' + c + '.name'); }
 function setSubtitle() {
   var role = hubRoleLabel(user);
   document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + (role ? ' · ' + role : '');
 }
-function renderDateLabel() {
-  document.getElementById('at-datelabel').textContent = curDate ? hubFmtDate(curDate, 'long') : '';
-}
+function renderDateLabel() { document.getElementById('at-datelabel').textContent = curDate ? hubFmtDate(curDate, 'long') : ''; }
+function viewOnly() { return hubIsHpd(user); }
+function progAthletes() { return HubAtt.athletesIn(roster, prog); }
+function loadProg() { try { var v = window.localStorage.getItem(PROG_KEY); if (v === 'SOTC' || v === 'Reserve') return v; } catch (e) {} return 'SOTC'; }
+function saveProg() { try { window.localStorage.setItem(PROG_KEY, prog); } catch (e) {} }
 
-/* ═══════════════════════════════════════
-   CATEGORY FILTER
-═══════════════════════════════════════ */
-function validCat(c) { return c === 'All' || HUB_TEAMS.indexOf(c) > -1; }
-function loadCat() {
-  try { var v = window.localStorage.getItem(CAT_KEY); if (validCat(v)) return v; } catch (e) {}
-  return 'All';
-}
-function saveCat() { try { window.localStorage.setItem(CAT_KEY, cat); } catch (e) {} }
-function teamRank(t) { var i = HUB_TEAMS.indexOf(t); return i < 0 ? HUB_TEAMS.length : i; }
-function newSessionTeams() { return cat === 'All' ? HUB_TEAMS.slice() : [cat]; }
-
-/* Category an existing record belongs to: its single team, or All for a multi-team (or unknown) record. */
-function catForTeams(teams) {
-  var t = (Array.isArray(teams) ? teams : []).filter(function (x) { return HUB_TEAMS.indexOf(x) > -1; });
-  return t.length === 1 ? t[0] : 'All';
-}
-/* Athletes listed for the current category. All = every athlete, ordered by team (HUB_TEAMS order, then no team), then name. */
-function listedAthletes() {
-  var list = cat === 'All' ? roster.slice() : roster.filter(function (a) { return a.team === cat; });
-  if (cat === 'All' && cur && cur.item.planned) {         // a planned session in All: only the teams that train in it (plus anyone already marked)
-    list = list.filter(function (a) { return cur.item.teams.indexOf(a.team) > -1 || cur.teams.indexOf(a.team) > -1 || cur.marks[a.id]; });
-  }
-  return list.sort(function (a, b) { return teamRank(a.team) - teamRank(b.team) || a.name.localeCompare(b.name); });
-}
-/* Sessions shown on the left for the current category. */
-function shownItems() {
-  return dayItems.filter(function (i) {
-    return i.source === 'draft' || i.planned || cat === 'All' || (Array.isArray(i.rec.teams) && i.rec.teams.indexOf(cat) > -1);
+/* ═══ programme toggle ═══ */
+function renderProg() {
+  var box = document.getElementById('at-prog');
+  box.textContent = '';
+  HUB_PROGRAMMES.forEach(function (p) {
+    var n = HubAtt.athletesIn(roster, p.id).length;
+    var b = el('button', 'at-chip' + (p.id === prog ? ' on' : ''), hubOpt('common.prog', p.id) + (roster.length ? ' · ' + n : '')); b.type = 'button';
+    b.dataset.prog = p.id; b.setAttribute('aria-pressed', p.id === prog ? 'true' : 'false');
+    b.addEventListener('click', function () { setProg(p.id); });
+    box.appendChild(b);
   });
 }
-
-/* ═══════════════════════════════════════
-   PLAN (read-only, from the Weekly plan) -> list items
-═══════════════════════════════════════ */
-function scopeTeams() { return cat === 'All' ? HUB_TEAMS.slice() : [cat]; }
-function slotRank(s) { return s.time === 'AM' ? 0 : s.time === 'PM' ? 2 : 1; }
-/* The planned sessions of the current category for the date. In All, a session two teams share (same key) is one slot with both teams. */
-function plannedSlots() {
-  var by = {}, out = [];
-  scopeTeams().forEach(function (t) {
-    var r = planRes[t];
-    if (!r || r.status !== 'ok') return;
-    r.sessions.forEach(function (s) {
-      var g = by[s.key];
-      if (!g) { g = by[s.key] = { key: s.key, label: s.label, type: s.type, time: s.time, kind: s.kind, teams: [] }; out.push(g); }
-      g.teams.push(t);
-    });
-  });
-  return out.sort(function (a, b) { return slotRank(a) - slotRank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
+function setProg(p) {
+  if (p === prog) return;
+  if (!confirmDiscard()) return;
+  prog = p; saveProg();
+  dayItems = buildItems(false); cur = null;
+  renderProg(); renderChips(); selectFirst();
 }
+
+/* ═══ items: the planned slots of the programme, then its other saved records, then an ad-hoc draft ═══ */
 function slotName(s) {
   var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
   return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
-}
-/* Saved records the plan does not (or no longer) list. Flagged only when a plan exists for one of their teams. */
-function recordUnplanned(r) {
-  var ts = (Array.isArray(r.teams) ? r.teams : []).filter(function (x) { return HUB_TEAMS.indexOf(x) > -1; });
-  if (!ts.length) ts = scopeTeams();
-  return ts.some(function (t) { return planRes[t] && planRes[t].status === 'ok'; });
 }
 function recSort(a, b) {
   var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
   return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
 }
-/* planned slots first (AM, PM; each opens its saved record when there is one), then the other saved records, then an unsaved ad-hoc draft. */
+function recordIsMine(r) {
+  if (r.programme === prog) return true;
+  var set = {}; progAthletes().forEach(function (a) { set[a.id] = true; });
+  return Object.keys(r.marks || {}).some(function (k) { return set[k]; });
+}
 function buildItems(keepDrafts) {
   var byId = {}, used = {};
   dayRecs.forEach(function (r) { byId[r.recordId] = r; });
-  var items = plannedSlots().map(function (slot) {
+  var items = HubAtt.slotsFor(progAthletes(), planOf).map(function (slot) {
     var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, curDate, slot.key), r = byId[id];   // a record saved as {date}_day_* is the alias of am_*
     used[id] = true;
-    return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, teams: slot.teams.slice(), planned: slot };
+    return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, planned: slot };
   });
-  dayRecs.filter(function (r) { return !used[r.recordId]; }).sort(recSort).forEach(function (r) {
+  dayRecs.filter(function (r) { return !used[r.recordId] && recordIsMine(r.rec); }).sort(recSort).forEach(function (r) {
     items.push({ recordId: r.recordId, source: 'record', rec: r.rec, planned: null });
   });
   if (keepDrafts) dayItems.forEach(function (i) { if (i.source === 'draft') items.push(i); });
   return items;
 }
+function itemTitle(i) { var r = i.rec; return i.planned ? slotName(i.planned) : (r && r.title ? r.title : hubT('att.newSessionH')); }
 
 function renderChips() {
-  var box = document.getElementById('at-cats');
+  var box = document.getElementById('at-sess');
   box.textContent = '';
-  ['All'].concat(HUB_TEAMS).forEach(function (c) {
-    var b = el('button', 'at-chip' + (c === cat ? ' on' : ''), c === 'All' ? hubT('common.all') : c); b.type = 'button';
-    b.setAttribute('aria-pressed', c === cat ? 'true' : 'false');
-    b.addEventListener('click', function () { setCat(c); });
+  if (!dayItems.length) box.appendChild(el('span', 'at-empty-inline', hubT('att.noPlanned')));
+  dayItems.forEach(function (i) {
+    var taken = !!i.rec, b = el('button', 'at-chip at-sc' + (cur && cur.item === i ? ' on' : '') + (taken ? ' done' : ''), itemTitle(i) + (taken ? ' ✓' : '')); b.type = 'button';
+    b.dataset.record = i.recordId; b.setAttribute('aria-pressed', cur && cur.item === i ? 'true' : 'false');
+    if (!i.planned && i.rec) b.title = hubT('att.notInPlan');
+    b.addEventListener('click', function () { selectItem(i, false); });
     box.appendChild(b);
   });
-}
-function setCat(c) {
-  if (c === cat) return;
-  if (!confirmDiscard()) return;
-  cat = c; saveCat();
-  dayItems = buildItems(false);                           // the planned sessions follow the category; an unsaved ad-hoc draft is dropped as before
-  cur = null;
-  renderChips(); renderList(); renderRight();
+  if (!viewOnly()) {
+    var add = el('button', 'at-chip at-add', hubT('att.newSession')); add.type = 'button'; add.id = 'at-extra';
+    add.addEventListener('click', addNew);
+    box.appendChild(add);
+  }
 }
 
-/* ═══════════════════════════════════════
-   LOAD
-═══════════════════════════════════════ */
+/* ═══ load ═══ */
 async function loadRoster(u) {
   var assigned = u.assignedAthletes;
   try {                                                   // don't trust the boot snapshot
@@ -320,145 +284,65 @@ async function loadRoster(u) {
   }
   roster = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme) };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
-
-/* Who has an individual day on the date (read-only; a failed read just leaves the tags out: attendance never depends on it). uid -> day document. */
-async function loadIndividual(date) {
-  var out = {};
-  await Promise.all(roster.map(function (a) {
-    return Promise.resolve().then(function () { return HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, date, date); }).then(function (d) { if (d[date]) out[a.id] = d[date]; }, function (e) { console.warn('[hub] individual day not available for', a.id, errText(e)); });
-  }));
-  return out;
-}
-
-/* The plan of every team for the date. Never rejects: a team whose plan cannot be read is simply "no plan" (the ad-hoc way still works). */
+/* The plan of every athlete for the date (team plan, or their own individual day). Never rejects: an athlete whose plan cannot be read is "no plan" (the ad-hoc way still works). */
 async function loadPlans(date) {
   var out = {};
-  await Promise.all(HUB_TEAMS.map(async function (t) {
-    try { out[t] = await HubPlanned.getPlan(window.db, user.orgId, t, date); }
-    catch (e) { out[t] = { status: 'error', sessions: [] }; }
-    if (out[t].status === 'error') console.warn('[hub] plan not available for', t, errText(out[t].err));
+  await Promise.all(roster.map(async function (a) {
+    if (!a.team || !a.programme) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
+    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, user.orgId, a.id, a.team, date); }
+    catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
+    if (out[a.id].status === 'error') console.warn('[hub] plan not available for', a.id, errText(out[a.id].err));
   }));
   return out;
 }
-
 async function loadDay(keepRecordId) {
   var tok = ++loadTok;
-  var list = document.getElementById('at-list');
-  list.textContent = '';
-  list.appendChild(el('div', 'at-empty', hubT('common.loading')));
-  cur = null; renderRight();
-  var snap, plans, indiv;
+  var box = document.getElementById('at-right');
+  box.textContent = '';
+  box.appendChild(el('div', 'at-empty', hubT('common.loading')));
+  cur = null;
+  var snap, plans;
   try {
-    var pp = loadPlans(curDate), ip = loadIndividual(curDate);
+    var pp = loadPlans(curDate);
     snap = await recordsCol().where('date', '==', curDate).get();
-    plans = await pp; indiv = await ip;
+    plans = await pp;
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
-    list.textContent = '';
-    list.appendChild(el('div', 'at-empty', hubT('att.loadError', { err: errText(e) })));
+    box.textContent = '';
+    box.appendChild(el('div', 'at-empty', hubT('att.loadError', { err: errText(e) })));
     return;
   }
   if (tok !== loadTok) return;
   dayRecs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
-  planRes = plans; indivDay = indiv || {};
+  planOf = plans;
   dayItems = buildItems(false);
-  renderList();
+  renderChips();
   var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId || (i.planned && curDate + '_' + i.planned.key === keepRecordId); })[0];
-  if (pick) selectItem(pick, true); else renderRight();
+  if (pick) selectItem(pick, true); else selectFirst();
 }
-
-/* ═══════════════════════════════════════
-   WORKING COPY
-═══════════════════════════════════════ */
-function makeCur(item) {
-  var r = item.rec;
-  var marks = {};
-  var orig = {}, lessons = {}, origLessons = {};
-  if (r && r.lessons) Object.keys(r.lessons).forEach(function (k) { if (r.lessons[k] === true) { lessons[k] = true; origLessons[k] = true; } });   // lessons: {uid: true}; kept as loaded
-  if (r && r.marks) Object.keys(r.marks).forEach(function (k) {
-    var m = r.marks[k] || {};
-    marks[k] = { s: m.s, note: m.note || '' };
-    orig[k] = true;
-  });
-  return {
-    item: item, isNew: !r, dirty: false,
-    type: r ? (r.type === 'sc' ? 'sc' : 'fencing') : (item.planned ? item.planned.type : 'fencing'),
-    title: r ? (r.title || '') : (item.planned ? (item.planned.label || slotName(item.planned)) : ''),
-    time: r ? (r.time || '') : '',
-    location: r ? (r.location || '') : 'Dammam',
-    teams: r ? (Array.isArray(r.teams) ? r.teams.slice() : []) : item.teams.slice(),   // not editable; shown only as tags
-    marks: marks, origMarks: orig, lessons: lessons, origLessons: origLessons
-  };
+function selectFirst() {
+  var i = dayItems.filter(function (x) { return !x.rec; })[0] || dayItems[0];
+  if (i) selectItem(i, true); else { cur = null; renderChips(); renderRight(); }
 }
 function selectItem(item, force) {
   if (!force && cur && cur.item !== item && !confirmDiscard()) return;
   dayItems = dayItems.filter(function (i) { return i.source !== 'draft' || i === item; });
-  if (item.rec && !item.planned) {                        // opening a saved (unplanned) session switches the filter to its category
-    var c = catForTeams(item.rec.teams);
-    if (c !== cat) { cat = c; saveCat(); renderChips(); }
-  }
-  cur = makeCur(item);
-  renderList(); renderRight();
+  cur = { item: item, work: HubAtt.makeWork(item.rec, item.planned ? { type: item.planned.type, title: item.planned.label || slotName(item.planned) } : null) };
+  renderChips(); renderRight();
 }
 
-/* ═══════════════════════════════════════
-   RENDER — left
-═══════════════════════════════════════ */
-function teamTags(teams) {
-  var box = el('div', 'at-tags');
-  var t = Array.isArray(teams) ? teams : [];
-  if (t.length === HUB_TEAMS.length && HUB_TEAMS.every(function (x) { return t.indexOf(x) > -1; })) {
-    box.appendChild(el('span', 'at-tag', hubT('att.allTeams')));
-  } else {
-    t.forEach(function (x) { box.appendChild(el('span', 'at-tag', x)); });
-  }
-  return box;
-}
-function renderList() {
-  var list = document.getElementById('at-list');
-  list.textContent = '';
-  var items = shownItems();
-  var hasPlan = items.some(function (i) { return i.planned; });
-  if (!items.length) {                                    // rest day, no plan, date outside the season, no template: same message, ad-hoc stays available
-    list.appendChild(el('div', 'at-empty', hubT('att.noPlanned')));
-    list.appendChild(el('div', 'at-empty at-hint', hubT('att.noPlannedHint')));
-    return;
-  }
-  if (!hasPlan) list.appendChild(el('div', 'at-note', hubT('att.noPlanned')));
-  items.forEach(function (i) {
-    var b = el('button', 'at-item' + (cur && cur.item === i ? ' on' : ''));
-    b.type = 'button';
-    var r = i.rec;
-    b.appendChild(el('span', 'at-item-t', i.planned ? slotName(i.planned) : (r && r.title ? r.title : hubT('att.newSessionH'))));
-    var sub = (r ? (r.type === 'sc' ? hubT('common.sc') : hubT('common.fencing')) : '');
-    if (i.planned) sub = (r && r.title) || i.planned.label || '';
-    if (r && r.time) sub = r.time + (sub ? ' · ' + sub : '');
-    if (sub) b.appendChild(el('span', 'at-item-s', sub));
-    b.appendChild(teamTags(i.planned ? i.teams : (r ? r.teams : i.teams)));
-    var n = r && r.marks ? Object.keys(r.marks).length : 0;
-    b.appendChild(el('span', 'at-badge' + (r ? ' done' : ''), r ? hubT('att.taken', { n: n }) : (i.planned ? hubT('att.notTaken') : hubT('att.unsaved'))));
-    if (r && !i.planned && recordUnplanned(r)) b.appendChild(el('span', 'at-badge', hubT('att.notInPlan')));
-    b.addEventListener('click', function () { selectItem(i, false); });
-    list.appendChild(b);
-  });
-}
-
-/* ═══════════════════════════════════════
-   RENDER — right
-═══════════════════════════════════════ */
+/* ═══ render ═══ */
 function field(label, node) {
   var f = el('div', 'at-fld');
   f.appendChild(el('span', 'at-lbl', label));
   f.appendChild(node);
   return f;
 }
-function touch() { cur.dirty = true; setMsg(''); }
-/* The HPD is read-only: every control of the open record is disabled, there is no Save bar and no + New session button. */
-function viewOnly() { return hubIsHpd(user); }
+function touch() { cur.work.dirty = true; setMsg(''); }
 function lockForHpd() {
   if (!viewOnly()) return;
   var box = document.getElementById('at-right');
@@ -466,47 +350,59 @@ function lockForHpd() {
     Array.prototype.forEach.call(box.querySelectorAll('input, select, textarea, button'), function (c) { c.disabled = true; });
     Array.prototype.forEach.call(box.querySelectorAll('.at-savebar'), function (c) { c.parentNode.removeChild(c); });
   }
-  var ex = document.getElementById('at-extra'); if (ex) ex.style.display = 'none';
 }
+function listed() { return cur ? HubAtt.listFor(progAthletes(), cur.item.planned, cur.work) : []; }
 
 function renderRight() {
   var box = document.getElementById('at-right');
   box.textContent = '';
+  var noProg = roster.filter(function (a) { return !a.programme; }).length;
+  if (noProg) box.appendChild(el('div', 'at-note', hubT('att.noProgrammeNote', { n: noProg })));
   if (!cur) {
-    box.appendChild(el('div', 'at-empty', hubT('att.selectOrNew')));
+    box.appendChild(el('div', 'at-empty', progAthletes().length ? hubT('att.noPlanned') : (roster.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes'))));
+    if (progAthletes().length) box.appendChild(el('div', 'at-empty at-hint', hubT('att.noPlannedHint')));
     return;
   }
-  box.appendChild(el('h2', null, cur.item.planned ? slotName(cur.item.planned) : cur.isNew ? hubT('att.newSessionH') : hubT('att.tabTake')));
+  var w = cur.work;
+  var head = el('div', 'at-head');
+  head.appendChild(el('h2', null, cur.item.planned ? slotName(cur.item.planned) : w.isNew ? hubT('att.newSessionH') : (w.title || hubT('att.tabTake'))));
+  var all = el('button', 'at-btn at-all', hubT('att.allPresent')); all.type = 'button'; all.id = 'at-all';
+  all.addEventListener('click', function () { if (HubAtt.allPresent(w, listed())) { setMsg(''); renderAthletes(); } });
+  head.appendChild(all);
+  box.appendChild(head);
 
+  var det = el('details', 'at-meta'); det.id = 'at-meta'; if (w.isNew && !cur.item.planned) det.open = true;
+  det.appendChild(el('summary', null, hubT('att.details')));
   var grid = el('div', 'at-grid');
-  var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = cur.title;
+  var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = w.title;
   title.setAttribute('aria-label', hubT('att.fTitleAria')); title.setAttribute('aria-required', 'true');
-  title.addEventListener('input', function () { cur.title = title.value; touch(); });
+  title.addEventListener('input', function () { w.title = title.value; touch(); });
   grid.appendChild(field(hubT('att.fTitle'), title));
-  var time = el('input', 'at-in'); time.type = 'time'; time.value = cur.time; time.setAttribute('aria-label', hubT('att.fTime'));
-  time.addEventListener('input', function () { cur.time = time.value; touch(); });
+  var time = el('input', 'at-in'); time.type = 'time'; time.value = w.time; time.setAttribute('aria-label', hubT('att.fTime'));
+  time.addEventListener('input', function () { w.time = time.value; touch(); });
   grid.appendChild(field(hubT('att.fTime'), time));
   var loc = el('select', 'at-in'); loc.setAttribute('aria-label', hubT('att.fLocation'));
   var opts = HUB_LOCATIONS.slice();
-  if (cur.location && opts.indexOf(cur.location) < 0) opts.push(cur.location);   // keep a stored value that isn't in the list
-  if (!cur.location) { var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0); }
+  if (w.location && opts.indexOf(w.location) < 0) opts.push(w.location);   // keep a stored value that isn't in the list
+  if (!w.location) { var l0 = el('option', null, '—'); l0.value = ''; loc.appendChild(l0); }
   opts.forEach(function (l) { var o = el('option', null, hubOpt('common.loc', l)); o.value = l; loc.appendChild(o); });
-  loc.value = cur.location;
-  loc.addEventListener('change', function () { cur.location = loc.value; touch(); });
+  loc.value = w.location;
+  loc.addEventListener('change', function () { w.location = loc.value; touch(); });
   grid.appendChild(field(hubT('att.fLocation'), loc));
   var seg = el('div', 'at-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', hubT('att.sessionType'));
   [['fencing', hubT('common.fencing')], ['sc', hubT('common.sc')]].forEach(function (t) {
-    var b = el('button', cur.type === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur.type === t[0] ? 'true' : 'false');
+    var b = el('button', w.type === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.setAttribute('aria-pressed', w.type === t[0] ? 'true' : 'false');
     b.addEventListener('click', function () {
-      cur.type = t[0]; touch();
-      Array.prototype.forEach.call(seg.children, function (c, i) { var on = ['fencing', 'sc'][i] === cur.type; c.className = on ? 'on' : ''; c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      w.type = t[0]; touch();
+      Array.prototype.forEach.call(seg.children, function (c, i) { var on = ['fencing', 'sc'][i] === w.type; c.className = on ? 'on' : ''; c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     });
     seg.appendChild(b);
   });
   grid.appendChild(field(hubT('att.fType'), seg));
-  box.appendChild(grid);
+  det.appendChild(grid);
+  box.appendChild(det);
 
-  box.appendChild(el('div', 'at-legend', CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
+  box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
   box.appendChild(ath);
 
@@ -525,111 +421,76 @@ function renderAthletes() {
   var box = document.getElementById('at-ath');
   if (!box) return;
   box.textContent = '';
-  var vis = listedAthletes();
+  var vis = listed(), w = cur.work;
   if (!vis.length) {
-    box.appendChild(el('div', 'at-empty', roster.length ? hubT('att.noAthletesCat', { cat: cat === 'All' ? hubT('common.all') : cat }) : hubT('att.noAthletes')));
+    box.appendChild(el('div', 'at-empty', progAthletes().length ? hubT('att.noPlanned') : hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) })));
     return;
   }
   vis.forEach(function (a) {
-    var row = el('div', 'at-ath');
+    var row = el('div', 'at-ath'); row.dataset.uid = a.id;
     var nm = el('div', 'at-ath-n', a.name);
-    if (cat === 'All') nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
-    if (indivDay[a.id]) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (indivDay[a.id].reason ? ': ' + indivDay[a.id].reason : ''); nm.appendChild(ind); }
+    nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
+    var pl = planOf[a.id];
+    if (pl && pl.individual) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (pl.reason ? ': ' + pl.reason : ''); nm.appendChild(ind); }
     row.appendChild(nm);
     var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', hubT('att.statusFor', { name: a.name }));
+    var legacy = el('span', 'at-legacy'); legacy.dataset.legacy = '1';
     var note = el('input', 'at-in at-nt'); note.type = 'text'; note.maxLength = 200; note.placeholder = hubT('att.note');
     note.setAttribute('aria-label', hubT('att.noteFor', { name: a.name }));
     var btns = [];
     var ls = el('button', 'at-ls', hubT('att.lesson')); ls.type = 'button'; ls.dataset.uid = a.id;
     ls.setAttribute('aria-label', hubT('att.lessonFor', { name: a.name }));
     var paint = function () {
-      var m = cur.marks[a.id];
-      var canLesson = !!m && (m.s === 'P' || m.s === 'L');   // a lesson can only be given to an athlete who was there
-      ls.style.display = canLesson ? '' : 'none';
-      var lOn = canLesson && !!cur.lessons[a.id]; ls.className = 'at-ls' + (lOn ? ' on' : ''); ls.setAttribute('aria-pressed', lOn ? 'true' : 'false');
+      var m = w.marks[a.id];
+      var canLesson = HubAtt.lessonEnabled(w, a.id);
+      ls.disabled = !canLesson || viewOnly();
+      var lOn = !!m && (m.s === 'P' || m.s === 'L') && !!w.lessons[a.id]; ls.className = 'at-ls' + (lOn ? ' on' : ''); ls.setAttribute('aria-pressed', lOn ? 'true' : 'false');
       btns.forEach(function (b) { var on = !!m && m.s === b.code; b.el.className = 'at-st ' + b.code + (on ? ' on' : ''); b.el.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-      note.disabled = !m;
+      var lg = m && HubAtt.LEGACY.indexOf(m.s) > -1;
+      legacy.style.display = lg ? '' : 'none'; legacy.textContent = lg ? hubT('common.mark.' + m.s + '.name') : '';
+      note.disabled = !m || viewOnly();
       note.value = m ? m.note : '';
     };
-    CODES.forEach(function (code) {
-      var b = el('button', 'at-st ' + code, hubT('common.mark.' + code + '.btn')); b.type = 'button'; b.title = markName(code);
+    HubAtt.CODES.forEach(function (code) {
+      var b = el('button', 'at-st ' + code, hubT('common.mark.' + code + '.btn')); b.type = 'button'; b.title = markName(code); b.dataset.code = code;
       b.setAttribute('aria-label', hubT('att.markAria', { mark: markName(code), name: a.name }));
-      b.addEventListener('click', function () {
-        var m = cur.marks[a.id];
-        if (m && m.s === code) delete cur.marks[a.id];    // tap again to unmark
-        else cur.marks[a.id] = { s: code, note: m ? m.note : '' };   // the STORED value is always P/L/E/I/A
-        if (!cur.marks[a.id] || (code !== 'P' && code !== 'L')) delete cur.lessons[a.id];   // lessons only with P / L
-        touch(); paint();
-      });
+      b.addEventListener('click', function () { HubAtt.setMark(w, a.id, code); setMsg(''); paint(); });   // tap again to unmark; the STORED value is always P / I / A (or a legacy L / E kept as loaded)
       btns.push({ code: code, el: b });
       sts.appendChild(b);
     });
-    note.addEventListener('input', function () { if (cur.marks[a.id]) { cur.marks[a.id].note = note.value; touch(); } });
-    ls.addEventListener('click', function () { if (cur.lessons[a.id]) delete cur.lessons[a.id]; else cur.lessons[a.id] = true; touch(); paint(); });
-    row.appendChild(sts); row.appendChild(ls); row.appendChild(note);
+    note.addEventListener('input', function () { if (w.marks[a.id]) { w.marks[a.id].note = note.value; touch(); } });
+    ls.addEventListener('click', function () { if (HubAtt.toggleLesson(w, a.id)) { setMsg(''); paint(); } });
+    row.appendChild(sts); row.appendChild(ls); row.appendChild(legacy); row.appendChild(note);
     paint();
     box.appendChild(row);
   });
   lockForHpd();
 }
 
-/* ═══════════════════════════════════════
-   SAVE — one set(..., {merge:true}) of the record doc.
-   Rules: create → takenBy = updatedBy = my uid; update → takenBy untouched, updatedBy = my uid.
-   merge:true deep-merges maps, so athletes unmarked since load are sent as FieldValue.delete().
-   Marks for athletes not currently listed (other categories) are kept as loaded and saved with the rest.
-═══════════════════════════════════════ */
+/* ═══ save: HubAtt.save = one batch (the record + the lessonLog mirror). Rules: create -> takenBy = updatedBy = my uid; update -> takenBy untouched, updatedBy = my uid.
+   Marks of athletes not listed (the other programme, or not in this slot) are not sent, merge:true keeps them. ═══ */
 async function doSave() {
   if (!cur) return;
-  var title = cur.title.trim();
-  if (!title) { setMsg(hubT('att.enterTitle'), 'err'); return; }
-  var un = listedAthletes().filter(function (a) { return !cur.marks[a.id]; }).length;
+  var w = cur.work;
+  if (!w.title.trim()) { var d = document.getElementById('at-meta'); if (d) d.open = true; setMsg(hubT('att.enterTitle'), 'err'); return; }
+  var un = HubAtt.unmarkedCount(w, listed());
   if (un > 0 && !window.confirm(un === 1 ? hubT('att.unmarked1') : hubT('att.unmarkedN', { n: un }))) return;
-  var item = cur.item;
-  var FV = firebase.firestore.FieldValue;
-  var marks = {};
-  Object.keys(cur.marks).forEach(function (k) { marks[k] = { s: cur.marks[k].s, note: cur.marks[k].note || '' }; });
-  Object.keys(cur.origMarks).forEach(function (k) { if (!cur.marks[k]) marks[k] = FV.delete(); });
-  var lessons = {}, anyLesson = false;                    // lessons: {uid: true} for athletes marked P / L and ticked; a removed tick is sent as FieldValue.delete()
-  Object.keys(cur.lessons).forEach(function (k) { var m = cur.marks[k]; if (cur.lessons[k] && m && (m.s === 'P' || m.s === 'L')) { lessons[k] = true; anyLesson = true; } });
-  Object.keys(cur.origLessons).forEach(function (k) { if (!lessons[k]) { lessons[k] = FV.delete(); anyLesson = true; } });
-  var teams = cur.teams.slice();                          // a planned session also records the team(s) whose plan it came from
-  if (item.planned) item.planned.teams.forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
-  var data = {
-    orgId: user.orgId, date: curDate, time: cur.time || '', type: cur.type, title: title,
-    location: cur.location || '', teams: teams, marks: marks,
-    updatedBy: user.uid, updatedAt: FV.serverTimestamp()
-  };
-  if (anyLesson) data.lessons = lessons;                   // no lessons at all: the field is not written (records stay exactly as before)
-  if (cur.isNew) { data.takenBy = user.uid; data.sourceRef = null; }   // existing records keep whatever sourceRef they have
-  var btn = document.getElementById('at-save');
+  var item = cur.item, btn = document.getElementById('at-save');
   btn.disabled = true; setMsg(hubT('att.saving'));
   try {
-    /* ONE batch: the record (the source of truth) + the lessonLog mirror, so a lesson tick and its mirror entry are saved or failed together.
-       lessonLog/{org}/entries/{recordId}_{uid} = {athleteUid, date, recordId, enteredBy, createdAt}: CREATED for a newly ticked athlete, DELETED for an un-ticked one
-       (an entry that already mirrors an unchanged tick is left alone: the rules allow create / delete only). Athletes read their own entries (step 2). */
-    var batch = window.db.batch(), logCol = window.db.collection('lessonLog').doc(user.orgId).collection('entries');
-    batch.set(recordsCol().doc(item.recordId), data, { merge: true });
-    Object.keys(lessons).forEach(function (k) {
-      var ref = logCol.doc(item.recordId + '_' + k);
-      if (lessons[k] === true) { if (!cur.origLessons[k]) batch.set(ref, { athleteUid: k, date: curDate, recordId: item.recordId, enteredBy: user.uid, createdAt: FV.serverTimestamp() }); }
-      else batch.delete(ref);
-    });
-    await batch.commit();
+    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: user, date: curDate, recordId: item.recordId, programme: prog, programmeAthletes: progAthletes(), work: w });
   } catch (e) {
     console.error('[hub] attendance save failed', e);
     btn.disabled = false;
     setMsg(hubT('att.saveFailed', { err: errText(e) }), 'err');
     return;
   }
-  cur.dirty = false;
+  w.dirty = false;
   await loadDay(item.recordId);
   setMsg(hubT('att.saved'), 'ok');
 }
 
-/* ═══════════════════════════════════════
-   DATE + NEW SESSION + LANGUAGE + BOOT
-═══════════════════════════════════════ */
+/* ═══ date + new session + language + boot ═══ */
 function setDate(iso) {
   if (!iso) return;
   if (iso !== curDate && !confirmDiscard()) { document.getElementById('at-date').value = curDate; return; }
@@ -638,13 +499,11 @@ function setDate(iso) {
   renderDateLabel();
   loadDay();
 }
-function shiftDate(n) {
-  var d = parseISO(curDate); d.setDate(d.getDate() + n); setDate(toISO(d));
-}
+function shiftDate(n) { var d = parseISO(curDate); d.setDate(d.getDate() + n); setDate(toISO(d)); }
 function addNew() {
   if (cur && !confirmDiscard()) return;
   var rid = curDate + '_x_' + Date.now().toString(36);
-  var item = { recordId: rid, source: 'draft', rec: null, teams: newSessionTeams() };
+  var item = { recordId: rid, source: 'draft', rec: null, planned: null };
   dayItems = dayItems.filter(function (i) { return i.source !== 'draft'; });
   dayItems.push(item);
   selectItem(item, true);
@@ -654,16 +513,15 @@ document.getElementById('at-prev').addEventListener('click', function () { shift
 document.getElementById('at-next').addEventListener('click', function () { shiftDate(1); });
 document.getElementById('at-today').addEventListener('click', function () { setDate(toISO(new Date())); });
 document.getElementById('at-date').addEventListener('change', function (ev) { setDate(ev.target.value); });
-document.getElementById('at-extra').addEventListener('click', addNew);
 
 /* Language switch: re-render dynamic content from state. Unsaved marks live in `cur`, so nothing is lost. */
 window.addEventListener('hub:lang', function () {
-  setSubtitle(); renderDateLabel(); renderChips();
-  if (user) { renderList(); renderRight(); }
+  setSubtitle(); renderDateLabel(); renderProg();
+  if (user) { renderChips(); renderRight(); }
 });
 
-cat = loadCat();
-renderChips();
+prog = loadProg();
+renderProg();
 setSubtitle();
 
 window.addEventListener('ada:ready', async function (e) {
@@ -679,7 +537,6 @@ window.addEventListener('ada:ready', async function (e) {
   document.getElementById('hub-user-initials').textContent = initialsOf(u.name);
   setSubtitle();
   document.getElementById('hub-user').style.visibility = 'visible';
-  if (viewOnly()) { var nx = document.getElementById('at-extra'); if (nx) nx.style.display = 'none'; }   // the HPD only looks
   if (u.role === 'assistantCoach') {                      // assistants take attendance only
     var rt = document.getElementById('at-tab-reports');
     if (rt) rt.style.display = 'none';
@@ -693,9 +550,13 @@ window.addEventListener('ada:ready', async function (e) {
     err.style.display = 'block';
     return;
   }
-  /* Deep link from the Weekly plan: ?date=YYYY-MM-DD&team=Senior&slot=am_sc opens that day, that category and that planned session. */
+  /* Deep link from the Weekly plan: ?date=YYYY-MM-DD&team=Senior&slot=am_sc opens that day, the programme of that category's athletes and that planned session. */
   var qp = new URLSearchParams(window.location.search), qd = qp.get('date'), qt = qp.get('team'), qs = qp.get('slot');
-  if (HUB_TEAMS.indexOf(qt) > -1 && qt !== cat) { cat = qt; saveCat(); renderChips(); }
+  if (HUB_TEAMS.indexOf(qt) > -1) {
+    var inTeam = roster.filter(function (a) { return a.team === qt && a.programme; });
+    if (inTeam.length && !inTeam.some(function (a) { return a.programme === prog; })) { prog = inTeam[0].programme; saveProg(); }
+  }
+  renderProg();
   curDate = /^\d{4}-\d{2}-\d{2}$/.test(qd || '') && toISO(parseISO(qd)) === qd ? qd : toISO(new Date());
   document.getElementById('at-date').value = curDate;
   renderDateLabel();
