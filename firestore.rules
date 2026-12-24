@@ -95,7 +95,7 @@ service cloud.firestore {
     }
     function hubGroupsValid(d) {
       return hubGroupOk(d, 'team',      ['Senior', 'U20', 'U17', 'U14'])
-          && hubGroupOk(d, 'programme', ['SOTC', 'C', 'Academy'])
+          && hubGroupOk(d, 'programme', ['SOTC', 'Reserve', 'C', 'Academy'])  // C/Academy = legacy, migrated to Reserve
           && hubGroupOk(d, 'location',  ['Dammam', 'Riyadh']);
     }
 
