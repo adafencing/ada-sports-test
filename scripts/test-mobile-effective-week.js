@@ -99,8 +99,6 @@ async function scenario(label, startDate, withStart) {
   const S = build(doc, { 16: savedWeek16 }, null);
   await S.deskLoad();
   await S.run('loadSeasonIntoState')(S.db);
-  const startForHub = withStart ? startDate : S.run('toISO(seasonStartDate)');
-  // Attendance (HubPlanned) needs the template's startDate: same default the desktop uses when the doc has none is NOT applied there (a template without startDate = noTemplate)
   // with a startDate: the real week of 20-26 Dec 2026 (index 15) and 27 Dec - 2 Jan (16); with none, the desktop's default season (1 June of this year): ITS weeks 15 and 16
   let wk15 = '2026-12-20';
   if (!withStart) { const y = new Date().getFullYear(), a = new Date(y, 5, 1); a.setDate(a.getDate() - a.getDay() + 105); wk15 = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0'); }
@@ -112,15 +110,15 @@ async function scenario(label, startDate, withStart) {
       check(tag + ': mobile Training titles = desktop', JSON.stringify(mobDay.map(x => x.name)) === JSON.stringify(d.map(x => x.label || x.type)), { mob: mobDay.map(x => x.name), desk: d.map(x => x.label) });
       check(tag + ': type / duration / RPE = desktop', JSON.stringify(mobDay.map(x => [x.type, x.dur, x.rpe])) === JSON.stringify(d.map(x => [x.type, x.duration, x.rpe])), { mob: mobDay.map(x => [x.type, x.dur, x.rpe]), desk: d.map(x => [x.type, x.duration, x.rpe]) });
       check(tag + ': "recommended" flag = desktop', JSON.stringify(mobDay.map(x => x.recommended)) === JSON.stringify(d.map(x => !!x.recommended)));
-      if (withStart) {
-        const ap = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', iso, 'T1');
-        check(tag + ': mobile Attendance chips = desktop titles', JSON.stringify(ap.sessions.map(x => x.label)) === JSON.stringify(d.map(x => x.label || '')), { att: ap.sessions.map(x => x.label), desk: d.map(x => x.label) });
-      }
+      const ap = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', iso, 'T1');   // a Senior fencer attached to the plan shown in Training (users.templateId = T1), with or without a startDate on the doc
+      check(tag + ': mobile Attendance chips = desktop titles = Training titles', JSON.stringify(ap.sessions.map(x => x.label)) === JSON.stringify(d.map(x => x.label || '')) && JSON.stringify(ap.sessions.map(x => x.label)) === JSON.stringify(mobDay.map(x => x.name)), { att: ap.sessions.map(x => x.label), desk: d.map(x => x.label), train: mobDay.map(x => x.name) });
+      check(tag + ': Attendance source = ' + (kind.startsWith('saved') ? 'saved' : 'pattern') + ' (same as Training\'s recommended flag)', ap.source === (kind.startsWith('saved') ? 'saved' : 'pattern'), ap.source);
+      check(tag + ': Attendance week index = desktop W - 1', ap.week === S.deskW(first) - 1, { att: ap.week, desk: S.deskW(first) - 1 });
     }
     // W number: desktop header "W{n}" vs mobile getWeekIdxForDate + 1 (both ends of the week) vs the shared HubPlanned index
     S.run('1'); const wDesk = S.deskW(first);
     check(label + ' · ' + kind + ': W number the same (desktop W' + wDesk + ')', S.run('getWeekIdxForDate("' + first + '") + 1') === wDesk && S.run('getWeekIdxForDate("' + addD(first, 6) + '") + 1') === wDesk, { desk: wDesk, mob: S.run('getWeekIdxForDate("' + first + '") + 1') });
-    if (withStart) check(label + ' · ' + kind + ': W number = HubPlanned.weekIndexForDate', S.H.HP.weekIndexForDate(startDate, first) + 1 === wDesk);
+    check(label + ' · ' + kind + ': W number = HubPlanned.weekIndexForDate(seasonStartOf)', S.H.HP.weekIndexForDate(S.H.HP.seasonStartOf(withStart ? startDate : null), first) + 1 === wDesk);
   }
   return S;
 }
@@ -146,6 +144,17 @@ async function scenario(label, startDate, withStart) {
   check('the other six days kept the recommended sessions (desktop reads the saved week = what mobile showed)', otherDays.every(i => JSON.stringify(afterDesk[i].map(x => x.label)) === JSON.stringify((S.run('sessions')[addD('2026-12-20', i)] || []).map(x => x.name))), afterDesk.map(a => a.map(x => x.label)));
   check('and they are not empty', otherDays.some(i => afterDesk[i].length > 0));
   void before; void dw;
+  // the Attendance tab reads plans fresh on every visit (a week just saved in Training must show there, not an earlier cached read)
+  check('opening the Attendance tab clears HubPlanned\'s per-page cache first', /if \(tab === 'attendance'\) \{ HubPlanned\.clearCache\(\); renderAttendance\(\); \}/.test(mob));
+  S.H.HP.clearCache();
+  const att1 = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', '2026-12-22', 'T1');
+  const savedNow = S.store[docPath].plan.Tue.length;
+  S.M.__s2 = { type: 'technical', name: 'PM Added later', dur: 40, rpe: 4, note: '', exercises: [], status: 'published', weekIdx: 15, dayKey: 'Tue' };
+  await S.run('saveSessionToFirestore')('2026-12-22', S.M.__s2, true, undefined);
+  const stale = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', '2026-12-22', 'T1');
+  S.H.HP.clearCache();
+  const fresh = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', '2026-12-22', 'T1');
+  check('(control) without the clear the tab would show the week as it was before the Training save', stale.sessions.length === att1.sessions.length && fresh.sessions.length === att1.sessions.length + 1 && S.store[docPath].plan.Tue.length === savedNow + 1);
 
   /* ── individual selection: team week (saved, else recommended with THIS athlete's phases) + the athlete's day documents ── */
   const days = { '2026-12-22': { athleteUid: 'a1', date: '2026-12-22', sessions: [{ id: 'i1', type: 'strength', label: 'AM Individual legs', duration: 60, rpe: 7 }], reason: '', updatedBy: O } };

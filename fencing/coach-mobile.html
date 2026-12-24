@@ -354,7 +354,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=546ae069"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <div class="shell" id="shell">
@@ -808,6 +808,7 @@ async function loadTemplateList(db, orgId) {
 // (+ competition overrides). The season start is ONE value, seasonStartDate (same default as desktop when the doc has no startDate), so the week number,
 // the dates and the plan can never disagree. Every week's microcycle is read, with or without a startDate on the doc.
 var microHas = {};          // weekIdx -> true when that week is SAVED (a microcycle doc with a plan exists, or this page saved it): its sessions are authoritative
+// (seasonStartDate = the doc's startDate, else 1 June of this year: the same rule as HubPlanned.seasonStartOf, which Attendance uses)
 function teamTpl(comps) { return { startDate: toISO(seasonStartDate), weekPhases: weekPhases, competitions: comps || [] }; }
 // one plan entry (microcycle / recommended week) -> the mobile session shape; fields exactly as the plan holds them (a recommended entry keeps recommended:true)
 function sessFromEntry(s, w, dk) {
@@ -826,8 +827,7 @@ function weekSessionsInto(map, w, plan) {
 function effectiveMap(micro, tpl, map) {
   map = map || {};
   for (var w = 0; w < NUM_WEEKS; w++) {
-    if (micro[w]) weekSessionsInto(map, w, micro[w]);
-    else weekSessionsInto(map, w, HubPlanned.recommendedPlan(tpl, w));
+    weekSessionsInto(map, w, HubPlanned.effectiveWeek(tpl, micro[w], w).plan);   // the one shared rule: saved week, else recommended
   }
   return map;
 }
@@ -835,7 +835,7 @@ function effectiveMap(micro, tpl, map) {
 function refreshRecommended() {
   if (isAthleteMode()) return;
   var tpl = teamTpl(competitions);
-  for (var w = 0; w < NUM_WEEKS; w++) if (!microHas[w]) weekSessionsInto(sessions, w, HubPlanned.recommendedPlan(tpl, w));
+  for (var w = 0; w < NUM_WEEKS; w++) if (!microHas[w]) weekSessionsInto(sessions, w, HubPlanned.effectiveWeek(tpl, null, w).plan);
 }
 // the recommended week as a plan to SAVE (a first edit of an unsaved week saves the whole week, like the desktop does)
 function seedWeekPlan(w) {
@@ -858,7 +858,7 @@ function loadSeasonIntoState(db) {
         mSnap.forEach(function(doc) {
           var x = doc.data(), weekIdx = x.weekIdx;
           if (weekIdx !== undefined) microStamps[weekIdx] = x.updatedAt || null;   // the version this week was opened at
-          if (weekIdx !== undefined && x.plan) { micro[weekIdx] = x.plan; microHas[weekIdx] = true; }
+          if (weekIdx !== undefined && x.plan && Object.keys(x.plan).length) { micro[weekIdx] = x.plan; microHas[weekIdx] = true; }   // an empty plan = not saved (HubPlanned.effectiveWeek's rule)
         });
       }).catch(function(err){ console.error('[ADA] microcycles read error:', err); })
       .then(finish);
@@ -2012,7 +2012,7 @@ async function enterAthleteMode(uid, name) {
   var d = r[0].exists ? (r[0].data() || {}) : {};
   var team = { startDate: d.startDate || toISO(seasonStartDate), phases: AdjCore.normPhases(d.weekPhases), comps: athJ(Array.isArray(d.competitions) ? d.competitions : []), camps: athJ(Array.isArray(d.camps) ? d.camps : []), weekEvents: athJ(d.weekEvents || {}), sessions: {}, micro: {} };
   // the team's SAVED weeks (raw plans); team.sessions (saved week, else the shared recommended week of THIS athlete's phases) is derived in athApplyEffective()
-  r[1].forEach(function (doc) { var x = doc.data() || {}; if (x.weekIdx !== undefined && x.plan) team.micro[x.weekIdx] = x.plan; });
+  r[1].forEach(function (doc) { var x = doc.data() || {}; if (x.weekIdx !== undefined && x.plan && Object.keys(x.plan).length) team.micro[x.weekIdx] = x.plan; });
   var days = {}; r[3].forEach(function (doc) { var x = doc.data() || {}; days[x.date || doc.id] = x; });
   var ni = _indiv.list.filter(function (a) { return a.id === uid; })[0];
   seasonMode = { kind: 'athlete', uid: uid, name: name || (ni && ni.name) || hubT('common.athlete'), adj: r[2].exists ? r[2].data() : null, days: days, team: team, readOnly: !(u.role === 'coach' && u.uid === u.orgId),
@@ -3545,7 +3545,7 @@ function goTab(tab) {
   renderTab(tab);
 }
 function renderTab(tab) {
-  if (tab === 'attendance') renderAttendance();
+  if (tab === 'attendance') { HubPlanned.clearCache(); renderAttendance(); }   // plans are read per page visit: a week saved in Training (or on the desktop) must show here, not an earlier cached read
   else if (tab === 'training') renderTraining();
   else if (tab === 'season') renderSeason();
   else if (tab === 'athletes') renderAthletes();

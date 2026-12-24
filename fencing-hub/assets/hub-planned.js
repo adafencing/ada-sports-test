@@ -290,6 +290,9 @@ var HubPlanned = (function () {
   function daysBetween(a, b) {
     return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
   }
+  /* THE season start, one rule for every reader (desktop Weekly Plan, coach mobile Training, Attendance): the template's startDate, else 1 June of this year (the desktop's own default). */
+  function defaultSeasonStart() { return toISO(new Date(new Date().getFullYear(), 5, 1)); }
+  function seasonStartOf(startISO) { return isISO(startISO) ? startISO : defaultSeasonStart(); }
   function seasonAnchor(startISO) {            // the Sunday (WEEK_START) on or before the season start
     var d = parseISO(startISO);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - WEEK_START + 7) % 7));
@@ -396,21 +399,22 @@ var HubPlanned = (function () {
   /* PURE: the plan of one date. tpl = {startDate, weekPhases, competitions}; savedPlan = the plan object of microcycles/week_N or null.
      Returns {status, sessions, week, source}. */
   function resolveDay(tpl, savedPlan, dateISO) {
-    if (!tpl || !isISO(tpl.startDate) || !isISO(dateISO)) return { status: 'noTemplate', sessions: [] };
-    var w = weekIndexForDate(tpl.startDate, dateISO);
+    if (!tpl || !isISO(dateISO)) return { status: 'noTemplate', sessions: [] };
+    var start = seasonStartOf(tpl.startDate), w = weekIndexForDate(start, dateISO);
     if (w < 0 || w >= NUM_WEEKS) return { status: 'outside', sessions: [], week: w };
-    var day = dayKeyForDate(tpl.startDate, dateISO), plan, source;
-    if (savedPlan && typeof savedPlan === 'object' && Object.keys(savedPlan).length) { plan = savedPlan; source = 'saved'; }
-    else {
-      plan = recommendedPlan(tpl, w);
-      source = 'pattern';
-    }
-    return { status: 'ok', sessions: sessionsOfDay(plan[day]), week: w, source: source };
+    var ew = effectiveWeek(tpl, savedPlan, w);
+    return { status: 'ok', sessions: sessionsOfDay(ew.plan[dayKeyForDate(start, dateISO)]), week: w, source: ew.source };
+  }
+  /* THE effective week, the one function the desktop Weekly Plan's rule, coach mobile Training and Attendance all go through: the saved microcycle when the week has one (a plan with at least one day; an EMPTY plan
+     object counts as not saved, as in the athlete app), else the recommended week of the template's phase + competition overrides. tpl = {startDate, weekPhases, competitions}. -> {plan, source: 'saved'|'pattern'} */
+  function effectiveWeek(tpl, savedPlan, w) {
+    if (savedPlan && typeof savedPlan === 'object' && Object.keys(savedPlan).length) return { plan: savedPlan, source: 'saved' };
+    return { plan: recommendedPlan(tpl, w), source: 'pattern' };
   }
   /* The recommended week w of a template (no saved microcycle): ADA's buildWeekPlan on the template's phase + competitions. Sessions have no id. */
   function recommendedPlan(tpl, w) {
     var raw = tpl.weekPhases, ph = raw ? raw[w] : null;
-    return buildWeekPlan(PATTERNS_ACTIVE(), PHASE_IDS[ph] ? ph : 'none', weekStartDate(tpl.startDate, w), Array.isArray(tpl.competitions) ? tpl.competitions : [], prioLetter);
+    return buildWeekPlan(PATTERNS_ACTIVE(), PHASE_IDS[ph] ? ph : 'none', weekStartDate(seasonStartOf(tpl.startDate), w), Array.isArray(tpl.competitions) ? tpl.competitions : [], prioLetter);
   }
   function PATTERNS_ACTIVE() { return FENCING_WEEK_PATTERNS[ACTIVE_WEEK_PATTERN]; }
 
@@ -445,8 +449,8 @@ var HubPlanned = (function () {
   async function getPlan(db, orgId, team, dateISO, templateId) {
     try {
       var tpl = tplFor(await loadTemplates(db, orgId), team, templateId);
-      if (!tpl || !isISO(tpl.startDate)) return { status: 'noTemplate', sessions: [] };
-      var w = weekIndexForDate(tpl.startDate, dateISO);
+      if (!tpl) return { status: 'noTemplate', sessions: [] };
+      var w = weekIndexForDate(seasonStartOf(tpl.startDate), dateISO);
       var saved = (w >= 0 && w < NUM_WEEKS) ? await loadMicro(db, orgId, tpl.id, w) : null;
       var r = resolveDay(tpl, saved, dateISO);
       r.templateId = tpl.id;
@@ -504,18 +508,16 @@ var HubPlanned = (function () {
      so a load chart can add up duration x rpe. A date outside the season, or a team without a template, is simply absent (nothing is made up). Rejects when a read fails. */
   async function getAthleteRange(db, orgId, athleteUid, team, fromISO, toISO_, templateId) {
     var out = {}, tpl = tplFor(await loadTemplates(db, orgId), team, templateId);
-    if (!tpl || !isISO(tpl.startDate) || !isISO(fromISO) || !isISO(toISO_)) return out;
+    if (!tpl || !isISO(fromISO) || !isISO(toISO_)) return out;
+    var start = seasonStartOf(tpl.startDate);
     var adjP = await loadAthleteDoc(db, orgId, athleteUid), days = await loadAthleteDays(db, orgId, athleteUid, fromISO, toISO_);
     var ovr = AdjCore.phaseOverridesOf(adjP), own = Object.assign({}, tpl, { weekPhases: AdjCore.effectivePhases(tpl.weekPhases, adjP) });
     var weeks = {};
     for (var d = fromISO; d <= toISO_; d = isoPlus(d, 1)) {
-      var w = weekIndexForDate(tpl.startDate, d);
+      var w = weekIndexForDate(start, d);
       if (w < 0 || w >= NUM_WEEKS) continue;
-      if (!weeks[w]) {
-        var saved = await loadMicro(db, orgId, tpl.id, w);
-        weeks[w] = (saved && typeof saved === 'object' && Object.keys(saved).length) ? saved : recommendedPlan(ovr[String(w)] !== undefined ? own : tpl, w);
-      }
-      var entries = weeks[w][dayKeyForDate(tpl.startDate, d)];
+      if (!weeks[w]) weeks[w] = effectiveWeek(ovr[String(w)] !== undefined ? own : tpl, await loadMicro(db, orgId, tpl.id, w), w).plan;
+      var entries = weeks[w][dayKeyForDate(start, d)];
       var adj = days[d];
       if (adj && Array.isArray(adj.sessions)) entries = AdjCore.effectiveDay(null, adj).entries;
       out[d] = (Array.isArray(entries) ? entries : []).filter(function (e) { return e && e.type !== 'rest'; });
@@ -525,7 +527,7 @@ var HubPlanned = (function () {
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
-    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor,
+    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
     followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();
