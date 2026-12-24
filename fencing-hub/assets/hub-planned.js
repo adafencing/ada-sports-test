@@ -344,6 +344,14 @@ var HubPlanned = (function () {
     return mine.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })[0];
   }
 
+  /* THE plan an athlete is on, for every reader that must agree with the athlete app and the desktop: users.templateId when that template exists, else the org default
+     (followedPlanId); null = neither. templateId === undefined = "not given" -> the older team rule (pickTemplate), kept only for callers that have no athlete document. */
+  function tplFor(templates, team, templateId) {
+    if (templateId === undefined) return pickTemplate(templates, team);
+    var id = followedPlanId(templates, templateId), list = templates || [];
+    return id ? (list.filter(function (t) { return t && t.id === id; })[0] || null) : null;
+  }
+
   /* ───────── attaching an athlete to the plan of their team (PURE; Groups, Category plans and scripts/sync-athlete-plans.js use it) ───────── */
   /* the plan an athlete follows today: users.templateId when that template exists, else the org default; null when neither */
   function followedPlanId(templates, templateId) {
@@ -434,9 +442,9 @@ var HubPlanned = (function () {
     }
     return cache.micro[k];
   }
-  async function getPlan(db, orgId, team, dateISO) {
+  async function getPlan(db, orgId, team, dateISO, templateId) {
     try {
-      var tpl = pickTemplate(await loadTemplates(db, orgId), team);
+      var tpl = tplFor(await loadTemplates(db, orgId), team, templateId);
       if (!tpl || !isISO(tpl.startDate)) return { status: 'noTemplate', sessions: [] };
       var w = weekIndexForDate(tpl.startDate, dateISO);
       var saved = (w >= 0 && w < NUM_WEEKS) ? await loadMicro(db, orgId, tpl.id, w) : null;
@@ -469,15 +477,15 @@ var HubPlanned = (function () {
     return cache.days[k];
   }
   /* the plan of one date for ONE athlete: the team day (getPlan) unless this athlete has a day document for that date -> its sessions, individual:true */
-  async function getAthletePlan(db, orgId, athleteUid, team, dateISO) {
-    var base = await getPlan(db, orgId, team, dateISO);
+  async function getAthletePlan(db, orgId, athleteUid, team, dateISO, templateId) {
+    var base = await getPlan(db, orgId, team, dateISO, templateId);
     if (base.status !== 'ok') return base;
     try {
       /* the athlete's own phase for a week that has no saved team plan: the recommended pattern of THEIR phase (phaseOverrides), same as ADA's individual season */
       if (base.source === 'pattern') {
         var adjP = await loadAthleteDoc(db, orgId, athleteUid), ovr = AdjCore.phaseOverridesOf(adjP);
         if (ovr[String(base.week)] !== undefined) {
-          var tplP = pickTemplate(await loadTemplates(db, orgId), team);
+          var tplP = tplFor(await loadTemplates(db, orgId), team, templateId);
           var rp = resolveDay(Object.assign({}, tplP, { weekPhases: AdjCore.effectivePhases(tplP.weekPhases, adjP) }), null, dateISO);
           rp.templateId = tplP.id; base = rp;
         }
@@ -494,8 +502,8 @@ var HubPlanned = (function () {
   /* The planned entries (type, label, duration, rpe, ...) of ONE athlete for every date from fromISO to toISO (inclusive): {date: entries[]}, rest days left out. Same sources as
      getAthletePlan (the team week as saved, else the recommended week of the athlete's own phase; then the athlete's own day document), but with the entries instead of the slots,
      so a load chart can add up duration x rpe. A date outside the season, or a team without a template, is simply absent (nothing is made up). Rejects when a read fails. */
-  async function getAthleteRange(db, orgId, athleteUid, team, fromISO, toISO_) {
-    var out = {}, tpl = pickTemplate(await loadTemplates(db, orgId), team);
+  async function getAthleteRange(db, orgId, athleteUid, team, fromISO, toISO_, templateId) {
+    var out = {}, tpl = tplFor(await loadTemplates(db, orgId), team, templateId);
     if (!tpl || !isISO(tpl.startDate) || !isISO(fromISO) || !isISO(toISO_)) return out;
     var adjP = await loadAthleteDoc(db, orgId, athleteUid), days = await loadAthleteDays(db, orgId, athleteUid, fromISO, toISO_);
     var ovr = AdjCore.phaseOverridesOf(adjP), own = Object.assign({}, tpl, { weekPhases: AdjCore.effectivePhases(tpl.weekPhases, adjP) });
@@ -517,7 +525,7 @@ var HubPlanned = (function () {
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
-    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate,
+    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor,
     followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();

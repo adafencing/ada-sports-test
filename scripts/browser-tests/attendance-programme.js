@@ -19,7 +19,7 @@ let variant = 'base';
 function fixtureDocs() {
   const d = {};
   d['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
-  const ath = (n, team, programme) => ({ name: n, role: 'athlete', orgId: 'o1', team, programme });
+  const ath = (n, team, programme) => ({ name: n, role: 'athlete', orgId: 'o1', team, programme, templateId: { Senior: 'T1', U20: 'T2', U17: 'T3' }[team] });   // the hub attaches a fencer to their category's plan (templateId) when the category is set; Attendance follows templateId, like the athlete app
   d['users/s1'] = ath('Ali Senior', 'Senior', 'SOTC'); d['users/s2'] = ath('Bader U20', 'U20', 'SOTC');
   d['users/r1'] = ath('Cesar U17', 'U17', 'Reserve'); d['users/r2'] = ath('Dina U17', 'U17', 'C');      // legacy 'C' is READ as Reserve
   d['users/n1'] = ath('Eman Nogroup', 'Senior', null);

@@ -353,7 +353,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=546ae069"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <div class="shell" id="shell">
@@ -781,19 +781,10 @@ function seasonDocRef(db, target) {
   return db.collection('seasons').doc(target.orgId); // legacy fallback
 }
 
-// Same chooser as coach-desktop.html (and the same localStorage key): last template used on this device -> isDefault ->
-// first by name. Returns null only when the org has zero templates. A saved id that no longer exists is ignored.
-function lastTemplateKey(orgId) { return 'ada:fencing:lastTemplate:' + orgId; }
-function readLastTemplate(orgId) {
-  try { return window.localStorage.getItem(lastTemplateKey(orgId)) || null; } catch (e) { return null; }
-}
-function saveLastTemplate(orgId, templateId) {
-  try { window.localStorage.setItem(lastTemplateKey(orgId), templateId); } catch (e) {}
-}
+// The plan the Training / Season tabs open on: the org default, else the first by name (null only when the org has zero templates). Deliberately NO per-device
+// "last used" memory - that could open a different plan than the one the desktop shows. The plan bar's selector then switches to any template by id.
 function pickBootTemplate(orgId, list) {
   if (!list || !list.length) return null;
-  var saved = readLastTemplate(orgId);
-  if (saved && list.some(function(t){ return t.id === saved; })) return saved;
   var def = list.filter(function(t){ return t.isDefault; })[0];
   if (def) return def.id;
   return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
@@ -2274,7 +2265,6 @@ async function pickSeasonIdx(i) {
   try {
     await flushPendingSaves();                                    // (a) nothing typed is lost: saves in flight finish into the OLD template first
     currentSeasonTarget = { kind: 'template', orgId: coach.orgId, templateId: t.id };   // (b) point at the chosen template ...
-    saveLastTemplate(coach.orgId, t.id);                          // (c) ... remember it (key shared with desktop)
     resetSeasonState();
     await loadSeasonIntoState(window.db);                         // ... and reload from it
   } finally {
@@ -2669,7 +2659,7 @@ async function attLoadPlans(date) {
   var out = {};
   await Promise.all(athletes.map(async function (a) {
     if (!a.team) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
-    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, coach.orgId, a.id, a.team, date); }
+    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, coach.orgId, a.id, a.team, date, a.templateId || null); }
     catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
   }));
   return out;

@@ -39,14 +39,14 @@ const fmt = (ms) => (ms < 60000 ? (ms / 1000).toFixed(1) + 's' : Math.floor(ms /
 
 /* ───────────────────────── the suites ───────────────────────── */
 const UNIT = ['test-adjustments', 'test-athlete-profile', 'test-backfill-lesson-log', 'test-backfill-org-doc', 'test-hub-attendance', 'test-migrate-programme-reserve', 'test-fencing-weekplan', 'test-hub-comments', 'test-individual-plans', 'test-mesocycle',
-  'test-perf-metrics', 'test-periodization', 'test-plan-copy', 'test-planned-sessions', 'test-sync-athlete-plans', 'test-weekly-rows'];   // each runs both time zones itself where it matters
+  'test-perf-metrics', 'test-periodization', 'test-plan-copy', 'test-planned-sessions', 'test-mobile-plan-parity', 'test-sync-athlete-plans', 'test-weekly-rows'];   // each runs both time zones itself where it matters
 const CHECKS = ['test-auth-gate', 'test-service-workers'];    // plain node tests, in --full always; in --fast through the areas below
 const BROWSER = ['adjustments', 'athlete-mode', 'athlete-profiles', 'coach-mobile', 'attendance', 'attendance-lessons', 'attendance-programme', 'fencing-ada', 'fencing-athlete', 'home', 'hub-hpd', 'hub-signout', 'performance', 'plan-copy', 'periodization-calendar',
   'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick',
   'periodization-weeks', 'signup-links'];
 const RULES = [{ id: 'test-rules', project: 'demo-ada-rules' }, { id: 'test-rules-performance', project: 'demo-ada-rules-perf' }, { id: 'test-rules-lessonlog', project: 'demo-ada-rules-ll' }, { id: 'test-rules-adjustments', project: 'demo-ada-rules-aa' }];
 const AREAS = {
-  attendance:   { unit: ['test-planned-sessions', 'test-hub-attendance', 'test-service-workers'], browser: ['attendance', 'attendance-lessons', 'attendance-programme'], needsApp: true },
+  attendance:   { unit: ['test-planned-sessions', 'test-mobile-plan-parity', 'test-hub-attendance', 'test-service-workers'], browser: ['attendance', 'attendance-lessons', 'attendance-programme'], needsApp: true },
   periodization: { unit: ['test-periodization', 'test-plan-copy', 'test-mesocycle', 'test-weekly-rows', 'test-individual-plans', 'test-planned-sessions', 'test-adjustments'],
     browser: ['plan-copy', 'periodization-calendar', 'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick', 'periodization-weeks', 'adjustments'] },
   performance:  { unit: ['test-perf-metrics'], browser: ['performance'] },

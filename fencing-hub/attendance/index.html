@@ -144,7 +144,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=395ad6d1"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=546ae069"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
 <script>
 /* ═══════════════════════════════════════
@@ -284,7 +284,7 @@ async function loadRoster(u) {
   }
   roster = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme) };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme), templateId: x.templateId || null };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 /* The plan of every athlete for the date (team plan, or their own individual day). Never rejects: an athlete whose plan cannot be read is "no plan" (the ad-hoc way still works). */
@@ -292,7 +292,7 @@ async function loadPlans(date) {
   var out = {};
   await Promise.all(roster.map(async function (a) {
     if (!a.team || !a.programme) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
-    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, user.orgId, a.id, a.team, date); }
+    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, user.orgId, a.id, a.team, date, a.templateId || null); }
     catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
     if (out[a.id].status === 'error') console.warn('[hub] plan not available for', a.id, errText(out[a.id].err));
   }));
