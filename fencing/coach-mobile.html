@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=dec8e211"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=e15e96bf"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -48,8 +48,12 @@ body{min-height:0}
 .m-prog[hidden]{display:none}
 .m-prog button{flex:1;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--ts-ink);font:600 .85rem var(--ts-body);cursor:pointer}
 .m-prog button.on{background:var(--ts-mint);color:var(--ts-ink)}
-.m-head .hub-user{min-height:40px;flex-shrink:0}
-.m-head .hub-user-btn{width:40px;height:40px;min-height:40px;min-width:40px;padding:0;justify-content:center}
+.m-head .hub-user{min-height:36px;flex-shrink:0}
+/* the profile button is the initials circle only (no name, no chevron, whatever the viewport width); the full name is inside the menu it opens */
+.m-head .hub-user-btn{position:relative;width:36px;height:36px;min-height:36px;min-width:36px;padding:0;gap:0;justify-content:center;border-radius:50%}
+.m-head .hub-user-btn::after{content:'';position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+.m-head .hub-user-chev{display:none}
+.m-head .hub-user-dot{width:36px;height:36px}
 #hub-menu-ada{display:none!important}
 .m-del-link{display:block;width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--red);font:600 .8rem var(--ts-body);text-align:left;cursor:pointer;text-decoration:underline}
 /* ── tabs / screens ── */
@@ -95,8 +99,9 @@ body{min-height:0}
 .at-legend{font-size:.72rem;color:var(--ts-muted)}
 .at-ath{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .at-ath-n{grid-column:1/3;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.at-grp{margin:14px 2px 8px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ts-green)}
-.at-grp:first-child{margin-top:2px}
+.grp-h{margin:14px 2px 8px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ts-green)}
+.grp-h:first-child{margin-top:2px}
+#ar-sum + .grp-h, .ar-sum + .grp-h{margin-top:8px}
 .at-ath-t{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green)}
 .at-ath-i{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#F2ECFB;color:#5B21B6}
 .at-sts{display:flex;gap:6px}
@@ -366,7 +371,6 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
     <div class="hub-lang" role="group" data-i18n-aria="ap.lang"><button type="button" class="hub-lang-btn" data-lang="en">EN</button><button type="button" class="hub-lang-btn" data-lang="ar">عربي</button></div>
     <div class="hub-user" id="hub-user" style="display:none">
       <div class="hub-user-dot" id="hub-user-initials">&nbsp;</div>
-      <div class="hub-user-name" id="hub-user-name"></div>
     </div>
   </header>
 
@@ -638,7 +642,7 @@ window.addEventListener('ada:ready', function(e) {
 
   // the profile button (language-independent menu: invite codes, change password, sign out): shown only once there is a signed-in user, so the header never has an empty slot
   var hu = document.getElementById('hub-user');
-  if (hu) { document.getElementById('hub-user-initials').textContent = (u.name || '').split(' ').filter(Boolean).map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2) || '?'; document.getElementById('hub-user-name').textContent = u.name || hubT('common.coach'); hu.style.display = 'flex'; }
+  if (hu) { document.getElementById('hub-user-initials').textContent = (u.name || '').split(' ').filter(Boolean).map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 2) || '?'; hu.style.display = 'flex'; }
 
   // Populate coach from ADA_USER — no setup screen needed
   coach = {
@@ -713,11 +717,22 @@ function timeOfDoc(d) {
   var t = typeof v.toDate === 'function' ? v.toDate() : new Date(v);
   return isNaN(t.getTime()) ? null : t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
-/* every fencer: SOTC first, then Reserve (then anyone without a programme), then by name */
-function allFencers() {
-  function rank(a) { return a.programme === 'SOTC' ? 0 : a.programme === 'Reserve' ? 1 : 2; }
-  return athletes.slice().sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
+/* THE roster order of the Attendance and the Athletes tabs (one helper, used by both): by category (Senior, U20, U17, U14), then programme (SOTC, Reserve), names A-Z inside each
+   group; a fencer without a category or a programme goes last, under "Other". fencerGroups(list) -> [{idx, label, list}] (non-empty groups only, in order); fencersSorted(list) = the
+   same order flat; fencerGroupHead(g) = the small group header both tabs draw above a group. */
+function fencerGroup(a) {
+  var t = HUB_TEAMS.indexOf(a.team), p = HUB_PROGRAMMES.map(function (x) { return x.id; }).indexOf(a.programme);
+  if (t < 0 || p < 0) return { idx: HUB_TEAMS.length * HUB_PROGRAMMES.length, label: hubT('mob.att.other') };
+  return { idx: t * HUB_PROGRAMMES.length + p, label: a.team + ' · ' + hubOpt('common.prog', a.programme) };
 }
+function fencerGroups(list) {
+  var sorted = (list || []).slice().sort(function (a, b) { return fencerGroup(a).idx - fencerGroup(b).idx || String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }); });
+  var out = [];
+  sorted.forEach(function (a) { var g = fencerGroup(a); if (!out.length || out[out.length - 1].idx !== g.idx) out.push({ idx: g.idx, label: g.label, list: [] }); out[out.length - 1].list.push(a); });
+  return out;
+}
+function fencersSorted(list) { return fencerGroups(list).reduce(function (all, g) { return all.concat(g.list); }, []); }
+function fencerGroupHead(g) { var h = el('div', 'grp-h', g.label); h.dataset.group = String(g.idx); return h; }
 async function loadCheckinsOf(a) {
   var todayStr = today(), since = (function () { var d = new Date(); d.setDate(d.getDate() - 28); return toISO(d); })();
   var snap = await window.db.collection('checkins').doc(a.id).collection('sessions').where('date', '>=', since).orderBy('date', 'desc').get();
@@ -2598,19 +2613,10 @@ function attSlotName(s) {
   var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
   return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
 }
-/* The list order: by category (Senior, U20, U17, U14), then programme (SOTC, Reserve), names A-Z inside each group; a fencer without a category or a programme goes last, under "Other". */
-function attGroupOf(a) {
-  var t = HUB_TEAMS.indexOf(a.team), p = HUB_PROGRAMMES.map(function (x) { return x.id; }).indexOf(a.programme);
-  if (t < 0 || p < 0) return { idx: HUB_TEAMS.length * HUB_PROGRAMMES.length, label: hubT('mob.att.other') };
-  return { idx: t * HUB_PROGRAMMES.length + p, label: a.team + ' · ' + hubOpt('common.prog', a.programme) };
-}
-function attSortFencers(list) {
-  return list.slice().sort(function (a, b) { return attGroupOf(a).idx - attGroupOf(b).idx || String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }); });
-}
 function attBuildItems() {
   var byId = {};
   at.recs.forEach(function (r) { byId[r.recordId] = r; });
-  return HubAtt.slotsFor(attSortFencers(athletes), at.planOf).map(function (slot) {
+  return HubAtt.slotsFor(fencersSorted(athletes), at.planOf).map(function (slot) {
     var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, at.date, slot.key), r = byId[id];
     return { recordId: id, rec: r ? r.rec : null, planned: slot };
   });
@@ -2699,7 +2705,7 @@ function attSelect(item, force) {
   attRenderChips(); attRenderRight();
 }
 function attTouch() { at.cur.work.dirty = true; attMsg(''); }
-function attListed() { return at.cur ? HubAtt.listFor(attSortFencers(athletes), at.cur.item.planned, at.cur.work) : []; }
+function attListed() { return at.cur ? HubAtt.listFor(fencersSorted(athletes), at.cur.item.planned, at.cur.work) : []; }
 
 function attRenderRight() {
   var box = $('at-right');
@@ -2739,10 +2745,7 @@ function attRenderAthletes() {
   box.textContent = '';
   var vis = attListed(), w = at.cur.work, locked = at.cur.locked;
   if (!vis.length) { box.appendChild(el('div', 'm-empty', hubT('att.noAthletes'))); return; }
-  var lastGrp = null;
-  vis.forEach(function (a) {
-    var g = attGroupOf(a);
-    if (g.idx !== lastGrp) { lastGrp = g.idx; var gh = el('div', 'at-grp', g.label); gh.dataset.group = String(g.idx); box.appendChild(gh); }
+  var addRow = function (a) {
     var row = el('div', 'at-ath' + (locked ? ' locked' : '')); row.dataset.uid = a.id;
     attRowHead(a, row);
     var m0 = w.marks[a.id];
@@ -2787,7 +2790,8 @@ function attRenderAthletes() {
     row.appendChild(sts); row.appendChild(ls); row.appendChild(legacy); row.appendChild(note);
     paint();
     box.appendChild(row);
-  });
+  };
+  fencerGroups(vis).forEach(function (g) { box.appendChild(fencerGroupHead(g)); g.list.forEach(addRow); });
 }
 
 /* save: HubAtt.save = one batch (the record + the lessonLog mirror) with the same fields as the hub. Only the listed athletes' marks / lessons are sent (merge:true keeps everyone else's). */
@@ -2812,7 +2816,7 @@ async function attSave() {
 
 
 /* ═══════════════════════════════════════
-   ATHLETES — every fencer in one list (SOTC, then Reserve, then name; category + programme labels) with today's recovery ring and an open-injury chip, a one-line summary, and a detail view:
+   ATHLETES — every fencer in one list (grouped like Attendance: category, then programme, names A-Z; category + programme labels) with today's recovery ring and an open-injury chip, a one-line summary, and a detail view:
    recovery ring + recommendation + today's answers, the open injury, a recovery chart (7 days / 28 days / season), a training-load chart (weeks / days, planned vs
    executed RPE x min, ACWR with a "watch" chip) and quick links. The recovery score, the load numbers and the ACWR are the ones this page always used
    (check-in score = round(sum of the five answers / 25 x 100), TL = RPE x minutes, calcACWR) - nothing is recalculated differently.
@@ -2847,7 +2851,7 @@ function renderAthletes() {
   var root = $('ar-root');
   if (!root) return;
   root.textContent = '';
-  var shown = allFencers();
+  var shown = athletes.slice();
   var noCi = shown.filter(function (a) { return a.score == null; }).length, inj = shown.filter(function (a) { return a.injury; }).length;
   var bits = [];
   if (inj) bits.push(hubT(inj === 1 ? 'mob.ath.inj1' : 'mob.ath.injN', { n: inj }));
@@ -2855,7 +2859,7 @@ function renderAthletes() {
   var sum = el('div', 'ar-sum', shown.length ? (bits.length ? bits.join(' · ') : hubT('mob.ath.allGood')) : ''); sum.id = 'ar-summary';
   if (!shown.length) { root.appendChild(el('div', 'm-empty', hubT('att.noAthletes'))); return; }
   root.appendChild(sum);
-  shown.forEach(function (a) {
+  var addRow = function (a) {
     var row = el('button', 'ar-row'); row.type = 'button'; row.dataset.uid = a.id;
     row.appendChild(ringNode(a.score, false));
     var b = el('div', 'ar-row-b'); b.appendChild(el('b', null, a.name));
@@ -2867,7 +2871,8 @@ function renderAthletes() {
     row.appendChild(b);
     row.addEventListener('click', function () { openAthleteDetail(a.id); });
     root.appendChild(row);
-  });
+  };
+  fencerGroups(shown).forEach(function (g) { root.appendChild(fencerGroupHead(g)); g.list.forEach(addRow); });
 }
 
 /* ═══ detail ═══ */
@@ -3612,7 +3617,17 @@ function installDeleteLink() {
   menu._delObs.observe(menu, { childList: true });
   add();
 }
-window.addEventListener('ada:ready', function () { setTimeout(installDeleteLink, 0); });
+/* the profile circle's accessible name: "Profile – <name>" (the hub sets its own "Account menu: <name>" every time it draws the menu; this puts ours back) */
+function installProfileLabel() {
+  var btn = $('hub-user-btn');
+  if (!btn || btn._lblObs) return;
+  function paint() { var l = hubT('mob.profile', { name: (window.ADA_USER && window.ADA_USER.name) || coach.name || hubT('common.coach') }); if (btn.getAttribute('aria-label') !== l) btn.setAttribute('aria-label', l); }
+  btn._lblObs = new MutationObserver(paint);
+  btn._lblObs.observe(btn, { attributes: true, attributeFilter: ['aria-label'] });
+  paint();
+}
+window.addEventListener('hub:lang', function () { setTimeout(installProfileLabel, 0); });
+window.addEventListener('ada:ready', function () { setTimeout(installDeleteLink, 0); setTimeout(installProfileLabel, 0); });
 
 </script>
 <script src="/assets/pwa-register.js"></script>
