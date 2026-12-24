@@ -4,7 +4,7 @@
     //     = {athleteUid, addCompetitions: [{id, name, date, endDate?, priority A/B/C, location?}], skipCompetitionIds: [team competition ids],
     //        competitionPriority: {teamCompetitionId: 'A'|'B'|'C'} (athlete's own priority for a team competition),
     //        phaseOverrides: {'<weekIdx 0-52>': phaseKey} (weeks where the athlete's phase differs from the team's),
-    //        competitionResults: {competitionId: {target, result}} (the athlete's own target/result per competition), updatedBy, updatedAt}
+    //        competitionResults: {competitionId: {target, result, notes}} (the athlete's own target/result/notes per competition), updatedBy, updatedAt}
     //     The doc existing = the athlete HAS an individual plan.
     // athleteAdjustments/{orgId}/athletes/{athleteUid}/days/{YYYY-MM-DD}
     //     = {athleteUid, date, sessions: [same shape as a microcycle plan day; [] = an individual rest day], reason (<= 120), updatedBy, updatedAt}
@@ -26,7 +26,8 @@
       }
       function aaDocValid(d) {
         return d.keys().hasOnly(['athleteUid', 'addCompetitions', 'skipCompetitionIds', 'competitionPriority',
-                                 'phaseOverrides', 'competitionResults', 'updatedBy', 'updatedAt'])
+                                 'phaseOverrides', 'competitionResults',
+                                 'addCamps', 'skipCampIds', 'campOverrides', 'updatedBy', 'updatedAt'])
                && d.athleteUid == athleteUid
                && d.addCompetitions is list && d.addCompetitions.size() <= 30
                && d.skipCompetitionIds is list && d.skipCompetitionIds.size() <= 60
@@ -36,6 +37,12 @@
                    || (d.phaseOverrides is map && d.phaseOverrides.size() <= 53))
                && (d.get('competitionResults', null) == null
                    || (d.competitionResults is map && d.competitionResults.size() <= 90))
+               && (d.get('addCamps', null) == null
+                   || (d.addCamps is list && d.addCamps.size() <= 30))
+               && (d.get('skipCampIds', null) == null
+                   || (d.skipCampIds is list && d.skipCampIds.size() <= 60))
+               && (d.get('campOverrides', null) == null
+                   || (d.campOverrides is map && d.campOverrides.size() <= 60))
                && d.updatedBy == request.auth.uid
                && d.updatedAt == request.time;
       }

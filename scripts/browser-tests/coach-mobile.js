@@ -1,3 +1,5 @@
+// SOURCE OF TRUTH: this committed file. It was first produced by a throw-away generator that lives OUTSIDE the repo; that generator is out of date (this file has since been edited by hand,
+// e.g. athlete-mode camps and the camp-field carry-over). EDIT THIS FILE DIRECTLY - do not regenerate it, a regeneration would silently drop those tests.
 // Real Chrome (CDP): the five-tab Fencing COACH MOBILE app (fencing/coach-mobile.html) at 390px, EN + AR. Same fake Firestore as athlete-mode.js.
 // Run with the repo served on :5500 (see home.js header). Coach uid == orgId (u1), as in production.
 const { spawn } = require('child_process');

@@ -785,7 +785,8 @@ service cloud.firestore {
       }
       function aaDocValid(d) {
         return d.keys().hasOnly(['athleteUid', 'addCompetitions', 'skipCompetitionIds', 'competitionPriority',
-                                 'phaseOverrides', 'competitionResults', 'updatedBy', 'updatedAt'])
+                                 'phaseOverrides', 'competitionResults',
+                                 'addCamps', 'skipCampIds', 'campOverrides', 'updatedBy', 'updatedAt'])
                && d.athleteUid == athleteUid
                && d.addCompetitions is list && d.addCompetitions.size() <= 30
                && d.skipCompetitionIds is list && d.skipCompetitionIds.size() <= 60
@@ -795,6 +796,12 @@ service cloud.firestore {
                    || (d.phaseOverrides is map && d.phaseOverrides.size() <= 53))
                && (d.get('competitionResults', null) == null
                    || (d.competitionResults is map && d.competitionResults.size() <= 90))
+               && (d.get('addCamps', null) == null
+                   || (d.addCamps is list && d.addCamps.size() <= 30))
+               && (d.get('skipCampIds', null) == null
+                   || (d.skipCampIds is list && d.skipCampIds.size() <= 60))
+               && (d.get('campOverrides', null) == null
+                   || (d.campOverrides is map && d.campOverrides.size() <= 60))
                && d.updatedBy == request.auth.uid
                && d.updatedAt == request.time;
       }
