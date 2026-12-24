@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e15e96bf"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=b818a918"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -140,6 +140,7 @@ body{min-height:0}
 .td-sess-b{flex:1;min-width:0}
 .td-sess-b b{display:block;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .td-sess-b span{font-size:.75rem;color:var(--ts-muted)}
+.td-sess-b span.td-rec{display:block;font-size:.68rem;margin-top:2px;opacity:.8}
 .td-add{min-height:44px;width:100%;border:1.5px dashed var(--bdr2);border-radius:10px;background:transparent;color:var(--ts-green);font:600 .82rem var(--ts-body);cursor:pointer}
 .td-rest{font-size:.8rem;color:var(--ts-muted);padding:2px 0 8px}
 .td-ev{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;margin-inline-end:4px}
@@ -803,50 +804,65 @@ async function loadTemplateList(db, orgId) {
 // Loads the CURRENT target's season doc + microcycles into the in-memory state (weekPhases, weekEvents, competitions,
 // camps, seasonStartDate, coach.seasonStart, sessions). Always resolves (errors are logged); never calls enterApp().
 // Shared by the boot (loadWeekPlan) and the Season tab switcher.
+// The EFFECTIVE week is the desktop Weekly Plan's: the saved microcycle when the week has one, else HubPlanned.recommendedPlan for the week's phase
+// (+ competition overrides). The season start is ONE value, seasonStartDate (same default as desktop when the doc has no startDate), so the week number,
+// the dates and the plan can never disagree. Every week's microcycle is read, with or without a startDate on the doc.
+var microHas = {};          // weekIdx -> true when that week is SAVED (a microcycle doc with a plan exists, or this page saved it): its sessions are authoritative
+function teamTpl(comps) { return { startDate: toISO(seasonStartDate), weekPhases: weekPhases, competitions: comps || [] }; }
+// one plan entry (microcycle / recommended week) -> the mobile session shape; fields exactly as the plan holds them (a recommended entry keeps recommended:true)
+function sessFromEntry(s, w, dk) {
+  return { name: s.label || s.type || 'Training', type: s.type || 'technical', dur: s.duration != null ? s.duration : (s.dur != null ? s.dur : 60), rpe: s.rpe != null ? s.rpe : 6, note: s.note || '',
+    exercises: s.exercises || [], status: 'published', weekIdx: w, dayKey: dk, recommended: !!s.recommended };
+}
+function weekSessionsInto(map, w, plan) {
+  var mon = weekAnchorOf(seasonStartDate); mon.setDate(mon.getDate() + w * 7);
+  WEEK_DAY_KEYS.forEach(function (dk, i) {
+    var d = new Date(mon); d.setDate(d.getDate() + i); var iso = toISO(d);
+    var list = ((plan && plan[dk]) || []).filter(function (s) { return s && s.id !== 'rest' && s.type !== 'rest'; }).map(function (s) { return sessFromEntry(s, w, dk); });
+    if (list.length) map[iso] = list; else delete map[iso];
+  });
+}
+// the effective sessions of every week: saved plan (micro[w]) else the shared recommended week; tpl = {startDate, weekPhases, competitions}
+function effectiveMap(micro, tpl, map) {
+  map = map || {};
+  for (var w = 0; w < NUM_WEEKS; w++) {
+    if (micro[w]) weekSessionsInto(map, w, micro[w]);
+    else weekSessionsInto(map, w, HubPlanned.recommendedPlan(tpl, w));
+  }
+  return map;
+}
+// team mode: re-derive the weeks that are not saved (phases / competitions may have changed on the Season tab); saved weeks are left as they are
+function refreshRecommended() {
+  if (isAthleteMode()) return;
+  var tpl = teamTpl(competitions);
+  for (var w = 0; w < NUM_WEEKS; w++) if (!microHas[w]) weekSessionsInto(sessions, w, HubPlanned.recommendedPlan(tpl, w));
+}
+// the recommended week as a plan to SAVE (a first edit of an unsaved week saves the whole week, like the desktop does)
+function seedWeekPlan(w) {
+  var plan = HubPlanned.recommendedPlan(teamTpl(competitions), w), n = 0;
+  Object.keys(plan).forEach(function (dk) { plan[dk] = plan[dk].map(function (e) { n++; return Object.assign({ id: e.type + '_' + Date.now() + '_' + n }, e); }); });
+  return plan;
+}
 function loadSeasonIntoState(db) {
   var ref = seasonDocRef(db, currentSeasonTarget);      // captured now: a later switch can't redirect this load
   resetMicroGuard();
+  microHas = {};
   return ref.get().then(function(snap) {
-    if (snap.exists) {
-      var d = snap.data();
-      loadSeasonFromSnap(d);
-      coach.seasonStart = d.startDate || null;
-
-      if (d.startDate) {
-        return ref.collection('microcycles').get()
-          .then(function(mSnap) {
-            var start    = weekAnchorOf(parseLocalDate(d.startDate));
-            var DAY_KEYS = WEEK_DAY_KEYS;
-            mSnap.forEach(function(doc) {
-              var weekIdx = doc.data().weekIdx;
-              if (weekIdx !== undefined) microStamps[weekIdx] = doc.data().updatedAt || null;   // the version this week was opened at
-              var plan    = doc.data().plan || {};
-              var weekMon = new Date(start); weekMon.setDate(weekMon.getDate() + weekIdx*7);   // first day (Sunday) of the week
-              DAY_KEYS.forEach(function(dk, i) {
-                var dayDate = new Date(weekMon); dayDate.setDate(dayDate.getDate() + i);
-                var iso      = toISO(dayDate);
-                var nonRest  = (plan[dk]||[]).filter(function(s){ return s.id!=='rest'&&s.type!=='rest'; });
-                if (nonRest.length > 0) {
-                  sessions[iso] = nonRest.map(function(s){
-                    return { name:s.label||s.type||'Training', type:s.type||'technical',
-                      dur:s.duration||s.dur||60, rpe:s.rpe||6, note:s.note||'',
-                      exercises:s.exercises||[],
-                      status:'published', weekIdx:weekIdx, dayKey:dk };
-                  });
-                }
-              });
-            });
-          }).catch(function(err){ console.error('[ADA] microcycles read error:', err); });
-      }
-    } else {
-      // No season doc yet — coach hasn't set up a season on desktop.
-      // Set a sensible default so weekIdx calculations work correctly.
-      if (!coach.seasonStart) {
-        var defaultStart = weekAnchorOf(new Date());   // this week's Sunday (local)
-        coach.seasonStart = toISO(defaultStart);
-      }
-    }
-  }).catch(function(){});
+    if (snap.exists) loadSeasonFromSnap(snap.data());
+    coach.seasonStart = toISO(seasonStartDate);          // the one season start (no startDate on the doc = the same default the desktop uses)
+    var micro = {};
+    function finish() { sessions = {}; effectiveMap(micro, teamTpl(competitions), sessions); }
+    if (!snap.exists) { finish(); return; }
+    return ref.collection('microcycles').get()
+      .then(function(mSnap) {
+        mSnap.forEach(function(doc) {
+          var x = doc.data(), weekIdx = x.weekIdx;
+          if (weekIdx !== undefined) microStamps[weekIdx] = x.updatedAt || null;   // the version this week was opened at
+          if (weekIdx !== undefined && x.plan) { micro[weekIdx] = x.plan; microHas[weekIdx] = true; }
+        });
+      }).catch(function(err){ console.error('[ADA] microcycles read error:', err); })
+      .then(finish);
+  }).catch(function(err){ console.error('[ADA] season load error:', err); });
 }
 
 async function loadWeekPlan(u) {
@@ -921,6 +937,7 @@ function saveSessionToFirestore(iso, sessData, isNew, idx) {
   var dayKey  = (sessData && sessData.dayKey) ? sessData.dayKey : DAY_FALLBACK;
   var docRef  = seasonDocRef(db, currentSeasonTarget).collection('microcycles').doc('week_'+weekIdx);
   if (microConflict) return Promise.resolve();   // paused after a conflict until the coach reloads
+  microHas[weekIdx] = true;   // from now on this week is saved: its sessions are what the coach made, no longer the recommended pattern
 
   // One transaction per save: read the week (so other days are never overwritten), compare its updatedAt with the
   // stamp it had when loaded, write only if unchanged. Saves of one week run one after another.
@@ -931,7 +948,7 @@ function saveSessionToFirestore(iso, sessData, isNew, idx) {
     return db.runTransaction(function(tx) { return tx.get(docRef).then(function(snap) {
     var cur = snap.exists ? (snap.data().updatedAt || null) : null;
     if (cur !== base) return false;
-    var plan = snap.exists ? (snap.data().plan || {}) : {};
+    var plan = (snap.exists && snap.data().plan && Object.keys(snap.data().plan).length) ? snap.data().plan : seedWeekPlan(weekIdx);   // an unsaved week saves as the whole recommended week + this edit (like the desktop)
     if (sessData === null) {
       // Delete — the session at idx only (every session of the day when no idx is given); a day left without one goes back to the rest placeholder
       var left = (typeof idx === 'number') ? (plan[dayKey]||[]).filter(function(s){ return s.id!=='rest'&&s.type!=='rest'; }).filter(function(s, i){ return i !== idx; }) : [];
@@ -1182,6 +1199,7 @@ function renderTraining() {
   var root = $('tr-root');
   if (!root) return;
   root.textContent = '';
+  refreshRecommended();
   var dates = getWeekDates(), idx = getWeekIdxForDate(dates[0]);
   var ab = el('div'); ab.id = 'micro-athlete-banner';
   ab.style.cssText = 'display:none;padding:8px 12px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);border-radius:8px';
@@ -1232,6 +1250,7 @@ function renderTraining() {
       var body = el('div', 'td-sess-b');
       body.appendChild(el('b', null, s.name || hubOpt('ap.type', s.type)));
       body.appendChild(el('span', null, hubOpt('ap.type', s.type) + ' · ' + s.dur + ' ' + hubT('mob.min') + ' · RPE ' + s.rpe + ' · TL ' + (s.rpe * s.dur)));
+      if (s.recommended) { var rc = el('span', 'td-rec', hubT('mob.recForPhase')); body.appendChild(rc); }
       b.appendChild(bar); b.appendChild(body);
       b.addEventListener('click', function () { openSessEditor(iso, iso, k); });
       card.appendChild(b);
@@ -1974,6 +1993,7 @@ function athBuildSessions() {
 function athApplyEffective() {
   var m = seasonMode, t = m.team;
   weekPhases = AdjCore.effectivePhases(t.phases, m.adj);
+  t.sessions = effectiveMap(t.micro, { startDate: t.startDate, weekPhases: weekPhases, competitions: t.comps }, {});   // desktop's athBaseWeek: the team's saved week, else the recommended week (athlete's phases, the TEAM's competitions)
   competitions = AdjCore.effectiveCompetitions(t.comps, m.adj).map(athModalComp);
   camps = athJ(AdjCore.effectiveCamps(t.camps, m.adj)); weekEvents = athJ(t.weekEvents);
   syncCompetitionEvents(); syncCampEvents();
@@ -1990,17 +2010,9 @@ async function enterAthleteMode(uid, name) {
   catch (e) { athNotice(hubT('mob.am.openFailed', { err: e.code || e.message || e })); return false; }
   if (tok !== _athTok) return false;
   var d = r[0].exists ? (r[0].data() || {}) : {};
-  var team = { startDate: d.startDate || toISO(seasonStartDate), phases: AdjCore.normPhases(d.weekPhases), comps: athJ(Array.isArray(d.competitions) ? d.competitions : []), camps: athJ(Array.isArray(d.camps) ? d.camps : []), weekEvents: athJ(d.weekEvents || {}), sessions: {} };
-  var start = weekAnchorOf(parseLocalDate(team.startDate));
-  r[1].forEach(function (doc) {
-    var x = doc.data() || {}; if (x.weekIdx === undefined) return; var plan = x.plan || {};
-    var mon = new Date(start); mon.setDate(mon.getDate() + x.weekIdx * 7);
-    WEEK_DAY_KEYS.forEach(function (dk, i) {
-      var dd = new Date(mon); dd.setDate(dd.getDate() + i); var iso = toISO(dd);
-      var list = (plan[dk] || []).filter(function (s) { return s.id !== 'rest' && s.type !== 'rest'; }).map(function (s) { return athToMobile(s, iso); });
-      if (list.length) team.sessions[iso] = list;
-    });
-  });
+  var team = { startDate: d.startDate || toISO(seasonStartDate), phases: AdjCore.normPhases(d.weekPhases), comps: athJ(Array.isArray(d.competitions) ? d.competitions : []), camps: athJ(Array.isArray(d.camps) ? d.camps : []), weekEvents: athJ(d.weekEvents || {}), sessions: {}, micro: {} };
+  // the team's SAVED weeks (raw plans); team.sessions (saved week, else the shared recommended week of THIS athlete's phases) is derived in athApplyEffective()
+  r[1].forEach(function (doc) { var x = doc.data() || {}; if (x.weekIdx !== undefined && x.plan) team.micro[x.weekIdx] = x.plan; });
   var days = {}; r[3].forEach(function (doc) { var x = doc.data() || {}; days[x.date || doc.id] = x; });
   var ni = _indiv.list.filter(function (a) { return a.id === uid; })[0];
   seasonMode = { kind: 'athlete', uid: uid, name: name || (ni && ni.name) || hubT('common.athlete'), adj: r[2].exists ? r[2].data() : null, days: days, team: team, readOnly: !(u.role === 'coach' && u.uid === u.orgId),

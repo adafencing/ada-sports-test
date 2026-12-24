@@ -69,9 +69,9 @@ const labels = r => r.sessions.map(s => s.label);
 
   /* ── mobile Training: the plan chosen in the selector ── */
   const m = vm.createContext({ Date, Math, String, Array, Object, JSON, Number, parseInt, Promise, RegExp, console, hubT: k => k,
-    window: { localStorage: { getItem: () => 'U20', setItem() {} } }, sessions: {}, coach: {}, microStamps: {}, resetMicroGuard() {}, loadSeasonFromSnap() {}, seasonMode: { kind: 'team' } });
-  vm.runInContext(['const WEEK_START = 0; const WEEK_DAY_KEYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];', 'var seasonStartDate = new Date();',
-    ...['weekAnchorOf', 'dayKeyOf', 'toISO', 'parseLocalDate', 'p2', 'pickBootTemplate', 'seasonDocRef', 'loadSeasonIntoState', 'daysBetweenLocalDates', 'getWeekIdxForDate', 'athToMobile', 'athBuildSessions', 'athJ'].map(n => grab(mob, n)),
+    window: { localStorage: { getItem: () => 'U20', setItem() {} } }, coach: {}, microStamps: {}, resetMicroGuard() {}, loadSeasonFromSnap() {}, HubPlanned: HP, NUM_WEEKS: 52 });
+  vm.runInContext(['const WEEK_START = 0; const WEEK_DAY_KEYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];', 'var seasonStartDate = new Date(' + JSON.stringify(START) + ' + "T00:00:00"); var weekPhases = Array(52).fill("none"), competitions = [], sessions = {}, microHas = {};',
+    ...['weekAnchorOf', 'dayKeyOf', 'toISO', 'parseLocalDate', 'p2', 'pickBootTemplate', 'seasonDocRef', 'teamTpl', 'sessFromEntry', 'weekSessionsInto', 'effectiveMap', 'loadSeasonIntoState', 'daysBetweenLocalDates', 'getWeekIdxForDate', 'athToMobile', 'athBuildSessions', 'athJ'].map(n => grab(mob, n)),
     'var currentSeasonTarget = null;'].join('\n'), m);
   const run = c => vm.runInContext(c, m);
   check('no per-device "last used" memory in the mobile file', !/readLastTemplate|saveLastTemplate|lastTemplate/.test(mob.replace(/\/\/[^\n]*/g, '')));
