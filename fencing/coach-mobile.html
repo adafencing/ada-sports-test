@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=b818a918"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=07d08fc1"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -103,7 +103,6 @@ body{min-height:0}
 .grp-h:first-child{margin-top:2px}
 #ar-sum + .grp-h, .ar-sum + .grp-h{margin-top:8px}
 .at-ath-t{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green)}
-.at-ath-i{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#F2ECFB;color:#5B21B6}
 .at-sts{display:flex;gap:6px}
 .at-st{min-width:44px;min-height:44px;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:700 .95rem var(--ts-body);cursor:pointer}
 .at-st.P.on{background:#1F9D55;border-color:#1F9D55;color:#fff}
@@ -355,7 +354,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=5f5e5587"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
 <div class="shell" id="shell">
 
@@ -2597,14 +2596,14 @@ function setWeekPhase(w, key) {
 
 
 /* ═══════════════════════════════════════
-   ATTENDANCE — one list of ALL fencers (SOTC first, then Reserve, then by name), taken per planned session.
-   The session chips of a day come ONLY from that day's effective training plan (HubAtt.slotsFor over every fencer's plan: their category's team plan, or their own individual
-   day - HubPlanned.getAthletePlan, the same source as the hub Attendance page). No plan = "No training planned".
-   Each session saves on its own into attendance/{orgId}/records/{date}_{slotKey} (HubAtt.save: one batch with the lessonLog mirror; only the listed athletes' marks / lessons
-   are written, merge:true keeps everyone else's). After a save (and when a saved session is opened) the rows are LOCKED: only the chosen mark and the lesson icon show; Edit unlocks.
+   ATTENDANCE — one list of ALL fencers (grouped by category, then programme, names A-Z), taken in TWO FIXED sessions a day: "Training 1" and "Training 2" (HubAtt.dayItems).
+   Independent of the training plan: no templates, microcycles, recommended weeks or individual days are read. Each session saves on its own into
+   attendance/{orgId}/records/{date}_t1 | {date}_t2 (HubAtt.save: one batch with the lessonLog mirror; only the listed athletes' marks / lessons are written, merge:true keeps everyone else's).
+   Older records of the day (other ids) are not converted: they show as extra chips with their old title and open / edit as before.
+   After a save (and when a saved session is opened) the rows are LOCKED: only the chosen mark and the lesson icon show; Edit unlocks.
    Rows: name + category label, P / I / A (44px) and the lesson tick (enabled only with P). Legacy L / E marks of old records still show and are kept on save.
 ═══════════════════════════════════════ */
-var at = { date: '', recs: [], planOf: {}, items: [], cur: null, tok: 0 };
+var at = { date: '', recs: [], items: [], cur: null, tok: 0 };
 
 function attPad(n) { return String(n).padStart(2, '0'); }
 function attFmt(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }      // dd/mm/yyyy, Western digits (EN and AR)
@@ -2612,18 +2611,8 @@ function attRecordsCol() { return window.db.collection('attendance').doc(coach.o
 function attMsg(text, kind) { var m = $('at-msg'); if (!m) return; m.className = 'm-msg' + (kind ? ' ' + kind : ''); m.textContent = text || ''; }
 function confirmDiscardAtt() { return !(at.cur && at.cur.work.dirty) || window.confirm(hubT('mob.att.discard')); }
 function markName(c) { return hubT('common.mark.' + c + '.name'); }
-function attSlotName(s) {
-  var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
-  return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
-}
-function attBuildItems() {
-  var byId = {};
-  at.recs.forEach(function (r) { byId[r.recordId] = r; });
-  return HubAtt.slotsFor(fencersSorted(athletes), at.planOf).map(function (slot) {
-    var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, at.date, slot.key), r = byId[id];
-    return { recordId: id, rec: r ? r.rec : null, planned: slot };
-  });
-}
+function attItemTitle(i) { return i.fixed ? hubT('att.training', { n: i.fixed }) : ((i.rec && i.rec.title) || i.recordId.slice(i.recordId.indexOf('_') + 1)); }
+function attBuildItems() { return HubAtt.dayItems(at.date, at.recs); }
 
 function renderAttendance() {
   var root = $('at-root');
@@ -2660,21 +2649,11 @@ function attRenderChips() {
   box.textContent = '';
   at.items.forEach(function (i) {
     var taken = !!i.rec, on = at.cur && at.cur.item === i;
-    var b = el('button', 'm-chip at-sc' + (on ? ' on' : '') + (taken ? ' done' : ''), attSlotName(i.planned) + (taken ? ' ✓' : '')); b.type = 'button';
+    var b = el('button', 'm-chip at-sc' + (on ? ' on' : '') + (taken ? ' done' : ''), attItemTitle(i) + (taken ? ' ✓' : '')); b.type = 'button';
     b.dataset.record = i.recordId; b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.addEventListener('click', function () { attSelect(i, false); });
     box.appendChild(b);
   });
-}
-/* the plan of every fencer for the date (team plan, or their own individual day); never rejects: an unreadable plan = "no plan" */
-async function attLoadPlans(date) {
-  var out = {};
-  await Promise.all(athletes.map(async function (a) {
-    if (!a.team) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
-    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, coach.orgId, a.id, a.team, date, a.templateId || null); }
-    catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
-  }));
-  return out;
 }
 async function attLoadDay(keepRecordId) {
   if (!appReady || !window.db || !coach.orgId) return;   // never before init (db / coach / org not there yet)
@@ -2683,11 +2662,9 @@ async function attLoadDay(keepRecordId) {
   box.textContent = '';
   box.appendChild(el('div', 'm-empty', hubT('common.loading')));
   at.cur = null;
-  var snap, plans;
+  var snap;
   try {
-    var pp = attLoadPlans(at.date);
     snap = await attRecordsCol().where('date', '==', at.date).get();
-    plans = await pp;
   } catch (e) {
     if (tok !== at.tok) return;
     console.error('[ADA] attendance load failed', e);
@@ -2697,29 +2674,24 @@ async function attLoadDay(keepRecordId) {
   }
   if (tok !== at.tok) return;
   at.recs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
-  at.planOf = plans;
   at.items = attBuildItems();
   var pick = keepRecordId && at.items.filter(function (i) { return i.recordId === keepRecordId; })[0];
   var first = pick || at.items.filter(function (x) { return !x.rec; })[0] || at.items[0];
-  if (first) attSelect(first, true); else { at.cur = null; attRenderChips(); attRenderRight(); }
+  attSelect(first, true);
 }
 function attSelect(item, force) {
   if (!force && at.cur && at.cur.item !== item && !confirmDiscardAtt()) return;
-  at.cur = { item: item, locked: !!item.rec, work: HubAtt.makeWork(item.rec, { type: item.planned.type, title: item.planned.label || attSlotName(item.planned) }) };
+  at.cur = { item: item, locked: !!item.rec, work: HubAtt.makeWork(item.rec, item.fixed ? { title: HubAtt.fixedTitle(item.fixed) } : null) };
   attRenderChips(); attRenderRight();
 }
 function attTouch() { at.cur.work.dirty = true; attMsg(''); }
-function attListed() { return at.cur ? HubAtt.listFor(fencersSorted(athletes), at.cur.item.planned, at.cur.work) : []; }
+function attListed() { return at.cur ? fencersSorted(athletes) : []; }   // every fencer, in every session
 
 function attRenderRight() {
   var box = $('at-right');
   if (!box) return;
   box.textContent = '';
-  if (!at.cur) {
-    var none = el('div', 'm-empty', athletes.length ? hubT('mob.att.noTraining') : hubT('att.noAthletes')); none.id = 'at-none';
-    box.appendChild(none);
-    return;
-  }
+  if (!at.cur) return;
   if (!at.cur.locked) box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
   box.appendChild(ath);
@@ -2739,8 +2711,6 @@ var AT_LESSON_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none
 function attRowHead(a, row) {
   var nm = el('div', 'at-ath-n', a.name);
   nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
-  var pl = at.planOf[a.id];
-  if (pl && pl.individual) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (pl.reason ? ': ' + pl.reason : ''); nm.appendChild(ind); }
   row.appendChild(nm);
 }
 function attRenderAthletes() {
@@ -3552,7 +3522,7 @@ function goTab(tab) {
 var appReady = false, _queuedTab = null;
 function renderTab(tab) {
   if (!appReady) { _queuedTab = tab; return; }
-  if (tab === 'attendance') { HubPlanned.clearCache(); renderAttendance(); }   // plans are read per page visit: a week saved in Training (or on the desktop) must show here, not an earlier cached read
+  if (tab === 'attendance') renderAttendance();
   else if (tab === 'training') renderTraining();
   else if (tab === 'season') renderSeason();
   else if (tab === 'athletes') renderAthletes();

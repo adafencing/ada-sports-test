@@ -144,8 +144,8 @@ async function scenario(label, startDate, withStart) {
   check('the other six days kept the recommended sessions (desktop reads the saved week = what mobile showed)', otherDays.every(i => JSON.stringify(afterDesk[i].map(x => x.label)) === JSON.stringify((S.run('sessions')[addD('2026-12-20', i)] || []).map(x => x.name))), afterDesk.map(a => a.map(x => x.label)));
   check('and they are not empty', otherDays.some(i => afterDesk[i].length > 0));
   void before; void dw;
-  // the Attendance tab reads plans fresh on every visit (a week just saved in Training must show there, not an earlier cached read)
-  check('opening the Attendance tab clears HubPlanned\'s per-page cache first', /if \(tab === 'attendance'\) \{ HubPlanned\.clearCache\(\); renderAttendance\(\); \}/.test(mob));
+  // Attendance no longer reads plans at all (two fixed sessions a day): its code in coach-mobile.html has no HubPlanned call, and the tab does not touch the plan cache
+  check('the Attendance tab / section of coach mobile does not use HubPlanned (decoupled from the plan)', /if \(tab === 'attendance'\) renderAttendance\(\);/.test(mob) && !/HubPlanned/.test(mob.slice(mob.indexOf('ATTENDANCE — one list of ALL fencers'), mob.indexOf('ATHLETES — every fencer in one list'))));
   S.H.HP.clearCache();
   const att1 = await S.H.HP.getAthletePlan(S.db, O, 'a9', 'Senior', '2026-12-22', 'T1');
   const savedNow = S.store[docPath].plan.Tue.length;

@@ -29,6 +29,9 @@ const FAKE_GATE = (role) => `
     RECS[date + '_x_s' + k] = { date: date, title: (k % 3 === 0 ? 'Evening bout' : 'Footwork'), type: k % 2 ? 'sc' : 'fencing', time: '1' + (k % 8) + ':00', location: k % 2 ? 'Riyadh' : 'Dammam',
       teams: (k % 4 === 0 ? ['Senior','U20','U17','U14'] : k % 4 === 1 ? ['Senior'] : k % 4 === 2 ? ['U17'] : ['U20','U14']), marks: marks, orgId: 'o1' };
   }
+  // NEW-style records ({date}_t1 / {date}_t2, title 'Training n') next to the 12 old-style ones above: the Reports count ALL of them
+  RECS[daysAgo(1) + '_t1'] = { date: daysAgo(1), title: 'Training 1', type: 'fencing', time: '', location: 'Dammam', teams: ['Senior'], marks: { a1: { s: 'P', note: '' }, a3: { s: 'A', note: '' } }, orgId: 'o1' };
+  RECS[daysAgo(2) + '_t2'] = { date: daysAgo(2), title: 'Training 2', type: 'fencing', time: '', location: 'Dammam', teams: ['Senior'], marks: { a1: { s: 'P', note: '' } }, orgId: 'o1' };
   // ---- Weekly plan fixtures: this week's Sunday = day 0; the Senior / U20 plans start 14 days before it, so SUN+7 is week 3 (a plain prep week)
   var SUN = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
   window.__dd = function (n) { return iso(new Date(SUN.getFullYear(), SUN.getMonth(), SUN.getDate() + n)); };
@@ -109,9 +112,10 @@ const FAKE_GATE = (role) => `
     // ---------- reports ----------
     await nav(REP, lang);
     ok(lang + ' reports: data rendered', await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0"));
+    ok(lang + ' reports: totals over MIXED old + new records: 12 old ({date}_x_*) + Training 1 + Training 2 = 14 sessions held, 14 register columns, no Fencing / S&C columns or filter', (await ev("document.querySelectorAll('.rp-card-v')[1].textContent")) === '14' && (await ev("document.querySelectorAll('#rp-grid thead th.rp-sess').length")) === 14 && (await ev("document.querySelectorAll('#rp-grid thead th.rp-pct').length")) === 2 && !(await ev("!!document.getElementById('rp-sel-sess')")));
     ok(lang + ' reports: dir stays ltr', await ev("document.documentElement.dir==='ltr'"));
-    const sel = await ev("Array.from(document.querySelectorAll('#rp-sel-period option,#rp-sel-loc option,#rp-sel-prog option,#rp-sel-sess option')).map(o=>o.textContent).join('|')");
-    ok(lang + ' reports: dropdown labels', lang === 'ar' ? sel === 'آخر 30 يومًا|هذا الأسبوع|هذا الشهر|مخصصة|الكل|الدمام|الرياض|الكل|SOTC|الاحتياط|الكل|المبارزة|القوة والتكييف' : /Last 30 days\|This week/.test(sel), sel);
+    const sel = await ev("Array.from(document.querySelectorAll('#rp-sel-period option,#rp-sel-loc option,#rp-sel-prog option')).map(o=>o.textContent).join('|')");
+    ok(lang + ' reports: dropdown labels', lang === 'ar' ? sel === 'آخر 30 يومًا|هذا الأسبوع|هذا الشهر|مخصصة|الكل|الدمام|الرياض|الكل|SOTC|الاحتياط' : /Last 30 days\|This week/.test(sel), sel);
     // sticky athlete column stays at the left edge in both languages
     const geo = await ev("(function(){var sc=document.querySelector('.rp-scroll').getBoundingClientRect(), n=document.querySelector('.rp-grid th.rp-name').getBoundingClientRect(); return [Math.round(n.left-sc.left), Math.round(sc.right-n.right)]})()");
     ok(lang + ' reports: athlete column at the left edge', geo[0] <= 2, JSON.stringify(geo));
@@ -153,6 +157,7 @@ const FAKE_GATE = (role) => `
   role = 'assistantCoach'; await setW(1100, 900);
   await nav(TAKE, 'ar'); await waitFor("document.querySelectorAll('#at-sess .at-chip').length>0");
   ok('assistant(ar) take: subtitle', (await ev("document.getElementById('hub-subtitle').textContent")) === 'فريق الإيبيه · عرض المدرب المساعد');
+  ok('assistant(ar) take: the first two chips are the fixed "تدريب 1" / "تدريب 2" (plans are irrelevant)', eq(await ev("Array.from(document.querySelectorAll('#at-sess .at-sc')).slice(0,2).map(function(c){return c.textContent.replace(' ✓','')})"), ['تدريب 1', 'تدريب 2']));
   ok('assistant(ar) take: Reports tab hidden', await ev("document.getElementById('at-tab-reports').style.display==='none'"));
   await nav(REP, 'ar'); await sleep(1500);
   ok('assistant(ar) reports: notice shown in Arabic', (await ev("document.getElementById('rp-denied').style.display")) === 'block' && /للمدربين الرئيسيين/.test(await ev("document.getElementById('rp-denied').textContent")));

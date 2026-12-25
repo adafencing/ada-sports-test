@@ -1,16 +1,15 @@
-/* Team Saudi Fencing hub — attendance by PROGRAMME (SOTC | Reserve). Shared by the hub Attendance page, the standalone Team Saudi Attendance app (same page) and ADA fencing coach mobile.
+/* Team Saudi Fencing hub — attendance. Shared by the hub Attendance page, the standalone Team Saudi Attendance app (same page) and ADA fencing coach mobile.
    Needs hub-constants.js (HUB_TEAMS) first. Pure functions + ONE save, so every surface writes exactly the same record.
+   Attendance does NOT depend on the training plan (no templates, microcycles, recommended weeks or individual days): every day has two fixed sessions.
 
-   Record: attendance/{orgId}/records/{date}_{slotKey}  (id scheme unchanged; HubPlanned.recordIdFor resolves the legacy {date}_day_* alias).
+   Record: attendance/{orgId}/records/{date}_t1 | {date}_t2 (older records keep their ids {date}_{slotKey}: not converted, shown as extra chips, still editable).
      { orgId, date, time, type:'fencing'|'sc', title, location, teams:[categories], marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
-   + the lessonLog mirror lessonLog/{org}/entries/{recordId}_{uid} (one batch with the record). Both programmes share one record per slot (marks are keyed by athlete), so a save only
+   + the lessonLog mirror lessonLog/{org}/entries/{recordId}_{uid} (one batch with the record). Both programmes share one record per session (marks are keyed by athlete), so a save only
    touches the marks AND lessons of the athletes it lists (the programme's athletes), never the other programme's, so saving one programme can't overwrite the other; the record has no `programme` field (nothing reads it: a record belongs to a programme through the athletes it marks); `teams` always keeps the categories of earlier saves.
    Taking buttons are P (present), I (injured / ill), A (absent). Legacy L (late) and E (excused) marks in old records are kept as loaded, still shown, still counted by Reports. */
 var HubAtt = (function () {
   var CODES = ['P', 'I', 'A'], LEGACY = ['L', 'E'];
   function teamRank(t) { var i = HUB_TEAMS.indexOf(t); return i < 0 ? HUB_TEAMS.length : i; }
-  function slotRank(s) { return s.time === 'AM' ? 0 : s.time === 'PM' ? 2 : 1; }
-
   /* the programme's athletes (roster rows {id,name,team,programme}), by category then name */
   function athletesIn(roster, programme) {
     return (roster || []).filter(function (a) { return a.programme === programme; })
@@ -21,29 +20,24 @@ var HubAtt = (function () {
     (list || []).forEach(function (a) { if (a.team && HUB_TEAMS.indexOf(a.team) > -1 && !seen[a.team]) { seen[a.team] = true; out.push(a.team); } });
     return out.sort(function (a, b) { return teamRank(a) - teamRank(b); });
   }
-  /* The session slots of a programme on a day = the de-duplicated union (by slot key) of the planned slots of its athletes: each athlete's plan is their category's team plan,
-     or their own individual day when they have one (HubPlanned.getAthletePlan). planOf = {uid: {status, sessions:[{key,label,type,time,kind}]}}.
-     -> [{key,label,type,time,kind, teams:[categories], uids:[athletes whose plan has it]}], AM, then no time, then PM. */
-  function slotsFor(list, planOf) {
-    var by = {}, out = [];
-    (list || []).forEach(function (a) {
-      var p = planOf && planOf[a.id];
-      if (!p || p.status !== 'ok') return;
-      (p.sessions || []).forEach(function (s) {
-        var g = by[s.key];
-        if (!g) { g = by[s.key] = { key: s.key, label: s.label, type: s.type, time: s.time, kind: s.kind, teams: [], uids: [] }; out.push(g); }
-        if (a.team && g.teams.indexOf(a.team) < 0) g.teams.push(a.team);
-        g.uids.push(a.id);
-      });
+  /* TWO FIXED sessions every day, no plan involved: Training 1 = {date}_t1, Training 2 = {date}_t2 (the stored title is the English 'Training n'; screens show hubT('att.training', {n})).
+     dayItems(recs, keep) -> [{recordId, rec|null, fixed:1|2|0}]: t1, t2 (rec = the saved record or null), then every OTHER record of the day (old {date}_am_fencing, {date}_day_*, {date}_x_* ... : not converted,
+     shown as extra chips with their old title, fixed:0), ordered by time then title then id. keep(rec) optionally hides a record (the hub hides a programme's other-programme-only records). */
+  var FIXED = [1, 2];
+  function fixedId(date, n) { return date + '_t' + n; }
+  function fixedTitle(n) { return 'Training ' + n; }
+  function dayItems(date, recs, keep) {
+    var byId = {};
+    (recs || []).forEach(function (r) { byId[r.recordId] = r; });
+    var used = {}, items = FIXED.map(function (n) {
+      var id = fixedId(date, n), r = byId[id]; used[id] = true;
+      return { recordId: id, rec: r ? r.rec : null, fixed: n };
     });
-    out.forEach(function (g) { g.teams.sort(function (a, b) { return teamRank(a) - teamRank(b); }); });
-    return out.sort(function (a, b) { return slotRank(a) - slotRank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
-  }
-  /* who is listed for a slot: a planned slot lists the athletes whose plan has it plus anyone already marked in the record; an ad-hoc / unplanned session lists the whole programme */
-  function listFor(athletes, slot, work) {
-    if (!slot) return athletes.slice();
-    var set = {}; slot.uids.forEach(function (u) { set[u] = true; });
-    return athletes.filter(function (a) { return set[a.id] || (work && work.marks[a.id]); });
+    (recs || []).filter(function (r) { return !used[r.recordId] && (!keep || keep(r.rec)); }).sort(function (a, b) {
+      var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
+      return (ta < tb ? -1 : ta > tb ? 1 : 0) || String(a.rec.title || '').localeCompare(String(b.rec.title || '')) || (a.recordId < b.recordId ? -1 : 1);
+    }).forEach(function (r) { items.push({ recordId: r.recordId, rec: r.rec, fixed: 0 }); });
+    return items;
   }
 
   /* the working copy of one session (rec = the saved record or null) */
@@ -119,6 +113,6 @@ var HubAtt = (function () {
     });
     return batch.commit();
   }
-  return { CODES: CODES, LEGACY: LEGACY, athletesIn: athletesIn, categoriesOf: categoriesOf, slotsFor: slotsFor, listFor: listFor, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
+  return { CODES: CODES, LEGACY: LEGACY, athletesIn: athletesIn, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
            toggleLesson: toggleLesson, allPresent: allPresent, unmarkedCount: unmarkedCount, counts: counts, buildSave: buildSave, save: save, teamRank: teamRank };
 })();

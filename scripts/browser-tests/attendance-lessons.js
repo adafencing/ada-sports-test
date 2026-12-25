@@ -25,9 +25,9 @@ function fixtureDocs() {
   d['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
   d['users/a3'] = { name: 'Dina Senior', role: 'athlete', orgId: 'o1', team: 'Senior', programme: 'SOTC' };
   // taking screen, today 2026-12-16: a1 present (already ticked), a2 absent (with a stale tick that must not be shown), a3 late (not ticked)
-  d['attendance/o1/records/2026-12-16_x_one'] = rec('2026-12-16', { a1: P(), a2: { s: 'A', note: '' }, a3: { s: 'L', note: '' } }, { a1: true, a2: true });
-  if (variant === 'none') delete d['attendance/o1/records/2026-12-16_x_one'].lessons;
-  if (variant === 'a1only') d['attendance/o1/records/2026-12-16_x_one'].lessons = { a1: true };
+  d['attendance/o1/records/2026-12-16_t1'] = rec('2026-12-16', { a1: P(), a2: { s: 'A', note: '' }, a3: { s: 'L', note: '' } }, { a1: true, a2: true });
+  if (variant === 'none') delete d['attendance/o1/records/2026-12-16_t1'].lessons;
+  if (variant === 'a1only') d['attendance/o1/records/2026-12-16_t1'].lessons = { a1: true };
   // reports (last 30 days): lessons count once per record, only for P / L
   d['attendance/o1/records/2026-12-01_x_r1'] = rec('2026-12-01', { a1: P(), a2: P() }, { a1: true });                         // a1 lesson
   d['attendance/o1/records/2026-12-02_x_r2'] = rec('2026-12-02', { a1: { s: 'L', note: '' }, a2: P() }, { a1: true, a2: true });   // a1 + a2 lessons (a1 late counts)
@@ -115,11 +115,11 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     // an UNTOUCHED record first would write no lessons: reload the page state by re-selecting is not needed; the baseline save is done in a fresh page below
     await save(); let w = await writes(); const w1 = w.filter(x => /^attendance\//.test(x.path))[0];
     ok(label + ': save = ONE batch: the record set(merge) on attendance/o1/records/<id> with lessons {a1: true, a3: true} (Ali kept, Dina added, Bader\'s stale tick removed with the delete marker) + the lessonLog mirror',
-      w.length === 3 && new Set(w.map(x => x.batch)).size === 1 && w1.op === 'set' && w1.merge === true && w1.path === 'attendance/o1/records/2026-12-16_x_one' && w1.data.lessons.a1 === true && w1.data.lessons.a3 === true && JSON.stringify(w1.data.lessons.a2) === '{"__sv":"del"}' && Object.keys(w1.data.lessons).sort().join() === 'a1,a2,a3', JSON.stringify(w1.data.lessons));
+      w.length === 3 && new Set(w.map(x => x.batch)).size === 1 && w1.op === 'set' && w1.merge === true && w1.path === 'attendance/o1/records/2026-12-16_t1' && w1.data.lessons.a1 === true && w1.data.lessons.a3 === true && JSON.stringify(w1.data.lessons.a2) === '{"__sv":"del"}' && Object.keys(w1.data.lessons).sort().join() === 'a1,a2,a3', JSON.stringify(w1.data.lessons));
     const mir = w.filter(x => /^lessonLog\//.test(x.path));
     ok(label + ': mirror, same batch: CREATE lessonLog/o1/entries/<recordId>_a3 = {athleteUid, date, recordId, enteredBy, createdAt} for the newly ticked Dina; Ali\'s unchanged tick is NOT rewritten; Bader\'s removed tick DELETES its entry',
-      mir.length === 2 && mir.some(x => x.op === 'set' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a3' && x.merge === false && JSON.stringify(Object.keys(x.data).sort()) === '["athleteUid","createdAt","date","enteredBy","recordId"]' && x.data.athleteUid === 'a3' && x.data.date === '2026-12-16' && x.data.recordId === '2026-12-16_x_one' && x.data.enteredBy === 'u1' && JSON.stringify(x.data.createdAt) === '{"__sv":"ts"}') && mir.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a2') && !mir.some(x => /_a1$/.test(x.path)), JSON.stringify(mir.map(x => x.op + ' ' + x.path)));
-    ok(label + ': the saved record in the fake DB has lessons {a1, a3} and Bader\'s tick is gone', await ev("JSON.stringify(window.__docs['attendance/o1/records/2026-12-16_x_one'].lessons)") === '{"a1":true,"a3":true}');
+      mir.length === 2 && mir.some(x => x.op === 'set' && x.path === 'lessonLog/o1/entries/2026-12-16_t1_a3' && x.merge === false && JSON.stringify(Object.keys(x.data).sort()) === '["athleteUid","createdAt","date","enteredBy","recordId"]' && x.data.athleteUid === 'a3' && x.data.date === '2026-12-16' && x.data.recordId === '2026-12-16_t1' && x.data.enteredBy === 'u1' && JSON.stringify(x.data.createdAt) === '{"__sv":"ts"}') && mir.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_t1_a2') && !mir.some(x => /_a1$/.test(x.path)), JSON.stringify(mir.map(x => x.op + ' ' + x.path)));
+    ok(label + ': the saved record in the fake DB has lessons {a1, a3} and Bader\'s tick is gone', await ev("JSON.stringify(window.__docs['attendance/o1/records/2026-12-16_t1'].lessons)") === '{"a1":true,"a3":true}');
     await sleep(300);
     ok(label + ': after the save the screen reloads from the record: Ali + Dina pressed', (await ls('a1')).on === 'true' && (await ls('a3')).on === 'true' && (await txt('#at-msg')).length > 0, await txt('#at-msg'));
 
@@ -129,7 +129,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     ok(label + ': a save with NO lesson anywhere writes the record only: no lessonLog write at all', w.length === 1 && /^attendance\//.test(w[0].path), JSON.stringify(w.map(x => x.path)));
     variant = 'none'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await markBtn('a2', 'P'); await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes(); const wA = w[0];
-    ok(label + ': ticking Ali writes the record + ONE mirror entry lessonLog/o1/entries/2026-12-16_x_one_a1 in the same batch', w.length === 2 && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
+    ok(label + ': ticking Ali writes the record + ONE mirror entry lessonLog/o1/entries/2026-12-16_t1_a1 in the same batch', w.length === 2 && w[1].path === 'lessonLog/o1/entries/2026-12-16_t1_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     const fieldsA = Object.keys(wA.data).filter(k => k !== 'lessons').sort().join(), fieldsB = Object.keys(wB.data).sort().join();
     ok(label + ': with no lesson anywhere the write has NO "lessons" key, and its other fields are exactly orgId, date, time, type, title, location, teams, marks, updatedBy, updatedAt (existing record: no takenBy / sourceRef)',
       !('lessons' in wB.data) && fieldsB === 'date,location,marks,orgId,teams,time,title,type,updatedAt,updatedBy', fieldsB);
@@ -140,10 +140,10 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     // ---- removing the last tick of a record: delete marker, and un-ticking by changing the mark
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await click('#at-ath .at-ls[data-uid=a1]'); await save(); w = await writes();
-    ok(label + ': un-ticking the only lesson writes lessons {a1: delete marker} and DELETES the mirror entry, in one batch (nothing else about lessons is touched)', w.length === 2 && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w[1].op === 'delete' && w[1].path === 'lessonLog/o1/entries/2026-12-16_x_one_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
+    ok(label + ': un-ticking the only lesson writes lessons {a1: delete marker} and DELETES the mirror entry, in one batch (nothing else about lessons is touched)', w.length === 2 && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w[1].op === 'delete' && w[1].path === 'lessonLog/o1/entries/2026-12-16_t1_a1' && w[0].batch === w[1].batch, JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     variant = 'a1only'; await takeScreen(base, 'en'); await ev('window.__writes.length=0; true');
     await markBtn('a1', 'A'); await save(); w = await writes();
-    ok(label + ': marking a ticked athlete absent removes the tick on save (marks a1 = A, lessons a1 = delete marker) and deletes the mirror entry', w[0].data.marks.a1.s === 'A' && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_x_one_a1'), JSON.stringify(w.map(x => x.op + ' ' + x.path)));
+    ok(label + ': marking a ticked athlete absent removes the tick on save (marks a1 = A, lessons a1 = delete marker) and deletes the mirror entry', w[0].data.marks.a1.s === 'A' && JSON.stringify(w[0].data.lessons) === '{"a1":{"__sv":"del"}}' && w.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_t1_a1'), JSON.stringify(w.map(x => x.op + ' ' + x.path)));
     variant = 'base';
     // ---- Arabic + 390px
     await takeScreen(base, 'ar');

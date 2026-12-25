@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=b818a918"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=07d08fc1"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -39,7 +39,6 @@
 .at-badge{align-self:flex-start;margin-top:2px;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#FDEEE4;color:var(--ts-warn)}
 .at-badge.done{background:var(--ts-tint);color:var(--ts-green)}
 .at-empty{padding:18px 8px;text-align:center;color:var(--ts-muted)}
-.at-empty.at-hint{padding-top:0;font-size:.85rem}
 .at-note{padding:2px 4px 4px;font-size:.85rem;font-weight:600;color:var(--ts-muted)}
 .at-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .at-fld{display:flex;flex-direction:column;gap:4px;margin-bottom:4px}
@@ -53,7 +52,6 @@
 .at-cats{margin-bottom:14px}
 .at-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .at-tag{padding:0 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-bg);border:1px solid var(--ts-border);color:var(--ts-muted)}
-.at-ath-i{display:inline-block;margin-inline-start:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:700;background:#EDE9FE;color:#5B21B6;vertical-align:1px}
 .at-ath-t{display:inline-block;margin-inline-start:6px;padding:0 7px;border-radius:20px;font-size:.68rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green);vertical-align:1px}
 .at-ath{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ts-border)}
 .at-ath:last-child{border-bottom:0}
@@ -78,8 +76,6 @@
 .at-msg.err{color:var(--ts-warn)}
 .at-prog{margin-bottom:12px}.at-prog .at-chip{min-width:110px;font-size:1rem}
 .at-sess{margin:10px 0 14px}.at-sess .at-chip.done{border-color:var(--ts-green);color:var(--ts-green)}.at-sess .at-chip.on.done{color:#fff}
-.at-sess .at-add{border-style:dashed;background:transparent}
-.at-empty-inline{color:var(--ts-muted);font-size:.9rem;align-self:center}
 .at-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}.at-head h2{margin:0}
 .at-all{background:var(--ts-mint,#4ade80);color:#0b3d22}
 .at-meta{margin-bottom:12px}.at-meta summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--ts-green)}
@@ -144,15 +140,13 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=ef913f4f"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=5f5e5587"></script>
 <script>
 /* ═══════════════════════════════════════
-   ATTENDANCE BY PROGRAMME (SOTC | Reserve)
-   Record: attendance/{orgId}/records/{date}_{key}. The session chips of a day = the de-duplicated union of the planned slots of the programme's athletes (their category's team plan,
-   or their own individual day: HubPlanned.getAthletePlan), see hub-attendance.js (HubAtt: slots, marks, the one save). key = am_fencing | pm_sc | ... (a session without AM/PM is am_*,
-   old records {date}_day_* still match it). A session added by hand is {date}_x_{base36} (ad-hoc). A saved record the plan does not list shows as "Not in current plan".
-   Rows show the athlete's category as a chip. Buttons P / I / A + the lesson tick (only with P); legacy L / E marks in old records still show.
+   ATTENDANCE (SOTC | Reserve view)
+   Record: attendance/{orgId}/records/{date}_t1 | {date}_t2. Every day has TWO FIXED sessions, "Training 1" and "Training 2", whatever the training plan says (no templates / microcycles / individual
+   days are read: see hub-attendance.js, HubAtt.dayItems). Older records of the day (other ids) are not converted: they show as extra chips with their old title and stay editable.
+   The programme toggle lists that programme's athletes (by category, then name). Buttons P / I / A + the lesson tick (only with P); legacy L / E marks in old records still show.
    All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, categories, locations, programmes) never change.
 ═══════════════════════════════════════ */
 var PROG_KEY = 'ts:attendance:programme';
@@ -162,8 +156,7 @@ var roster = [];            // [{id, name, team, programme}]
 var curDate = '';
 var prog = 'SOTC';          // 'SOTC' | 'Reserve'
 var dayRecs = [];           // [{recordId, rec}] the records saved for the date
-var planOf = {};            // uid -> HubPlanned.getAthletePlan() result for the date ({status, sessions, individual})
-var dayItems = [];          // [{recordId, source:'record'|'planned'|'draft', rec, planned}]  (planned = the slot, or null)
+var dayItems = [];          // HubAtt.dayItems: [{recordId, rec|null, fixed:1|2|0}]  (fixed 0 = an older record)
 var cur = null;             // {item, work}
 var loadTok = 0;
 
@@ -215,56 +208,28 @@ function setProg(p) {
   if (p === prog) return;
   if (!confirmDiscard()) return;
   prog = p; saveProg();
-  dayItems = buildItems(false); cur = null;
+  dayItems = buildItems(); cur = null;
   renderProg(); renderChips(); selectFirst();
 }
 
-/* ═══ items: the planned slots of the programme, then its other saved records, then an ad-hoc draft ═══ */
-function slotName(s) {
-  var base = s.kind === 'competition' ? hubT('att.slotCompetition') : s.kind === 'recovery' ? hubT('att.slotRecovery') : (s.type === 'sc' ? hubT('common.sc') : hubT('common.fencing'));
-  return s.time ? (s.time === 'AM' ? hubT('att.am') : hubT('att.pm')) + ' · ' + base : base;
-}
-function recSort(a, b) {
-  var ta = a.rec.time || '99:99', tb = b.rec.time || '99:99';
-  return (ta < tb ? -1 : ta > tb ? 1 : 0) || (a.rec.title || '').localeCompare(b.rec.title || '') || (a.recordId < b.recordId ? -1 : 1);
-}
+/* ═══ items: Training 1, Training 2, then the older records of the day ═══ */
+function itemTitle(i) { return i.fixed ? hubT('att.training', { n: i.fixed }) : ((i.rec && i.rec.title) || i.recordId.slice(i.recordId.indexOf('_') + 1)); }
 function recordIsMine(r) {
   if (!Object.keys(r.marks || {}).length) return true;   // an empty record: nobody is marked yet, both programmes show it
   var set = {}; progAthletes().forEach(function (a) { set[a.id] = true; });
   return Object.keys(r.marks || {}).some(function (k) { return set[k]; });
 }
-function buildItems(keepDrafts) {
-  var byId = {}, used = {};
-  dayRecs.forEach(function (r) { byId[r.recordId] = r; });
-  var items = HubAtt.slotsFor(progAthletes(), planOf).map(function (slot) {
-    var id = HubPlanned.recordIdFor(function (x) { return !!byId[x]; }, curDate, slot.key), r = byId[id];   // a record saved as {date}_day_* is the alias of am_*
-    used[id] = true;
-    return { recordId: id, source: r ? 'record' : 'planned', rec: r ? r.rec : null, planned: slot };
-  });
-  dayRecs.filter(function (r) { return !used[r.recordId] && recordIsMine(r.rec); }).sort(recSort).forEach(function (r) {
-    items.push({ recordId: r.recordId, source: 'record', rec: r.rec, planned: null });
-  });
-  if (keepDrafts) dayItems.forEach(function (i) { if (i.source === 'draft') items.push(i); });
-  return items;
-}
-function itemTitle(i) { var r = i.rec; return i.planned ? slotName(i.planned) : (r && r.title ? r.title : hubT('att.newSessionH')); }
+function buildItems() { return HubAtt.dayItems(curDate, dayRecs, recordIsMine); }
 
 function renderChips() {
   var box = document.getElementById('at-sess');
   box.textContent = '';
-  if (!dayItems.length) box.appendChild(el('span', 'at-empty-inline', hubT('att.noPlanned')));
   dayItems.forEach(function (i) {
     var taken = !!i.rec, b = el('button', 'at-chip at-sc' + (cur && cur.item === i ? ' on' : '') + (taken ? ' done' : ''), itemTitle(i) + (taken ? ' ✓' : '')); b.type = 'button';
     b.dataset.record = i.recordId; b.setAttribute('aria-pressed', cur && cur.item === i ? 'true' : 'false');
-    if (!i.planned && i.rec) b.title = hubT('att.notInPlan');
     b.addEventListener('click', function () { selectItem(i, false); });
     box.appendChild(b);
   });
-  if (!viewOnly()) {
-    var add = el('button', 'at-chip at-add', hubT('att.newSession')); add.type = 'button'; add.id = 'at-extra';
-    add.addEventListener('click', addNew);
-    box.appendChild(add);
-  }
 }
 
 /* ═══ load ═══ */
@@ -284,19 +249,8 @@ async function loadRoster(u) {
   }
   roster = rows.map(function (d) {
     var x = d.data();
-    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme), templateId: x.templateId || null };
+    return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, programme: hubProgramme(x.programme) };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-}
-/* The plan of every athlete for the date (team plan, or their own individual day). Never rejects: an athlete whose plan cannot be read is "no plan" (the ad-hoc way still works). */
-async function loadPlans(date) {
-  var out = {};
-  await Promise.all(roster.map(async function (a) {
-    if (!a.team || !a.programme) { out[a.id] = { status: 'noTemplate', sessions: [] }; return; }
-    try { out[a.id] = await HubPlanned.getAthletePlan(window.db, user.orgId, a.id, a.team, date, a.templateId || null); }
-    catch (e) { out[a.id] = { status: 'error', sessions: [] }; }
-    if (out[a.id].status === 'error') console.warn('[hub] plan not available for', a.id, errText(out[a.id].err));
-  }));
-  return out;
 }
 async function loadDay(keepRecordId) {
   var tok = ++loadTok;
@@ -304,11 +258,9 @@ async function loadDay(keepRecordId) {
   box.textContent = '';
   box.appendChild(el('div', 'at-empty', hubT('common.loading')));
   cur = null;
-  var snap, plans;
+  var snap;
   try {
-    var pp = loadPlans(curDate);
     snap = await recordsCol().where('date', '==', curDate).get();
-    plans = await pp;
   } catch (e) {
     if (tok !== loadTok) return;
     console.error('[hub] attendance load failed', e);
@@ -318,20 +270,18 @@ async function loadDay(keepRecordId) {
   }
   if (tok !== loadTok) return;
   dayRecs = snap.docs.map(function (d) { return { recordId: d.id, rec: d.data() }; });
-  planOf = plans;
-  dayItems = buildItems(false);
+  dayItems = buildItems();
   renderChips();
-  var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId || (i.planned && curDate + '_' + i.planned.key === keepRecordId); })[0];
+  var pick = keepRecordId && dayItems.filter(function (i) { return i.recordId === keepRecordId; })[0];
   if (pick) selectItem(pick, true); else selectFirst();
 }
 function selectFirst() {
   var i = dayItems.filter(function (x) { return !x.rec; })[0] || dayItems[0];
-  if (i) selectItem(i, true); else { cur = null; renderChips(); renderRight(); }
+  selectItem(i, true);
 }
 function selectItem(item, force) {
   if (!force && cur && cur.item !== item && !confirmDiscard()) return;
-  dayItems = dayItems.filter(function (i) { return i.source !== 'draft' || i === item; });
-  cur = { item: item, work: HubAtt.makeWork(item.rec, item.planned ? { type: item.planned.type, title: item.planned.label || slotName(item.planned) } : null) };
+  cur = { item: item, work: HubAtt.makeWork(item.rec, item.fixed ? { title: HubAtt.fixedTitle(item.fixed) } : null) };
   renderChips(); renderRight();
 }
 
@@ -351,27 +301,23 @@ function lockForHpd() {
     Array.prototype.forEach.call(box.querySelectorAll('.at-savebar'), function (c) { c.parentNode.removeChild(c); });
   }
 }
-function listed() { return cur ? HubAtt.listFor(progAthletes(), cur.item.planned, cur.work) : []; }
+function listed() { return cur ? progAthletes() : []; }   // every athlete of the programme, in every session
 
 function renderRight() {
   var box = document.getElementById('at-right');
   box.textContent = '';
   var noProg = roster.filter(function (a) { return !a.programme; }).length;
   if (noProg) box.appendChild(el('div', 'at-note', hubT('att.noProgrammeNote', { n: noProg })));
-  if (!cur) {
-    box.appendChild(el('div', 'at-empty', progAthletes().length ? hubT('att.noPlanned') : (roster.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes'))));
-    if (progAthletes().length) box.appendChild(el('div', 'at-empty at-hint', hubT('att.noPlannedHint')));
-    return;
-  }
+  if (!cur) return;
   var w = cur.work;
   var head = el('div', 'at-head');
-  head.appendChild(el('h2', null, cur.item.planned ? slotName(cur.item.planned) : w.isNew ? hubT('att.newSessionH') : (w.title || hubT('att.tabTake'))));
+  head.appendChild(el('h2', null, itemTitle(cur.item)));
   var all = el('button', 'at-btn at-all', hubT('att.allPresent')); all.type = 'button'; all.id = 'at-all';
   all.addEventListener('click', function () { if (HubAtt.allPresent(w, listed())) { setMsg(''); renderAthletes(); } });
   head.appendChild(all);
   box.appendChild(head);
 
-  var det = el('details', 'at-meta'); det.id = 'at-meta'; if (w.isNew && !cur.item.planned) det.open = true;
+  var det = el('details', 'at-meta'); det.id = 'at-meta';
   det.appendChild(el('summary', null, hubT('att.details')));
   var grid = el('div', 'at-grid');
   var title = el('input', 'at-in'); title.type = 'text'; title.maxLength = 120; title.value = w.title;
@@ -400,7 +346,7 @@ function renderRight() {
   });
   grid.appendChild(field(hubT('att.fType'), seg));
   det.appendChild(grid);
-  box.appendChild(det);
+  if (!cur.item.fixed) box.appendChild(det);   // title / time / location / type are only editable on an older record; Training 1 / 2 have fixed values
 
   box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
@@ -423,15 +369,13 @@ function renderAthletes() {
   box.textContent = '';
   var vis = listed(), w = cur.work;
   if (!vis.length) {
-    box.appendChild(el('div', 'at-empty', progAthletes().length ? hubT('att.noPlanned') : hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) })));
+    box.appendChild(el('div', 'at-empty', roster.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes')));
     return;
   }
   vis.forEach(function (a) {
     var row = el('div', 'at-ath'); row.dataset.uid = a.id;
     var nm = el('div', 'at-ath-n', a.name);
     nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
-    var pl = planOf[a.id];
-    if (pl && pl.individual) { var ind = el('span', 'at-ath-i', hubT('per.adj.tag')); ind.dataset.individual = '1'; ind.title = hubT('att.individualTip') + (pl.reason ? ': ' + pl.reason : ''); nm.appendChild(ind); }
     row.appendChild(nm);
     var sts = el('div', 'at-sts'); sts.setAttribute('role', 'group'); sts.setAttribute('aria-label', hubT('att.statusFor', { name: a.name }));
     var legacy = el('span', 'at-legacy'); legacy.dataset.legacy = '1';
@@ -472,7 +416,7 @@ function renderAthletes() {
 async function doSave() {
   if (!cur) return;
   var w = cur.work;
-  if (!w.title.trim()) { var d = document.getElementById('at-meta'); if (d) d.open = true; setMsg(hubT('att.enterTitle'), 'err'); return; }
+  if (!cur.item.fixed && !w.title.trim()) { var d = document.getElementById('at-meta'); if (d) d.open = true; setMsg(hubT('att.enterTitle'), 'err'); return; }
   var un = HubAtt.unmarkedCount(w, listed());
   if (un > 0 && !window.confirm(un === 1 ? hubT('att.unmarked1') : hubT('att.unmarkedN', { n: un }))) return;
   var item = cur.item, btn = document.getElementById('at-save');
@@ -500,15 +444,6 @@ function setDate(iso) {
   loadDay();
 }
 function shiftDate(n) { var d = parseISO(curDate); d.setDate(d.getDate() + n); setDate(toISO(d)); }
-function addNew() {
-  if (cur && !confirmDiscard()) return;
-  var rid = curDate + '_x_' + Date.now().toString(36);
-  var item = { recordId: rid, source: 'draft', rec: null, planned: null };
-  dayItems = dayItems.filter(function (i) { return i.source !== 'draft'; });
-  dayItems.push(item);
-  selectItem(item, true);
-}
-
 document.getElementById('at-prev').addEventListener('click', function () { shiftDate(-1); });
 document.getElementById('at-next').addEventListener('click', function () { shiftDate(1); });
 document.getElementById('at-today').addEventListener('click', function () { setDate(toISO(new Date())); });
@@ -550,7 +485,7 @@ window.addEventListener('ada:ready', async function (e) {
     err.style.display = 'block';
     return;
   }
-  /* Deep link from the Weekly plan: ?date=YYYY-MM-DD&team=Senior&slot=am_sc opens that day, the programme of that category's athletes and that planned session. */
+  /* Deep link (e.g. from the Weekly plan): ?date=YYYY-MM-DD&team=Senior opens that day and the programme of that category's athletes; &slot=am_sc opens that day's older record {date}_am_sc when it exists. */
   var qp = new URLSearchParams(window.location.search), qd = qp.get('date'), qt = qp.get('team'), qs = qp.get('slot');
   if (HUB_TEAMS.indexOf(qt) > -1) {
     var inTeam = roster.filter(function (a) { return a.team === qt && a.programme; });

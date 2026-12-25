@@ -1,4 +1,4 @@
-// Real Chrome (CDP): template choice: Season / Mesocycle (both views), Weekly plan and Attendance open the team's DEFAULT template (HubPlanned.pickTemplate); the Home mesocycle comment link opens that block with a stubbed gate + fake Firestore and a fake Firestore (transactions, range queries) that records every write.
+// Real Chrome (CDP): template choice: Season / Mesocycle (both views), Weekly plan open the team's DEFAULT template (Attendance no longer reads plans: two fixed sessions a day) (HubPlanned.pickTemplate); the Home mesocycle comment link opens that block with a stubbed gate + fake Firestore and a fake Firestore (transactions, range queries) that records every write.
 // Run with the repo served on :5500 (see home.js header for the serve config).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
@@ -99,6 +99,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const txt = sel => ev("(function(){var e=document.querySelector(" + JSON.stringify(sel) + ");return e?e.textContent.replace(/\\s+/g,' ').trim():null})()");
   const click = sel => ev("document.querySelector(" + JSON.stringify(sel) + ").click(); true");
   const where = () => ev('location.pathname + location.search + location.hash');
+  const eq2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const SEASON = '/fencing-hub/periodization/season/', MESO = '/fencing-hub/periodization/mesocycle/', WEEKS = '/fencing-hub/periodization/weeks/', ATT = '/fencing-hub/attendance/', HOME = '/fencing-hub/';
   async function open(url, ready, o) {
     o = o || {};
@@ -139,13 +140,10 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // ---- Weekly plan
   await open(WEEKS + '?cat=Senior#week-12', WEEKS_READY);
   ok('weekly plan: the same default template (tpl.id = TZ), the saved Zeta session', (await ev('tpl.id')) === 'TZ' && /Zeta strength/.test(await txt('#wk-board')) && !/Alpha/.test(await txt('#wk-board')));
-  // ---- Attendance
-  await open(ATT + '?date=' + DAY + '&team=Senior', "typeof HubPlanned!=='undefined' && !!document.getElementById('at-sess')");
+  // ---- Attendance does NOT read the plan any more: two fixed sessions a day, no HubPlanned on the page, whatever the default template says
+  await open(ATT + '?date=' + DAY + '&team=Senior', "!!document.getElementById('at-sess') && document.querySelectorAll('#at-sess .at-sc').length>0");
   await sleep(600);
-  const plan = await ev("HubPlanned.getPlan(window.db,'o1','Senior','" + DAY + "').then(function(p){return JSON.stringify({id:p.templateId,labels:p.sessions.map(function(s){return s.label||s.title||s.type})})})").then(JSON.parse);
-  ok('attendance: HubPlanned opens the default template TZ for that day (the Zeta session)', plan.id === 'TZ' && plan.labels.length === 1 && !/Alpha/.test(plan.labels.join()), JSON.stringify(plan));
-  ok('attendance: the list for that day shows the default plan\'s session (S&C), not Alpha\'s (Fencing)', /S&C/.test(await txt('#at-sess')) && !/Fencing/.test(await txt('#at-sess')), await txt('#at-sess'));
-
+  ok('attendance: independent of the template - Training 1 + Training 2 only (not the default plan\'s Zeta S&C, not Alpha\'s Fencing), and the page does not even load HubPlanned', eq2(await ev("Array.from(document.querySelectorAll('#at-sess .at-sc')).map(function(c){return c.textContent})"), ['Training 1', 'Training 2']) && (await ev("typeof HubPlanned")) === 'undefined', await txt('#at-sess'));
   // ---- Home: "Open comments" for a mesocycle comment opens the Mesocycle page on that block
   EXTRA = { 'hpdComments/o1/comments/m1': { targetType: 'mesocycle', targetId: 'TZ_meso_2', text: 'Block 3 looks heavy', authorUid: 'hp1', authorRole: 'hpd', parentId: null, resolved: false, createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' } };
   await open(HOME, "!!document.querySelector('#hub-cm-home .hub-cm-open')");

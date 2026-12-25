@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=b818a918"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=07d08fc1"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -151,8 +151,6 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
   var ids = {};
   athletes.forEach(function (a) { ids[a.id] = true; });
   var list = recs.filter(function (r) {
-    if (r.type !== 'fencing' && r.type !== 'sc') return false;
-    if (opts.session && r.type !== opts.session) return false;
     if (opts.filtersActive) {
       var m = r.marks || {};
       return Object.keys(m).some(function (k) { return ids[k] && m[k] && CODES.indexOf(m[k].s) > -1; });
@@ -164,31 +162,26 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, f: { att: 0, cnt: 0, e: 0 }, s: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
+    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      var b = r.type === 'sc' ? st.s : st.f;
-      b.cnt++;
-      if (ATTENDED[m.s]) b.att++;
-      if (m.s === 'E') b.e++;
+      st.t.cnt++;
+      if (ATTENDED[m.s]) st.t.att++;
+      if (m.s === 'E') st.t.e++;
       st.n[m.s]++;
     });
-    var tAtt = st.f.att + st.s.att, tCnt = st.f.cnt + st.s.cnt, tE = st.f.e + st.s.e;
-    st.t = { att: tAtt, cnt: tCnt, e: tE };
-    st.rateF = rateOf(st.f.att, st.f.cnt, st.f.e, opts.excl);
-    st.rateS = rateOf(st.s.att, st.s.cnt, st.s.e, opts.excl);
-    st.rateT = rateOf(tAtt, tCnt, tE, opts.excl);
+    st.rateT = rateOf(st.t.att, st.t.cnt, st.t.e, opts.excl);
     return st;
   });
   return { recs: list, rows: rows };
 }
 /* One athlete's attendance, as the Reports page shows it with that athlete selected: the sessions where they are marked (last 24 as cells)
-   and their Fencing / S&C / Total rates. */
+   and their Total rate (every record of the period counts, old and new). */
 function athleteAttendance(recs, athlete) {
   var rep = computeReport(recs, [athlete], { excl: false, filtersActive: true }), row = rep.rows[0];
-  var cells = rep.recs.slice(-MAX_CELLS).map(function (r) { var m = r.marks && r.marks[athlete.id]; return { date: r.date, title: r.title || '', type: r.type, code: m && CODES.indexOf(m.s) > -1 ? m.s : 'U', note: m && m.note ? m.note : '' }; });
-  return { rateF: row.rateF, rateS: row.rateS, rateT: row.rateT, counts: row.n, cells: cells, sessions: rep.recs.length };
+  var cells = rep.recs.slice(-MAX_CELLS).map(function (r) { var m = r.marks && r.marks[athlete.id]; return { date: r.date, id: r.id || '', title: r.title || '', code: m && CODES.indexOf(m.s) > -1 ? m.s : 'U', note: m && m.note ? m.note : '' }; });
+  return { rateT: row.rateT, counts: row.n, cells: cells, sessions: rep.recs.length };
 }
 function ageOf(dobISO, todayISO) {                    // completed years; null for a missing / impossible / future date
   if (!isISODate(dobISO) || !isISODate(todayISO) || dobISO > todayISO) return null;
@@ -427,12 +420,12 @@ function renderAttendance(root) {
   c.appendChild(el('div', 'ap-sub', hubT('athl.profile.last30')));
   if (!att) { c.appendChild(el('div', 'ap-empty', attErr ? hubT('athl.profile.attError', { err: errText(attErr) }) : '–')); root.appendChild(c); return; }
   var p = el('div', 'ap-pct');
-  [[hubT('common.fencing'), att.rateF], [hubT('common.sc'), att.rateS], [hubT('rep.hTotal'), att.rateT]].forEach(function (x) {
+  [[hubT('rep.hTotal'), att.rateT]].forEach(function (x) {
     var d = el('div'); d.appendChild(el('span', 'ap-k', x[0])); d.appendChild(document.createTextNode(' ')); var b = el('b', x[1] != null && x[1] < THRESHOLD ? 'low' : '', pct(x[1])); b.dataset.rate = x[1] == null ? '' : String(Math.round(x[1] * 100)); d.appendChild(b); p.appendChild(d); });
   c.appendChild(p);
   c.appendChild(el('div', 'ap-k', hubT('athl.profile.lastSessions', { n: att.cells.length })));
   var cells = el('div', 'ap-cells'); cells.id = 'ap-cells';
-  att.cells.forEach(function (x) { var s = el('span', 'ap-cell ' + x.code, x.code === 'U' ? '' : hubT('common.mark.' + x.code + '.cell')); s.title = fmtD(x.date) + ' · ' + x.title + ' · ' + (x.type === 'sc' ? hubT('common.sc') : hubT('common.fencing')) + ' · ' + (x.code === 'U' ? hubT('common.unmarked') : hubT('common.mark.' + x.code + '.name')) + (x.note ? ' · ' + x.note : ''); cells.appendChild(s); });
+  att.cells.forEach(function (x) { var s = el('span', 'ap-cell ' + x.code, x.code === 'U' ? '' : hubT('common.mark.' + x.code + '.cell')); s.title = fmtD(x.date) + ' · ' + (/_t([12])$/.test(x.id) ? hubT('att.training', { n: +/_t([12])$/.exec(x.id)[1] }) : x.title) + ' · ' + (x.code === 'U' ? hubT('common.unmarked') : hubT('common.mark.' + x.code + '.name')) + (x.note ? ' · ' + x.note : ''); cells.appendChild(s); });
   if (!att.cells.length) cells.appendChild(el('span', 'ap-sub', hubT('athl.profile.noSessions')));
   c.appendChild(cells);
   var lg = el('div', 'ap-legend'); CODES.forEach(function (k) { var i = el('span'); var s = el('span', 'ap-cell ' + k, hubT('common.mark.' + k + '.cell')); s.style.width = '18px'; s.style.height = '18px'; s.style.lineHeight = '18px'; s.style.marginInlineEnd = '4px'; i.appendChild(s); i.appendChild(document.createTextNode(hubT('common.mark.' + k + '.name'))); lg.appendChild(i); }); c.appendChild(lg);

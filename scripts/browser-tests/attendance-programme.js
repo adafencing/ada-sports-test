@@ -1,4 +1,4 @@
-// Real Chrome (CDP): Attendance BY PROGRAMME (SOTC | Reserve): the toggle, the union of planned slots, P / I / A + lesson, All present, the save payload (+ programme), legacy L / E, Reports programme filter. Based on attendance-lessons.js: (hub AND the standalone app's built copy) and the "Lessons" column / CSV in Reports.
+// Real Chrome (CDP): Attendance (SOTC | Reserve view): the toggle, TWO FIXED sessions a day (Training 1 / Training 2) whatever the plans say, older records as extra chips, P / I / A + lesson, All present, the save payload (+ programme), legacy L / E, Reports programme filter. Based on attendance-lessons.js: (hub AND the standalone app's built copy) and the "Lessons" column / CSV in Reports.
 // Stubbed gate + a fake Firestore that records every write (set with merge, FieldValue.delete / serverTimestamp sentinels). Frozen clock: Wed 16 Dec 2026, 12:00.
 // Run with the repo served on :5500 (see home.js header) AND the standalone build served on :5600:
 //   node apps/attendance/build.js ; npx serve apps/attendance/dist -l 5600 -c ../serve.local.json
@@ -105,8 +105,9 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   await open2(base, 'en');
   ok('toggle: SOTC | Reserve only, with the athlete counts; the category filter row is gone', eq(await ev("Array.from(document.querySelectorAll('#at-prog .at-chip')).map(function(b){return b.textContent})"), ['SOTC · 2', 'Reserve · 2']) && (await ev("!document.getElementById('at-cats')")));
   ok('an athlete without a programme is not listed; a note says how many', /1 athlete/.test(await txt('#at-right .at-note')), await txt('#at-right .at-note'));
-  ok('SOTC on Wed 16 Dec = the de-duplicated union of the Senior + U20 plans: AM Fencing (shared), PM S&C', eq(await chips(), ['AM · Fencing', 'PM · S&C']), JSON.stringify(await chips()));
-  ok('date arrows + an add-session chip are there; "All present" button visible', (await ev("!!document.getElementById('at-prev') && !!document.getElementById('at-next') && !!document.getElementById('at-extra') && !!document.getElementById('at-all')")));
+  ok('SOTC on Wed 16 Dec (the fixtures HAVE plans: Senior AM Tactical + PM Gym, U20 AM Technical): still exactly Training 1 + Training 2, no plan-derived chip', eq(await chips(), ['Training 1', 'Training 2']), JSON.stringify(await chips()));
+  ok('date arrows + "All present" are there; the "+ New session" chip is gone', (await ev("!!document.getElementById('at-prev') && !!document.getElementById('at-next') && !document.getElementById('at-extra') && !!document.getElementById('at-all')")));
+  ok('a fixed session has no title / time / location / type form (no Details block)', await ev("!document.getElementById('at-meta')"));
   await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
   ok('rows: name + category chip (Senior, U20), no Reserve athlete', eq(await rows(), ['Ali Senior|Senior', 'Bader U20|U20']), JSON.stringify(await rows()));
   ok('only P, I, A buttons (>= 40px) + a lesson button (>= 40px, disabled until P)', await ev("(function(){var r=document.querySelector('#at-ath .at-ath');var b=Array.from(r.querySelectorAll('.at-st'));var l=r.querySelector('.at-ls');var ok=b.map(function(x){return x.textContent}).join()==='P,I,A'&&b.every(function(x){var q=x.getBoundingClientRect();return q.width>=40&&q.height>=40});var q=l.getBoundingClientRect();return ok&&q.width>=40&&q.height>=40&&l.disabled})()"));
@@ -116,12 +117,13 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('Bader -> I disables his lesson button', await ev("document.querySelector('#at-ath .at-ls[data-uid=s2]').disabled"));
   await ev('window.__writes.length=0; true'); await save(); let w = await writes();
   const rec1 = w.filter(x => /^attendance\//.test(x.path))[0], mir = w.filter(x => /^lessonLog\//.test(x.path));
-  ok('save: ONE batch, record id date_slotKey, NO programme field, teams = the athletes categories, marks + lessons, mirror entry for the tick', rec1 && rec1.path === 'attendance/o1/records/2026-12-16_am_fencing' && !('programme' in rec1.data) && eq(rec1.data.teams, ['Senior', 'U20']) && rec1.data.marks.s1.s === 'P' && rec1.data.marks.s2.s === 'I' && eq(rec1.data.lessons, { s1: true }) && mir.length === 1 && mir[0].path === 'lessonLog/o1/entries/2026-12-16_am_fencing_s1' && new Set(w.map(x => x.batch)).size === 1, JSON.stringify(w.map(x => x.path)));
+  ok('save Training 1: ONE batch, record id date_t1, NO programme field, teams = the athletes categories, marks + lessons, mirror entry for the tick', rec1 && rec1.path === 'attendance/o1/records/2026-12-16_t1' && rec1.data.title === 'Training 1' && rec1.data.type === 'fencing' && !('programme' in rec1.data) && eq(rec1.data.teams, ['Senior', 'U20']) && rec1.data.marks.s1.s === 'P' && rec1.data.marks.s2.s === 'I' && eq(rec1.data.lessons, { s1: true }) && mir.length === 1 && mir[0].path === 'lessonLog/o1/entries/2026-12-16_t1_s1' && new Set(w.map(x => x.batch)).size === 1, JSON.stringify(w.map(x => x.path)));
+  ok('saving Training 1 did not create or touch Training 2: no 2026-12-16_t2 document anywhere', !(await ev("Object.keys(window.__docs).some(function(k){return /_t2$/.test(k)})")) && !w.some(x => /_t2/.test(x.path)));
   ok('save keeps the existing fields and keeps exactly the existing fields (no programme: nothing reads it)', eq(Object.keys(rec1.data).sort(), ['date', 'lessons', 'location', 'marks', 'orgId', 'takenBy', 'sourceRef', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()), Object.keys(rec1.data).sort().join());
 
   // ---- SOTC and Reserve share ONE record per slot: a save sends only the shown athletes' marks + lessons (merge) and never overwrites the other programme's
   {
-    const P1 = 'attendance/o1/records/2026-12-16_am_fencing';
+    const P1 = 'attendance/o1/records/2026-12-16_t1';
     await ev("var d=window.__docs['" + P1 + "']; d.marks.r1={s:'P',note:'by reserve'}; d.lessons=Object.assign({}, d.lessons, {r1:true}); true");   // a Reserve athlete was saved into this slot by another coach / device
     await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
     await ev("document.querySelectorAll('#at-sess .at-sc')[0].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
@@ -132,21 +134,19 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     await ev("var d=window.__docs['" + P1 + "']; delete d.marks.r1; delete d.lessons.r1; true"); await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);   // tidy: back to the plain fixture for the Reserve checks below
   }
   await ev(pick('Reserve')); await sleep(400); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0");
-  ok('Reserve (legacy C read as Reserve): union of the U17 plan (AM S&C) + Dina\'s individual day (PM Fencing)', eq(await chips(), ['AM · S&C', 'PM · Fencing']), JSON.stringify(await chips()));
-  await ev("document.querySelectorAll('#at-sess .at-sc')[1].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===1");
-  ok('the individual-day slot lists only Dina, tagged Individual, with her category chip', eq(await rows(), ['Dina U17|U17|ind']), JSON.stringify(await rows()));
+  ok('Reserve (legacy C read as Reserve; Dina has an individual day, U17 has a plan): the same two chips, Training 1 (already saved) with a tick + Training 2', eq(await chips(), ['Training 1 ✓', 'Training 2']), JSON.stringify(await chips()));
+  await ev("document.querySelectorAll('#at-sess .at-sc')[1].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
+  ok('every session lists ALL the programme\'s athletes (Cesar AND Dina, even though Dina has her own individual day); no Individual tag', eq(await rows(), ['Cesar U17|U17', 'Dina U17|U17']), JSON.stringify(await rows()));
   ok('the choice is remembered on this device', (await ev("localStorage.getItem('ts:attendance:programme')")) === 'Reserve');
-  await ev("document.querySelectorAll('#at-sess .at-sc')[0].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===1");
-  ok('the AM S&C slot lists Cesar only: Dina has her own day instead (not in the team slot)', eq(await rows(), ['Cesar U17|U17']), JSON.stringify(await rows()));
   await ev('window.__writes.length=0; true'); await markBtn('r1', 'P'); await ev("window.confirm=function(){return true}; true"); await save(); w = await writes();
   const rec2 = w.filter(x => /^attendance\//.test(x.path))[0];
-  ok('Reserve save: no programme field, teams [U17], only the listed athletes marks are sent', rec2 && !('programme' in rec2.data) && eq(rec2.data.teams, ['U17']) && eq(Object.keys(rec2.data.marks).sort(), ['r1']), JSON.stringify(rec2 && rec2.data));
+  ok('Reserve save (Training 2): record 2026-12-16_t2, no programme field, teams [U17], only the marked athlete is sent; Training 1 untouched', rec2 && rec2.path === 'attendance/o1/records/2026-12-16_t2' && !('programme' in rec2.data) && eq(rec2.data.teams, ['U17']) && eq(Object.keys(rec2.data.marks).sort(), ['r1']) && !w.some(x => /_t1/.test(x.path)), JSON.stringify(rec2 && rec2.data));
 
   {
     const P2 = rec2.path;
     await ev("var d=window.__docs['" + P2 + "']; d.marks.s1={s:'P',note:'by sotc'}; d.lessons=Object.assign({}, d.lessons, {s1:true}); true");   // a SOTC athlete is in the Reserve slot's record
     await ev("setDate('2026-12-15'); true"); await sleep(300); await ev("setDate('2026-12-16'); true"); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
-    await ev("document.querySelectorAll('#at-sess .at-sc')[0].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===1");
+    await ev("document.querySelectorAll('#at-sess .at-sc')[1].click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
     await click('#at-ath .at-ls[data-uid=r1]'); await ev('window.__writes.length=0; true'); await save(); const wq = await writes(); const rq = wq.filter(x => x.path === P2)[0];
     const after2 = await ev("JSON.stringify(window.__docs['" + P2 + "'])").then(JSON.parse);
     ok('Reserve save into a record that holds a SOTC athlete: the write names ONLY r1 (marks + lessons), never s1', !!rq && eq(Object.keys(rq.data.marks), ['r1']) && Object.keys(rq.data.lessons || {}).every(k => k === 'r1') && rq.merge === true, JSON.stringify(rq && rq.data));
@@ -154,12 +154,14 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   }
   // legacy L / E marks of an old record still display
   await ev("setDate('2026-12-15'); true"); await waitFor("curDate==='2026-12-15' && document.querySelectorAll('#at-sess .at-sc').length>0"); await sleep(300);
-  await ev("document.querySelector('#at-sess .at-sc').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
+  ok('an older record of the day (id date_x_old, not converted) shows as an extra chip with its OLD title, after Training 1 / 2', eq(await chips(), ['Training 1', 'Training 2', 'Old late/excused ✓']), JSON.stringify(await chips()));
+  await ev("document.querySelector('#at-sess .at-sc[data-record$=_x_old]').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===2");
   ok('legacy L / E marks of an old record are still shown (Late / Excused chips), P / I / A all off', eq(await ev("Array.from(document.querySelectorAll('#at-ath .at-legacy')).map(function(x){return x.textContent})"), ['Late', 'Excused']) && (await ev("document.querySelectorAll('#at-ath .at-st.on').length")) === 0);
   await ev('window.__writes.length=0; true'); await click('#at-ath .at-ls[data-uid=r1]'); await save(); w = await writes();
   ok('saving the old record without touching those rows keeps L / E exactly', !w.some(x => /^attendance/.test(x.path) && x.data && x.data.marks && (x.data.marks.r1 && x.data.marks.r1.s !== 'L' || x.data.marks.r2 && x.data.marks.r2.s !== 'E')));
   // Arabic + 390px
   await open2(base, 'ar');
+  ok('Arabic: the two chips are "تدريب 1" / "تدريب 2"', eq(await chips(), ['تدريب 1 ✓', 'تدريب 2 ✓']) || eq(await chips(), ['تدريب 1', 'تدريب 2']) || eq(await chips(), ['تدريب 1 ✓', 'تدريب 2']), JSON.stringify(await chips()));
   ok('Arabic: toggle labels', (await ev("Array.from(document.querySelectorAll('#at-prog .at-chip')).map(function(b){return b.textContent}).join('|')")) === 'SOTC · 2|الاحتياط · 2', await ev("Array.from(document.querySelectorAll('#at-prog .at-chip')).map(function(b){return b.textContent}).join('|')"));
   await click('#at-sess .at-sc'); await waitFor("document.querySelectorAll('#at-ath .at-ath').length>0");
   ok('Arabic: P / I / A buttons use the Arabic names, stored value stays P', (await ev("Array.from(document.querySelector('#at-ath .at-sts').children).map(function(b){return b.textContent}).join()")) === 'حاضر,مصاب,غائب');
@@ -167,7 +169,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('390px: no horizontal scroll, buttons >= 40px and inside the viewport', await noScrollX() && await ev("Array.from(document.querySelectorAll('#at-ath .at-st, #at-ath .at-ls')).every(function(b){var r=b.getBoundingClientRect();return r.height>=39.5&&r.width>=39.5&&r.left>=0&&r.right<=window.innerWidth+1})"));
   // HPD: view only
   role = 'hpd'; await open2(base, 'en', 1100); await click('#at-sess .at-sc'); await waitFor("document.querySelectorAll('#at-ath .at-ath').length>0");
-  ok('HPD: read-only, no Save, no add-session chip', !(await ev("!!document.getElementById('at-save') || !!document.getElementById('at-extra')")) && await ev("Array.from(document.querySelectorAll('#at-ath .at-st')).every(function(b){return b.disabled})"));
+  ok('HPD: read-only, no Save', !(await ev("!!document.getElementById('at-save')")) && await ev("Array.from(document.querySelectorAll('#at-ath .at-st')).every(function(b){return b.disabled})"));
   // Reports: programme filter next to the category filter
   role = 'coach'; await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
   ok('reports: Programme filter = All / SOTC / Reserve; the Team (category) filter is still there', eq(await ev("Array.from(document.querySelectorAll('#rp-sel-prog option')).map(function(o){return o.textContent})"), ['All', 'SOTC', 'Reserve']) && (await ev("document.querySelectorAll('#rp-sel-team option').length")) === 5);
@@ -176,6 +178,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('reports: Programme = Reserve lists Cesar + Dina (legacy C)', eq((await names()).sort(), ['Cesar U17', 'Dina U17']), JSON.stringify(await names()));
   await ev("document.getElementById('rp-sel-team').value='U17'; document.getElementById('rp-sel-team').dispatchEvent(new Event('change')); true"); await sleep(300);
   ok('reports: programme + category filters combine', eq((await names()).sort(), ['Cesar U17', 'Dina U17']));
+  ok('reports: no Session filter and no Fencing % / S&C % columns, only Total %', !(await ev("!!document.getElementById('rp-sel-sess')")) && eq(await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).map(function(t){return t.textContent})"), ['Total %', 'Lessons']), JSON.stringify(await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).map(function(t){return t.textContent})")));
   ok('reports: legacy L / E marks still counted (Cesar: P on 10 Dec + legacy L on 15 Dec)', (await ev("JSON.stringify(Array.from(document.querySelectorAll('#rp-grid tbody tr')).map(function(r){return r.textContent}))")).length > 0);
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
