@@ -82,12 +82,13 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
       else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: frozenClockSource() });
   const setW = w => send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 });
-  const open = async (base, pth, lang) => { await send('Page.navigate', { url: base + '/__blank' }); await sleep(250); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); await send('Page.navigate', { url: base + pth }); await sleep(500); };
+  const open = async (base, pth, lang) => { await send('Page.navigate', { url: base + '/__blank' }); await settle(150); await ev("localStorage.clear(); localStorage.setItem('hub.lang','" + (lang || 'en') + "'); true"); await send('Page.navigate', { url: base + pth }); await sleep(500); };
   const takeScreen = async (base, lang) => { await open(base, '/fencing-hub/attendance/', lang); await waitFor("document.querySelectorAll('#at-sess .at-sc').length>0", 20000); await ev("document.querySelector('#at-sess .at-sc').click(); true"); await waitFor("document.querySelectorAll('#at-ath .at-ath').length===3", 10000); await sleep(150); };
   const txt = s => ev("(document.querySelector('" + s + "')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()");
   const click = s => ev("(function(){var e=document.querySelector('" + s + "');if(!e)return false;e.click();return true})()");
@@ -120,7 +121,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     ok(label + ': mirror, same batch: CREATE lessonLog/o1/entries/<recordId>_a3 = {athleteUid, date, recordId, enteredBy, createdAt} for the newly ticked Dina; Ali\'s unchanged tick is NOT rewritten; Bader\'s removed tick DELETES its entry',
       mir.length === 2 && mir.some(x => x.op === 'set' && x.path === 'lessonLog/o1/entries/2026-12-16_t1_a3' && x.merge === false && JSON.stringify(Object.keys(x.data).sort()) === '["athleteUid","createdAt","date","enteredBy","recordId"]' && x.data.athleteUid === 'a3' && x.data.date === '2026-12-16' && x.data.recordId === '2026-12-16_t1' && x.data.enteredBy === 'u1' && JSON.stringify(x.data.createdAt) === '{"__sv":"ts"}') && mir.some(x => x.op === 'delete' && x.path === 'lessonLog/o1/entries/2026-12-16_t1_a2') && !mir.some(x => /_a1$/.test(x.path)), JSON.stringify(mir.map(x => x.op + ' ' + x.path)));
     ok(label + ': the saved record in the fake DB has lessons {a1, a3} and Bader\'s tick is gone', await ev("JSON.stringify(window.__docs['attendance/o1/records/2026-12-16_t1'].lessons)") === '{"a1":true,"a3":true}');
-    await sleep(300);
+    await settle(150);
     ok(label + ': after the save the screen reloads from the record: Ali + Dina pressed', (await ls('a1')).on === 'true' && (await ls('a3')).on === 'true' && (await txt('#at-msg')).length > 0, await txt('#at-msg'));
 
     // ---- the save keeps every existing field unchanged: compare a save with a lesson against a save without any
@@ -155,20 +156,20 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     role = 'hpd'; await takeScreen(base, 'en');
     ok(label + ': HPD: toggles are shown but disabled, no Save button', (await ls('a1')).dis === true && !(await ev("!!document.getElementById('at-save')")));
     // ---- reports
-    role = 'coach'; await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
+    role = 'coach'; await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await settle(150);
     const hdr = await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).map(function(t){return t.textContent}).join('|')");
     ok(label + ' reports: the grid has a "Lessons" column after Total %', hdr === 'Total %|Lessons', hdr);
     const rows = await ev("JSON.stringify(Array.from(document.querySelectorAll('#rp-grid tbody tr')).map(function(r){var c=r.querySelectorAll('td');return [c[0].textContent,c[c.length-1].textContent]}))").then(JSON.parse);
     // Ali: r1 (P, ticked) + r2 (L, ticked) = 2; r3 (absent, stale tick), r4 (false), r5 (none) and today's record (P, ticked) -> today is inside the 30 days: 2026-12-16 a1 P ticked = 3
     ok(label + ' reports: lessons per athlete = ticked records where the athlete was P / L (Ali 3 incl. today\'s record; Bader 1: r2; Dina 0); an absent athlete\'s stale tick and false do not count', JSON.stringify(rows) === '[["Ali Senior","3"],["Bader Senior","1"],["Dina Senior","0"]]', JSON.stringify(rows));
-    await click('#rp-exp-sum'); await sleep(300); await click('#rp-exp-log'); await sleep(300);
+    await click('#rp-exp-sum'); await settle(150); await click('#rp-exp-log'); await settle(150);
     const csvs = await ev("Promise.all(window.__blobs.map(function(b){return b.text()}))").then(a => a.map(x => x.replace(/^\uFEFF/, '').split('\r\n').filter(Boolean)));
     ok(label + ' reports: summary CSV has the "Lessons" column last, with the same counts', csvs[0] && csvs[0][0].split(',').pop() === 'Lessons' && csvs[0].slice(1).map(r => r.split(',')[0] + ':' + r.split(',').pop()).join() === 'Ali Senior:3,Bader Senior:1,Dina Senior:0', JSON.stringify(csvs[0]));
     const logRows = csvs[1] ? csvs[1].slice(1).map(r => r.split(',')) : [];
     ok(label + ' reports: log CSV has a "Lesson" column last: 1 for a ticked P / L mark, empty otherwise (4 ticks in total: Ali 3, Bader 1)', csvs[1] && csvs[1][0].split(',').pop() === 'Lesson' && logRows.filter(r => r[r.length - 1] === '1').length === 4 && logRows.every(r => r[r.length - 1] === '1' || r[r.length - 1] === ''), JSON.stringify(csvs[1] && csvs[1].slice(0, 3)));
-    await open(base, '/fencing-hub/attendance/reports/', 'ar'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
+    await open(base, '/fencing-hub/attendance/reports/', 'ar'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await settle(150);
     ok(label + ' reports (ar): the column is headed "الدروس"', (await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).pop().textContent")) === 'الدروس');
-    await setW(390); await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
+    await setW(390); await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await settle(150);
     ok(label + ' reports 390px: no horizontal page scroll (the grid scrolls inside its own box)', await noScrollX());
     await setW(1400);
   }

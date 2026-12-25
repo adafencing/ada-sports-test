@@ -49,14 +49,15 @@ const FAKE_GATE = (role) => `
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   const load = async (lang) => {
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(300);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + lang + "'); true");
-    await send('Page.navigate', { url: URL_ }); await sleep(600);
+    await send('Page.navigate', { url: URL_ }); await settle(250);
     await waitFor("document.querySelectorAll('.pl-card').length===4");
     await ev("window.__confirms=[]; window.__ans=true; window.confirm=function(m){window.__confirms.push(m);return window.__ans}; true");
   };
@@ -100,7 +101,7 @@ const FAKE_GATE = (role) => `
   await ev("window.__ans=false; true");
   const nW = await ev('window.__writes.length');
   await ev("var s=" + card('U20') + ".querySelector('select'); s.value='T4'; s.dispatchEvent(new Event('change')); Array.from(" + card('U20') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
-  await sleep(300);
+  await settle(150);
   ok('assign: cancelled confirm -> no write', (await ev('window.__writes.length')) === nW);
   ok('assign: unsaved pick survives a re-render', (await ev("window.__ans=true; render(); " + card('U20') + ".querySelector('select').value")) === 'T4');
 
@@ -123,7 +124,7 @@ const FAKE_GATE = (role) => `
   // ---- clear
   await ev("window.__ans=true; true");
   await ev("window.__confirms=[]; var s=" + card('U20') + ".querySelector('select'); " + "s.value='__none__'; s.dispatchEvent(new Event('change')); Array.from(" + card('U20') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
-  await sleep(500);
+  await settle(150);
   ok('clear: confirm text says the athletes on it follow the default plan and lists the individual-plan athlete', /^Remove the U20 plan\? Athletes on it follow the default plan\.\n\n1 athlete will change plan\.\n\nThese athletes have an individual plan[^\n]*\nUri Twenty \(Old \u2192 General\)$/.test(await ev('window.__confirms[0]')), await ev('window.__confirms[0]'));
   const nCl = await ev('window.__writes.length');
   const wC = await ev('JSON.stringify(window.__writes[window.__writes.length-1].map(function(o){return {path:o.path,keys:Object.keys(o.data),del:!!(o.data.templateId&&o.data.templateId.isEqual&&o.data.templateId.isEqual(firebase.firestore.FieldValue.delete()))}}))').then(JSON.parse);
@@ -150,13 +151,13 @@ const FAKE_GATE = (role) => `
   ok('ar: statuses translated', byA('Sam Follows')[2] === 'يتبع Senior Plan' && byA('Mia Missing')[2] === 'الخطة مفقودة' && byA('Fay Other')[2].indexOf('General') > -1 && byA('Dan Default')[2] === 'يتبع الخطة الافتراضية (General)', JSON.stringify(sAr.map(r => r[2])));
   ok('ar: team names stay Latin', (await ev("Array.from(document.querySelectorAll('.pl-card h2')).map(function(h){return h.textContent}).join()")) === 'Senior,U20,U17,U14');
   await shot('per-ar');
-  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);
+  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await settle(150);
   ok('language switch re-renders without reload', /Follows/.test((await stat('Senior'))[0][2]));
 
   // ---- the individual-plan list cannot be loaded: assigning is refused (never guessed), nothing written
   indivFail = true; await load('en');
   await ev("var s=" + card('U14') + ".querySelector('select'); s.value='T1'; s.dispatchEvent(new Event('change')); Array.from(" + card('U14') + ".querySelectorAll('button')).filter(function(b){return b.textContent==='Save plan'})[0].click(); true");
-  await sleep(400);
+  await settle(150);
   ok('individual plans not loadable: assign is refused with a message and nothing is written', (await ev('window.__writes.length')) === 0 && /individual plans could not be loaded/i.test(await ev(card('U14') + ".textContent")), await ev(card('U14') + ".textContent"));
   indivFail = false;
 

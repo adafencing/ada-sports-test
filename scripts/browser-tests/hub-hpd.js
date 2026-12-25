@@ -108,6 +108,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
       else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
@@ -122,9 +123,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     groups: "document.querySelectorAll('#ag-body tr').length>0", att: "document.querySelectorAll('#at-sess .at-sc').length>0", rep: "document.getElementById('rp-body').style.display!=='none' && document.getElementById('rp-status').style.display==='none'" };
   async function open(page, lang, o) {
     o = o || {};
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); localStorage.removeItem('ts:periodization:weeklyWeek'); true");
-    await send('Page.navigate', { url: BASE + (o.url || U[page]) + (o.hash || '') }); await sleep(500);
+    await send('Page.navigate', { url: BASE + (o.url || U[page]) + (o.hash || '') }); await settle(150);
     return waitFor(o.ready || READY[page], 20000);
   }
   const txt = sel => ev("(function(){var e=document.querySelector(" + JSON.stringify(sel) + ");return e?e.textContent.replace(/\\s+/g,' ').trim():null})()");
@@ -158,7 +159,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('hpd home: all the module cards are there; the "Open comments" card lists the unresolved thread with a link to that week', (await count('#hub-modules .hub-card')) >= 3 && /Open comments \(1\)/.test(await txt('#hub-cm-home h2')) && (await ev("document.querySelector('#hub-cm-home .hub-cm-open').getAttribute('href')")) === '/fencing-hub/periodization/weeks/?cat=Senior#week-10', await txt('#hub-cm-home'));
   await open('home', 'ar');
   ok('hpd home (ar): the badge and the subtitle are Arabic; the layout stays the same (ltr)', (await txt('#hub-hpd-badge')) === 'مدير الأداء العالي · للعرض فقط' && (await txt('#hub-subtitle')) === 'فريق الإيبيه · عرض مدير الأداء العالي' && (await ev("document.documentElement.dir")) === 'ltr' && /التعليقات المفتوحة/.test(await txt('#hub-cm-home h2')));
-  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(250);
+  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await settle(150);
   ok('hpd home: switching language re-translates the badge without a reload', (await txt('#hub-hpd-badge')) === 'HPD · view only');
 
   for (const pg of ['plans', 'season', 'meso', 'weeks', 'roster', 'profile', 'groups', 'att']) {
@@ -172,7 +173,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     return hasPrint && ro; })());
   ok('hpd weeks: no drag (cards are not draggable) and nothing was written', (await ev("Array.from(document.querySelectorAll('#wk-board .wk-card')).every(function(c){return c.draggable===false})")) === true && (await writes()).length === 0);
   ok('hpd season / meso / weeks / profile all carry the Comments button; plans, groups, roster, attendance do not', await (async () => {
-    const r = {}; for (const pg of ['season', 'meso', 'weeks', 'profile', 'groups', 'att', 'roster', 'plans']) { await open(pg, 'en'); await sleep(300); r[pg] = !!(await ev("!!document.getElementById('hub-cm-btn')")); }
+    const r = {}; for (const pg of ['season', 'meso', 'weeks', 'profile', 'groups', 'att', 'roster', 'plans']) { await open(pg, 'en'); await settle(150); r[pg] = !!(await ev("!!document.getElementById('hub-cm-btn')")); }
     return r.season && r.meso && r.weeks && r.profile && !r.groups && !r.att && !r.roster && !r.plans; })());
   // attendance: the HPD sees a record read-only
   await open('att', 'en'); await click('#at-sess .at-sc'); await waitFor("!!document.getElementById('at-ath')");
@@ -183,7 +184,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('hpd reports: opens (assistants get a notice instead), the filters and the report are shown', (await ev("document.getElementById('rp-denied').style.display")) === 'none' && (await ev("document.getElementById('rp-filters').style.display")) !== 'none' && (await count('#rp-body table, #rp-body .rp-row, #rp-body tbody tr')) > 0, await txt('#rp-status'));
   ok('hpd reports: both CSV exports are available and produce a file (summary + log)', await (async () => {
     await ev("window.__dl=[]; var oc=URL.createObjectURL; URL.createObjectURL=function(b){window.__dl.push(b.size);return oc.call(URL,b)}; HTMLAnchorElement.prototype.click=function(){window.__dl.push(this.download)}; true");
-    await click('#rp-exp-sum'); await click('#rp-exp-log'); await sleep(300);
+    await click('#rp-exp-sum'); await click('#rp-exp-log'); await settle(150);
     const dl = await ev('window.__dl'); return dl.filter(x => typeof x === 'string' && /\.csv$/.test(x)).length === 2 && dl.some(x => /^attendance-summary_/.test(x)) && dl.some(x => /^attendance-log_/.test(x)); })(), JSON.stringify(await ev('window.__dl')) + ' ' + await ev("JSON.stringify([document.getElementById('rp-exp-sum').disabled, typeof lastReport, document.getElementById('rp-exp-sum').textContent])"));
   // individual plans: list + editor read-only, print/PDF page
   await open('ind', 'en');
@@ -208,9 +209,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     ok('adding writes ONE document hpdComments/o1/comments/<id> with exactly the agreed fields; text trimmed, authorRole hpd, not resolved, no parent, target = the week of the plan', !!w && /^hpdComments\/o1\/comments\/[^/]+$/.test(w.path) && eq(Object.keys(w.data).sort(), ['authorRole', 'authorUid', 'createdAt', 'parentId', 'resolved', 'targetId', 'targetType', 'text', 'updatedAt']) && w.data.text === 'Please compare with week 9' && w.data.authorRole === 'hpd' && w.data.authorUid === 'hp1' && w.data.resolved === false && w.data.parentId === null && w.data.targetType === 'week' && w.data.targetId === 'T1_week_9', JSON.stringify(w)); }
   await waitFor("document.getElementById('hub-cm-btn').textContent==='Comments (2)'");
   ok('the button now says Comments (2); newest thread first; the compose box is empty again', (await cBtn()) === 'Comments (2)' && (await count('#hub-cm-list .hub-cm-thread')) === 2 && (await ev("document.querySelectorAll('#hub-cm-list .hub-cm-thread')[1].dataset.id")) === 'seed1' && (await ev("document.getElementById('hub-cm-new').value")) === '');
-  await setVal('#hub-cm-new', ' '); await click('#hub-cm-send'); await sleep(200);
+  await setVal('#hub-cm-new', ' '); await click('#hub-cm-send'); await settle(150);
   ok('an empty / blank comment is refused with a message and nothing is written', /1 to 2000/.test(await txt('#hub-cm-msg')) && (await writes()).filter(x => x.op === 'add').length === 1);
-  await setVal('#hub-cm-new', 'x'.repeat(2001)); await click('#hub-cm-send'); await sleep(200);
+  await setVal('#hub-cm-new', 'x'.repeat(2001)); await click('#hub-cm-send'); await settle(150);
   ok('a comment over 2000 characters is refused', /1 to 2000/.test(await txt('#hub-cm-msg')) && (await writes()).filter(x => x.op === 'add').length === 1);
   // edit own comment
   await ev("document.querySelector('#hub-cm-list .hub-cm-thread:first-child [data-act=edit]').click(); true"); await waitFor("!!document.getElementById('hub-cm-edit')");
@@ -225,13 +226,13 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await setVal('#hub-cm-new', 'temporary'); await click('#hub-cm-send'); await waitFor("document.getElementById('hub-cm-btn').textContent==='Comments (3)'");
   await ev("window.__confirms=[]; window.__confirmAnswer=true; document.querySelector('#hub-cm-list .hub-cm-thread:first-child [data-act=delete]').click(); true"); await waitFor("document.getElementById('hub-cm-btn').textContent==='Comments (2)'");
   ok('deleting your own comment asks first, then deletes exactly that document', (await ev('window.__confirms.length')) === 1 && (await writes()).filter(x => x.op === 'delete').length === 1 && /^hpdComments\/o1\/comments\//.test((await writes()).filter(x => x.op === 'delete')[0].path));
-  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await sleep(100);
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await settle(150);
   ok('Esc closes the drawer', !(await drawerOpen()));
   await keepComments();
 
   // ---------- comments on the other pages: the target ids ----------
   const targetOf = async (page, o, expected, tname) => {
-    await open(page, 'en', o); await sleep(300);
+    await open(page, 'en', o); await settle(150);
     const before = (await writes()).length;
     await waitFor("!!document.getElementById('hub-cm-btn')"); await click('#hub-cm-btn'); await waitFor("!!document.getElementById('hub-cm-new')");
     await setVal('#hub-cm-new', 'note for ' + tname); await click('#hub-cm-send'); await waitFor("window.__writes.some(function(w){return w.op==='add'})");

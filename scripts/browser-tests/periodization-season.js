@@ -79,6 +79,7 @@ const FAKE_GATE = (variant, role) => `
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
   PAR = require('./parity')(ev, ok);
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*coach-desktop*' }] });
@@ -87,9 +88,9 @@ const FAKE_GATE = (variant, role) => `
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   const SEASON = BASE + '/fencing-hub/periodization/season/';
   const open = async (url, lang, opts) => {
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); " + (opts && opts.cat ? "localStorage.setItem('ts:periodization:seasonCategory','" + opts.cat + "');" : (opts && opts.keep ? '' : "localStorage.removeItem('ts:periodization:seasonCategory');")) + " true");
-    await send('Page.navigate', { url: url }); await sleep(600);
+    await send('Page.navigate', { url: url }); await settle(250);
   };
 
   // ---------- suggested blocks (nothing saved) ----------
@@ -135,7 +136,7 @@ const FAKE_GATE = (variant, role) => `
   // ---------- saved blocks that no longer match ----------
   variant = 'saved-mismatch'; await open(SEASON, 'en'); await waitFor("document.querySelectorAll('.sx-wk').length===52");
   ok('mismatch: warning "Blocks don\'t match phases" + Re-suggest, saved block still shown', /Blocks don't match phases/.test(await ev("document.querySelectorAll('.sx-lbl')[2].textContent")) && (await ev("document.querySelectorAll('.sx-meso').length")) === 1);
-  await ev("Array.from(document.querySelectorAll('.sx-lbl button')).filter(function(b){return b.textContent==='Re-suggest'})[0].click(); true"); await sleep(300);
+  await ev("Array.from(document.querySelectorAll('.sx-lbl button')).filter(function(b){return b.textContent==='Re-suggest'})[0].click(); true"); await settle(150);
   ok('Re-suggest previews the suggestion ("Suggested — not saved") and offers to go back', (await ev("document.querySelectorAll('.sx-meso').length")) === 7 && /Suggested — not saved/.test(await ev("document.querySelectorAll('.sx-lbl')[2].textContent")) && /Show saved blocks/.test(await ev("document.querySelectorAll('.sx-lbl')[2].textContent")));
   await shot('season-mismatch');
 
@@ -152,15 +153,15 @@ const FAKE_GATE = (variant, role) => `
   variant = 'none-saved'; await open(SEASON, 'en'); await waitFor("document.querySelectorAll('.sx-wk').length===52");
   navs.length = 0;
   await ev("document.querySelectorAll('.sx-load')[8].click(); true");     // a non-link cell of week 9
-  await waitFor('true'); await sleep(1500);
+  await waitFor('true'); await settle(250);
   ok('week click (non-link cell) -> same tab, /fencing/coach-desktop.html?template=T1&week=8', navs.indexOf('/fencing/coach-desktop.html?template=T1&week=8') > -1, JSON.stringify(navs));
   navs.length = 0;
   await open(SEASON, 'en'); await waitFor("document.querySelectorAll('.sx-wk').length===52");
-  await ev("document.querySelectorAll('a.sx-wk')[9].click(); true"); await sleep(1500);
+  await ev("document.querySelectorAll('a.sx-wk')[9].click(); true"); await settle(250);
   ok('week-number link -> /fencing/coach-desktop.html?template=T1&week=9', navs.indexOf('/fencing/coach-desktop.html?template=T1&week=9') > -1, JSON.stringify(navs));
   await ev("localStorage.removeItem('ada:fencing:lastTemplate:o1'); true");
   await open(BASE + '/fencing/coach-desktop.html?template=T1&week=8', 'en', { keep: true });
-  await waitFor("typeof currentSeasonTarget !== 'undefined' && currentSeasonTarget !== null && typeof currentMicroWeek !== 'undefined'", 25000); await sleep(1500);
+  await waitFor("typeof currentSeasonTarget !== 'undefined' && currentSeasonTarget !== null && typeof currentMicroWeek !== 'undefined'", 25000); await settle(250);
   ok('ADA opened template T1 (not the default T3) and the Weekly Plan on week index 8', (await ev('currentSeasonTarget.templateId')) === 'T1' && (await ev('currentMicroWeek')) === 8 && (await ev("document.getElementById('mod-micro').classList.contains('active')")));
   ok('the URL was not rewritten by ADA', (await ev('location.search')) === '?template=T1&week=8');
   ok('?template saved as the last used template', (await ev("localStorage.getItem('ada:fencing:lastTemplate:o1')")) === 'T1');

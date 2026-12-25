@@ -24,12 +24,13 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
       else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(200); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*sw.js*' }, { urlPattern: '*pwa-register*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const PAR = require('./parity')(ev, ok);
-  const open = async lang => { await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
-    await ev("localStorage.setItem('hub.lang','" + lang + "'); true"); await send('Page.navigate', { url: BASE + '/fencing-hub/' }); await sleep(600);
+  const open = async lang => { await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
+    await ev("localStorage.setItem('hub.lang','" + lang + "'); true"); await send('Page.navigate', { url: BASE + '/fencing-hub/' }); await settle(250);
     await waitFor("document.getElementById('hub-user').style.visibility==='visible'"); };
   const txt = s => ev("Array.from(document.querySelectorAll('" + s + "')).map(function(e){return e.textContent}).join('|')");
   const E = {
@@ -47,13 +48,13 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     ok(lang + ' home: no Competition Apps section, no placeholder cards (only the 2 modules without a page say Coming soon)', await ev("!document.getElementById('hub-comp-apps') && document.querySelectorAll('.hub-section').length===2 && document.querySelectorAll('.hub-card.soon, .hub-card-tag.soon').length===2 && document.querySelectorAll('#hub-training-apps .hub-card-tag.soon').length===0"));
     ok(lang + ' home: every card has a description, none left English in AR', lang === 'en' ? true : !/[A-Za-z]{4}/.test(await txt('.hub-card-desc')), await txt('.hub-card-desc'));
     ok(lang + ' home: toggle present, >= 44px, at the right edge of the bar, preceded by the profile button (name + chevron; the separate Sign out button is gone)', await ev("(function(){var b=Array.from(document.querySelectorAll('.hub-lang-btn')), h=document.querySelector('.hub-header-inner').getBoundingClientRect(), t=document.querySelector('.hub-lang').getBoundingClientRect(), pb=document.getElementById('hub-user-btn'), pr=pb?pb.getBoundingClientRect():null; return b.length===2 && !!pb && !document.getElementById('hub-signout') && pr.right<=t.left+1 && t.right>=h.right-24 && pr.height>=44 && getComputedStyle(document.getElementById('hub-user-name')).display!=='none' && !!pb.querySelector('.hub-user-chev svg') && b.every(function(e){var r=e.getBoundingClientRect();return r.height>=44&&r.width>=44})})()"));
-    await ev("document.getElementById('hub-user-btn').click(); true"); await sleep(150);
+    await ev("document.getElementById('hub-user-btn').click(); true"); await settle(150);
     ok(lang + ' home: the profile menu opens with name, email, role, language, Open ADA Sports (same link as the Home button), Change password, Sign out', await ev("(function(){var m=document.getElementById('hub-user-menu');var a=document.getElementById('hub-menu-ada');return !m.hidden&&m.querySelector('.hub-menu-name').textContent==='" + 'Marko Head' + "'&&!!m.querySelector('.hub-menu-email')&&!!m.querySelector('.hub-menu-role')&&m.querySelectorAll('.hub-menu-lang-btn').length===2&&!!a&&a.getAttribute('href')===document.getElementById('hub-ada-btn').getAttribute('href')&&!!document.getElementById('hub-menu-pw')&&!!document.getElementById('hub-menu-signout')})()"), await txt('#hub-user-menu'));
     await ev("document.getElementById('hub-user-btn').click(); true");
     ok(lang + ' home: Arabic font only in AR', lang === 'ar' ? /IBM Plex Sans Arabic/.test(await ev('getComputedStyle(document.body).fontFamily')) : !/IBM Plex/.test(await ev('getComputedStyle(document.querySelector(".hub-title")).fontFamily')));
     await PAR.grab('home', lang, ['.hub-header', '.hub-header-inner', '.hub-lang', '.hub-main', '.hub-section', '#hub-modules', '#hub-modules .hub-card', '.hub-icon-tile']);
     // switch without reload
-    await ev("window.__m = 5; document.querySelector('.hub-lang-btn[data-lang=\"" + (lang === 'ar' ? 'en' : 'ar') + "\"]').click(); true"); await sleep(400);
+    await ev("window.__m = 5; document.querySelector('.hub-lang-btn[data-lang=\"" + (lang === 'ar' ? 'en' : 'ar') + "\"]').click(); true"); await settle(150);
     const o = E[lang === 'ar' ? 'en' : 'ar'];
     ok(lang + ' home: switch re-translates cards, headings, subtitle, tab title without reload', (await ev('window.__m')) === 5 && (await txt('.hub-card-title')) === o.cards && (await txt('.hub-section-title')) === o.sec && (await txt('#hub-subtitle')) === o.sub && (await ev('document.title')) === o.doc);
   }
@@ -63,7 +64,7 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   ok('assistant (en): subtitle by role', (await txt('#hub-subtitle')) === 'Epee Team · Assistant Coach view');
   role = 'coach'; await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
   await open('ar'); ok('390px (ar): no horizontal page scroll', await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'));
-  ok('390px (ar): the profile button is the avatar only (name and chevron hidden), >= 44px, with an Arabic aria-label; the menu opens inside the screen with Arabic items', await (async () => { const o = await ev("(function(){var b=document.getElementById('hub-user-btn'),r=b.getBoundingClientRect();return getComputedStyle(document.getElementById('hub-user-name')).display==='none'&&r.width>=43.5&&r.height>=43.5&&b.getAttribute('aria-label')==='قائمة الحساب: Marko Head'})()"); await ev("document.getElementById('hub-user-btn').click(); true"); await sleep(150); const m = await ev("(function(){var m=document.getElementById('hub-user-menu'),r=m.getBoundingClientRect();return !m.hidden&&r.left>=0&&r.right<=document.documentElement.clientWidth&&document.getElementById('hub-menu-pw').textContent.trim()==='تغيير كلمة المرور'&&document.getElementById('hub-menu-signout').textContent.trim()==='تسجيل الخروج'&&document.getElementById('hub-menu-ada').textContent.trim()==='فتح ADA Sports'&&m.querySelector('.hub-menu-role').textContent==='المدرب الرئيسي'})()"); await ev("document.getElementById('hub-user-btn').click(); true"); return o && m; })());
+  ok('390px (ar): the profile button is the avatar only (name and chevron hidden), >= 44px, with an Arabic aria-label; the menu opens inside the screen with Arabic items', await (async () => { const o = await ev("(function(){var b=document.getElementById('hub-user-btn'),r=b.getBoundingClientRect();return getComputedStyle(document.getElementById('hub-user-name')).display==='none'&&r.width>=43.5&&r.height>=43.5&&b.getAttribute('aria-label')==='قائمة الحساب: Marko Head'})()"); await ev("document.getElementById('hub-user-btn').click(); true"); await settle(150); const m = await ev("(function(){var m=document.getElementById('hub-user-menu'),r=m.getBoundingClientRect();return !m.hidden&&r.left>=0&&r.right<=document.documentElement.clientWidth&&document.getElementById('hub-menu-pw').textContent.trim()==='تغيير كلمة المرور'&&document.getElementById('hub-menu-signout').textContent.trim()==='تسجيل الخروج'&&document.getElementById('hub-menu-ada').textContent.trim()==='فتح ADA Sports'&&m.querySelector('.hub-menu-role').textContent==='المدرب الرئيسي'})()"); await ev("document.getElementById('hub-user-btn').click(); true"); return o && m; })());
   ok('390px (ar): the module cards are stacked in the new order (Performance Analysis third, Strength & Conditioning last), top to bottom', await ev("(function(){var c=Array.from(document.querySelectorAll('#hub-modules .hub-card'));var t=c.map(function(a){return a.getBoundingClientRect().top});return c.length===6&&t.every(function(v,i){return i===0||v>t[i-1]})&&c[2].getAttribute('href')==='/fencing-hub/performance/'&&c[5].getAttribute('aria-disabled')==='true'&&c[5].querySelector('.hub-card-title').textContent==='القوة والتكييف'})()"));
   // cards link/disabled state unchanged by language
   await send('Emulation.clearDeviceMetricsOverride'); await open('ar');
@@ -79,15 +80,15 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
     await setW(1400); await open('en');
     ok('ada button (' + r + '): visible, labelled "Open ADA Sports", above the modules', await adaVisible() && (await txt('#hub-ada-btn')) === 'Open ADA Sports' && await ev("document.getElementById('hub-ada').getBoundingClientRect().bottom<=document.querySelector('.hub-section').getBoundingClientRect().top+1"));
     ok('ada button (' + r + ', 1400px): opens the DESKTOP coach app', (await adaHref()) === DESK && (await adaClick()) === DESK, await adaHref());
-    await setW(390); await sleep(250);
+    await setW(390); await settle(150);
     ok('ada button (' + r + ', 390px): the same button now opens the MOBILE coach app (resize, no reload), still >= 44px high', await adaVisible() && (await adaHref()) === MOB && (await adaClick()) === MOB, await adaHref());
-    await setW(768); await sleep(250); const h768 = await adaHref();
-    await setW(769); await sleep(250); const h769 = await adaHref();
+    await setW(768); await settle(150); const h768 = await adaHref();
+    await setW(769); await settle(150); const h769 = await adaHref();
     ok('ada button (' + r + '): 768px = mobile, 769px = desktop (the check ADA uses: width <= 768)', h768 === MOB && h769 === DESK, h768 + ' ' + h769);
-    ok('ada button (' + r + ', 390px): no horizontal page scroll', await (async () => { await setW(390); await sleep(250); return ev('document.documentElement.scrollWidth <= window.innerWidth + 1'); })());
+    ok('ada button (' + r + ', 390px): no horizontal page scroll', await (async () => { await setW(390); await settle(150); return ev('document.documentElement.scrollWidth <= window.innerWidth + 1'); })());
     await open('ar');
     ok('ada button (' + r + ', ar): Arabic label, same place (ltr page), same device rule', (await txt('#hub-ada-btn')) === 'فتح ADA Sports' && await adaVisible() && (await adaHref()) === MOB);
-    await setW(1400); await sleep(250);
+    await setW(1400); await settle(150);
     ok('ada button (' + r + ', ar, 1400px): desktop page', (await adaHref()) === DESK);
   }
   role = 'hpd'; await setW(1400); await open('en');
@@ -109,8 +110,8 @@ const GATE = role => `(function(){ window.ADA_USER = { uid:'u1', role:'${role}',
   }
   role = 'coach'; await setW(390); await open('ar'); { const c = await cardsInfo();
     ok('training apps (390px, ar): one card per row, no horizontal scroll', new Set(c.map(x => x.top)).size === 3 && await ev('document.documentElement.scrollWidth <= window.innerWidth + 1'), JSON.stringify(c.map(x => x.top))); }
-  await setW(700); await sleep(250); ok('training apps (700px): one per row', new Set((await cardsInfo()).map(x => x.top)).size === 3);
-  await setW(701); await sleep(250); ok('training apps (701px): three per row', new Set((await cardsInfo()).map(x => x.top)).size === 1);
+  await setW(700); await settle(150); ok('training apps (700px): one per row', new Set((await cardsInfo()).map(x => x.top)).size === 3);
+  await setW(701); await settle(150); ok('training apps (701px): three per row', new Set((await cardsInfo()).map(x => x.top)).size === 1);
   await setW(1400); await open('en');
   ok('training apps: whole card is one focusable link', await ev("(function(){var a=document.querySelector('#hub-training-apps a.hub-card');a.focus();return document.activeElement===a&&a.tagName==='A'&&!!a.href})()"));
   role = 'coach'; await send('Emulation.clearDeviceMetricsOverride');

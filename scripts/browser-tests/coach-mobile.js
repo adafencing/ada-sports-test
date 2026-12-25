@@ -110,13 +110,14 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push((m.params.args || []).map(a => a.value || a.description || '').join(' '));
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval failed'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
   const open = async (url, lang, ready) => {
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(200);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','Senior'); localStorage.removeItem('ts:periodization:weeklyWeek'); true");
-    await send('Page.navigate', { url: BASE + url }); await sleep(500);
+    await send('Page.navigate', { url: BASE + url }); await settle(150);
     return waitFor(ready);
   };
   const txt = sel => ev("(function(){var e=document.querySelector(" + JSON.stringify(sel) + ");return e?e.textContent.replace(/\\s+/g,' ').trim():null})()");
@@ -131,10 +132,10 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   const wr = () => writes(); const reset = () => ev('window.__writes.length = 0; true');
   const ready = "typeof renderTab === 'function' && document.getElementById('layer-app') && document.getElementById('layer-app').style.display !== 'none' && document.querySelectorAll('#m-nav button').length === 5";
   const openMob = async (lang, tab, prog) => {
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(200);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); " + (tab ? "localStorage.setItem('" + TAB_KEY + "','" + tab + "');" : "localStorage.removeItem('" + TAB_KEY + "');") + (prog ? "localStorage.setItem('" + PROG_KEY + "','" + prog + "');" : "localStorage.removeItem('" + PROG_KEY + "');") + " true");
-    await send('Page.navigate', { url: BASE + MOB }); await sleep(500);
-    const r = await waitFor(ready, 20000); await sleep(600); return r;
+    await send('Page.navigate', { url: BASE + MOB }); await settle(150);
+    const r = await waitFor(ready, 20000); await settle(250); return r;
   };
   const sels = (s) => ev("JSON.stringify(Array.from(document.querySelectorAll(" + JSON.stringify(s) + ")).map(function(e){return e.textContent.replace(/\\s+/g,' ').trim()}))").then(JSON.parse);
   const visible = (s) => ev("(function(){var e=document.querySelector(" + JSON.stringify(s) + ");return !!e && e.offsetParent!==null})()");
@@ -145,9 +146,9 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('coach mobile (EN) loads', await openMob('en'));
   ok('exactly FIVE tabs in order: Attendance, Training, Season, Athletes, Performance', eq(await sels('#m-nav button'), ['Attendance', 'Training', 'Season', 'Athletes', 'Performance']), JSON.stringify(await sels('#m-nav button')));
   ok('opens on Attendance the first time; the header has the language switch EN | عربي and the profile menu button, and NO SOTC | Reserve filter on this tab', (await txt('#m-tab-title')) === 'Attendance' && (await count('#m-nav button')) === 5 && (await count('.m-head .hub-lang-btn')) === 2 && (await count('#hub-user-btn')) === 1 && !(await visible('#m-prog')));
-  ok('legacy programme "C" reads as Reserve: on the Performance tab the filter shows SOTC 2 and Reserve 2 (Cesar from C, Dana); Attendance has none', await (async () => { await click('#tab-performance'); await sleep(600); const r = eq(await sels('#m-prog button'), ['SOTC · 2', 'Reserve · 2']); await click('#tab-attendance'); await sleep(300); return r; })());
+  ok('legacy programme "C" reads as Reserve: on the Performance tab the filter shows SOTC 2 and Reserve 2 (Cesar from C, Dana); Attendance has none', await (async () => { await click('#tab-performance'); await settle(250); const r = eq(await sels('#m-prog button'), ['SOTC · 2', 'Reserve · 2']); await click('#tab-attendance'); await settle(150); return r; })());
   ok('removed features are gone: no Home/briefing/notes/injury-edit/Individual-plan panel/Select Athlete/camps modal ids in the page', (await ev("['layer-briefing','layer-pregled','layer-notes','indplan-root','camp-overlay','assistant-code-block'].filter(function(i){return !!document.getElementById(i)}).length")) === 0);
-  await click('#tab-athletes'); await sleep(500);
+  await click('#tab-athletes'); await settle(150);
   ok('tab choice is remembered per device (localStorage)', (await ev("localStorage.getItem('" + TAB_KEY + "')")) === 'athletes');
   ok('reopening lands on the last used tab (Athletes)', await openMob('en', 'athletes') && (await txt('#m-tab-title')) === 'Athletes');
 
@@ -159,14 +160,14 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   await stubConfirm(true);
   ok('header: title "Attendance" in full (not truncated) and the subtitle is "Team Saudi · Fencing" (not the coach name)', (await txt('#m-tab-title')) === 'Attendance' && (await txt('#m-sub')) === 'Team Saudi · Fencing' && (await ev("(function(){var e=document.getElementById('m-tab-title');return e.scrollWidth<=e.clientWidth&&getComputedStyle(e).textOverflow!=='ellipsis'})()")) === true, await txt('#m-sub'));
   ok('the language switch "EN | عربي" sits on the right of the green header, before the profile button', await (async () => { const r = await ev("(function(){var l=document.querySelector('.m-head .hub-lang').getBoundingClientRect(),u=document.getElementById('hub-user').getBoundingClientRect(),t=document.getElementById('m-tab-title').getBoundingClientRect();return [Math.round(l.left),Math.round(u.left),Math.round(t.left),document.querySelector('.hub-lang-btn.on').textContent.trim(),document.documentElement.dir]})()"); return r[0] > r[2] && r[0] < r[1] && r[3] === 'EN' && r[4] === 'ltr'; })());
-  ok('header subtitle: ~14px, left-aligned with the title, and not truncated at 360px (EN and AR)', await (async () => { await setW(360, 800); await sleep(300); const chk = () => ev("(function(){var t=document.getElementById('m-tab-title'),s=document.getElementById('m-sub'),cs=getComputedStyle(s),tr=t.getBoundingClientRect(),sr=s.getBoundingClientRect();return JSON.stringify({fs:parseFloat(cs.fontSize),dl:Math.abs(tr.left-sr.left),clip:s.scrollWidth>s.clientWidth+1||t.scrollWidth>t.clientWidth+1,ell:cs.textOverflow,full:s.textContent,right:Math.round(s.getBoundingClientRect().right),langLeft:Math.round(document.querySelector('.m-head .hub-lang').getBoundingClientRect().left)})})()").then(JSON.parse); const en = await chk(); await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(300); const ar = await chk(); await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(300); await setW(390, 844); await sleep(200); return [en, ar].every(r => r.fs >= 13.5 && r.fs <= 15 && r.dl <= 1 && !r.clip && r.ell !== 'ellipsis' && r.right <= r.langLeft) && en.full === 'Team Saudi · Fencing' && ar.full === 'المنتخب السعودي · المبارزة'; })());
+  ok('header subtitle: ~14px, left-aligned with the title, and not truncated at 360px (EN and AR)', await (async () => { await setW(360, 800); await settle(150); const chk = () => ev("(function(){var t=document.getElementById('m-tab-title'),s=document.getElementById('m-sub'),cs=getComputedStyle(s),tr=t.getBoundingClientRect(),sr=s.getBoundingClientRect();return JSON.stringify({fs:parseFloat(cs.fontSize),dl:Math.abs(tr.left-sr.left),clip:s.scrollWidth>s.clientWidth+1||t.scrollWidth>t.clientWidth+1,ell:cs.textOverflow,full:s.textContent,right:Math.round(s.getBoundingClientRect().right),langLeft:Math.round(document.querySelector('.m-head .hub-lang').getBoundingClientRect().left)})})()").then(JSON.parse); const en = await chk(); await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150); const ar = await chk(); await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150); await setW(390, 844); await settle(150); return [en, ar].every(r => r.fs >= 13.5 && r.fs <= 15 && r.dl <= 1 && !r.clip && r.ell !== 'ellipsis' && r.right <= r.langLeft) && en.full === 'Team Saudi · Fencing' && ar.full === 'المنتخب السعودي · المبارزة'; })());
   ok('language switch is compact: ~28px high pill, 12px text, vertically centred with the title block, with a tap area of at least 40px (the hit area reaches 6px above and below)', await (async () => { const r = await ev("(function(){var l=document.querySelector('.m-head .hub-lang'),b=document.querySelector('.m-head .hub-lang-btn'),lr=l.getBoundingClientRect(),br=b.getBoundingClientRect(),h=document.querySelector('.m-head').getBoundingClientRect(),t=document.querySelector('.m-title').getBoundingClientRect(),top=document.elementFromPoint(br.left+br.width/2,br.top-5),bot=document.elementFromPoint(br.left+br.width/2,br.bottom+5);return JSON.stringify({h:Math.round(lr.height),fs:parseFloat(getComputedStyle(b).fontSize),dc:Math.abs((lr.top+lr.height/2)-(t.top+t.height/2)),w:Math.round(br.width),hit:top===b&&bot===b})})()").then(JSON.parse); return r.h >= 26 && r.h <= 30 && r.fs === 12 && r.dc <= 3 && r.w >= 40 && r.hit; })(), await ev("(function(){var l=document.querySelector('.m-head .hub-lang'),b=document.querySelector('.m-head .hub-lang-btn'),lr=l.getBoundingClientRect(),br=b.getBoundingClientRect(),t=document.querySelector('.m-title').getBoundingClientRect();return JSON.stringify([lr.height,getComputedStyle(b).fontSize,(lr.top+lr.height/2)-(t.top+t.height/2),br.width,document.elementFromPoint(br.left+br.width/2,br.top-5).className])})()"));
   const hdr = () => ev("(function(){function r(e){var b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height,cy:(b.top+b.bottom)/2}}var h=document.querySelector('.m-head'),cs=getComputedStyle(h),p=document.querySelector('.m-head .hub-lang'),u=document.getElementById('hub-user'),btn=document.getElementById('hub-user-btn'),t=document.querySelector('.m-title');return JSON.stringify({head:r(h),pad:cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft,pill:r(p),title:r(t),b:r(document.getElementById('m-tab-title')),sub:r(document.getElementById('m-sub')),user:u&&getComputedStyle(u).display!=='none'?r(btn||u):null,name:!!document.getElementById('hub-user-name'),btnText:btn?btn.textContent.replace(/\s+/g,''):'',kids:Array.from(h.children).filter(function(c){return getComputedStyle(c).display!=='none'}).map(function(c){return c.className}),hidden:Array.from(h.children).filter(function(c){return getComputedStyle(c).visibility==='hidden'}).length})})()").then(JSON.parse);
   ok('header layout on ALL five tabs, 360px and 390px, EN and AR (LTR): one row, padding 14px 16px; title + subtitle stacked left (2px apart); the pill sits left of the profile circle (36px, initials only) with an 8px gap and the circle is flush to the right padding; the two boxes never intersect and both are fully inside the header (also at 720px, above the old 700px breakpoint); the pill is centred on the title BLOCK; no empty slot', await (async () => {
     const bad = []; await click('.m-head .hub-lang-btn[data-lang=en]');
-    for (const w of [360, 390, 720]) { await setW(w, 800); await sleep(250);
-      for (const lang of ['en', 'ar']) { await click('.m-head .hub-lang-btn[data-lang=' + lang + ']'); await sleep(250);
-        for (const tab of ['attendance', 'training', 'season', 'athletes', 'performance']) { await click('#tab-' + tab); await sleep(350); const x = await hdr(); const tag = w + '/' + lang + '/' + tab;
+    for (const w of [360, 390, 720]) { await setW(w, 800); await settle(150);
+      for (const lang of ['en', 'ar']) { await click('.m-head .hub-lang-btn[data-lang=' + lang + ']'); await settle(150);
+        for (const tab of ['attendance', 'training', 'season', 'athletes', 'performance']) { await click('#tab-' + tab); await settle(150); const x = await hdr(); const tag = w + '/' + lang + '/' + tab;
           if (x.pad !== '14px 16px 14px 16px') bad.push(tag + ' pad ' + x.pad);
           if (!x.user) { bad.push(tag + ' no profile button'); continue; }
           if (Math.abs(x.user.r - (x.head.r - 16)) > 1) bad.push(tag + ' profile right ' + x.user.r + ' vs ' + (x.head.r - 16));
@@ -180,12 +181,12 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
           if (Math.abs(x.title.l - (x.head.l + 16)) > 1 || Math.abs(x.b.l - x.sub.l) > 1 || Math.abs((x.sub.t - x.b.b) - 2) > 3) bad.push(tag + ' title block ' + JSON.stringify([x.title.l, x.b.l, x.sub.l, x.sub.t - x.b.b]));
           if (x.title.r > x.pill.l + 0.5) bad.push(tag + ' title overlaps pill');
           if (x.hidden) bad.push(tag + ' an invisible element still occupies the header'); } } }
-    await setW(390, 844); await sleep(250); await click('.m-head .hub-lang-btn[data-lang=en]'); await click('#tab-attendance'); await sleep(300);
+    await setW(390, 844); await settle(150); await click('.m-head .hub-lang-btn[data-lang=en]'); await click('#tab-attendance'); await settle(150);
     globalThis.__hdrBad = bad; return bad.length === 0; })(), JSON.stringify(globalThis.__hdrBad || '').slice(0, 600));
-  ok('the profile circle is initials only: no name element, aria-label "Profile – <name>" (EN and AR), and the full name + email/role are inside the menu it opens', await (async () => { const lab = () => ev("document.getElementById('hub-user-btn').getAttribute('aria-label')"); const en = await lab(); await click('#hub-user-btn'); await sleep(300); const nm = await txt('#hub-user-menu .hub-menu-name'); const lab2 = await lab(); await click('#hub-user-btn'); await sleep(200); await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(400); const ar = await lab(); await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(300); const txtBtn = await txt('#hub-user-btn'); const who = await ev('ADA_USER.name'); return en === 'Profile – ' + who && lab2 === en && ar === 'الملف الشخصي – ' + who && nm === who && /^[A-Z?]{1,2}$/.test(txtBtn) && !(await count('#hub-user-name')); })(), await ev("document.getElementById('hub-user-btn').getAttribute('aria-label')"));
-  ok('with NO profile button (hidden) the pill itself is flush to the right padding: right edge = header right - 16 (±1px), centre = title-block centre (±2px), nothing left over on its right', await (async () => { await ev("document.getElementById('hub-user').style.display='none'; true"); await sleep(150); const out = []; for (const w of [360, 390]) { await setW(w, 800); await sleep(200); const x = await hdr(); out.push(Math.abs(x.pill.r - (x.head.r - 16)) <= 1 && Math.abs(x.pill.cy - x.title.cy) <= 2 && x.kids.join() === 'm-title,hub-lang'); } await ev("document.getElementById('hub-user').style.display='flex'; true"); await setW(390, 844); await sleep(200); return out.every(Boolean); })(), JSON.stringify(await hdr()));
+  ok('the profile circle is initials only: no name element, aria-label "Profile – <name>" (EN and AR), and the full name + email/role are inside the menu it opens', await (async () => { const lab = () => ev("document.getElementById('hub-user-btn').getAttribute('aria-label')"); const en = await lab(); await click('#hub-user-btn'); await settle(150); const nm = await txt('#hub-user-menu .hub-menu-name'); const lab2 = await lab(); await click('#hub-user-btn'); await settle(150); await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150); const ar = await lab(); await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150); const txtBtn = await txt('#hub-user-btn'); const who = await ev('ADA_USER.name'); return en === 'Profile – ' + who && lab2 === en && ar === 'الملف الشخصي – ' + who && nm === who && /^[A-Z?]{1,2}$/.test(txtBtn) && !(await count('#hub-user-name')); })(), await ev("document.getElementById('hub-user-btn').getAttribute('aria-label')"));
+  ok('with NO profile button (hidden) the pill itself is flush to the right padding: right edge = header right - 16 (±1px), centre = title-block centre (±2px), nothing left over on its right', await (async () => { await ev("document.getElementById('hub-user').style.display='none'; true"); await settle(150); const out = []; for (const w of [360, 390]) { await setW(w, 800); await settle(150); const x = await hdr(); out.push(Math.abs(x.pill.r - (x.head.r - 16)) <= 1 && Math.abs(x.pill.cy - x.title.cy) <= 2 && x.kids.join() === 'm-title,hub-lang'); } await ev("document.getElementById('hub-user').style.display='flex'; true"); await setW(390, 844); await settle(150); return out.every(Boolean); })(), JSON.stringify(await hdr()));
   await gotoDay(wk(2, 0));
-  await waitFor("document.querySelectorAll('#at-ath .at-ath').length > 0", 8000); await sleep(300);
+  await waitFor("document.querySelectorAll('#at-ath .at-ath').length > 0", 8000); await settle(150);
   ok('date arrows are big: at least 44x44 each, and the control stays centred with the dd/mm/yyyy box between them', await (async () => { const r = await ev("(function(){var p=document.getElementById('at-prev').getBoundingClientRect(),n=document.getElementById('at-next').getBoundingClientRect(),d=document.getElementById('at-datebox').getBoundingClientRect();return JSON.stringify({pw:p.width,ph:p.height,nw:n.width,nh:n.height,between:p.right<=d.left+1&&d.right<=n.left+1,mid:Math.abs((p.left+n.right)/2-195)<12})})()").then(JSON.parse); return r.pw >= 44 && r.ph >= 44 && r.nw >= 44 && r.nh >= 44 && r.between && r.mid; })());
   ok('date control: small centered "‹ dd/mm/yyyy ›" with Western digits; the long weekday line is gone', (await txt('#at-datetext')) === dmy(wk(2, 0)) && /^\d{2}\/\d{2}\/\d{4}$/.test(await txt('#at-datetext')) && !(await visible('.at-datelabel')) && (await count('#at-prev')) === 1 && (await count('#at-next')) === 1, await txt('#at-datetext'));
   ok('the date is plain text in a small bordered box; the date input lies over it (tapping opens the native picker)', (await ev("(function(){var b=document.getElementById('at-datebox'),i=document.getElementById('at-date'),r=b.getBoundingClientRect(),s=getComputedStyle(b),ir=i.getBoundingClientRect();return i.type==='date'&&parseFloat(s.borderTopWidth)>=1&&r.width<200&&r.width>70&&Math.abs(ir.width-r.width)<4&&Math.abs((r.left+r.width/2)-195)<40;})()")) === true, await ev("(function(){var b=document.getElementById('at-datebox'),r=b.getBoundingClientRect(),i=document.getElementById('at-date').getBoundingClientRect();return JSON.stringify([r.left,r.width,i.width,getComputedStyle(b).borderTopWidth])})()"));
@@ -206,23 +207,23 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.I').click(); document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.P').click(); document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.A').click(); true");
   ok('I (injured/ill) leaves the lesson disabled', (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-ls').disabled")) === true);
   // unsaved changes + switching chip -> "Discard changes?" (cancel keeps the marks and the chip; OK moves on)
-  await stubConfirm(false); await click('#at-sess .at-sc[data-record$="_t2"]'); await sleep(300);
+  await stubConfirm(false); await click('#at-sess .at-sc[data-record$="_t2"]'); await settle(150);
   ok('unsaved changes + another chip: asks "Discard changes?" and, when cancelled, stays on Training 1 with the marks intact', (await ev("window.__confirms.length")) === 1 && (await ev("window.__confirms[0]")) === 'Discard changes?' && (await ev("document.querySelector('#at-sess .at-sc.on').dataset.record")).endsWith('_t1') && (await count('#at-ath .at-st.P.on')) === 2, await ev("window.__confirms[0]"));
-  ok('unsaved changes + another date: asks as well, and cancelling keeps the date', await (async () => { await ev("window.__confirms = []; attSetDate('" + wk(2, 1) + "'); true"); await sleep(200); return (await ev("window.__confirms.length")) === 1 && (await txt('#at-datetext')) === dmy(wk(2, 0)); })());
+  ok('unsaved changes + another date: asks as well, and cancelling keeps the date', await (async () => { await ev("window.__confirms = []; attSetDate('" + wk(2, 1) + "'); true"); await settle(150); return (await ev("window.__confirms.length")) === 1 && (await txt('#at-datetext')) === dmy(wk(2, 0)); })());
   await stubConfirm(true);
-  await reset(); await click('#at-save'); await sleep(900);
+  await reset(); await click('#at-save'); await settle(250);
   const aw = await wr(); const rec = aw.find(x => /^attendance\/u1\/records\//.test(x.path));
   ok('Save (Training 1): ONE record attendance/u1/records/<date>_t1 with marks a1 P, a2 I, a3 P, a4 A, lessons {a1}, NO programme field, and the existing fields', !!rec && rec.path.endsWith('_t1') && rec.data.title === 'Training 1' && rec.data.marks.a1.s === 'P' && rec.data.marks.a2.s === 'I' && rec.data.marks.a3.s === 'P' && rec.data.marks.a4.s === 'A' && eq(Object.keys(rec.data.lessons || {}), ['a1']) && !('programme' in rec.data) && ['orgId', 'date', 'type', 'title', 'location', 'teams', 'takenBy', 'updatedBy'].every(k => k in rec.data), JSON.stringify(rec && Object.keys(rec.data)));
   ok('Save also writes the lessonLog mirror for the lesson, and NOTHING for Training 2', aw.some(x => /^lessonLog\//.test(x.path)) && !aw.some(x => /_t2/.test(x.path)), JSON.stringify(aw.map(x => x.path)));
   ok('after Save: the chip shows ✓, the line says "Saved", the button is "Edit" and the rows are LOCKED (no P/I/A buttons, only the chosen mark + the lesson icon)', (await sels('#at-sess .at-sc'))[0] === 'Training 1 ✓' && (await txt('#at-msg')) === 'Saved' && (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await count('#at-ath .at-ath .at-mk')) === 4 && (await count('#at-ath .at-lesson')) === 1 && (await count('#at-ath .at-ath[data-uid=a1] .at-lesson')) === 1 && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-mk').dataset.mark")) === 'I', JSON.stringify(await sels('#at-sess .at-sc')));
-  await click('#at-save'); await sleep(300);
+  await click('#at-save'); await settle(150);
   ok('Edit unlocks the rows (P / I / A back, current marks shown) and the button turns back into Save', (await txt('#at-save')) === 'Save' && (await count('#at-ath .at-st')) === 12 && (await count('#at-ath .at-st.P.on')) === 2);
   await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.A').click(); true");
   // second session saved on its own
-  await stubConfirm(true); await click('#at-sess .at-sc[data-record$="_t2"]'); await sleep(400);
+  await stubConfirm(true); await click('#at-sess .at-sc[data-record$="_t2"]'); await settle(150);
   ok('switching chip (confirmed): Training 2 opens empty and editable (its own record, nothing marked)', (await ev("document.querySelector('#at-sess .at-sc.on').dataset.record")).endsWith('_t2') && (await txt('#at-save')) === 'Save' && (await count('#at-ath .at-st.on')) === 0);
   await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-st.A').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.P').click(); true");
-  await reset(); await click('#at-save'); await sleep(900);
+  await reset(); await click('#at-save'); await settle(250);
   const pw = await wr(); const prec = pw.find(x => /^attendance\/u1\/records\//.test(x.path));
   ok('Save (Training 2): its own record <date>_t2 (a1 A, a2 P) — the Training 1 record is not touched', !!prec && prec.path.endsWith('_t2') && prec.data.title === 'Training 2' && prec.data.marks.a1.s === 'A' && prec.data.marks.a2.s === 'P' && !pw.some(x => /_t1/.test(x.path)), JSON.stringify(pw.map(x => x.path)));
   const am = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
@@ -230,36 +231,36 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   // reopening a saved session opens it locked
   await gotoDay(wk(2, 1)); await gotoDay(wk(2, 0));
   ok('reopening the day: both chips show ✓ and the first saved session opens LOCKED with button "Edit"', eq(await sels('#at-sess .at-sc'), ['Training 1 ✓', 'Training 2 ✓']) && (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await count('#at-ath .at-mk')) === 4, JSON.stringify(await sels('#at-sess .at-sc')));
-  await click('#at-sess .at-sc[data-record$="_t2"]'); await sleep(300);
+  await click('#at-sess .at-sc[data-record$="_t2"]'); await settle(150);
   ok('and the other saved session opens locked too (no prompt: nothing was changed)', (await txt('#at-save')) === 'Edit' && (await count('#at-ath .at-st')) === 0 && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a2] .at-mk').dataset.mark")) === 'P');
   // marks of people outside the list survive a save
   await ev("var d=window.__docs['" + rec.path + "']; d.marks.zz={s:'P',note:'someone else'}; d.lessons=Object.assign({}, d.lessons, {zz:true}); true");
-  await gotoDay(wk(2, 1)); await gotoDay(wk(2, 0)); await click('#at-save'); await sleep(200);
-  await ev("document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.I').click(); true"); await reset(); await click('#at-save'); await sleep(900);
+  await gotoDay(wk(2, 1)); await gotoDay(wk(2, 0)); await click('#at-save'); await settle(150);
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.I').click(); true"); await reset(); await click('#at-save'); await settle(250);
   const mw = (await wr()).find(x => x.path === rec.path); const md = await ev("JSON.stringify(window.__docs['" + rec.path + "'])").then(JSON.parse);
   ok('a save names only the listed fencers (a1–a4): a mark and lesson held by someone not listed survive in the stored record', !!mw && Object.keys(mw.data.marks).every(k => /^a[1-4]$/.test(k)) && Object.keys(mw.data.lessons || {}).every(k => k === 'a1') && md.marks.zz && md.marks.zz.note === 'someone else' && md.lessons.zz === true && md.marks.a4.s === 'I', JSON.stringify(mw && mw.data));
   // an OLD record of another slotKey: not converted, shown as an extra chip with its old title, openable, editable, legacy L kept
   await gotoDay(wk(2, 2));
   ok('a day with an OLD record (id <date>_am_fencing): Training 1, Training 2, then the old chip with its old title and a tick', eq(await sels('#at-sess .at-sc'), ['Training 1', 'Training 2', 'Old AM fencing ✓']), JSON.stringify(await sels('#at-sess .at-sc')));
-  await click('#at-sess .at-sc[data-record$="_am_fencing"]'); await sleep(300);
+  await click('#at-sess .at-sc[data-record$="_am_fencing"]'); await settle(150);
   ok('the old record opens locked with its marks (a1 P, a2 legacy Late) and lists ALL fencers', (await txt('#at-save')) === 'Edit' && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-mk').dataset.mark")) === 'P' && (await count('#at-ath .at-ath[data-uid=a2] .at-legacy')) === 1 && (await count('#at-ath .at-ath')) === 4, await count('#at-ath .at-ath'));
-  await reset(); await click('#at-save'); await sleep(200); await ev("document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.P').click(); true"); await click('#at-save'); await sleep(900);
+  await reset(); await click('#at-save'); await settle(150); await ev("document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.P').click(); true"); await click('#at-save'); await settle(250);
   const ow = (await wr()).find(x => /_am_fencing$/.test(x.path)), od = await ev("JSON.stringify(window.__docs['attendance/u1/records/" + wk(2, 2) + "_am_fencing'])").then(JSON.parse);
   ok('editing the old record writes to ITS OWN id (not to a _t1 / _t2), keeps the legacy L mark and the old title, adds a3', !!ow && od.title === 'Old AM fencing' && od.marks.a2.s === 'L' && od.marks.a3.s === 'P' && !(await wr()).some(x => /_t[12]$/.test(x.path)), JSON.stringify(od.marks));
   // a rest day: the plan has nothing, attendance still has both sessions with every fencer
   await gotoDay(wk(2, 3));
   ok('a day with NO training in the plan (rest day): still two chips, every fencer listed, Save there', eq(await sels('#at-sess .at-sc'), ['Training 1', 'Training 2']) && (await count('#at-ath .at-ath')) === 4 && (await count('#at-save')) === 1 && (await count('#at-none')) === 0, await txt('#at-right'));
   // language switch: wording only, all five tabs, remembered
-  await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(500);
+  await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150);
   ok('language switch EN -> عربي: title, subtitle and the tab bar change, the layout stays LTR, the choice is remembered', (await txt('#m-tab-title')) === 'الحضور' && (await txt('#m-sub')) === 'المنتخب السعودي · المبارزة' && (await ev("document.documentElement.dir")) === 'ltr' && (await ev("localStorage.getItem('hub.lang')")) === 'ar' && (await sels('#m-nav button'))[0] === 'الحضور' && eq(await sels('#at-sess .at-sc'), ['تدريب 1', 'تدريب 2']), await txt('#m-tab-title'));
-  ok('Arabic: group headers use the Arabic programme name (e.g. "Senior · SOTC", "U20 · الاحتياط") and "Other" -> أخرى', await (async () => { await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(1000); const h = await sels('#at-ath > .grp-h'); const o = await ev("fencerGroup({name:'x',team:null,programme:null}).label"); return eq(h, ['Senior · SOTC', 'U20 · الاحتياط', 'U17 · الاحتياط']) && o === 'أخرى'; })(), JSON.stringify(await sels('#at-ath > .grp-h')));
+  ok('Arabic: group headers use the Arabic programme name (e.g. "Senior · SOTC", "U20 · الاحتياط") and "Other" -> أخرى', await (async () => { await ev("attSetDate('" + wk(2, 0) + "'); true"); await settle(250); const h = await sels('#at-ath > .grp-h'); const o = await ev("fencerGroup({name:'x',team:null,programme:null}).label"); return eq(h, ['Senior · SOTC', 'U20 · الاحتياط', 'U17 · الاحتياط']) && o === 'أخرى'; })(), JSON.stringify(await sels('#at-ath > .grp-h')));
   await gotoDay(wk(2, 3));
   ok('Arabic: the date stays dd/mm/yyyy with Western digits', (await txt('#at-datetext')) === dmy(wk(2, 3)));
-  ok('the switch applies to all five tabs (each title is Arabic, subtitle stays "المنتخب السعودي · المبارزة")', await (async () => { const out = []; for (const t of ['training', 'season', 'athletes', 'performance', 'attendance']) { await click('#tab-' + t); await sleep(500); out.push([await txt('#m-tab-title'), await txt('#m-sub')]); } return out.every(o => /[\u0600-\u06FF]/.test(o[0]) && o[1] === 'المنتخب السعودي · المبارزة') && new Set(out.map(o => o[0])).size === 5; })());
-  ok('Arabic attendance: reopen remembered (still Arabic), Sunday chips are Arabic and the lock/Edit label is Arabic', await (async () => { await ev("attSetDate('" + wk(2, 0) + "'); true"); await sleep(1000); const ch = await sels('#at-sess .at-sc'); return ch.length === 2 && ch.every(c => /[\u0600-\u06FF]/.test(c) && /✓/.test(c)) && (await txt('#at-save')) === 'تعديل'; })());
-  await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(400);
+  ok('the switch applies to all five tabs (each title is Arabic, subtitle stays "المنتخب السعودي · المبارزة")', await (async () => { const out = []; for (const t of ['training', 'season', 'athletes', 'performance', 'attendance']) { await click('#tab-' + t); await settle(150); out.push([await txt('#m-tab-title'), await txt('#m-sub')]); } return out.every(o => /[\u0600-\u06FF]/.test(o[0]) && o[1] === 'المنتخب السعودي · المبارزة') && new Set(out.map(o => o[0])).size === 5; })());
+  ok('Arabic attendance: reopen remembered (still Arabic), Sunday chips are Arabic and the lock/Edit label is Arabic', await (async () => { await ev("attSetDate('" + wk(2, 0) + "'); true"); await settle(250); const ch = await sels('#at-sess .at-sc'); return ch.length === 2 && ch.every(c => /[\u0600-\u06FF]/.test(c) && /✓/.test(c)) && (await txt('#at-save')) === 'تعديل'; })());
+  await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150);
   ok('and back to EN: wording returns, the open saved session stays locked', (await txt('#m-tab-title')) === 'Attendance' && (await txt('#at-save')) === 'Edit');
-  ok('mid-edit, switching language keeps the marks being taken (no reload of the day)', await (async () => { await click('#at-save'); await sleep(200); await ev("document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.A').click(); true"); await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(400); const r = (await count('#at-ath .at-ath[data-uid=a3] .at-st.A.on')) === 1 && (await ev("at.cur.work.dirty")) === true; await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(300); return r; })());
+  ok('mid-edit, switching language keeps the marks being taken (no reload of the day)', await (async () => { await click('#at-save'); await settle(150); await ev("document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.A').click(); true"); await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150); const r = (await count('#at-ath .at-ath[data-uid=a3] .at-st.A.on')) === 1 && (await ev("at.cur.work.dirty")) === true; await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150); return r; })());
 
 
   // ============ Training ============
@@ -269,7 +270,7 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('"Build week" is gone (no button, no row, no sheet code); "+ Session" is still there and the week still shows the effective week', (await count('#tr-build')) === 0 && (await count('.td-week-tools')) === 0 && (await ev("typeof openBuildWeek + typeof applyWeekPlan + typeof saveWeekPlanToFirestore")) === 'undefinedundefinedundefined' && (await count('#tr-root .td-add')) >= 1 && (await count('#tr-root .td-sess')) >= 3);
   await ev("document.querySelector('#tr-root .td-sess').click(); true"); await waitFor("document.getElementById('sess-overlay').classList.contains('open')");
   ok('tapping a session opens the editor with Save and Delete', (await visible('#sess-save-btn')) && (await visible('#sess-delete-btn')));
-  await reset(); await ev("document.getElementById('sess-name-input').value='Edited objective'; saveSession(); true"); await sleep(1500);
+  await reset(); await ev("document.getElementById('sess-name-input').value='Edited objective'; saveSession(); true"); await settle(250);
   const tw = await wr();
   ok('saving writes ONLY the team microcycle week doc (seasonTemplates/u1/templates/T1/microcycles/week_N) - no new shape', tw.length >= 1 && tw.every(x => /^seasonTemplates\/u1\/templates\/T1\/microcycles\/week_\d+$/.test(x.path)) && JSON.stringify(tw[0].data).includes('Edited objective'), JSON.stringify(tw.map(x => x.path)));
 
@@ -285,7 +286,7 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     const h = await ev("document.getElementById('ar-root').innerHTML"); return /Knee|injur/i.test(h) && /1 injury/.test(await ev("document.getElementById('ar-root').textContent"));
   })(), (await ev("document.getElementById('ar-root').textContent")).slice(0, 200));
   const hs0 = await ev("history.length");
-  await click('#ar-root .ar-row[data-uid=a1]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(900);
+  await click('#ar-root .ar-row[data-uid=a1]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   const dt = await ev("document.getElementById('ath-overlay').textContent.replace(/\\s+/g,' ')");
   ok('detail: name + category + programme, recovery, charts with 7d/28d/season and Weeks/Days toggles', /Ali Senior/.test(dt) && /Senior/.test(dt) && /SOTC/.test(dt) && /7 days/.test(dt) && /28 days/.test(dt) && /Weeks/.test(dt) && /Days/.test(dt), dt.slice(0, 300));
   ok('detail: quick links Training / Attendance / Performance', /Training/.test(dt) && /Attendance/.test(dt) && /Performance/.test(dt));
@@ -301,30 +302,30 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     return eq(rows.map(x => x[0]), ['sleep', 'fat', 'sor', 'stress', 'mood']) && eq(rows.map(x => x[1]), ['Sleep quality', 'Fatigue level', 'Muscle soreness', 'Stress level', 'Mood']) && rows.every(x => x[2] === 5) && eq(rows.map(x => x[3]), [4, 4, 4, 4, 3]) && rows.slice(0, 4).every(x => x[4] === 'g' && x[5] === 'rgb(31, 157, 85)') && rows[4][4] === 'a' && rows[4][5] === 'rgb(224, 161, 0)'; })());
   ok('check-in time: read from updatedAt as an ISO string AND as a Firestore Timestamp (toDate), in local time HH:MM; none / invalid -> no time (never "Invalid")', (await ev("(function(){var d=new Date(2026,11,16,9,7,0);var iso=timeOfDoc({updatedAt:d.toISOString()}),ts=timeOfDoc({updatedAt:{toDate:function(){return d}}}),sub=timeOfDoc({submittedAt:d.toISOString()}),none=timeOfDoc({}),bad=timeOfDoc({updatedAt:'nonsense'});return JSON.stringify([iso,ts,sub,none,bad])})()")) === '["09:07","09:07","09:07",null,null]');
   ok('and the card shows it when the athlete\'s doc holds a Timestamp: "Check-in at 09:07" (rendered from a Timestamp-shaped value)', await (async () => { await ev("var a=athletes.filter(function(x){return x.id==='a1'})[0]; var keep=a.checkinAt; a.checkinAt=timeOfDoc({updatedAt:{toDate:function(){return new Date(2026,11,16,9,7,0)}}}); renderAthleteDetail(); true"); const r = (await txt('#dt-ci-when')) === 'Check-in at 09:07'; await ev("a.checkinAt=keep; renderAthleteDetail(); true"); return r; })());
-  await click('#ath-back'); await sleep(500);
+  await click('#ath-back'); await settle(150);
   ok('the back button closes the detail and the history entry is gone (still in the app, on the list)', !(await ev("document.getElementById('ath-overlay').classList.contains('open')")) && !(await ev("history.state && history.state.adaAthlete")) && /coach-mobile/.test(await ev("location.pathname")) && (await count('#ar-root .ar-row')) === 4);
-  await click('#ar-root .ar-row[data-uid=a2]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(700);
+  await click('#ar-root .ar-row[data-uid=a2]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   ok('Bader (all answers 2): two red segments in each of the five bars (1-2 = red), ring yellow (score 40)', (await ev("document.querySelector('#dt-recovery .ring').dataset.band")) === 'yellow' && (await ev("Array.from(document.querySelectorAll('#dt-recovery .seg5 i.r')).length")) === 10 && (await ev("Array.from(document.querySelectorAll('#dt-recovery .seg5 i.g, #dt-recovery .seg5 i.a')).length")) === 0);
-  await ev("history.back(); true"); await sleep(600);
+  await ev("history.back(); true"); await settle(250);
   ok('the phone / browser Back returns to the list (not out of the app)', !(await ev("document.getElementById('ath-overlay').classList.contains('open')")) && /coach-mobile/.test(await ev("location.pathname")) && (await count('#ar-root .ar-row')) === 4);
-  await click('#ar-root .ar-row[data-uid=a3]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(700);
+  await click('#ar-root .ar-row[data-uid=a3]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   ok('no check-in today (Cesar): grey ring "–", "No check-in today", and the last check-in\'s date (dd/mm/yyyy) and score; no item rows', await (async () => {
     const r = await ev("JSON.stringify({band:document.querySelector('#dt-recovery .ring').dataset.band,n:document.querySelector('#dt-recovery .ring-n').textContent,none:(document.getElementById('dt-ci-none')||{}).textContent,last:(document.getElementById('dt-ci-last')||{}).textContent,rows:document.querySelectorAll('#dt-recovery .dt-q[data-q]').length})").then(JSON.parse);
     return r.band === 'none' && r.n === '–' && r.none === 'No check-in today' && r.last === 'Last check-in: ' + dmy(FX.ago2) + ' · 60' && r.rows === 0; })());
-  await click('#ath-back'); await sleep(400);
-  await click('#ar-root .ar-row[data-uid=a4]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(700);
+  await click('#ath-back'); await settle(150);
+  await click('#ar-root .ar-row[data-uid=a4]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   ok('a fencer with no check-in at all (Dana has one today = 5 red) vs none: Dana shows five red segments', (await ev("document.querySelectorAll('#dt-recovery .seg5 i.r').length")) === 5);
-  await click('#ath-back'); await sleep(400);
+  await click('#ath-back'); await settle(150);
   // Arabic
-  await click('.m-head .hub-lang-btn[data-lang=ar]'); await sleep(500);
+  await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150);
   ok('Arabic: the Athletes group headers are translated like Attendance (Senior · SOTC, U20 · الاحتياط, U17 · الاحتياط)', eq(await sels('#ar-root > .grp-h'), ['Senior · SOTC', 'U20 · الاحتياط', 'U17 · الاحتياط']), JSON.stringify(await sels('#ar-root > .grp-h')));
-  await click('#ar-root .ar-row[data-uid=a3]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(700);
+  await click('#ar-root .ar-row[data-uid=a3]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   ok('Arabic: the no-check-in state reads لا يوجد تسجيل اليوم and the last check-in line is translated, date stays dd/mm/yyyy', (await txt('#dt-ci-none')) === 'لا يوجد تسجيل اليوم' && (await txt('#dt-ci-last')) === 'آخر تسجيل: ' + dmy(FX.ago2) + ' · 60');
-  await click('#ath-back'); await sleep(400);
-  await click('#ar-root .ar-row[data-uid=a1]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await sleep(700);
+  await click('#ath-back'); await settle(150);
+  await click('#ar-root .ar-row[data-uid=a1]'); await waitFor("document.getElementById('ath-overlay').classList.contains('open')"); await settle(250);
   ok('Arabic: the five item labels are the athlete app\'s Arabic wording and the time line is Arabic', eq(await sels('#dt-recovery .dt-q[data-q] span:first-child'), ['جودة النوم', 'مستوى التعب', 'آلام العضلات', 'مستوى التوتر', 'المزاج']) && /^تسجيل الساعة \d{2}:\d{2}$/.test(await txt('#dt-ci-when')), await txt('#dt-ci-when'));
-  await click('#ath-back'); await sleep(400);
-  await click('.m-head .hub-lang-btn[data-lang=en]'); await sleep(400);
+  await click('#ath-back'); await settle(150);
+  await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150);
 
   // ============ Performance ============
   ok('Performance tab opens', await openMob('en', 'performance', 'SOTC') && await waitFor("document.querySelectorAll('#pf-root [data-uid], #pf-root .pf-row').length >= 1", 15000));
@@ -335,46 +336,46 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   // ---- more: Season edit, Performance details
   await openMob('en', 'season', 'SOTC'); await waitFor("document.querySelectorAll('#sezona-content [data-week]').length >= 52", 15000);
   await reset(); await ev("openPhaseSheet(30); true"); await waitFor("!!document.getElementById('phase-sheet')");
-  await ev("document.querySelector('#phase-sheet [data-phase=trans]').click(); true"); await sleep(1500);
+  await ev("document.querySelector('#phase-sheet [data-phase=trans]').click(); true"); await settle(250);
   const sw = await wr();
   ok('Season: changing a week phase writes the team season template doc only (weekPhases[30] = trans)', sw.length >= 1 && sw.every(x => /^seasonTemplates\/u1\/templates\/T1$/.test(x.path)) && sw[0].data.weekPhases[30] === 'trans', JSON.stringify(sw.map(x => x.path)));
   await openMob('en', 'training', 'SOTC'); await waitFor("document.querySelectorAll('#tr-root .td-day').length === 7", 15000);
   await openMob('en', 'performance', 'SOTC'); await waitFor("document.querySelectorAll('#pf-root .pf-row').length >= 1", 15000);
   ok('Performance: one row per SOTC athlete (2) and Ali has a CES value coloured by hubCesLevel', (await count('#pf-root .pf-row')) === 2 && (await ev("(function(){var v=document.querySelector('#pf-root .pf-row[data-uid=a1] [data-k=ces]');return !!v && /^\\d+$/.test(v.textContent) && !!v.style.color})()")));
   await click('#pf-verify-banner'); await waitFor("!!document.getElementById('pf-review')");
-  await reset(); await ev("document.querySelector('#pf-review [data-act=verify]').click(); true"); await sleep(1000);
+  await reset(); await ev("document.querySelector('#pf-review [data-act=verify]').click(); true"); await settle(250);
   const vw = await wr();
   ok('Verify: ONE update on performance/u1/bouts/b2 with only verified/verifiedBy/updatedAt', vw.length === 1 && vw[0].op === 'update' && vw[0].path === 'performance/u1/bouts/b2' && eq(Object.keys(vw[0].data).sort(), ['updatedAt', 'verified', 'verifiedBy']) && vw[0].data.verified === true, JSON.stringify(vw));
-  await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); pfDetail('a1'); true"); await sleep(600);
+  await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); pfDetail('a1'); true"); await settle(250);
   ok('Performance detail: CES speedometer, win rate, radar and the bouts list', (await count('#pf-detail #tile-ces svg')) >= 1 && (await count('#pf-detail svg')) >= 2 && /Opp 1/.test(await ev("document.getElementById('pf-detail').textContent")));
-  ok('Add bout opens the bout form', await (async () => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); document.getElementById('pf-add').click(); true"); await sleep(500); return (await count('.pf-ov')) >= 1; })());
+  ok('Add bout opens the bout form', await (async () => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); document.getElementById('pf-add').click(); true"); await settle(150); return (await count('.pf-ov')) >= 1; })());
 
 
   // ---- Season / Training in ATHLETE MODE (individual season): writes athleteAdjustments only, never the team season or microcycles
   const teamW = ws => ws.filter(x => /^seasonTemplates\//.test(x.path)), athW = ws => ws.filter(x => /^athleteAdjustments\//.test(x.path));
   await openMob('en', 'season', 'SOTC'); await waitFor("!!document.getElementById('indiv-select') && document.querySelectorAll('#sezona-content [data-week]').length >= 52", 15000);
   await ev("window.__docs['seasonTemplates/u1/templates/T1'].camps = " + JSON.stringify([{ id: 'k1', title: 'Team Camp', location: 'X', startDate: wk(5, 0), endDate: wk(5, 3) }, { id: 'k2', title: 'Dropped Camp', location: '', startDate: wk(8, 0), endDate: wk(8, 2) }]) + "; var d=window.__docs['athleteAdjustments/u1/athletes/a1']; d.campOverrides = " + JSON.stringify({ k1: { title: 'Team Camp (Ali)', location: 'Y', startDate: wk(5, 1), endDate: wk(5, 4) } }) + "; d.skipCampIds = ['k2']; d.addCamps = " + JSON.stringify([{ id: 'ic1', title: 'Ali Camp', location: '', startDate: wk(12, 0), endDate: wk(12, 2) }]) + "; true");
-  await reset(); await ev("var s=document.getElementById('indiv-select'); s.value='a1'; indivPick('a1'); true"); await waitFor("isAthleteMode() && seasonMode.uid==='a1'"); await sleep(500);
+  await reset(); await ev("var s=document.getElementById('indiv-select'); s.value='a1'; indivPick('a1'); true"); await waitFor("isAthleteMode() && seasonMode.uid==='a1'"); await settle(150);
   ok('Season dropdowns: LEFT lists every team plan; RIGHT = "Team" + the Senior athletes with an individual plan (Ali only)', (await ev("Array.from(document.querySelectorAll('#season-select option')).map(function(o){return o.textContent.replace(/ \\(default\\)/,'')}).sort().join('|')")) === 'Senior Plan|U17 Plan|U20 Plan' && (await ev("Array.from(document.querySelectorAll('#indiv-select option')).map(function(o){return o.value+'='+o.textContent}).join('|')")) === '=Team|a1=Ali Senior');
   ok('athlete mode (mobile): picking Ali shows the individual-season banner and writes nothing', (await ev("document.getElementById('athlete-mode-banner').style.display")) !== 'none' && /Individual season: Ali Senior/.test(await txt('#athlete-mode-banner')) && (await wr()).length === 0, await txt('#athlete-mode-banner'));
   ok('athlete mode (mobile): the Season tab shows THIS athlete\'s camps (edited team camp, own camp; the removed team camp is not there)', await ev("(function(){var t=camps.map(function(c){return c.title}).sort().join('|');return t==='Ali Camp|Team Camp (Ali)'})()"));
-  await ev("setWeekPhase(30, 'prep'); true"); await sleep(1500);
+  await ev("setWeekPhase(30, 'prep'); true"); await settle(250);
   const iw = await wr();
   ok('athlete mode (mobile): saving from mobile carries the camp changes made on the desktop over unchanged (campOverrides / skipCampIds / addCamps are not wiped)', await (async () => { const d = athW(iw).slice(-1)[0].data; return !!d.campOverrides && d.campOverrides.k1.title === 'Team Camp (Ali)' && JSON.stringify(d.skipCampIds) === '["k2"]' && d.addCamps.length === 1 && d.addCamps[0].id === 'ic1'; })());
   ok('athlete mode (mobile): a phase change writes athleteAdjustments/u1/athletes/a1 (phaseOverrides) and NOTHING to the team season', athW(iw).length >= 1 && teamW(iw).length === 0 && athW(iw).every(x => x.path === 'athleteAdjustments/u1/athletes/a1') && JSON.stringify(athW(iw)[0].data).includes('phaseOverrides'), JSON.stringify(iw.map(x => x.path)));
-  await reset(); await ev("sessions[" + JSON.stringify(wk(2, 3)) + "] = [{ type: 'technical', name: 'Own Wed', dur: 40, rpe: 5, note: '', exercises: [], weekIdx: 2, dayKey: 'Wed' }]; saveSessionToFirestore(" + JSON.stringify(wk(2, 3)) + "); true"); await sleep(1200);
+  await reset(); await ev("sessions[" + JSON.stringify(wk(2, 3)) + "] = [{ type: 'technical', name: 'Own Wed', dur: 40, rpe: 5, note: '', exercises: [], weekIdx: 2, dayKey: 'Wed' }]; saveSessionToFirestore(" + JSON.stringify(wk(2, 3)) + "); true"); await settle(250);
   const dw = await wr();
   ok('athlete mode (mobile): a session save writes athleteAdjustments/u1/athletes/a1/days/<date> only (no microcycle, no team doc)', athW(dw).some(x => x.path === 'athleteAdjustments/u1/athletes/a1/days/' + wk(2, 3)) && teamW(dw).length === 0, JSON.stringify(dw.map(x => x.path)));
   role = 'assistantCoach';
   await openMob('en', 'season', 'SOTC'); await waitFor("!!document.getElementById('indiv-select') && document.querySelectorAll('#sezona-content [data-week]').length >= 52", 15000);
-  await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(String(m))}; var s=document.getElementById('indiv-select'); s.value='a1'; indivPick('a1'); true"); await waitFor("isAthleteMode() && seasonMode.uid==='a1'"); await sleep(500);
-  await reset(); await ev("setWeekPhase(31, 'prep'); true"); await sleep(1000);
+  await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(String(m))}; var s=document.getElementById('indiv-select'); s.value='a1'; indivPick('a1'); true"); await waitFor("isAthleteMode() && seasonMode.uid==='a1'"); await settle(150);
+  await reset(); await ev("setWeekPhase(31, 'prep'); true"); await settle(250);
   ok('assistant (mobile): the individual season is view only - the edit is refused with a notice and nothing is written', (await wr()).length === 0 && (await ev('window.__alerts.join()')).includes('View only'), await ev('window.__alerts.join()'));
   role = 'coach';
 
   // ============ Arabic ============
   ok('Arabic: loads, tabs translated, layout stays LTR', await openMob('ar') && eq(await sels('#m-nav button'), ['الحضور', 'التدريب', 'الموسم', 'اللاعبون', 'الأداء']) && (await ev("document.documentElement.dir")) === 'ltr', JSON.stringify(await sels('#m-nav button')));
-  ok('Arabic: no raw i18n keys leak into any tab', await (async () => { for (const t of ['attendance', 'training', 'season', 'athletes', 'performance']) { await ev("goTab('" + t + "'); true"); await sleep(1200); if (/\bmob\.[a-z]+\.|\bper\.[a-z]+\.|\batt\.[a-z]+\b/.test(await ev("document.getElementById('layer-app').innerText"))) return false; } return true; })());
+  ok('Arabic: no raw i18n keys leak into any tab', await (async () => { for (const t of ['attendance', 'training', 'season', 'athletes', 'performance']) { await ev("goTab('" + t + "'); true"); await settle(250); if (/\bmob\.[a-z]+\.|\bper\.[a-z]+\.|\batt\.[a-z]+\b/.test(await ev("document.getElementById('layer-app').innerText"))) return false; } return true; })());
   ok('Arabic: exercise recommendations (EXERCISE_REC) and competition-result labels are translated, not English', await (async () => {
     await ev("refreshExerciseRecsMob('technical', 'prep'); true"); const chips = await sels('#mob-exercise-rec-list .mob-exercise-rec-chip');
     const opts = await ev("JSON.stringify(Array.from(document.querySelectorAll('#cr-placement option')).map(function(o){return o.textContent}))").then(JSON.parse);
@@ -388,7 +389,7 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   EXTRA = LATE;
   for (const [lang, tab] of [['en', 'attendance'], ['ar', 'attendance'], ['en', 'training'], ['en', 'season'], ['en', 'athletes'], ['en', 'performance']]) {
     consoleErrors.length = 0; const e0 = errors.length;
-    const up = await openMob(lang, tab, 'SOTC'); await sleep(900);
+    const up = await openMob(lang, tab, 'SOTC'); await settle(250);
     const st = await ev("JSON.stringify({ early: window.__langEarly === true, dbWhenLangFired: window.__langEarlyDb, att: window.__attLoads, tab: curTab, ready: typeof appReady === 'undefined' || appReady })").then(JSON.parse);
     ok('ready gate (' + lang + ', ' + tab + '): language applied before init (db still ' + st.dbWhenLangFired + '), page comes up on the ' + tab + ' tab', up && st.early && st.dbWhenLangFired === 'undefined' && st.ready && st.tab === tab, JSON.stringify(st));
     ok('ready gate (' + lang + ', ' + tab + '): no console errors and no uncaught errors', consoleErrors.length === 0 && errors.length === e0, consoleErrors[0] || errors[errors.length - 1]);

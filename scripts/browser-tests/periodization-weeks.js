@@ -102,6 +102,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
       else send('Fetch.continueRequest', { requestId: m.params.requestId }); }
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || 'eval error'); return r.result.result.value; };
+  const settle = H.makeSettle(ev);   // waits for "nothing pending" (timers, fetches, DOM mutations) instead of a fixed sleep
   const waitFor = async (e, ms) => { const tt = Date.now(); while (Date.now() - tt < (ms || 15000)) { try { if (await ev(e)) return true; } catch (x) {} await sleep(120); } return false; };
   await send('Page.enable'); await H.setupDownloads(send); await send('Runtime.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*auth-gate.js*' }, { urlPattern: '*pwa-register*' }, { urlPattern: '*sw.js*' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{delete Navigator.prototype.serviceWorker}catch(e){}" });
@@ -110,9 +111,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const setW = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h || 900, deviceScaleFactor: 1, mobile: w < 600 });
   const open = async (lang, o) => {
     o = o || {};
-    await send('Page.navigate', { url: BASE + '/__blank' }); await sleep(250);
+    await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
     await ev("localStorage.setItem('hub.lang','" + (lang || 'en') + "'); localStorage.setItem('ts:periodization:seasonCategory','" + (o.cat || 'Senior') + "'); " + (o.keepWeek ? '' : "localStorage.removeItem('ts:periodization:weeklyWeek'); ") + "true");
-    await send('Page.navigate', { url: URL + (o.query || '') + (o.hash || '') }); await sleep(500);
+    await send('Page.navigate', { url: URL + (o.query || '') + (o.hash || '') }); await settle(150);
     await waitFor("document.getElementById('wk-body').style.display==='block' && document.querySelectorAll('#wk-board .wk-day').length===7");
   };
   const writes = () => ev('JSON.stringify(window.__writes)').then(JSON.parse);
@@ -126,7 +127,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const click = sel => ev("document.querySelector(" + JSON.stringify(sel) + ").click(); true");
   const setVal = (idv, v) => ev("(function(){var e=document.getElementById('" + idv + "');e.value=" + JSON.stringify(String(v)) + ";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
   const weekLabel = () => ev("document.getElementById('wk-week').options[document.getElementById('wk-week').selectedIndex].textContent");
-  const goNext = async () => { await click('#wk-next'); await sleep(150); await waitFor("document.getElementById('wk-body').style.display==='block'"); await sleep(150); };
+  const goNext = async () => { await click('#wk-next'); await settle(150); await waitFor("document.getElementById('wk-body').style.display==='block'"); await sleep(150); };
   const goWeek = async n => { await ev("(function(){var s=document.getElementById('wk-week');s.value='" + n + "';s.dispatchEvent(new Event('change'));return true})()"); await waitFor("document.getElementById('wk-week').value==='" + n + "' && document.getElementById('wk-body').style.display==='block'"); await sleep(250); };
   const menuItems = () => ev("Array.from(document.querySelectorAll('.wk-menu .wk-mi')).map(function(b){return b.firstChild.textContent})");
   const menuClick = async act => { await click('.wk-menu [data-act="' + act + '"]'); await sleep(120); };
@@ -179,7 +180,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('nothing is written just by opening a week (no write, no transaction)', (await writes()).length === 0 && (await ev('window.__tx')) === 0);
 
   // ---- past week with ADA extras + attendance + executed per day
-  await click('#wk-prev'); await waitFor("document.getElementById('wk-week').value==='9'"); await sleep(250);
+  await click('#wk-prev'); await waitFor("document.getElementById('wk-week').value==='9'"); await settle(150);
   ok('previous week (W10) loads; the picker follows', (await weekLabel()).indexOf('W10 · ') === 0 && (await ev("document.getElementById('wk-week').value")) === '9');
   ok('past week WITH attendance records (Sun AM, Mon): still no badge and no link on any card, and the week summary below still counts them', (await ev("document.querySelectorAll('#wk-board .wk-link, #wk-board [data-att]').length")) === 0 && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '67');
   ok('executed per day (category mean): Monday 400 AU (a1 300 + a2 500 -> mean, 2 of 3 logged); Thursday 200; Wednesday none',
@@ -215,34 +216,34 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('Duration is limited to 15–300 min like ADA (a long run of "−" stops at 15)', (await txt('#wk-m-dur')) === '15 min');
   for (let k = 0; k < 70; k++) await click('#wk-m-dplus');
   ok('...and a long run of "+" stops at 300', (await txt('#wk-m-dur')) === '300 min');
-  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await sleep(120);
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await settle(150);
   ok('Esc = Cancel: the modal closes, nothing changed, nothing written, no unsaved bar', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null && (await writes()).length === 0);
   await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus');
-  await ev("document.getElementById('wk-sess-ov').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await sleep(120);
+  await ev("document.getElementById('wk-sess-ov').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await settle(150);
   ok('a click outside the dialog = Cancel (nothing changed)', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null);
-  await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-cancel'); await sleep(100);
+  await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-cancel'); await settle(150);
   ok('the Cancel button = Cancel too', !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||60′ · 5']) && (await dirtyText()) === null);
   // ---- edit + Save
-  await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-dplus'); await click('#wk-m-rpe [data-rpe="6"]'); await click('#wk-m-ok'); await sleep(120);
+  await openModalAt('Sun', 'PM', 0); await click('#wk-m-dplus'); await click('#wk-m-dplus'); await click('#wk-m-rpe [data-rpe="6"]'); await click('#wk-m-ok'); await settle(150);
   ok('Save applies the edit: the card shows 70′ · 6, the day load is 40x7 + 70x6 = 700, the bar and summary follow, the modal closes, the sticky bar says "1 unsaved change"; nothing written yet',
     !(await modalOpen()) && eq(await cardsIn('Sun', 'PM'), ['Technical||70′ · 6']) && (await ev("document.querySelector('" + day('Sun') + " .wk-dload').dataset.load")) === '700' && (await ev("document.querySelector('" + day('Sun') + " .wk-dbar').dataset.load")) === '700' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === String(700 + 420) && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 0);
   await openModalAt('Sun', 'PM', 0); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Footwork');
   ok('changing the type of an EXISTING session does not touch its duration / RPE (only a new session takes the type\'s defaults)', (await mState()) === 'tactical|Footwork|70|6|420');
-  await click('#wk-m-ok'); await sleep(100);
+  await click('#wk-m-ok'); await settle(150);
   ok('type + objective saved: card "Footwork" with type line "Tactical"; "2 unsaved changes"', eq(await cardsIn('Sun', 'PM'), ['Footwork|Tactical|70′ · 6']) && (await dirtyText()) === '2 unsaved changes');
-  await openModalAt('Sun', 'PM', 0); await setVal('wk-m-type', 'technical'); await setVal('wk-m-label', 'Technical'); await click('#wk-m-dplus'); await click('#wk-m-ok'); await sleep(100);
+  await openModalAt('Sun', 'PM', 0); await setVal('wk-m-type', 'technical'); await setVal('wk-m-label', 'Technical'); await click('#wk-m-dplus'); await click('#wk-m-ok'); await settle(150);
   ok('edited back to Technical, 75 min, RPE 6 (3 unsaved changes)', eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · 6']) && (await dirtyText()) === '3 unsaved changes');
   // ---- a session without AM/PM sits in the AM row and is written as AM when it is edited and saved
   ok('there is NO Day row: the board has only AM and PM, even with a session that has no AM/PM (Monday "Strength" is shown in AM, none in PM)',
     eq(await ev("Array.from(document.querySelectorAll('#wk-board .wk-rowlab')).map(function(r){return r.textContent})"), ['AM', 'PM']) && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await cardsIn('Mon', 'PM')).length === 0 && (await planDay(9, 'Mon'))[0].label === 'Strength');
   await openModalAt('Mon', 'AM', 0);
   ok('its modal is filled in (objective "Strength", 60 min, RPE 7), the subtitle says AM, and there is no "Day" choice anywhere (Move to… offers AM and PM only)', (await mState()) === 'strength|Strength|60|7|420' && /· AM ·/.test(await txt('#wk-m-sub')));
-  await click('#wk-m-move'); await sleep(80);
+  await click('#wk-m-move'); await settle(150);
   ok('Move to… opens a day + slot row inside the modal: slots AM / PM only, the day list is Sunday..Saturday', eq(await ev("Array.from(document.querySelectorAll('#wk-m-slot option')).map(function(o){return o.textContent})"), ['AM', 'PM']) && (await ev("document.querySelectorAll('#wk-m-day option').length")) === 7 && (await ev("document.getElementById('wk-m-moverow').hidden")) === false && (await ev("document.getElementById('wk-m-slot').value")) === 'AM');
-  await click('#wk-m-move'); await click('#wk-m-dplus'); await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
+  await click('#wk-m-move'); await click('#wk-m-dplus'); await click('#wk-m-dminus'); await click('#wk-m-ok'); await settle(150);
   ok('Save on that session writes it as AM in ADA\'s format: label "AM Strength" (id, duration 60 and RPE 7 unchanged); it stays in the AM cell', (await planDay(9, 'Mon'))[0].label === 'AM Strength' && (await planDay(9, 'Mon'))[0].id === 's3' && eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await dirtyText()) === '4 unsaved changes');
   ok('nothing was written while editing', (await writes()).length === 0 && (await ev('window.__tx')) === 0);
-  await click('#wk-save'); await waitFor("window.__tx>=1"); await sleep(250);
+  await click('#wk-save'); await waitFor("window.__tx>=1"); await settle(150);
   { const doc = JSON.parse(await ev("JSON.stringify(window.__docs['" + D9 + "'])")), w = await writes();
     ok('Save = ONE transaction, ONE update of the microcycle doc: plan + weekIdx + updatedAt + updatedBy only (runGuardedUpdate)', (await ev('window.__tx')) === 1 && w.length === 1 && w[0].op === 'update' && w[0].path === D9 && eq(Object.keys(w[0].data).sort(), ['plan', 'updatedAt', 'updatedBy', 'weekIdx']), JSON.stringify(w.map(x => [x.op, x.path, Object.keys(x.data || {})])));
     ok('saved: the edited session changed, its extra fields (note, exercises) and the document\'s extra field (adaExtra) are kept even though the modal has no field for them; other sessions are unchanged; ids kept', doc.plan.Sun[1].duration === 75 && doc.plan.Sun[1].rpe === 6 && doc.plan.Sun[1].note === 'keep me' && doc.plan.Sun[1].exercises[0].name === 'Lunge' && doc.plan.Sun[1].id === 's2' && doc.plan.Sun[1].recommended === false && doc.plan.Sun[1].label === 'PM Technical' && doc.adaExtra.keep === true && eq(doc.plan.Sun[0], D[D9].plan.Sun[0]) && doc.updatedBy === 'u1' && doc.updatedAt !== '2026-02-01T10:00:00.000Z');
@@ -257,29 +258,29 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const defaults = { strength: '60|8|480', conditioning: '45|6|270', match: '90|8|720', competition: '120|10|1200', recovery: '40|2|80', tactical: '60|7|420', technical: '75|6|450' };
   const seen = {}; for (const t of Object.keys(defaults)) { await setVal('wk-m-type', t); const [ty, , d, r, l] = (await mState()).split('|'); seen[t] = d + '|' + r + '|' + l; }
   ok('picking a type fills its default duration + RPE (live load): technical 75/6, tactical 60/7, strength 60/8, conditioning 45/6, sparring 90/8, competition 120/10, recovery 40/2 (= the type defaults of ADA)', eq(seen, defaults), JSON.stringify(seen));
-  await setVal('wk-m-type', 'recovery'); await click('#wk-m-cancel'); await sleep(100);
+  await setVal('wk-m-type', 'recovery'); await click('#wk-m-cancel'); await settle(150);
   ok('Cancel adds nothing: Tuesday AM stays empty (a dashed "+"), no unsaved bar', !(await modalOpen()) && (await cardsIn('Tue', 'AM')).length === 0 && (await dirtyText()) === null);
-  await addAt('Tue', 'AM'); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Bouting rounds'); await click('#wk-m-ok'); await sleep(100);
+  await addAt('Tue', 'AM'); await setVal('wk-m-type', 'tactical'); await setVal('wk-m-label', 'Bouting rounds'); await click('#wk-m-ok'); await settle(150);
   ok('Save adds ONE session to that slot: Tuesday AM "Bouting rounds" (Tactical) 60′ · 7, stored as "AM Bouting rounds" with a new id; "1 unsaved change"',
     eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · 7']) && (await planDay(9, 'Tue'))[0].label === 'AM Bouting rounds' && !!(await planDay(9, 'Tue'))[0].id && (await planDay(9, 'Tue'))[0].recommended === false && (await dirtyText()) === '1 unsaved change' && (await writes()).length === 1);
-  await addAt('Tue', 'PM'); await setVal('wk-m-type', 'strength'); await click('#wk-m-ok'); await sleep(100);
+  await addAt('Tue', 'PM'); await setVal('wk-m-type', 'strength'); await click('#wk-m-ok'); await settle(150);
   ok('"+" in a PM cell presets PM: a session without an objective is "PM" in the plan and its card shows the type name (Strength 60′ · 8)', eq(await cardsIn('Tue', 'PM'), ['Strength||60′ · 8']) && (await planDay(9, 'Tue'))[1].label === 'PM');
   ok('an occupied cell keeps a small "+" under its cards', (await ev("document.querySelectorAll('" + cell('Tue', 'AM') + " .wk-add').length")) === 1);
-  await addAt('Tue', 'AM'); await setVal('wk-m-label', 'Second block'); await click('#wk-m-ok'); await sleep(100);
+  await addAt('Tue', 'AM'); await setVal('wk-m-label', 'Second block'); await click('#wk-m-ok'); await settle(150);
   ok('the small "+" under an existing card adds a SECOND session in the same slot (two cards in Tuesday AM, the first untouched)', eq(await cardsIn('Tue', 'AM'), ['Bouting rounds|Tactical|60′ · 7', 'Second block|Technical|75′ · 6']));
   // ---- Duplicate / Move to… / Delete from the modal
-  await openModalAt('Tue', 'PM', 0); await click('#wk-m-dup'); await sleep(120);
+  await openModalAt('Tue', 'PM', 0); await click('#wk-m-dup'); await settle(150);
   ok('Duplicate (modal): a second identical card appears in the cell and the modal closes', !(await modalOpen()) && (await cardsIn('Tue', 'PM')).length === 2 && (await cardsIn('Tue', 'PM'))[0] === (await cardsIn('Tue', 'PM'))[1]);
-  await openModalAt('Tue', 'AM', 0); await click('#wk-m-move'); await setVal('wk-m-day', 'Fri'); await setVal('wk-m-slot', 'PM'); await click('#wk-m-movego'); await sleep(120);
+  await openModalAt('Tue', 'AM', 0); await click('#wk-m-move'); await setVal('wk-m-day', 'Fri'); await setVal('wk-m-slot', 'PM'); await click('#wk-m-movego'); await settle(150);
   ok('Move to… (modal): Friday PM holds it as "PM Bouting rounds"; Tuesday AM keeps only the second block; the Friday header no longer says "Rest"; toast "Session moved"',
     !(await modalOpen()) && eq(await cardsIn('Fri', 'PM'), ['Bouting rounds|Tactical|60′ · 7']) && eq(await cardsIn('Tue', 'AM'), ['Second block|Technical|75′ · 6']) && (await txt(day('Fri') + ' .wk-dload')) === '420 AU' && (await txt('#wk-toast')).indexOf('Session moved') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo puts it back on Tuesday AM', (await cardsIn('Tue', 'AM')).length === 2 && (await cardsIn('Fri', 'PM')).length === 0);
   await click(cell('Tue', 'AM') + ' .wk-card'); await waitFor("!!document.getElementById('wk-sess-ov')");
   await ev('window.__confirms=[]; true');
-  await click('#wk-m-del'); await sleep(150);
+  await click('#wk-m-del'); await settle(150);
   ok('Delete (modal): immediate, NO confirm dialog; the session is gone, the modal closed, an Undo toast appears', !(await modalOpen()) && (await ev('window.__confirms.length')) === 0 && (await cardsIn('Tue', 'AM')).length === 1 && (await txt('#wk-toast')).indexOf('Session deleted') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo brings the deleted session back', (await cardsIn('Tue', 'AM')).length === 2 && (await ev("document.getElementById('wk-toast').hidden")) === true);
   await ev("window.__writes=[]; true");
 
@@ -287,7 +288,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('on desktop cards are draggable', (await ev("document.querySelector('" + cell('Mon', 'AM') + " .wk-card').draggable")) === true);
   await drag(cell('Mon', 'AM') + ' .wk-card', cell('Wed', 'PM'));
   ok('drag Monday AM Strength onto Wednesday PM: it MOVES there (label "PM Strength"), Monday AM is empty again; toast "Session moved"', eq(await cardsIn('Wed', 'PM'), ['Strength||60′ · 7']) && (await cardsIn('Mon', 'AM')).length === 0 && (await planDay(9, 'Wed')).some(s => s.label === 'PM Strength') && (await txt('#wk-toast')).indexOf('Session moved') === 0);
-  await click('#wk-undo'); await sleep(120);
+  await click('#wk-undo'); await settle(150);
   ok('Undo puts the dragged card back on Monday AM', eq(await cardsIn('Mon', 'AM'), ['Strength||60′ · 7']) && (await cardsIn('Wed', 'PM')).length === 0);
   await drag(cell('Sun', 'AM') + ' .wk-card', cell('Thu', 'PM'), '{altKey:true}');
   ok('Alt-drag COPIES: the original stays on Sunday AM, a copy ("PM Speed", new id, same duration / RPE) is on Thursday PM; toast "Session copied"',
@@ -302,48 +303,48 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('drag-and-drop states are cleaned up (no stuck "over" / "dragging" class)', (await ev("document.querySelectorAll('.wk-cell.over, .wk-card.dragging').length")) === 0);
 
   // ---- Build week / ⋯ / day menus
-  await click('#wk-build'); await sleep(100);
+  await click('#wk-build'); await settle(150);
   ok('"Build week ▾" menu: Apply recommended 5+1, Copy previous week, Apply my template…, Save as my template…, Clear week', eq(await menuItems(), ['Apply recommended 5+1', 'Copy previous week', 'Apply my template…', 'Save as my template…', 'Clear week']));
-  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await sleep(80);
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await settle(150);
   ok('Escape closes the menu', (await ev("document.querySelectorAll('.wk-menu').length")) === 0);
-  await click('#wk-more'); await sleep(100);
+  await click('#wk-more'); await settle(150);
   ok('"⋯" menu: Print week', eq(await menuItems(), ['Print week']));
-  await ev("document.querySelector('#wk-board').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await sleep(80);
+  await ev("document.querySelector('#wk-board').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await settle(150);
   ok('clicking elsewhere closes the menu', (await ev("document.querySelectorAll('.wk-menu').length")) === 0);
-  await click(day('Mon') + ' .wk-daymenu'); await sleep(100);
+  await click(day('Mon') + ' .wk-daymenu'); await settle(150);
   ok('day header menu: Reset day to recommended, Clear day', eq(await menuItems(), ['Reset day to recommended', 'Clear day']));
   await ev('window.__confirms=[]; true'); await menuClick('clearDay');
   ok('Clear day: immediate (no confirm), Monday is "Rest", Undo toast', (await ev('window.__confirms.length')) === 0 && (await txt(day('Mon') + ' .wk-dload')) === 'Rest' && (await allCards()) > 0 && (await txt('#wk-toast')).indexOf('Day cleared') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo restores Monday (AM Strength)', (await cardsIn('Mon', 'AM')).length === 1);
   await click(day('Mon') + ' .wk-daymenu'); await menuClick('resetDay');
   ok('Reset day to recommended: immediate, Monday = the 5+1 pattern for a Specific Prep week (AM + PM sessions, Undo available)', (await ev('window.__confirms.length')) === 0 && (await ev("wk.plan.Mon.filter(function(s){return s.type!=='rest'}).length")) === 2 && (await txt('#wk-toast')).indexOf('Day reset') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   await click('#wk-build'); await menuClick('apply');
   ok('Apply recommended 5+1: immediate, no confirm, the whole week is the General Prep pattern (3390 AU), Undo toast', (await ev('window.__confirms.length')) === 0 && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3390' && (await txt('#wk-toast')).indexOf('Recommended 5+1 applied') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo (one level) restores the week as it was before Apply (not the pattern)', (await ev("document.getElementById('wk-s-plan').dataset.load")) !== '3390');
   await click('#wk-build'); await menuClick('copy');
   await waitFor("/Previous week copied/.test(document.getElementById('wk-toast').textContent)");
   ok('Copy previous week (W9 of the data = week index 8, unsaved -> its recommended plan): applied at once, no confirm, toast with Undo', (await ev('window.__confirms.length')) === 0 && /Previous week copied/.test(await txt('#wk-toast')) && !!(await ev("document.getElementById('wk-undo')")));
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   await ev('window.__confirmAnswer=false; window.__confirms=[]; true');
   await click('#wk-build'); await menuClick('clearWeek');
   ok('Clear week is the one action that asks first; "Cancel" changes nothing', (await ev('window.__confirms.length')) === 1 && /Remove all sessions/.test(await ev('window.__confirms[0]')) && (await allCards()) > 0);
   await ev('window.__confirmAnswer=true; window.__confirms=[]; true');
   await click('#wk-build'); await menuClick('clearWeek');
   ok('confirmed: every day is "Rest", no cards, an Undo toast', (await allCards()) === 0 && (await ev("document.getElementById('wk-s-sess').dataset.n")) === '0' && (await txt('#wk-toast')).indexOf('Week cleared') === 0);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo brings the whole week back', (await allCards()) > 0);
 
   // ---- my week templates
   await ev("window.__writes=[]; true");
   await click('#wk-build'); await menuClick('tplSave'); await waitFor("!!document.getElementById('wk-tpl-name')");
-  await setVal('wk-tpl-name', 'x'.repeat(61)); await click('#wk-m-ok'); await sleep(150);
+  await setVal('wk-tpl-name', 'x'.repeat(61)); await click('#wk-m-ok'); await settle(150);
   ok('Save as my template: a 61-character name is refused with a message, the dialog stays open, nothing is written', (await txt('#wk-tpl-err')).indexOf('1–60') > -1 && !!(await ev("document.getElementById('wk-tpl-name')")) && (await writes()).length === 0);
-  await setVal('wk-tpl-name', '   '); await click('#wk-m-ok'); await sleep(100);
+  await setVal('wk-tpl-name', '   '); await click('#wk-m-ok'); await settle(150);
   ok('...and a blank name too', !!(await ev("document.getElementById('wk-tpl-name')")) && (await writes()).length === 0);
-  await setVal('wk-tpl-name', '  Taper   week '); await click('#wk-m-ok'); await sleep(250);
+  await setVal('wk-tpl-name', '  Taper   week '); await click('#wk-m-ok'); await settle(150);
   { const w = await writes(), x = w[0];
     ok('a valid name saves ONE doc seasonTemplates/o1/weekTemplates/<id> with set({name, plan, createdBy, updatedAt}, merge): exactly those four fields, name cleaned, createdBy = the head coach',
       w.length === 1 && x.op === 'set' && /^seasonTemplates\/o1\/weekTemplates\/[^/]+$/.test(x.path) && eq(Object.keys(x.data).sort(), ['createdBy', 'name', 'plan', 'updatedAt']) && x.data.name === 'Taper week' && x.data.createdBy === 'u1' && !!x.data.updatedAt && x.opts && x.opts.merge === true, JSON.stringify(w).slice(0, 220));
@@ -352,28 +353,28 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   const savedTplPath = (await writes())[0].path;
   await ev("window.__writes=[]; true");
   await click('#wk-build'); await menuClick('tplSave'); await waitFor("!!document.getElementById('wk-tpl-name')");
-  await setVal('wk-tpl-name', 'TAPER WEEK'); await click('#wk-m-ok'); await sleep(250);
+  await setVal('wk-tpl-name', 'TAPER WEEK'); await click('#wk-m-ok'); await settle(150);
   { const w = await writes();
     ok('saving again under the same name (any case) UPDATES that template (same path), createdBy kept', w.length === 1 && w[0].path === savedTplPath && w[0].data.createdBy === 'u1' && eq(Object.keys(w[0].data).sort(), ['createdBy', 'name', 'plan', 'updatedAt'])); }
   await ev("window.__writes=[]; true");
-  await click('#wk-build'); await menuClick('tplApply'); await waitFor("!!document.getElementById('wk-tpl-list')"); await sleep(100);
+  await click('#wk-build'); await menuClick('tplApply'); await waitFor("!!document.getElementById('wk-tpl-list')"); await settle(150);
   ok('Apply my template…: lists the saved templates by name (Heavy week, TAPER WEEK - the second save renamed it) with Apply and Delete', eq(await ev("Array.from(document.querySelectorAll('#wk-tpl-list .wk-trow .nm')).map(function(n){return n.textContent})"), ['Heavy week', 'TAPER WEEK']) && (await ev("document.querySelectorAll('#wk-tpl-list .wk-trow [data-act=\"apply\"]').length")) === 2);
-  await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="apply"]'); await sleep(200);
+  await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="apply"]'); await settle(150);
   ok('Apply "Heavy week": the week is replaced at once (Sunday AM Strength 60/8, Monday PM Bouting 90/8, other days Rest), new session ids, Undo toast, NOT saved yet',
     eq(await cardsIn('Sun', 'AM'), ['Strength||60′ · 8']) && eq(await cardsIn('Mon', 'PM'), ['Bouting|Technical|90′ · 8']) && (await allCards()) === 2 && (await writes()).length === 0 && (await ev("wk.plan.Sun[0].id!=='h1' && wk.plan.Sun[0].note==='tpl note' && wk.plan.Sun[0].recommended===false")) && /Template "Heavy week" applied/.test(await txt('#wk-toast')) && (await dirtyText()) !== null);
-  await click('#wk-undo'); await sleep(100);
+  await click('#wk-undo'); await settle(150);
   ok('Undo restores the week before the template', (await allCards()) > 2);
-  await click('#wk-build'); await menuClick('tplApply'); await waitFor("!!document.getElementById('wk-tpl-list')"); await sleep(100);
+  await click('#wk-build'); await menuClick('tplApply'); await waitFor("!!document.getElementById('wk-tpl-list')"); await settle(150);
   await ev('window.__confirmAnswer=false; window.__confirms=[]; true');
-  await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="delete"]'); await sleep(150);
+  await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="delete"]'); await settle(150);
   ok('deleting a template asks first; "Cancel" deletes nothing', (await ev('window.__confirms.length')) === 1 && /Heavy week/.test(await ev('window.__confirms[0]')) && (await writes()).length === 0);
-  await ev('window.__confirmAnswer=true; true'); await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="delete"]'); await sleep(250);
+  await ev('window.__confirmAnswer=true; true'); await click('#wk-tpl-list .wk-trow[data-id="WT1"] [data-act="delete"]'); await settle(150);
   { const w = await writes();
   ok('confirmed: ONE delete of seasonTemplates/o1/weekTemplates/WT1, the row disappears; the other template stays', w.length === 1 && w[0].op === 'delete' && w[0].path === 'seasonTemplates/o1/weekTemplates/WT1' && eq(await ev("Array.from(document.querySelectorAll('#wk-tpl-list .wk-trow .nm')).map(function(n){return n.textContent})"), ['TAPER WEEK'])); }
-  await click('#wk-m-cancel'); await sleep(80);
+  await click('#wk-m-cancel'); await settle(150);
   // discard
   ok('the sticky bar shows the number of changes with Save and Discard', (await dirtyText()) !== null && (await txt('#wk-save')) === 'Save' && (await txt('#wk-discard')) === 'Discard');
-  await ev('window.__writes=[]; true'); await click('#wk-discard'); await sleep(150);
+  await ev('window.__writes=[]; true'); await click('#wk-discard'); await settle(150);
   ok('Discard: the week returns to the saved version, the bar disappears, nothing written', (await ev("document.getElementById('wk-dirtybar').hidden")) === true && eq(await cardsIn('Sun', 'PM'), ['Technical||75′ · 6']) && eq(await cardsIn('Tue', 'AM'), []) && (await writes()).length === 0 && (await ev("document.getElementById('wk-toast').hidden")) === true);
 
   // ---- future date with a record: no badge
@@ -383,32 +384,32 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('an unsaved week (W12) shows the recommended plan with the badge "Recommended — not saved"; Friday is "Rest"; the 5+1 total 3165 AU is inside the phys target',
     (await txt('#wk-recbadge')) === 'Recommended — not saved' && eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · 8']) && eq(await cardsIn('Sun', 'PM'), ['Technical||45′ · 6']) && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3165' && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'in');
   ok('nothing is saved by viewing it (no document for week 12); no sticky bar', (await ev("window.__docs['" + D11 + "']===undefined")) === true && (await ev("document.getElementById('wk-dirtybar').hidden")) === true);
-  await addAt('Fri', 'AM'); await setVal('wk-m-label', 'Lesson'); for (let k = 0; k < 6; k++) await click('#wk-m-dminus'); await click('#wk-m-ok'); await sleep(100);
+  await addAt('Fri', 'AM'); await setVal('wk-m-label', 'Lesson'); for (let k = 0; k < 6; k++) await click('#wk-m-dminus'); await click('#wk-m-ok'); await settle(150);
   ok('first edit (a Lesson preset on Friday AM): the badge stays until saved, the sticky bar appears, still nothing written', !!(await ev("document.getElementById('wk-recbadge')")) && (await dirtyText()) === '1 unsaved change' && (await ev("window.__docs['" + D11 + "']===undefined")) === true);
-  const tx0 = await ev('window.__tx'); await click('#wk-save'); await waitFor("window.__docs['" + D11 + "']!==undefined"); await sleep(250);
+  const tx0 = await ev('window.__tx'); await click('#wk-save'); await waitFor("window.__docs['" + D11 + "']!==undefined"); await settle(150);
   { const doc = JSON.parse(await ev("JSON.stringify(window.__docs['" + D11 + "'])"));
     ok('Save creates the document for the FULL week in one transaction: 7 days, weekIdx 11, Friday "AM Lesson" 45/6, the pattern for the rest', (await ev('window.__tx')) === tx0 + 1 && doc.weekIdx === 11 && DAYS.every(d => Array.isArray(doc.plan[d])) && doc.plan.Fri[0].label === 'AM Lesson' && doc.plan.Fri[0].duration === 45 && doc.plan.Fri[0].rpe === 6 && doc.plan.Fri[0].type === 'technical' && doc.plan.Fri[0].recommended === false && doc.plan.Mon.length === 2 && doc.updatedBy === 'u1' && !!doc.updatedAt, JSON.stringify(doc).slice(0, 160));
     ok('the recommended badge is gone after saving', !(await ev("document.getElementById('wk-recbadge')"))); }
 
   // ---- conflict: another tool (ADA) saved this week while it was open
   await goWeek(10);
-  await openModalAt('Sun', 'AM', 0); for (let k = 0; k < 12; k++) await click('#wk-m-dplus'); await click('#wk-m-ok'); await sleep(100);
+  await openModalAt('Sun', 'AM', 0); for (let k = 0; k < 12; k++) await click('#wk-m-dplus'); await click('#wk-m-ok'); await settle(150);
   await ev("window.__docs['" + D10 + "'] = Object.assign({}, window.__docs['" + D10 + "'], { updatedAt: '2026-03-03T00:00:00.000Z', updatedBy: 'ada-user' }); window.__writes = []; true");
   await click('#wk-save'); await waitFor("!!document.getElementById('wk-reload')");
   ok('conflict (updatedAt changed mid-edit): "This week was changed elsewhere (e.g. ADA). Reload to see the latest." + Reload; nothing written; the document is untouched', (await txt('#wk-msg')).indexOf('This week was changed elsewhere (e.g. ADA). Reload to see the latest.') > -1 && (await writes()).length === 0 && (await ev("window.__docs['" + D10 + "'].plan.Sun[0].duration")) === 40 && (await ev("window.__docs['" + D10 + "'].updatedBy")) === 'ada-user');
   ok('the unsaved edit is still on screen after the conflict (the sticky bar stays, Save enabled)', (await cardsIn('Sun', 'AM'))[0].indexOf('100′') > -1 && (await ev("document.getElementById('wk-save').disabled")) === false);
-  await click('#wk-reload'); await waitFor("document.getElementById('wk-dirtybar').hidden && !document.getElementById('wk-reload')"); await sleep(300);
+  await click('#wk-reload'); await waitFor("document.getElementById('wk-dirtybar').hidden && !document.getElementById('wk-reload')"); await settle(150);
   ok('Reload shows the latest saved week and discards the local edit', (await cardsIn('Sun', 'AM'))[0] === 'Speed|Technical|40′ · 8' && !(await modalOpen()));
 
   // ---- unsaved-changes guard
-  await addAt('Tue', 'AM'); await click('#wk-m-ok'); await sleep(100);
-  await ev('window.__confirms=[]; window.__confirmAnswer=false; true'); await click('#wk-next'); await sleep(250);
+  await addAt('Tue', 'AM'); await click('#wk-m-ok'); await settle(150);
+  await ev('window.__confirms=[]; window.__confirmAnswer=false; true'); await click('#wk-next'); await settle(150);
   ok('navigating away with unsaved changes asks first; "Cancel" stays on the week', (await ev('window.__confirms.length')) === 1 && (await ev("document.getElementById('wk-week').value")) === '10');
-  await ev("window.__confirms=[]; true"); await ev("(function(){var s=document.getElementById('wk-week');s.value='12';s.dispatchEvent(new Event('change'));return true})()"); await sleep(250);
+  await ev("window.__confirms=[]; true"); await ev("(function(){var s=document.getElementById('wk-week');s.value='12';s.dispatchEvent(new Event('change'));return true})()"); await settle(150);
   ok('the week picker and the category chips are guarded too', (await ev('window.__confirms.length')) === 1 && (await ev("document.getElementById('wk-week').value")) === '10');
-  await ev("window.__confirms=[]; true"); await click('#wk-cats .wk-chip:nth-child(2)'); await sleep(200);
+  await ev("window.__confirms=[]; true"); await click('#wk-cats .wk-chip:nth-child(2)'); await settle(150);
   ok('category chip is guarded as well (still Senior)', (await ev('window.__confirms.length')) === 1 && (await txt('#wk-cats .wk-chip.on')) === 'Senior');
-  await ev('window.__confirmAnswer=true; true'); await click('#wk-next'); await waitFor("document.getElementById('wk-week').value==='11'"); await sleep(250);
+  await ev('window.__confirmAnswer=true; true'); await click('#wk-next'); await waitFor("document.getElementById('wk-week').value==='11'"); await settle(150);
   ok('confirming leaves the week; the discarded edit was never written', (await ev("document.getElementById('wk-week').value")) === '11' && (await ev("window.__docs['" + D10 + "'].plan.Sun[0].duration")) === 40 && (await ev("document.getElementById('wk-dirtybar').hidden")) === true);
 
   // ---- competition week
@@ -428,32 +429,32 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('a category with no plan: "No plan assigned to U17" + link to Category plans', /No plan assigned to U17/.test(await txt('#wk-status')) && (await ev("document.querySelector('#wk-status a').getAttribute('href')")) === '/fencing-hub/periodization/');
 
   // ---- notes (weekNotes) still saved by the head coach, only that doc
-  await open('en'); await click('#wk-prev'); await waitFor("document.getElementById('wk-week').value==='9'"); await sleep(250);
-  await ev("window.__writes=[]; var t=document.querySelector('textarea[data-f=adjustment]'); t.value='Reduce Thursday'; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('blur')); true"); await sleep(400);
+  await open('en'); await click('#wk-prev'); await waitFor("document.getElementById('wk-week').value==='9'"); await settle(150);
+  await ev("window.__writes=[]; var t=document.querySelector('textarea[data-f=adjustment]'); t.value='Reduce Thursday'; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('blur')); true"); await settle(150);
   { const w = await writes(); ok('a note save writes only weekNotes/o1/targets/tpl_T1/weeks/week_9 ({adjustment, orgId, updatedBy, updatedAt}, merge)', w.length === 1 && w[0].path === 'weekNotes/o1/targets/tpl_T1/weeks/week_9' && w[0].op === 'set' && eq(Object.keys(w[0].data).sort(), ['adjustment', 'orgId', 'updatedAt', 'updatedBy']) && w[0].opts && w[0].opts.merge === true, JSON.stringify(w)); }
 
   // ---- Arabic: wording only
   for (const lang of ['en', 'ar']) {
-    await open(lang, { hash: '#week-10' }); await sleep(300);
+    await open(lang, { hash: '#week-10' }); await settle(150);
     ok(lang + ': <html dir="ltr"> stays, lang set', await ev("document.documentElement.dir==='ltr' && document.documentElement.lang==='" + lang + "'"));
-    await click(cell('Sun', 'AM') + ' .wk-card'); await sleep(150);
+    await click(cell('Sun', 'AM') + ' .wk-card'); await settle(150);
     await PAR.grab('weeks', lang, ['.hub-header', '.hub-subnav', '#wk-cats', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-dayhead', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-sess-ov .wk-modal', '#wk-notes']);
   }
   await open('ar', { hash: '#week-10' });
   ok('ar: row labels, summary, "Rest", "Build week" and the badge area are Arabic; stored values stay Latin', /صباحًا/.test(await txt('#wk-board .wk-rowlab')) && /مساءً/.test(await txt('#wk-board')) && /راحة/.test(await txt('#wk-board')) && /بناء الأسبوع/.test(await txt('#wk-build')) && /الحضور/.test(await txt('#wk-sum')) && !/[٠-٩]/.test(await txt('#wk-board')));
   ok('ar: the grid keeps the English orientation (Sunday column left of Saturday, AM row above PM, no mirroring); the week bar too', await ev("(function(){var r=function(s){return document.querySelector(s).getBoundingClientRect()};return r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').left<r('#wk-board .wk-cell[data-day=\"Sat\"][data-slot=\"AM\"]').left&&r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').top<r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"PM\"]').top&&r('#wk-prev').left<r('#wk-next').left})()"));
-  await click('#wk-build'); await sleep(100);
+  await click('#wk-build'); await settle(150);
   ok('ar: the Build week menu is in Arabic', /تطبيق قالبي/.test((await menuItems()).join('|')) && /مسح الأسبوع/.test((await menuItems()).join('|')));
-  await ev("document.querySelector('#wk-board').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await sleep(80);
-  await click(cell('Sun', 'AM') + ' .wk-card'); await sleep(150);
+  await ev("document.querySelector('#wk-board').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); true"); await settle(150);
+  await click(cell('Sun', 'AM') + ' .wk-card'); await settle(150);
   ok('ar: the session modal is in Arabic (ADA field labels, Duplicate / Move / Delete, RPE words) and keeps the English layout (Delete at the left, Save at the right)', /نوع الحصة/.test(await txt('#wk-sess-ov')) && /هدف الحصة/.test(await txt('#wk-sess-ov')) && /تكرار/.test(await txt('#wk-sess-ov')) && /حذف/.test(await txt('#wk-sess-ov')) && /حمل التدريب/.test(await txt('#wk-sess-ov')) && /\d+ د/.test(await txt('#wk-m-dur')) && await ev("(function(){var r=function(i){return document.getElementById(i).getBoundingClientRect()};return r('wk-m-del').left<r('wk-m-ok').left&&r('wk-m-dminus').left<r('wk-m-dplus').left})()"));
-  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await sleep(300);
+  await ev("document.querySelector('.hub-lang-btn[data-lang=\"en\"]').click(); true"); await settle(150);
   ok('switching language re-renders the board without losing the week', (await weekLabel()).indexOf('W10 · ') === 0 && /AM/.test(await txt('#wk-board .wk-rowlab')));
 
   // ---- print: the AM / PM grid on one A4 landscape page
   await open('en', { hash: '#week-10' });
-  await click(cell('Sun', 'AM') + ' .wk-card'); await sleep(100);
-  await send('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(200);
+  await click(cell('Sun', 'AM') + ' .wk-card'); await settle(150);
+  await send('Emulation.setEmulatedMedia', { media: 'print' }); await settle(150);
   ok('print: menus, header, sub-nav, "+" cells, day menus, the session modal and the sticky bar are hidden; the printed title is shown',
     await ev("(function(){var h=function(s){var e=document.querySelector(s);return !e||getComputedStyle(e).display==='none'};return h('.hub-header')&&h('.hub-subnav')&&h('.wk-bar')&&h('.wk-chips')&&h('.wk-add')&&h('.wk-daymenu')&&h('#wk-sess-ov')&&h('#wk-dirtybar')&&h('#wk-toast')&&getComputedStyle(document.getElementById('wk-printhead')).display==='block'})()"));
   ok('print: the AM / PM grid - a label column plus 7 day columns, AM row above PM row, row labels visible', await ev("(function(){var g=getComputedStyle(document.getElementById('wk-board')).gridTemplateColumns.split(' ').length;var r=function(s){return document.querySelector(s).getBoundingClientRect()};var lab=Array.from(document.querySelectorAll('#wk-board .wk-rowlab')).map(function(x){return getComputedStyle(x).display!=='none'&&x.textContent});return g===8&&lab.join()==='AM,PM'&&r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').top<r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"PM\"]').top&&r('#wk-board .wk-cell[data-day=\"Sun\"][data-slot=\"AM\"]').left<r('#wk-board .wk-cell[data-day=\"Sat\"][data-slot=\"AM\"]').left})()"));
@@ -480,16 +481,16 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     ok(lang + ' 390px: today expanded, the other six collapsed (aria-expanded)', eq(await ev("Array.from(document.querySelectorAll('#wk-board .wk-day')).map(function(d){return d.dataset.day+':'+d.querySelector('.wk-dayhead .wk-dh').getAttribute('aria-expanded')}).filter(function(x){return /true/.test(x)}).map(function(x){return x.split(':')[0]})"), [TODAY_KEY]));
     ok(lang + ' 390px: inside the open day the AM cell is stacked ABOVE the PM cell (same left, full width), each with its AM / PM tag', await ev("(function(){var d=document.querySelector('#wk-board .wk-day." + 'today' + "');var a=d.querySelector('.wk-cell[data-slot=\"AM\"]').getBoundingClientRect(),p=d.querySelector('.wk-cell[data-slot=\"PM\"]').getBoundingClientRect();var w=d.getBoundingClientRect();return p.top>=a.bottom-1&&Math.abs(a.left-p.left)<2&&a.width>w.width*0.85&&d.querySelector('.wk-cell[data-slot=\"AM\"] .wk-cslot').offsetParent!==null})()"));
     const other = DAYS.find(d => d !== TODAY_KEY);
-    await click(day(other) + ' .wk-dayhead .wk-dh'); await sleep(100);
+    await click(day(other) + ' .wk-dayhead .wk-dh'); await settle(150);
     ok(lang + ' 390px: tapping a day header expands it', (await ev("document.querySelector('" + day(other) + " .wk-dayhead .wk-dh').getAttribute('aria-expanded')")) === 'true' && (await ev("document.querySelector('" + day(other) + "').classList.contains('collapsed')")) === false);
     ok(lang + ' 390px: touch targets (day header, "+" cells, menu buttons, week bar buttons) are >= 44px', await ev("Array.from(document.querySelectorAll('#wk-board .wk-dh, #wk-board .wk-add, #wk-board .wk-daymenu, #wk-top .wk-btn')).filter(function(b){return b.offsetParent!==null}).every(function(b){return b.getBoundingClientRect().height>=43.5})"));
     ok(lang + ' 390px: cards are not draggable (phones use Move to… in the modal)', (await ev("Array.from(document.querySelectorAll('#wk-board .wk-card')).every(function(c){return c.draggable===false})")) === true);
-    await ev("(function(){var d=document.querySelector('#wk-board .wk-day[data-day=Sun]');if(d.classList.contains('collapsed'))d.querySelector('.wk-dh').click();return true})()"); await click('#wk-board .wk-day[data-day=Sun] .wk-card'); await waitFor("!!document.getElementById('wk-sess-ov')"); await sleep(150);
+    await ev("(function(){var d=document.querySelector('#wk-board .wk-day[data-day=Sun]');if(d.classList.contains('collapsed'))d.querySelector('.wk-dh').click();return true})()"); await click('#wk-board .wk-day[data-day=Sun] .wk-card'); await waitFor("!!document.getElementById('wk-sess-ov')"); await settle(150);
     ok(lang + ' 390px: the modal is full-width at the bottom (left 0, right = screen, anchored to the bottom, within the screen height, scrollable)', await ev("(function(){var o=document.getElementById('wk-sess-ov'),r=o.querySelector('.wk-modal').getBoundingClientRect();return Math.abs(r.left)<2&&Math.abs(r.right-document.documentElement.clientWidth)<2&&Math.abs(r.bottom-window.innerHeight)<2&&r.height<=window.innerHeight&&document.documentElement.scrollWidth<=window.innerWidth+1})()"));
     ok(lang + ' 390px: RPE buttons = a 6-column grid, two rows (— 1 2 3 4 5 / 6 7 8 9 10), all 11 buttons the same width, the second row left-aligned (not stretched), nothing wider than the grid', await ev("(function(){var g=document.getElementById('wk-m-rpe'),b=Array.from(g.querySelectorAll('.wk-rbtn')),cs=getComputedStyle(g),r=b.map(function(x){return x.getBoundingClientRect()}),w=r.map(function(q){return q.width});var gr=g.getBoundingClientRect();return cs.gridTemplateColumns.split(' ').length===6&&b.length===11&&Math.max.apply(null,w)-Math.min.apply(null,w)<0.5&&r.slice(0,6).every(function(q){return Math.abs(q.top-r[0].top)<1})&&r.slice(6).every(function(q){return Math.abs(q.top-r[6].top)<1})&&r[6].top>r[0].bottom-1&&Math.abs(r[6].left-r[0].left)<1&&Math.abs(r[10].left-r[4].left)<1&&r[10].right<r[5].right-1&&Math.abs(r[5].right-gr.right)<1&&b.map(function(x){return x.textContent}).join('')==='—12345678910'})()"));
     ok(lang + ' 390px: every control in the modal (type, objective, - / +, the 11 RPE buttons, footer buttons) is >= 44px and nothing overflows sideways', await ev("Array.from(document.querySelectorAll('#wk-sess-ov select, #wk-sess-ov .wk-dbtn, #wk-sess-ov .wk-rbtn, #wk-sess-ov .wk-mfoot .wk-btn')).filter(function(b){return b.offsetParent!==null}).every(function(b){var q=b.getBoundingClientRect();return q.height>=43.5&&q.right<=document.documentElement.clientWidth+1})&&document.querySelectorAll('#wk-sess-ov .wk-rbtn').length===11"));
     ok(lang + ' 390px: the footer keeps Delete first and Save last (stacked), Cancel / Save present', (await mFooter()).length === 5 && await ev("(function(){var r=function(i){return document.getElementById(i).getBoundingClientRect()};return r('wk-m-del').top<=r('wk-m-ok').top})()"));
-    await click('#wk-m-cancel'); await sleep(100);
+    await click('#wk-m-cancel'); await settle(150);
     await PAR.subnavAligned('390px ' + lang + ' sub-nav');
     await PAR.grab('weeks-390', lang, ['#wk-cats', '#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-notes']);
   }
@@ -504,7 +505,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('assistant: a card opens the modal READ-ONLY - every field and the - / + / RPE buttons are disabled, the footer has only Close (no Save / Delete / Duplicate / Move)', await ev("Array.from(document.querySelectorAll('#wk-sess-ov select, #wk-sess-ov textarea, #wk-sess-ov .wk-dbtn, #wk-sess-ov .wk-rbtn')).every(function(e){return e.disabled})") && eq(await mFooter(), ['Close']) && /^Edit Session/.test(await txt('#wk-sess-ov .wk-mtitle')) && (await mState()) === 'technical|Speed|40|7|280');
   await ev("window.__writes=[]; true");
   ok('assistant: cards are not draggable, a drag-and-drop attempt changes nothing and nothing is written', (await ev("document.querySelector('" + cell('Sun', 'AM') + " .wk-card').draggable")) === false && await (async () => { const before = await cardsIn('Sun', 'AM'); await drag(cell('Sun', 'AM') + ' .wk-card', cell('Wed', 'PM')); await drag(cell('Sun', 'AM') + ' .wk-card', cell('Wed', 'PM'), '{altKey:true}'); return eq(await cardsIn('Sun', 'AM'), before) && (await cardsIn('Wed', 'PM')).length === 0 && (await writes()).length === 0 && (await ev("document.getElementById('wk-dirtybar').hidden")) === true; })());
-  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await sleep(100);
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true"); await settle(150);
   ok('assistant: Esc closes the read-only modal; nothing changed, nothing written', !(await modalOpen()) && (await writes()).length === 0);
   await goNext(); await goNext();
   ok('assistant: an unsaved week shows the recommended plan, still read only (no controls, nothing written)', !!(await ev("document.getElementById('wk-recbadge')")) && (await ev("document.querySelectorAll('.wk-add, .wk-daymenu, [data-act]').length")) === 0 && (await writes()).length === 0);
