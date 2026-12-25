@@ -431,7 +431,7 @@ exports.deleteCoachAccount = onCall(
   }
 );
 
-const ASSISTANT_CODE_LENGTH = 6;
+const ASSISTANT_CODE_LENGTH = 8;   // = ADA_INVITE.LENGTH in assets/invite-code.js (athlete codes are generated client-side at signup); older 6-character codes keep working
 // Excludes O/0 and I/1 — visually ambiguous when a coach reads the code aloud
 // or an assistant retypes it from a photo of a whiteboard.
 const ASSISTANT_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

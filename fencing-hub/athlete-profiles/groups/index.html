@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=36b54f96"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=f9ef3d30"></script>
 <style>
 .ag-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ag-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -151,6 +151,9 @@ function errText(e) { return (e && (e.message || e.code)) || hubT('common.unknow
 var groupsUser = null;
 function viewOnly() { return hubIsHpd(groupsUser); }          // the HPD sees the groups, never edits them
 function setSubtitle() { document.getElementById('hub-subtitle').textContent = hubT('common.epeeTeam') + ' · ' + (groupsUser ? hubRoleLabel(groupsUser) : hubT('common.roleHead')); }
+/* names of the fields a write touches, for the error message: team, programme, location and (the plan attached with the team) templateId */
+function patchFieldsText(patch) { return Object.keys(patch || {}).map(function (k) { return k === 'templateId' ? hubT('athl.groups.fPlan') : fieldLabel(k); }).join(', '); }
+function writeErrText(err, fields) { return err && err.code === 'permission-denied' ? hubT('athl.groups.denied', { fields: fields }) : errText(err); }
 function fieldLabel(f) { return f === 'team' ? hubT('rep.team') : f === 'programme' ? hubT('rep.programme') : hubT('att.fLocation'); }
 function chipLabel(c) { return c === 'All' ? hubT('common.all') : c === 'Unassigned' ? hubT('athl.groups.unassigned') : c; }   // the filter VALUE stays 'All' / 'Unassigned' / a team name
 function isUnassigned(a) { return !a.team; }              // "Unassigned" = no Team set
@@ -302,16 +305,26 @@ async function saveField(id, field, value, selectEl) {
   } else patch[field] = value;
   setRowState(id, 'busy', 'athl.groups.saving');
   try {
-    await window.db.collection('users').doc(id).update(patch);
+    var ref = window.db.collection('users').doc(id), failed = patchFieldsText(patch);
+    try { await ref.update(patch); }
+    catch (e1) {
+      /* A project whose published rules lack the combined "team + templateId" block refuses the one-write form (only the plan-less or unchanged-plan team saves pass there). The same two changes are allowed as two single-purpose writes: team first, then the plan. */
+      if (!(e1 && e1.code === 'permission-denied' && field === 'team' && typeof patch.templateId === 'string')) throw e1;
+      console.warn('[hub] combined team + templateId write refused for', id, '- retrying as two writes', e1);
+      failed = patchFieldsText({ team: 1 });
+      await ref.update({ team: patch.team });
+      a.team = value; failed = patchFieldsText({ templateId: 1 });
+      await ref.update({ templateId: patch.templateId });
+    }
     a[field] = value;                                     // patch in-memory only after success
     if (at) a.templateId = at.templateId;
     if (at && at.noPlan && value) setRowState(id, 'warn', 'athl.groups.noPlanWarn', { team: value, name: a.name }, 9000);
     else setRowState(id, 'ok', 'athl.groups.saved', null, 2000);
     if (field === 'team') renderCount();                  // row stays in place until the next filter change
   } catch (err) {
-    console.error('[hub] save failed', id, field, err);
-    if (selectEl) selectEl.value = prev || '';
-    setRowState(id, 'err', 'athl.groups.notSaved', { err: errText(err) });
+    console.error('[hub] save failed', id, field, 'fields:', failed, err);
+    if (selectEl && !(field === 'team' && a.team === value && value !== prev)) selectEl.value = prev || '';   // the team itself was saved when only the plan write failed
+    setRowState(id, 'err', 'athl.groups.notSaved', { err: writeErrText(err, failed) });
   }
 }
 function setBulk(kind, key, vars) { bulkMsg = { kind: kind, key: key, vars: vars }; paintBulk(); return bulkMsg; }

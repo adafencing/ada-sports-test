@@ -128,14 +128,14 @@ body{font-family:'Epilogue',sans-serif;background:var(--bg);color:var(--tx);max-
 
     <div class="field" id="code-field" style="display:none">
       <label>Coach Invite Code<span class="optional-tag">Optional</span></label>
-      <input type="text" id="f-code" maxlength="6" style="text-transform:uppercase;letter-spacing:0.1em">
+      <input type="text" id="f-code" style="text-transform:uppercase;letter-spacing:0.1em">
       <div class="field-hint">Have a code from your coach? Enter it now to link instantly — or skip and link later from your app.</div>
       <div class="code-status" id="code-status"></div>
     </div>
 
     <div class="field" id="assistant-code-field" style="display:none">
       <label>Assistant Invite Code</label>
-      <input type="text" id="f-assistant-code" maxlength="6" style="text-transform:uppercase;letter-spacing:0.1em">
+      <input type="text" id="f-assistant-code" style="text-transform:uppercase;letter-spacing:0.1em">
       <div class="field-hint">Enter the invite code your head coach gave you.</div>
       <div class="code-status" id="assistant-code-status"></div>
     </div>
@@ -158,6 +158,7 @@ body{font-family:'Epilogue',sans-serif;background:var(--bg);color:var(--tx);max-
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
 <script src="/assets/firebase-config.test.js"></script>
+<script src="/assets/invite-code.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 
 <script>
@@ -280,9 +281,9 @@ function togglePw(id, btn){
   var urlRole = urlParams.get('role');
   // Shared sign-up links (the hub's Invite codes panel): ?role=athlete&code=XXXXXX opens the Athlete tab, ?role=assistant&code=XXXXXX opens Coach -> Assistant
   // Coach, with the code prefilled (the user can still edit it; the lookup below runs exactly as if it had been typed). A code with no valid role, a role
-  // other than athlete|assistant, or a code that is not 6-8 letters / digits changes nothing. Applied in a timeout so the input listeners further down exist.
-  var urlCode = (urlParams.get('code') || '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,8}$/.test(urlCode)) urlCode = '';
+  // other than athlete|assistant, or a code that is not 6-8 letters / digits (after trimming spaces and dashes) changes nothing. Applied in a timeout so the input listeners further down exist.
+  var urlRaw = (urlParams.get('code') || '').trim(), urlCode = /^[A-Za-z0-9 -]+$/.test(urlRaw) ? ADA_INVITE.clean(urlRaw) : '';
+  if (urlCode.length < 6 || urlCode.length > ADA_INVITE.LENGTH) urlCode = '';       // a shared link carries a full code: new 8 characters, older 6 (or 7)
   function prefillCode(input) {
     if (!urlCode) return;
     setTimeout(function () { input.value = urlCode; input.dispatchEvent(new Event('input', { bubbles: true })); }, 0);
@@ -299,10 +300,7 @@ function togglePw(id, btn){
   function hideError(){ formError.style.display = 'none'; }
 
   function genCode(){
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I ambiguity
-    var out = '';
-    for (var i=0;i<6;i++) out += chars[Math.floor(Math.random()*chars.length)];
-    return out;
+    return ADA_INVITE.generate();
   }
 
   async function uniqueInviteCode(){
@@ -320,12 +318,12 @@ function togglePw(id, btn){
       console.error('checkInviteCodesAvailable failed:', e);
     }
     // Extremely unlikely fallback: timestamp-suffixed
-    return genCode() + Date.now().toString(36).slice(-2).toUpperCase();
+    return genCode();   // the availability check could not run (function not deployed / offline): 8 random characters, collision odds ~1 in 10^12
   }
 
   var codeCheckTimer = null;
   codeInput.addEventListener('input', function(){
-    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    codeInput.value = ADA_INVITE.normalize(codeInput.value);
     resolvedCoach = null;
     codeStatus.className = 'code-status';
     codeStatus.style.display = 'none';
@@ -378,7 +376,7 @@ function togglePw(id, btn){
 
   var assistantCodeCheckTimer = null;
   assistantCodeInput.addEventListener('input', function(){
-    assistantCodeInput.value = assistantCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    assistantCodeInput.value = ADA_INVITE.normalize(assistantCodeInput.value);
     resolvedAssistantCoach = null;
     assistantCodeStatus.className = 'code-status';
     assistantCodeStatus.style.display = 'none';

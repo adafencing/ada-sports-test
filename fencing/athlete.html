@@ -14,7 +14,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=36b54f96"></script>
+<script src="/assets/invite-code.js"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=f9ef3d30"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
@@ -364,7 +365,7 @@ textarea.f-in{resize:vertical;min-height:84px}
 <!-- Coach link -->
 <div class="modal" id="clb-modal"><div class="modal-box">
   <h3 data-i18n="ap.link.title">Enter invite code</h3><p data-i18n="ap.link.desc">Ask your coach for their invite code.</p>
-  <input type="text" id="clb-code-input" maxlength="8" placeholder="ABC123" autocomplete="off" autocapitalize="characters" dir="ltr">
+  <input type="text" id="clb-code-input" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" dir="ltr">
   <div class="mstat" id="clb-status"></div>
   <div class="row"><button type="button" class="btn ghost" onclick="closeCoachLinkModal()" data-i18n="ap.cancel">Cancel</button><button type="button" class="btn" id="clb-link-btn" onclick="submitCoachLink()" disabled data-i18n="ap.link.btn">Link</button></div>
 </div></div>
@@ -2077,7 +2078,7 @@ function openCoachLinkModal() {
 }
 function closeCoachLinkModal() { $('clb-modal').classList.remove('open'); clearTimeout(clbCheckTimer); }
 $('clb-code-input').addEventListener('input', function () {
-  var input = $('clb-code-input'); input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var input = $('clb-code-input'); input.value = ADA_INVITE.normalize(input.value);   // trim, upper case, spaces / dashes dropped, at most ADA_INVITE.LENGTH (8); older 6-character codes are accepted as they are
   clbResolvedCoach = null; $('clb-link-btn').disabled = true; clearTimeout(clbCheckTimer);
   var val = input.value.trim(), st = $('clb-status');
   if (!val) { st.className = 'mstat'; st.textContent = ''; return; }

@@ -51,7 +51,7 @@ const AREAS = {
     browser: ['plan-copy', 'periodization-calendar', 'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick', 'periodization-weeks', 'adjustments'] },
   performance:  { unit: ['test-perf-metrics'], browser: ['performance'] },
   profiles:     { unit: ['test-athlete-profile', 'test-sync-athlete-plans'], browser: ['athlete-profiles'] },
-  ada:          { unit: ['test-fencing-weekplan', 'test-auth-gate', 'test-mobile-effective-week'], browser: ['fencing-ada', 'fencing-athlete', 'athlete-mode', 'coach-mobile', 'plan-copy', 'signup-links'] },
+  ada:          { unit: ['test-fencing-weekplan', 'test-auth-gate', 'test-mobile-effective-week', 'test-invite-code'], browser: ['fencing-ada', 'fencing-athlete', 'athlete-mode', 'coach-mobile', 'plan-copy', 'signup-links'] },
   'hub-home':   { unit: ['test-hub-comments'], browser: ['home', 'hub-hpd', 'hub-signout'] },
   rules:        { unit: [], browser: [], rules: true },
   scripts:      { unit: ['test-backfill-lesson-log', 'test-backfill-org-doc', 'test-migrate-programme-reserve', 'test-sync-athlete-plans'], browser: [] },

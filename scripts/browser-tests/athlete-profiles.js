@@ -62,6 +62,7 @@ const FAKE_GATE = (role, uid) => `
     set: function () { window.__writes.push({ op: 'set', path: p }); return Promise.resolve(); },
     update: function (d) { var sd = ser(d); window.__writes.push({ op: 'update', path: p, data: sd });
       if (window.__failNext) { window.__failNext = false; return Promise.reject(new Error('network down')); }
+      if (window.__denyAll || (window.__denyPlan && sd.templateId !== undefined) || (window.__denyCombined && sd.team !== undefined && typeof sd.templateId === 'string')) return Promise.reject({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });   // what a project with older / stricter rules answers
       window.__docs[p] = merged(window.__docs[p], sd); return Promise.resolve(); },
     delete: function () { window.__writes.push({ op: 'delete', path: p }); return Promise.resolve(); } }; }
   function mkcol(p, wheres) { wheres = wheres || [];
@@ -198,6 +199,21 @@ const ageOf = (dob) => { const [y, m, d] = dob.split('-').map(Number), n = new D
   ok('clearing the Team of an individual-plan athlete asks first: "Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?"; Cancel = nothing written, the select is back at Senior', cf.length === 1 && cf[0] === 'Ali Senior has an individual plan based on the Senior Plan plan. Move to the Default Plan plan?' && (await writes()).length === 0 && (await selVal('ag-sel-a1-team')) === 'Senior', cf[0]);
   await setConfirm(true); await setF('ag-sel-a1-team', ''); await waitFor('window.__writes.length===1'); await sleep(150);
   ok('OK writes users/a1 {team:null, templateId:delete} in ONE update', (await writes())[0].path === 'users/a1' && sortedJson((await writes())[0].data) === sortedJson({ team: null, templateId: '__DELETE__' }) && (await ev("findAthlete('a1').templateId === null")));
+  // ---- rules that refuse the one-write form (permission-denied): fallback to two writes, and a message that names the failing field
+  const stateOf = id => ev("document.getElementById('ag-state-" + "' + " + JSON.stringify(id) + ").textContent");
+  await openGroups('en'); await ev('window.__denyCombined = true; true'); await setF('ag-sel-a6-team', 'Senior'); await waitFor('window.__writes.length===3', 6000); await sleep(200);
+  gw = await writes();
+  ok('combined {team, templateId} refused (permission-denied) -> retried as TWO single-purpose writes: {team} then {templateId}; the row says Saved, no error, the athlete is updated',
+    gw.length === 3 && sortedJson(gw[0].data) === sortedJson({ team: 'Senior', templateId: 'T1' }) && sortedJson(gw[1].data) === sortedJson({ team: 'Senior' }) && sortedJson(gw[2].data) === sortedJson({ templateId: 'T1' }) && /Saved/i.test(await stateOf('a6')) && (await ev("findAthlete('a6').team === 'Senior' && findAthlete('a6').templateId === 'T1'")), JSON.stringify(gw.map(w => w.data)) + ' | ' + await stateOf('a6'));
+  await ev('window.__denyCombined = false; window.__denyAll = true; window.__writes.length = 0; true'); await setF('ag-sel-a4-team', 'Senior'); await waitFor("document.getElementById('ag-state-a4').className.indexOf('err')>=0", 6000);
+  ok('every write refused: the retry names the narrowest failing field, "Permission denied on: Team" (not a bare "Missing or insufficient permissions"), and the select goes back to U20',
+    /Permission denied on: Team\. /.test(await stateOf('a4')) && !/Missing or insufficient/.test(await stateOf('a4')) && (await selVal('ag-sel-a4-team')) === 'U20', await stateOf('a4'));
+  await ev('window.__denyAll = false; window.__denyPlan = true; window.__writes.length = 0; true'); await setF('ag-sel-a4-team', 'Senior'); await waitFor("document.getElementById('ag-state-a4').className.indexOf('err')>=0", 6000);
+  ok('team saved but the plan write refused: the row names "Plan (templateId)" and the select KEEPS the saved team (Senior)', /Permission denied on: Plan \(templateId\)/.test(await stateOf('a4')) && (await selVal('ag-sel-a4-team')) === 'Senior', await stateOf('a4'));
+  await ev('window.__denyPlan = false; window.__denyAll = true; true');
+  await setF('ag-sel-a2-programme', 'SOTC'); await waitFor("document.getElementById('ag-state-a2').className.indexOf('err')>=0", 6000);
+  ok('a refused programme save names the field: "Permission denied on: Programme"', /Permission denied on: Programme/.test(await stateOf('a2')), await stateOf('a2'));
+  await ev('window.__denyAll = false; true');
   // bulk
   await openGroups('en');
   await ev("['a1','a2'].forEach(function(u){document.querySelector('#ag-row-'+u+' input[type=checkbox]').click()}); true"); await setF('ag-bulk-team', 'U20'); await setF('ag-bulk-prog', 'Reserve'); await setConfirm(false);

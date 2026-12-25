@@ -12,7 +12,7 @@ const ok = (n, c, x) => { results.push(c); console.log((c ? 'PASS' : 'FAIL') + '
 
 const FIREBASE_STUB = `(function(){
   window.__calls = [];
-  var fns = { lookupCoachByInviteCode: function (d) { return d.code === 'ATH123' ? { found: true, uid: 'c1', orgId: 'o1', name: 'Sam Coach', discipline: 'squash' } : { found: false }; },
+  var fns = { lookupCoachByInviteCode: function (d) { return d.code === 'ABCD2345' ? { found: true, uid: 'c8', orgId: 'o8', name: 'Eight Coach', discipline: 'fencing' } : d.code === 'ATH123' ? { found: true, uid: 'c1', orgId: 'o1', name: 'Sam Coach', discipline: 'squash' } : { found: false }; },
     lookupAssistantCoachByInviteCode: function (d) { return d.code === 'AST456' ? { found: true, uid: 'c2', orgId: 'o2', name: 'Fay Coach', discipline: 'fencing' } : { found: false }; },
     checkInviteCodesAvailable: function () { return { available: [] }; } };
   var app = { functions: function (region) { return { httpsCallable: function (n) { return function (d) { window.__calls.push([n, d]); return Promise.resolve({ data: fns[n] ? fns[n](d) : {} }); }; } }; } };
@@ -75,6 +75,25 @@ const FIREBASE_STUB = `(function(){
     await open(q); s = await st();
     ok(q + ' -> the flow opens but the invalid code is NOT prefilled and nothing is looked up', (s.tab === 'tab-athlete' || s.astField !== 'none') && s.ath === '' && s.ast === '' && s.calls.length === 0, JSON.stringify(s));
   }
+  // ---- invite codes are 8 characters now; 6-character codes created before still work; spaces / dashes are dropped; wrong codes are rejected
+  const typeCode = async (id, v) => { await ev("(function(){var i=document.getElementById('" + id + "');i.value=" + JSON.stringify(v) + ";i.dispatchEvent(new Event('input',{bubbles:true}))})()"); await sleep(900); return st(); };
+  await open('?role=athlete'); s = await typeCode('f-code', 'ABCD2345');
+  ok('sign-up, athlete: an 8-character code is accepted in full (no 6-character cut) and links the coach', s.ath === 'ABCD2345' && s.calls.slice(-1)[0] === 'lookupCoachByInviteCode:ABCD2345' && /Linked to coach: Eight Coach/.test(s.athSt), JSON.stringify(s));
+  s = await typeCode('f-code', ' abcd-2345 ');
+  ok('a pasted " abcd-2345 " is trimmed, upper-cased, the dash dropped -> ABCD2345 and linked', s.ath === 'ABCD2345' && /Linked to coach/.test(s.athSt), JSON.stringify(s));
+  s = await typeCode('f-code', 'abcd 2345 99');
+  ok('more than 8 characters are cut at 8 (ABCD2345)', s.ath === 'ABCD2345', JSON.stringify(s));
+  s = await typeCode('f-code', 'ATH123');
+  ok('a 6-character code created before the change still resolves (ATH123)', s.ath === 'ATH123' && /Linked to coach: Sam Coach/.test(s.athSt), JSON.stringify(s));
+  s = await typeCode('f-code', 'ABCD2346');
+  ok('a wrong 8-character code is rejected ("No coach found")', /No coach found/.test(s.athSt) && !/Linked/.test(s.athSt), JSON.stringify(s));
+  await open('?role=assistant'); s = await typeCode('f-assistant-code', 'ast-456');
+  ok('assistant sign-up: the code field takes the same normalised code ("ast-456" -> AST456) and links', s.ast === 'AST456' && /Linked to coach: Fay Coach/.test(s.astSt), JSON.stringify(s));
+  s = await typeCode('f-assistant-code', 'AST45678');
+  ok('assistant sign-up: an 8-character code is not cut to 6 (AST45678 reaches the lookup in full)', s.ast === 'AST45678' && s.calls.slice(-1)[0] === 'lookupAssistantCoachByInviteCode:AST45678', JSON.stringify(s));
+  await open('?role=athlete&code=abcd-2345'); s = await st();
+  ok('a shared link with an 8-character code (?code=abcd-2345) prefills ABCD2345 and links', s.ath === 'ABCD2345' && /Linked to coach/.test(s.athSt), JSON.stringify(s));
+  ok('the generator makes 8-character codes from the unambiguous alphabet (ADA_INVITE.generate), and no code field keeps a 6-character maxlength', await ev("(function(){var c=ADA_INVITE.generate();return c.length===8&&/^[A-HJ-NP-Z2-9]{8}$/.test(c)&&ADA_INVITE.LENGTH===8&&!document.getElementById('f-code').getAttribute('maxlength')&&!document.getElementById('f-assistant-code').getAttribute('maxlength')})()"));
   // the form still works by hand after a link (switching tabs clears the lookup state like before)
   await open('?role=athlete&code=ATH123'); await ev("document.getElementById('tab-coach').click(); true"); await sleep(200); s = await st();
   ok('switching back to Coach after a shared link behaves as before (athlete field hidden, discipline selector unlocked)', s.tab === 'tab-coach' && s.athField === 'none' && s.sportDis === false && s.sport === '');
