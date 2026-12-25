@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=07cddc98"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=36b54f96"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -20,7 +20,7 @@
 .wk-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .wk-chip{min-height:44px;padding:0 16px;border:1px solid var(--ts-border);background:#fff;border-radius:22px;font:600 .9rem var(--ts-body);color:var(--ts-muted);cursor:pointer}
 .wk-chip.on{background:var(--ts-green);border-color:var(--ts-green);color:#fff}
-.wk-chip:focus-visible,.wk-sel:focus-visible,.wk-in:focus-visible,.wk-btn:focus-visible,.wk-link:focus-visible,.wk-add:focus-visible,.wk-card:focus-visible,.wk-mi:focus-visible,.wk-dayhead button:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
+.wk-chip:focus-visible,.wk-sel:focus-visible,.wk-in:focus-visible,.wk-btn:focus-visible,.wk-add:focus-visible,.wk-card:focus-visible,.wk-mi:focus-visible,.wk-dayhead button:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
 .wk-panel{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);padding:14px;margin-bottom:16px}
 .wk-panel h2{font-size:1.2rem;color:var(--ts-green);margin:0 0 8px}
 .wk-empty{padding:22px 8px;text-align:center;color:var(--ts-muted)}
@@ -114,8 +114,6 @@
 .wk-c-name{display:block;font-weight:600;font-size:.85rem;overflow-wrap:anywhere}
 .wk-c-type{display:block;font-size:.7rem;color:var(--ts-muted)}
 .wk-c-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.75rem;color:var(--ts-muted);margin-top:2px}
-.wk-link{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:11px;border:1px solid var(--ts-border);font-size:.72rem;font-weight:700;color:var(--ts-green);text-decoration:none;background:var(--ts-bg)}
-.wk-link:hover{border-color:var(--ts-mint)}
 /* notes */
 .wk-notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .wk-in{display:block;width:100%;min-height:44px;line-height:20px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-ink);font:500 .88rem var(--ts-body);resize:vertical;text-align:start}
@@ -235,7 +233,6 @@
   .wk-card{break-inside:avoid;padding:2px 4px}
   .wk-c-name,.wk-c-type,.wk-c-meta,.wk-dayname,.wk-dload,.wk-dexec{font-size:8pt}
   .wk-dbar{height:3px;margin-top:2px}
-  .wk-link{border:0;padding:0;min-height:0}
   .wk-notes{grid-template-columns:repeat(3,1fr);gap:6px;font-size:8pt}
   .wk-in{border:0;padding:0;resize:none}
 }
@@ -512,7 +509,6 @@ function attendanceOf(rec, rosterIds) {
   Object.keys(m).forEach(function (id) { if (rosterIds && !rosterIds[id]) return; t++; var s = m[id] && m[id].s; if (s === 'P' || s === 'L') p++; });
   return { p: p, t: t };
 }
-function attendanceUrl(iso, team, key) { return '/fencing-hub/attendance/?date=' + encodeURIComponent(iso) + '&team=' + encodeURIComponent(team) + '&slot=' + encodeURIComponent(key); }
 
 /* Guarded template update, copied from the Season page (an identical copy in the Season, Mesocycle and Weekly plan pages; scripts/test-mesocycle.js and test-weekly-rows.js compare them).
    ONE Firestore transaction: get the document; abort when it is gone or its updatedAt differs from the value this page loaded (someone else saved: ADA or another
@@ -958,12 +954,6 @@ function renderCard(day, s, i, iso, keys) {
   card.appendChild(el('span', 'wk-c-name', name));
   var tl = typeLine(s); card.title = tl ? name + ' · ' + tl : name;     // the type is the card colour; its name is the tooltip
   var meta = el('span', 'wk-c-meta'); meta.appendChild(el('span', 'wk-c-mr', hubT('per.wp.minShort', { n: s.duration || 0 }) + ' · ' + (s.rpe || 0)));
-  var rec = wk.attendance && iso <= today() && keys[i] ? wk.attendance[HubPlanned.recordIdFor(function (x) { return !!wk.attendance[x]; }, iso, keys[i])] : null, a = rec ? attendanceOf(rec, rosterIds()) : null;
-  if (a && a.t > 0) {                       // only a date up to today with a record; click goes to that Attendance slot
-    var link = el('a', 'wk-link', '✓ ' + a.p + '/' + a.t); link.href = attendanceUrl(iso, cat, keys[i]); link.dataset.att = a.p + '/' + a.t; link.draggable = false; link.setAttribute('aria-label', hubT('per.wp.att', { p: a.p, t: a.t }));
-    link.addEventListener('click', function (e) { e.stopPropagation(); }); link.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    meta.appendChild(link);
-  }
   card.appendChild(meta);
   card.addEventListener('click', function () { openSessionModal(day, null, s.id); });
   card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSessionModal(day, null, s.id); } });

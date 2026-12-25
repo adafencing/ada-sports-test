@@ -15,6 +15,20 @@ var HubAtt = (function () {
     return (roster || []).filter(function (a) { return a.programme === programme; })
       .sort(function (a, b) { return teamRank(a.team) - teamRank(b.team) || String(a.name).localeCompare(String(b.name)); });
   }
+  /* ONE grouping for every attendance list (hub Attendance, coach mobile Attendance + Athletes): by category (HUB_TEAMS order), then programme (HUB_PROGRAMMES order), names A-Z inside a group;
+     a fencer without a category or programme goes last, under "Other". groups(list) -> [{idx, label, list}] (non-empty groups only); sorted(list) = the same order flat. */
+  function groupOf(a) {
+    var t = HUB_TEAMS.indexOf(a.team), p = HUB_PROGRAMMES.map(function (x) { return x.id; }).indexOf(a.programme);
+    if (t < 0 || p < 0) return { idx: HUB_TEAMS.length * HUB_PROGRAMMES.length, label: hubT('mob.att.other') };
+    return { idx: t * HUB_PROGRAMMES.length + p, label: a.team + ' · ' + hubOpt('common.prog', a.programme) };
+  }
+  function groups(list) {
+    var sorted = (list || []).slice().sort(function (a, b) { return groupOf(a).idx - groupOf(b).idx || String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }); });
+    var out = [];
+    sorted.forEach(function (a) { var g = groupOf(a); if (!out.length || out[out.length - 1].idx !== g.idx) out.push({ idx: g.idx, label: g.label, list: [] }); out[out.length - 1].list.push(a); });
+    return out;
+  }
+  function sorted(list) { return groups(list).reduce(function (all, g) { return all.concat(g.list); }, []); }
   function categoriesOf(list) {
     var seen = {}, out = [];
     (list || []).forEach(function (a) { if (a.team && HUB_TEAMS.indexOf(a.team) > -1 && !seen[a.team]) { seen[a.team] = true; out.push(a.team); } });
@@ -113,6 +127,6 @@ var HubAtt = (function () {
     });
     return batch.commit();
   }
-  return { CODES: CODES, LEGACY: LEGACY, athletesIn: athletesIn, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
+  return { CODES: CODES, LEGACY: LEGACY, athletesIn: athletesIn, groupOf: groupOf, groups: groups, sorted: sorted, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
            toggleLesson: toggleLesson, allPresent: allPresent, unmarkedCount: unmarkedCount, counts: counts, buildSave: buildSave, save: save, teamRank: teamRank };
 })();

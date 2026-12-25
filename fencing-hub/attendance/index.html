@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=07cddc98"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=36b54f96"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -39,7 +39,8 @@
 .at-badge{align-self:flex-start;margin-top:2px;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:#FDEEE4;color:var(--ts-warn)}
 .at-badge.done{background:var(--ts-tint);color:var(--ts-green)}
 .at-empty{padding:18px 8px;text-align:center;color:var(--ts-muted)}
-.at-note{padding:2px 4px 4px;font-size:.85rem;font-weight:600;color:var(--ts-muted)}
+.grp-h{margin:14px 2px 6px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ts-green)}
+.grp-h:first-child{margin-top:2px}
 .at-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .at-fld{display:flex;flex-direction:column;gap:4px;margin-bottom:4px}
 .at-seg{display:inline-flex;border:1px solid var(--ts-border);border-radius:10px;overflow:hidden;align-self:flex-start}
@@ -74,7 +75,6 @@
 .at-msg{font-size:.85rem;font-weight:600}
 .at-msg.ok{color:var(--ts-green)}
 .at-msg.err{color:var(--ts-warn)}
-.at-prog{margin-bottom:12px}.at-prog .at-chip{min-width:110px;font-size:1rem}
 .at-sess{margin:10px 0 14px}.at-sess .at-chip.done{border-color:var(--ts-green);color:var(--ts-green)}.at-sess .at-chip.on.done{color:#fff}
 .at-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}.at-head h2{margin:0}
 .at-all{background:var(--ts-mint,#4ade80);color:#0b3d22}
@@ -117,7 +117,6 @@
 <div class="hub-error" id="hub-error" style="display:none"></div>
 
 <main class="hub-main">
-  <div class="at-chips at-prog" id="at-prog" role="group" aria-label="Programme" data-i18n-aria="rep.programme"></div>
   <div class="at-bar">
     <button class="at-btn ghost at-nav" id="at-prev" type="button" aria-label="Previous day" data-i18n-aria="att.prevDay"><span class="hub-arrow">&larr;</span></button>
     <input class="at-in at-date" id="at-date" type="date" aria-label="Date" data-i18n-aria="att.date">
@@ -140,21 +139,18 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=5f5e5587"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=58ebce1b"></script>
 <script>
 /* ═══════════════════════════════════════
-   ATTENDANCE (SOTC | Reserve view)
+   ATTENDANCE
    Record: attendance/{orgId}/records/{date}_t1 | {date}_t2. Every day has TWO FIXED sessions, "Training 1" and "Training 2", whatever the training plan says (no templates / microcycles / individual
    days are read: see hub-attendance.js, HubAtt.dayItems). Older records of the day (other ids) are not converted: they show as extra chips with their old title and stay editable.
-   The programme toggle lists that programme's athletes (by category, then name). Buttons P / I / A + the lesson tick (only with P); legacy L / E marks in old records still show.
+   Every session lists ALL the coach's athletes in ONE list, grouped by category then programme (Senior · SOTC ... U14 · Reserve, then Other; HubAtt.groups, the same helper as coach mobile). Buttons P / I / A + the lesson tick (only with P); legacy L / E marks in old records still show.
    All user-visible text goes through hubT() (hub-i18n.js); stored values (P/L/E/I/A, categories, locations, programmes) never change.
 ═══════════════════════════════════════ */
-var PROG_KEY = 'ts:attendance:programme';
-
 var user = null;
-var roster = [];            // [{id, name, team, programme}]
+var roster = [];            // [{id, name, team, programme}] every athlete of the coach
 var curDate = '';
-var prog = 'SOTC';          // 'SOTC' | 'Reserve'
 var dayRecs = [];           // [{recordId, rec}] the records saved for the date
 var dayItems = [];          // HubAtt.dayItems: [{recordId, rec|null, fixed:1|2|0}]  (fixed 0 = an older record)
 var cur = null;             // {item, work}
@@ -188,38 +184,9 @@ function setSubtitle() {
 }
 function renderDateLabel() { document.getElementById('at-datelabel').textContent = curDate ? hubFmtDate(curDate, 'long') : ''; }
 function viewOnly() { return hubIsHpd(user); }
-function progAthletes() { return HubAtt.athletesIn(roster, prog); }
-function loadProg() { try { var v = window.localStorage.getItem(PROG_KEY); if (v === 'SOTC' || v === 'Reserve') return v; } catch (e) {} return 'SOTC'; }
-function saveProg() { try { window.localStorage.setItem(PROG_KEY, prog); } catch (e) {} }
-
-/* ═══ programme toggle ═══ */
-function renderProg() {
-  var box = document.getElementById('at-prog');
-  box.textContent = '';
-  HUB_PROGRAMMES.forEach(function (p) {
-    var n = HubAtt.athletesIn(roster, p.id).length;
-    var b = el('button', 'at-chip' + (p.id === prog ? ' on' : ''), hubOpt('common.prog', p.id) + (roster.length ? ' · ' + n : '')); b.type = 'button';
-    b.dataset.prog = p.id; b.setAttribute('aria-pressed', p.id === prog ? 'true' : 'false');
-    b.addEventListener('click', function () { setProg(p.id); });
-    box.appendChild(b);
-  });
-}
-function setProg(p) {
-  if (p === prog) return;
-  if (!confirmDiscard()) return;
-  prog = p; saveProg();
-  dayItems = buildItems(); cur = null;
-  renderProg(); renderChips(); selectFirst();
-}
-
 /* ═══ items: Training 1, Training 2, then the older records of the day ═══ */
 function itemTitle(i) { return i.fixed ? hubT('att.training', { n: i.fixed }) : ((i.rec && i.rec.title) || i.recordId.slice(i.recordId.indexOf('_') + 1)); }
-function recordIsMine(r) {
-  if (!Object.keys(r.marks || {}).length) return true;   // an empty record: nobody is marked yet, both programmes show it
-  var set = {}; progAthletes().forEach(function (a) { set[a.id] = true; });
-  return Object.keys(r.marks || {}).some(function (k) { return set[k]; });
-}
-function buildItems() { return HubAtt.dayItems(curDate, dayRecs, recordIsMine); }
+function buildItems() { return HubAtt.dayItems(curDate, dayRecs, null); }
 
 function renderChips() {
   var box = document.getElementById('at-sess');
@@ -301,13 +268,11 @@ function lockForHpd() {
     Array.prototype.forEach.call(box.querySelectorAll('.at-savebar'), function (c) { c.parentNode.removeChild(c); });
   }
 }
-function listed() { return cur ? progAthletes() : []; }   // every athlete of the programme, in every session
+function listed() { return cur ? HubAtt.sorted(roster) : []; }   // every athlete, in every session
 
 function renderRight() {
   var box = document.getElementById('at-right');
   box.textContent = '';
-  var noProg = roster.filter(function (a) { return !a.programme; }).length;
-  if (noProg) box.appendChild(el('div', 'at-note', hubT('att.noProgrammeNote', { n: noProg })));
   if (!cur) return;
   var w = cur.work;
   var head = el('div', 'at-head');
@@ -369,10 +334,10 @@ function renderAthletes() {
   box.textContent = '';
   var vis = listed(), w = cur.work;
   if (!vis.length) {
-    box.appendChild(el('div', 'at-empty', roster.length ? hubT('att.noAthletesCat', { cat: hubOpt('common.prog', prog) }) : hubT('att.noAthletes')));
+    box.appendChild(el('div', 'at-empty', hubT('att.noAthletes')));
     return;
   }
-  vis.forEach(function (a) {
+  var addRow = function (a) {
     var row = el('div', 'at-ath'); row.dataset.uid = a.id;
     var nm = el('div', 'at-ath-n', a.name);
     nm.appendChild(el('span', 'at-ath-t', a.team || hubT('common.noTeam')));
@@ -407,12 +372,13 @@ function renderAthletes() {
     row.appendChild(sts); row.appendChild(ls); row.appendChild(legacy); row.appendChild(note);
     paint();
     box.appendChild(row);
-  });
+  };
+  HubAtt.groups(vis).forEach(function (g) { var h = el('div', 'grp-h', g.label); h.dataset.group = String(g.idx); box.appendChild(h); g.list.forEach(addRow); });
   lockForHpd();
 }
 
 /* ═══ save: HubAtt.save = one batch (the record + the lessonLog mirror). Rules: create -> takenBy = updatedBy = my uid; update -> takenBy untouched, updatedBy = my uid.
-   Marks of athletes not listed (the other programme, or not in this slot) are not sent, merge:true keeps them. ═══ */
+   Marks of athletes not listed are not sent, merge:true keeps them. ═══ */
 async function doSave() {
   if (!cur) return;
   var w = cur.work;
@@ -422,7 +388,7 @@ async function doSave() {
   var item = cur.item, btn = document.getElementById('at-save');
   btn.disabled = true; setMsg(hubT('att.saving'));
   try {
-    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: user, date: curDate, recordId: item.recordId, programmeAthletes: progAthletes(), work: w });
+    await HubAtt.save(window.db, firebase.firestore.FieldValue, { user: user, date: curDate, recordId: item.recordId, programmeAthletes: listed(), work: w });
   } catch (e) {
     console.error('[hub] attendance save failed', e);
     btn.disabled = false;
@@ -451,12 +417,10 @@ document.getElementById('at-date').addEventListener('change', function (ev) { se
 
 /* Language switch: re-render dynamic content from state. Unsaved marks live in `cur`, so nothing is lost. */
 window.addEventListener('hub:lang', function () {
-  setSubtitle(); renderDateLabel(); renderProg();
+  setSubtitle(); renderDateLabel();
   if (user) { renderChips(); renderRight(); }
 });
 
-prog = loadProg();
-renderProg();
 setSubtitle();
 
 window.addEventListener('ada:ready', async function (e) {
@@ -485,17 +449,11 @@ window.addEventListener('ada:ready', async function (e) {
     err.style.display = 'block';
     return;
   }
-  /* Deep link (e.g. from the Weekly plan): ?date=YYYY-MM-DD&team=Senior opens that day and the programme of that category's athletes; &slot=am_sc opens that day's older record {date}_am_sc when it exists. */
-  var qp = new URLSearchParams(window.location.search), qd = qp.get('date'), qt = qp.get('team'), qs = qp.get('slot');
-  if (HUB_TEAMS.indexOf(qt) > -1) {
-    var inTeam = roster.filter(function (a) { return a.team === qt && a.programme; });
-    if (inTeam.length && !inTeam.some(function (a) { return a.programme === prog; })) { prog = inTeam[0].programme; saveProg(); }
-  }
-  renderProg();
+  var qd = new URLSearchParams(window.location.search).get('date');   // ?date=YYYY-MM-DD opens that day
   curDate = /^\d{4}-\d{2}-\d{2}$/.test(qd || '') && toISO(parseISO(qd)) === qd ? qd : toISO(new Date());
   document.getElementById('at-date').value = curDate;
   renderDateLabel();
-  loadDay(qs && /^[a-z0-9_]+$/.test(qs) ? curDate + '_' + qs : undefined);
+  loadDay();
 });
 </script>
 <script src="/assets/pwa-register.js"></script>

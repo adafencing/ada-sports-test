@@ -163,9 +163,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('an empty slot is a dashed cell with a "+" (Tuesday AM); a day without sessions says "Rest" in its header (Friday)', (await txt(cell('Tue', 'AM') + ' .wk-add')) === '+' && (await ev("getComputedStyle(document.querySelector('" + cell('Tue', 'AM') + " .wk-add')).borderTopStyle")) === 'dashed' && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await txt(day('Mon') + ' .wk-dload')) === '820 AU');
   ok('compact cards: name, "50′ · 8"; the type label appears ONLY when it differs from the name (Speed -> Technical; Strength / Tactical none)',
     eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · 8']) && eq(await cardsIn('Mon', 'AM'), ['Strength||50′ · 8']) && eq(await cardsIn('Mon', 'PM'), ['Tactical||60′ · 7']));
-  ok('cards carry NO buttons (the attendance badge is a link only when there is one); each has a type colour stripe: Strength = S&C red, Speed = fencing blue',
+  ok('cards carry NO buttons ; each has a type colour stripe: Strength = S&C red, Speed = fencing blue',
     (await ev("document.querySelectorAll('#wk-board .wk-card button').length")) === 0 && (await ev("getComputedStyle(document.querySelector('" + cell('Mon', 'AM') + " .wk-card')).borderInlineStartColor")) === 'rgb(239, 68, 68)' && (await ev("getComputedStyle(document.querySelector('" + cell('Sun', 'AM') + " .wk-card')).borderInlineStartColor")) === 'rgb(59, 130, 246)' && (await ev("getComputedStyle(document.querySelector('" + cell('Sun', 'AM') + " .wk-card')).borderInlineStartWidth")) === '5px');
-  ok('current week, today or earlier but no attendance record yet: no badge at all (nothing on untaken sessions)', (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 0);
+  ok('no per-session attendance badge or link anywhere on the board (attendance is no longer tied to planned sessions)', (await ev("document.querySelectorAll('#wk-board .wk-link, #wk-board [data-att]').length")) === 0);
   // ---- summary strip + load bars
   const WTL = await ev('HUB_PHASE_TARGETS.phys.wtl');
   ok('summary strip under the week bar: planned AU / phase target (1140 / ' + WTL + ' AU, "Below target"), 3 sessions, executed "–", attendance "–"',
@@ -181,11 +181,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // ---- past week with ADA extras + attendance + executed per day
   await click('#wk-prev'); await waitFor("document.getElementById('wk-week').value==='9'"); await sleep(250);
   ok('previous week (W10) loads; the picker follows', (await weekLabel()).indexOf('W10 · ') === 0 && (await ev("document.getElementById('wk-week').value")) === '9');
-  const AT = a => '/fencing-hub/attendance/?date=' + wk(9, a[0]) + '&team=Senior&slot=' + a[1];
-  ok('attendance badge only where a record exists on a date up to today: Sun AM Speed "2/3" (present = P + L, Senior only), Mon Strength "2/3"; Sun PM Technical has no record -> no badge',
-    (await txt(cell('Sun', 'AM') + ' .wk-link')) === '✓ 2/3' && (await ev("document.querySelectorAll('" + cell('Sun', 'PM') + " .wk-link').length")) === 0 && (await txt(day('Mon') + ' .wk-link')) === '✓ 2/3' && (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 2);
-  ok('clicking the badge still deep-links to Attendance on that date, team and slot', (await ev("document.querySelector('" + cell('Sun', 'AM') + " .wk-link').getAttribute('href')")) === AT([0, 'am_fencing']) && (await ev("document.querySelector('" + day('Mon') + " .wk-link').getAttribute('href')")) === AT([1, 'am_sc']));
-  ok('clicking the badge does NOT open the session modal (it only follows the link)', await (async () => { await ev("document.querySelector('" + cell('Sun', 'AM') + " .wk-link').addEventListener('click', function (e) { e.preventDefault(); }, true); document.querySelector('" + cell('Sun', 'AM') + " .wk-link').click(); true"); await sleep(120); return !(await modalOpen()); })());
+  ok('past week WITH attendance records (Sun AM, Mon): still no badge and no link on any card, and the week summary below still counts them', (await ev("document.querySelectorAll('#wk-board .wk-link, #wk-board [data-att]').length")) === 0 && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '67');
   ok('executed per day (category mean): Monday 400 AU (a1 300 + a2 500 -> mean, 2 of 3 logged); Thursday 200; Wednesday none',
     (await ev("document.querySelector('" + day('Mon') + " .wk-dexec').dataset.exec")) === '400' && /2 of 3 logged/.test(await txt(day('Mon') + ' .wk-dexec')) && (await ev("document.querySelector('" + day('Thu') + " .wk-dexec').dataset.exec")) === '200' && !(await ev("document.querySelector('" + day('Wed') + " .wk-dexec')")));
   ok('summary: executed 500 AU (2 of 3 logged), attendance 67% (4 of 6 marks present) - the U20 mark and the future week do not count', (await ev("document.getElementById('wk-s-exec').dataset.exec")) === '500' && /2 of 3 logged/.test(await txt('#wk-s-exec')) && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '67' && /4\/6/.test(await txt('#wk-s-att')));
@@ -382,7 +378,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
 
   // ---- future date with a record: no badge
   await goWeek(11);
-  ok('a record on a FUTURE date (W12 Sunday) shows no badge, and the summary attendance stays "–"', (await ev("document.querySelectorAll('#wk-board .wk-link').length")) === 0 && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '');
+  ok('a record on a FUTURE date (W12 Sunday): the summary attendance stays "–"', (await ev("document.getElementById('wk-s-att').dataset.pct")) === '');
   // ---- recommended plan, first edit saves the full week
   ok('an unsaved week (W12) shows the recommended plan with the badge "Recommended — not saved"; Friday is "Rest"; the 5+1 total 3165 AU is inside the phys target',
     (await txt('#wk-recbadge')) === 'Recommended — not saved' && eq(await cardsIn('Sun', 'AM'), ['Speed|Technical|40′ · 8']) && eq(await cardsIn('Sun', 'PM'), ['Technical||45′ · 6']) && (await txt(day('Fri') + ' .wk-dload')) === 'Rest' && (await ev("document.getElementById('wk-s-plan').dataset.load")) === '3165' && (await ev("document.getElementById('wk-targetst').dataset.status")) === 'in');
@@ -503,7 +499,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   role = 'assistantCoach'; await open('en', { hash: '#week-10' });
   ok('assistant: no edit controls at all (hidden, not disabled): no Build week / ⋯ / day menus / "+" cells / Save bar / note fields',
     await ev("!document.getElementById('wk-build') && !document.getElementById('wk-more') && !document.getElementById('wk-save') && document.querySelectorAll('.wk-add, .wk-daymenu, textarea').length===0 && document.getElementById('wk-dirtybar').hidden"));
-  ok('assistant: sees the board, the grid, summary, bars, the attendance badges, a plain Print button (no menu), the "view only" note, and the notes as text', (await allCards()) > 0 && (await ev("document.querySelectorAll('.wk-link').length")) > 0 && !!(await ev("document.getElementById('wk-print')")) && /View only/.test(await txt('#wk-top')) && (await txt('[data-note="weekPriority"]')) === 'Build volume' && !!(await ev("document.getElementById('wk-sum').children.length>=2")));
+  ok('assistant: sees the board, the grid, summary, bars, a plain Print button (no menu), the "view only" note, and the notes as text', (await allCards()) > 0 && !!(await ev("document.getElementById('wk-print')")) && /View only/.test(await txt('#wk-top')) && (await txt('[data-note="weekPriority"]')) === 'Build volume' && !!(await ev("document.getElementById('wk-sum').children.length>=2")));
   await openModalAt('Sun', 'AM', 0);
   ok('assistant: a card opens the modal READ-ONLY - every field and the - / + / RPE buttons are disabled, the footer has only Close (no Save / Delete / Duplicate / Move)', await ev("Array.from(document.querySelectorAll('#wk-sess-ov select, #wk-sess-ov textarea, #wk-sess-ov .wk-dbtn, #wk-sess-ov .wk-rbtn')).every(function(e){return e.disabled})") && eq(await mFooter(), ['Close']) && /^Edit Session/.test(await txt('#wk-sess-ov .wk-mtitle')) && (await mState()) === 'technical|Speed|40|7|280');
   await ev("window.__writes=[]; true");
@@ -516,7 +512,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   // attendance not readable: no badges, no error banner
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.__denyAttendance=true" });
   await open('en', { hash: '#week-10' });
-  ok('attendance not readable (rules): the page still works, the cards just have no badge, no error banner', (await allCards()) > 0 && (await ev("document.querySelectorAll('.wk-link').length")) === 0 && (await ev("document.getElementById('hub-error').style.display")) === 'none');
+  ok('attendance not readable (rules): the page still works, the week summary just has no attendance, no error banner', (await allCards()) > 0 && (await ev("document.getElementById('wk-s-att').dataset.pct")) === '' && (await ev("document.getElementById('hub-error').style.display")) === 'none');
 
   ws.close(); chrome.kill();
   PAR.compare({ weeks: ['#wk-sess-ov .wk-modal', '#wk-top', '#wk-sum', '#wk-board', '#wk-board .wk-cell', '#wk-board .wk-card', '#wk-notes', '#wk-board .wk-dayhead'], 'weeks-390': ['#wk-top', '#wk-sum', '#wk-board .wk-day', '#wk-board .wk-cell', '#wk-notes'] });

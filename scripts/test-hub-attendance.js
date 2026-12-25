@@ -2,7 +2,7 @@
 /* Unit test for fencing-hub/assets/hub-attendance.js (HubAtt): the programme's athletes, the union of planned slots, marks / lessons rules, and the record the save builds (+ programme). No network. */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ctx = vm.createContext({ console });
+const ctx = vm.createContext({ console, hubT: (k) => (k === 'mob.att.other' ? 'Other' : k), hubOpt: (p, v) => v });
 ['hub-constants.js', 'hub-attendance.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'fencing-hub', 'assets', f), 'utf8'), ctx));
 const A = vm.runInContext('HubAtt', ctx), C = (e) => vm.runInContext(e, ctx);
 let pass = 0, fail = 0;
@@ -14,6 +14,7 @@ check('HUB_PROGRAMMES is SOTC + Reserve only', j(C('HUB_PROGRAMMES.map(function(
 check('hubProgramme: C and Academy are read as Reserve, SOTC / Reserve stay, anything else is none', j(C("['C','Academy','Reserve','SOTC','x',null].map(hubProgramme)")) === '["Reserve","Reserve","Reserve","SOTC",null,null]');
 const R = [{ id: 'a', name: 'Zed', team: 'U20', programme: 'SOTC' }, { id: 'b', name: 'Amr', team: 'Senior', programme: 'SOTC' }, { id: 'c', name: 'Cal', team: 'U17', programme: 'Reserve' }, { id: 'd', name: 'Dan', team: 'Senior', programme: null }];
 check('athletesIn: only that programme, by category then name', j(A.athletesIn(R, 'SOTC').map((x) => x.id)) === '["b","a"]' && j(A.athletesIn(R, 'Reserve').map((x) => x.id)) === '["c"]');
+check('groups: the ONE grouping (hub + mobile): category order, then programme, names A-Z; a fencer without category or programme under Other, last', (() => { const g = A.groups(R.concat([{ id: 'e', name: 'Eve', team: 'Senior', programme: 'Reserve' }, { id: 'f', name: 'Abe', team: 'Senior', programme: 'SOTC' }])); return j(g.map((x) => x.list.map((y) => y.id).join('+'))) === '["f+b","e","a","c","d"]' && g[g.length - 1].label === 'Other' && A.sorted(R).map((x) => x.id).join('') === 'bacd'; })());
 check('categoriesOf: in category order, no duplicates', j(A.categoriesOf(R)) === '["Senior","U20","U17"]');
 const rc = (id, o) => ({ recordId: id, rec: Object.assign({ type: 'fencing', title: id.slice(11), marks: {} }, o || {}) });
 check('dayItems: with NO records every day has exactly Training 1 and Training 2 (ids {date}_t1, {date}_t2), empty, nothing else', j(A.dayItems('2026-12-16', [], null).map((x) => [x.recordId, x.fixed, x.rec])) === '[["2026-12-16_t1",1,null],["2026-12-16_t2",2,null]]');

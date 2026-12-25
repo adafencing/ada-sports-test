@@ -192,7 +192,6 @@ check('executed per day: category mean of the athletes who logged that day (400 
 check('the day totals add up to the week total of the existing model (athleteWeekTotals)', W.athleteWeekTotals([{ date: '2026-09-07', au: 300 }, { date: '2026-09-07', au: 100 }, { date: '2026-09-08', au: 50 }], '2026-09-06')[0] === 450);
 const rec = { marks: { a1: { s: 'P' }, a2: { s: 'L' }, a3: { s: 'A' }, a4: { s: 'E' }, x9: { s: 'P' } } };
 check('attendance: present = P + L of the athletes marked, only the category\'s athletes (a1-a4) are counted', j(W.attendanceOf(rec, { a1: true, a2: true, a3: true, a4: true })) === j({ p: 2, t: 4 }) && j(W.attendanceOf(rec, null)) === j({ p: 3, t: 5 }) && j(W.attendanceOf(null, {})) === j({ p: 0, t: 0 }));
-check('attendance link: /fencing-hub/attendance/?date=...&team=...&slot=...', W.attendanceUrl('2026-09-07', 'Senior', 'am_sc') === '/fencing-hub/attendance/?date=2026-09-07&team=Senior&slot=am_sc');
 
 /* ───────── the Season page's guarded save is copied here character for character ───────── */
 const seasonSrc = scriptOf(read('fencing-hub/periodization/season/index.html'), 'SEASON TIMELINE');
