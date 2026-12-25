@@ -56,7 +56,7 @@ function reportsCtx() {
   vm.createContext(c);
   vm.runInContext([line(repSrc, /var CODES = [^\n]*/), line(repSrc, /var ATTENDED = [^\n]*/), line(repSrc, /var THRESHOLD = [^\n]*/),
     "var GROUPS = [['Senior', 'Senior', null], ['U20', 'U20', null], ['U17 Dammam', 'U17', 'Dammam'], ['U17 Riyadh', 'U17', 'Riyadh'], ['U14 Dammam', 'U14', 'Dammam'], ['U14 Riyadh', 'U14', 'Riyadh']];",
-    line(repSrc, /function pad\(n\) \{[^\n]*\}/), line(repSrc, /function toISO\(d\) \{[^\n]*\}/), grabFn(repSrc, 'rateOf'), grabFn(repSrc, 'groupOf'), grabFn(repSrc, 'computeReport'), grabFn(repSrc, 'periodRange')].join('\n'), c);
+    line(repSrc, /function pad\(n\) \{[^\n]*\}/), line(repSrc, /function toISO\(d\) \{[^\n]*\}/), grabFn(repSrc, 'rateOf'), grabFn(repSrc, 'groupOf'), grabFn(repSrc, 'sessRank'), grabFn(repSrc, 'computeReport'), grabFn(repSrc, 'periodRange')].join('\n'), c);
   return c;
 }
 const REP = reportsCtx();

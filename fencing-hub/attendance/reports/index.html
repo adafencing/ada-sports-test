@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=07d08fc1"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=07cddc98"></script>
 <style>
 .rp-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .rp-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -50,7 +50,10 @@ a.rp-btn{display:inline-flex;align-items:center}
 .rp-grid{border-collapse:separate;border-spacing:0;min-width:100%;font-size:.85rem}
 .rp-grid th,.rp-grid td{padding:4px 3px;text-align:center;white-space:nowrap}
 .rp-grid th{font:700 .72rem var(--ts-body);color:var(--ts-muted);background:var(--ts-bg);border-bottom:1px solid var(--ts-border)}
-.rp-grid th.rp-sess{min-width:30px}
+.rp-grid th.rp-sess,.rp-grid tbody td:not(.rp-name):not(.rp-pct){min-width:46px}   /* wide enough for a one-session day's header (weekday + dd/mm) in EN and AR, so both languages lay out alike */
+.rp-grid th.rp-day{white-space:normal;line-height:1.2}
+.rp-grid th.rp-day span{display:block}
+.rp-grid .rp-ds{border-inline-start:1px solid var(--ts-border)}   /* thin divider before the first session of each day (none between sessions of one day) */
 .rp-grid .rp-name{position:sticky;inset-inline-start:0;z-index:1;text-align:start;background:#fff;padding:4px 10px;font-weight:600;min-width:150px;border-inline-end:1px solid var(--ts-border)}
 .rp-grid th.rp-name{background:var(--ts-bg);z-index:2}
 .rp-grid tbody td{border-bottom:1px solid var(--ts-border)}
@@ -263,6 +266,7 @@ function groupOf(a) {
   }
   return null;
 }
+function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) {
   var ids = {};
   athletes.forEach(function (a) { ids[a.id] = true; });
@@ -273,7 +277,7 @@ function computeReport(recs, athletes, opts) {
     }
     return true;
   }).sort(function (a, b) {
-    return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+    return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (sessRank(a) - sessRank(b)) ||   // within a day: Training 1, Training 2, then older records by time
            ((a.time || '') < (b.time || '') ? -1 : (a.time || '') > (b.time || '') ? 1 : 0) ||
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
@@ -485,6 +489,7 @@ function render() {
   cards.appendChild(card(String(rep.below), hubT('rep.cBelow'), ''));
   cards.appendChild(card(String(rep.iCount), hubT('common.mark.I.name'), hubT('rep.cInjuredSub')));
 
+  renderLegend(legacyUsed(rep));
   renderGrid(rep);
   renderAttention(rep);
   renderGroups(rep);
@@ -492,10 +497,12 @@ function render() {
   document.getElementById('rp-exp-log').disabled = !rep.recs.length;
 }
 
-function renderLegend() {
+/* Legend = what is in use now: P, I, A, Unmarked; legacy L / E only when the period actually contains such marks (used = {L:bool, E:bool}) */
+function renderLegend(used) {
   var lg = document.getElementById('rp-legend');
   lg.textContent = '';
-  [['P', '#204F35'], ['L', '#67C29A'], ['I', '#f59e0b'], ['E', '#B9C9BF'], ['A', '#C2410C'], ['', '#EEF1EF']].forEach(function (x) {
+  used = used || {};
+  [['P', '#204F35'], ['I', '#f59e0b'], ['A', '#C2410C']].concat(used.L ? [['L', '#67C29A']] : []).concat(used.E ? [['E', '#B9C9BF']] : []).concat([['', '#EEF1EF']]).forEach(function (x) {
     var s = el('span');
     var sw = el('span', 'rp-sw'); sw.style.background = x[1];
     var label = x[0] ? hubT('common.mark.' + x[0] + '.cell') + ' ' + hubT('common.mark.' + x[0] + '.name') : hubT('common.unmarked');
@@ -503,6 +510,24 @@ function renderLegend() {
     lg.appendChild(s);
   });
 }
+function legacyUsed(rep) {
+  var u = { L: false, E: false };
+  rep.recs.forEach(function (r) { rep.rows.forEach(function (row) { var m = r.marks && r.marks[row.a.id]; if (m && (m.s === 'L' || m.s === 'E')) u[m.s] = true; }); });
+  return u;
+}
+/* the register columns grouped by day: [{date, recs:[...]}] (recs already ordered: t1, t2, then older records by time); days without records do not exist */
+function dayGroups(recs) {
+  var out = [];
+  recs.forEach(function (r) { var g = out[out.length - 1]; if (!g || g.date !== r.date) { g = { date: r.date, recs: [] }; out.push(g); } g.recs.push(r); });
+  return out;
+}
+/* header label of a session: "1" / "2" for Training 1 / 2; older records: AM / PM from their id, else their time, else a dot (the full title is the tooltip) */
+function sessLabel(r) {
+  var m = /_t([12])$/.exec(r.id || ''); if (m) return m[1];
+  var ap = /^\d{4}-\d{2}-\d{2}_(am|pm)_/i.exec(r.id || ''); if (ap) return hubT(ap[1].toLowerCase() === 'am' ? 'rep.sessAm' : 'rep.sessPm');
+  return r.time || '·';
+}
+function dayLabel(iso) { return hubFmtDate(iso, 'wd') + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7); }   // "Thu 24/12"
 
 function renderGrid(rep) {
   var t = document.getElementById('rp-grid');
@@ -510,33 +535,36 @@ function renderGrid(rep) {
   var note = document.getElementById('rp-gridnote');
   note.textContent = '';
   if (!rep.rows.length) { note.textContent = hubT('rep.gridNoAthletes'); return; }
-  var cols = rep.recs.slice(-MAX_COLS);
+  var cols = rep.recs.slice(-MAX_COLS), days = dayGroups(cols);
   if (rep.recs.length > MAX_COLS) note.textContent = hubT('rep.gridLatest', { max: MAX_COLS, n: rep.recs.length });
   else if (!rep.recs.length) note.textContent = hubT('rep.gridNoRecords');
 
-  var thead = el('thead'); var hr = el('tr');
-  var h0 = el('th', 'rp-name', hubT('rep.hAthlete')); hr.appendChild(h0);
-  cols.forEach(function (r) {
-    var th = el('th', 'rp-sess', String(parseInt(r.date.slice(8, 10), 10)));
-    th.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r);
+  var thead = el('thead'); var hr = el('tr'), hr2 = el('tr');
+  var h0 = el('th', 'rp-name', hubT('rep.hAthlete')); h0.rowSpan = 2; hr.appendChild(h0);
+  days.forEach(function (g) {
+    var th = el('th', 'rp-day' + (g === days[0] ? '' : ' rp-ds')); th.appendChild(el('span', null, hubFmtDate(g.date, 'wd'))); th.appendChild(el('span', null, g.date.slice(8, 10) + '/' + g.date.slice(5, 7))); th.colSpan = g.recs.length; th.title = hubFmtDate(g.date, 'long');
     hr.appendChild(th);
+    g.recs.forEach(function (r, i) {
+      var t2 = el('th', 'rp-sess' + (i === 0 && g !== days[0] ? ' rp-ds' : ''), sessLabel(r));
+      t2.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r);
+      hr2.appendChild(t2);
+    });
   });
-  [hubT('rep.hTotal')].forEach(function (h) { hr.appendChild(el('th', 'rp-pct', h)); });
-  var thL = el('th', 'rp-pct rp-les', hubT('rep.hLessons')); hr.appendChild(thL);
-  thead.appendChild(hr); t.appendChild(thead);
+  [hubT('rep.hTotal'), hubT('rep.hLessons')].forEach(function (h, k) { var th = el('th', 'rp-pct' + (k ? ' rp-les' : ''), h); th.rowSpan = 2; hr.appendChild(th); });
+  thead.appendChild(hr); thead.appendChild(hr2); t.appendChild(thead);
 
   var tb = el('tbody');
   rep.rows.forEach(function (row) {
     var tr = el('tr');
     tr.appendChild(el('td', 'rp-name', row.a.name));
-    cols.forEach(function (r) {
+    days.forEach(function (g) { g.recs.forEach(function (r, i) {
       var m = r.marks && r.marks[row.a.id];
       var code = m && CODES.indexOf(m.s) > -1 ? m.s : 'U';
-      var td = el('td');
+      var td = el('td', i === 0 && g !== days[0] ? 'rp-ds' : '');
       var c = el('span', 'rp-cell ' + code, code === 'U' ? '' : hubT('common.mark.' + code + '.cell'));
       c.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r) + ' · ' + (code === 'U' ? hubT('common.unmarked') : markNameOf(code)) + (m && m.note ? ' · ' + m.note : '');
       td.appendChild(c); tr.appendChild(td);
-    });
+    }); });
     [row.rateT].forEach(function (v) {
       var pc = el('td', 'rp-pct' + (v != null && v < THRESHOLD ? ' low' : '')); pc.appendChild(numSpan(pct(v))); tr.appendChild(pc);
     });
@@ -581,7 +609,6 @@ function renderGroups(rep) {
 /* ═══════════════════════════════════════
    BOOT
 ═══════════════════════════════════════ */
-renderLegend();
 initControls();
 document.getElementById('rp-excl').addEventListener('change', function (ev) { F.excl = ev.target.checked; renderControls(); render(); });
 document.getElementById('rp-from').addEventListener('change', function (ev) { F.from = ev.target.value; renderControls(); loadRecords(); });
@@ -595,7 +622,7 @@ document.getElementById('rp-exp-log').addEventListener('click', function () {
 
 /* Language switch: rebuild option labels and re-render from state (nothing is reloaded). */
 window.addEventListener('hub:lang', function () {
-  setSubtitle(); buildOptions(); renderControls(); renderLegend();
+  setSubtitle(); buildOptions(); renderControls();
   if (user && document.getElementById('rp-body').style.display === 'block') render();
 });
 setSubtitle();

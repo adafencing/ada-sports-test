@@ -156,8 +156,8 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     ok(label + ': HPD: toggles are shown but disabled, no Save button', (await ls('a1')).dis === true && !(await ev("!!document.getElementById('at-save')")));
     // ---- reports
     role = 'coach'; await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
-    const hdr = await ev("Array.from(document.querySelectorAll('#rp-grid thead th')).map(function(t){return t.textContent}).slice(-4).join('|')");
-    ok(label + ' reports: the grid has a "Lessons" column after Total %', hdr.split('|')[3] === 'Lessons' && hdr.split('|')[2] === 'Total %', hdr);
+    const hdr = await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).map(function(t){return t.textContent}).join('|')");
+    ok(label + ' reports: the grid has a "Lessons" column after Total %', hdr === 'Total %|Lessons', hdr);
     const rows = await ev("JSON.stringify(Array.from(document.querySelectorAll('#rp-grid tbody tr')).map(function(r){var c=r.querySelectorAll('td');return [c[0].textContent,c[c.length-1].textContent]}))").then(JSON.parse);
     // Ali: r1 (P, ticked) + r2 (L, ticked) = 2; r3 (absent, stale tick), r4 (false), r5 (none) and today's record (P, ticked) -> today is inside the 30 days: 2026-12-16 a1 P ticked = 3
     ok(label + ' reports: lessons per athlete = ticked records where the athlete was P / L (Ali 3 incl. today\'s record; Bader 1: r2; Dina 0); an absent athlete\'s stale tick and false do not count', JSON.stringify(rows) === '[["Ali Senior","3"],["Bader Senior","1"],["Dina Senior","0"]]', JSON.stringify(rows));
@@ -167,7 +167,7 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
     const logRows = csvs[1] ? csvs[1].slice(1).map(r => r.split(',')) : [];
     ok(label + ' reports: log CSV has a "Lesson" column last: 1 for a ticked P / L mark, empty otherwise (4 ticks in total: Ali 3, Bader 1)', csvs[1] && csvs[1][0].split(',').pop() === 'Lesson' && logRows.filter(r => r[r.length - 1] === '1').length === 4 && logRows.every(r => r[r.length - 1] === '1' || r[r.length - 1] === ''), JSON.stringify(csvs[1] && csvs[1].slice(0, 3)));
     await open(base, '/fencing-hub/attendance/reports/', 'ar'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
-    ok(label + ' reports (ar): the column is headed "الدروس"', (await ev("Array.from(document.querySelectorAll('#rp-grid thead th')).pop().textContent")) === 'الدروس');
+    ok(label + ' reports (ar): the column is headed "الدروس"', (await ev("Array.from(document.querySelectorAll('#rp-grid thead th.rp-pct')).pop().textContent")) === 'الدروس');
     await setW(390); await open(base, '/fencing-hub/attendance/reports/', 'en'); await waitFor("document.querySelectorAll('#rp-grid tbody tr').length>0", 20000); await sleep(200);
     ok(label + ' reports 390px: no horizontal page scroll (the grid scrolls inside its own box)', await noScrollX());
     await setW(1400);

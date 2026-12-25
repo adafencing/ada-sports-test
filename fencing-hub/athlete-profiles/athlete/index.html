@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=07d08fc1"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=07cddc98"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -147,6 +147,7 @@ function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1
 function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
 function last30(todayISO) { var t = parseISO(todayISO); return [toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 29)), todayISO]; }
 function rateOf(att, cnt, e, excl) { var den = cnt - (excl ? e : 0); return den > 0 ? att / den : null; }   // verbatim from Attendance Reports
+function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) {       // verbatim from Attendance Reports (rows + the session list)
   var ids = {};
   athletes.forEach(function (a) { ids[a.id] = true; });
@@ -157,7 +158,7 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
     }
     return true;
   }).sort(function (a, b) {
-    return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+    return (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (sessRank(a) - sessRank(b)) ||   // within a day: Training 1, Training 2, then older records by time
            ((a.time || '') < (b.time || '') ? -1 : (a.time || '') > (b.time || '') ? 1 : 0) ||
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
