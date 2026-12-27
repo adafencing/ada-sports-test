@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=8a8325a7"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=554a2104"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -55,6 +55,10 @@ body{min-height:0}
 .m-head .hub-user-chev{display:none}
 .m-head .hub-user-dot{width:36px;height:36px}
 #hub-menu-ada{display:none!important}
+/* assistant coach: Training and Season are view only (body.m-ro, set on ada:ready; every writer is also refused in roInstallHooks) */
+body.m-ro .td-add,body.m-ro .se-more,body.m-ro #comp-result-btn,body.m-ro #comp-add-toggle,body.m-ro #comp-add-form,body.m-ro [id^=comp-del-],body.m-ro [id^=comp-edit-mob-],
+body.m-ro #sess-save-btn,body.m-ro #sess-delete-btn,body.m-ro .mob-ex-add-btn,body.m-ro #mob-ex-group-btn{display:none!important}
+body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.m-ro #mob-exercise-rec-section{pointer-events:none}
 .pf-apps{flex-shrink:0;padding:8px 12px 0}
 .pf-apps-list{display:flex;flex-direction:column;margin-top:6px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;overflow:hidden}
 .pf-apps-list[hidden]{display:none}
@@ -2219,6 +2223,38 @@ function athInstallHooks() {
   };
 }
 athInstallHooks();
+
+/* ── Assistant coach: Training and Season are VIEW ONLY on coach mobile ──
+   The controls are hidden by body.m-ro (CSS above); this layer refuses every writer when it is called directly (console, a stale handler, a test), so nothing can
+   be saved. Attendance, Athletes (view) and Performance (bouts) are untouched. The head coach's code path is unchanged: planViewOnly() is false for everyone else. */
+function planViewOnly() { var u = window.ADA_USER; return !!u && u.role === 'assistantCoach'; }
+function roInstallHooks() {
+  function wrap(name, how) {
+    var o = window[name]; if (typeof o !== 'function') { console.warn('[ADA] view-only hook: no function', name); return; }
+    window[name] = function () {
+      if (planViewOnly()) {
+        if (how === 'alert') athNotice(hubT('mob.ro.alert'));
+        else if (how === 'promise') { console.warn('[ADA] view only: ' + name + ' refused for an assistant coach'); return Promise.resolve(); }
+        return;
+      }
+      return o.apply(this, arguments);
+    };
+  }
+  ['setWeekPhase', 'addCompetition', 'editCompPrioMob', 'editCompFieldMob', 'deleteCompetition', 'confirmDeleteCompMob', 'saveCompResultMobile', 'saveSession', 'deleteSession'].forEach(function (n) { wrap(n, 'alert'); });
+  ['openPhaseSheet', 'openCompResultSheet', 'toggleCompEditMob', 'toggleCompAddForm'].forEach(function (n) { wrap(n, 'quiet'); });
+  ['saveSeasonToFirestore', 'saveSessionToFirestore', 'saveAthleteSeason', 'saveAthleteDay'].forEach(function (n) { wrap(n, 'promise'); });
+  var oOS = window.openSessEditor;
+  window.openSessEditor = function (editISO, dateISO, idx) {
+    if (!planViewOnly()) return oOS.apply(this, arguments);
+    if (typeof idx !== 'number') return;                         // "+ Session": refused
+    var r = oOS.apply(this, arguments);                          // an existing session opens to be READ: fields locked, no Save / Delete (CSS), title says so
+    ['sess-type-select', 'sess-name-input', 'sess-note-input'].forEach(function (id) { var e = document.getElementById(id); if (e) e.disabled = true; });
+    var t = document.getElementById('ov-sess-title'); if (t) t.textContent = hubT('mob.ro.sessTitle');
+    return r;
+  };
+}
+roInstallHooks();
+window.addEventListener('ada:ready', function () { if (planViewOnly()) document.body.classList.add('m-ro'); });
 
 
 /* ── Individual plan dropdown (Season Plan header). Left dropdown = team plans (the template switcher); this one lists ONLY the athletes of the

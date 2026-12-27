@@ -252,7 +252,12 @@ const FAKE_GATE = (role) => `
     await sleep(800);
     // (the old mobile top bar, weekly strip and per-type defaults tests are gone with the old page: the five-tab mobile is covered by coach-mobile.js)
     // ---- write guard (mobile): same story through saveSessionToFirestore ----
-    { const sunISO = isoPlus(buildFixture().startDate, 14), wk2 = "window.__micro.week_2", bannerOn = "getComputedStyle(document.getElementById('micro-conflict-banner')).display!=='none'";
+    if (r === 'assistantCoach') {      // 2026-12: an assistant is VIEW ONLY on mobile Training / Season: the same saves write nothing (coach-mobile.js covers the rest)
+      const m0 = await ev("window.__writes.filter(function(w){return /\\/microcycles\\/week_/.test(w.path)}).length");
+      await ev("saveSessionToFirestore('" + isoPlus(buildFixture().startDate, 14) + "',{type:'technical',name:'M1',dur:61,rpe:5,note:'',exercises:[],weekIdx:2,dayKey:'Sun'},false); true"); await sleep(400);
+      ok('mobile (assistantCoach): a session save is refused - no microcycle written', (await ev("window.__writes.filter(function(w){return /\\/microcycles\\/week_/.test(w.path)}).length")) === m0);
+    }
+    if (r === 'coach') { const sunISO = isoPlus(buildFixture().startDate, 14), wk2 = "window.__micro.week_2", bannerOn = "getComputedStyle(document.getElementById('micro-conflict-banner')).display!=='none'";
       const microWrites = () => ev("window.__writes.filter(function(w){return /\\/microcycles\\/week_/.test(w.path)}).length");
       const sv = (name, dur) => "saveSessionToFirestore('" + sunISO + "',{type:'technical',name:'" + name + "',dur:" + dur + ",rpe:5,note:'',exercises:[],weekIdx:2,dayKey:'Sun'},false);";
       const m0 = await microWrites();

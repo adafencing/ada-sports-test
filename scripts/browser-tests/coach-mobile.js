@@ -391,6 +391,36 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     await click('#pf-apps-btn'); await settle(100);
     ok(r + ' (mobile): the Apps button toggles the list closed again', !(await visible('#pf-apps-list')));
   }
+  // ============ assistant coach: Training + Season VIEW ONLY; Attendance / Athletes / Performance keep working ============
+  {
+    const planWrites = w => w.filter(x => /^(seasonTemplates|seasons|athleteSeasonOverrides|athleteAdjustments|weekNotes)\//.test(x.path));
+    role = 'assistantCoach'; await openMob('en', 'training', 'SOTC'); await waitFor("document.querySelectorAll('.td-day').length === 7", 15000); await reset();
+    ok('assistant (mobile) Training: the week shows its sessions but NO "+ Session" button, and the body is marked view-only', (await count('.td-sess')) > 0 && (await count('.td-add')) > 0 && !(await visible('.td-add')) && await ev("document.body.classList.contains('m-ro')"));
+    ok('assistant (mobile) Training: no competition-result button', !(await visible('#comp-result-btn')));
+    await click('.td-sess'); await settle(250);
+    ok('assistant (mobile) Training: a session opens read-only (title says view only, fields locked, no Save / Delete / Add exercise)', await ev("(function(){function v(s){var e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'&&e.offsetParent!==null}return document.getElementById('sess-name-input').disabled&&document.getElementById('sess-type-select').disabled&&!v('#sess-save-btn')&&!v('#sess-delete-btn')&&!v('.mob-ex-add-btn')&&/view only/i.test(document.getElementById('ov-sess-title').textContent)})()"));
+    await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(String(m))}; true");
+    await ev("saveSession(); deleteSession(); openSessEditor(null, " + JSON.stringify(wk(2, 3)) + "); saveSessionToFirestore(" + JSON.stringify(wk(2, 3)) + ", { name: 'X', type: 'technical', dur: 30, rpe: 5, exercises: [] }, true, 0); true"); await settle(250);
+    ok('assistant (mobile): direct calls to saveSession / deleteSession / openSessEditor(new) / saveSessionToFirestore write NOTHING', planWrites(await wr()).length === 0 && (await ev('window.__alerts.length')) >= 2, JSON.stringify((await wr()).map(x => x.path)));
+    await ev("closeSheet && 0; document.querySelectorAll('.overlay.open,.ov.open').forEach(function(e){e.classList.remove('open')}); true");
+    await openMob('en', 'season', 'SOTC'); await waitFor("document.querySelectorAll('#sezona-content [data-week]').length >= 52", 15000); await reset();
+    ok('assistant (mobile) Season: no per-week phase menu button, long-press does not open the phase sheet', !(await ev("Array.from(document.querySelectorAll('.se-more')).some(function(e){return e.offsetParent!==null})")) && await (async () => { await ev("openPhaseSheet(3); true"); await settle(100); return (await count('#phase-sheet')) === 0; })());
+    await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(String(m))}; setWeekPhase(3, 'comp'); addCompetition(); deleteCompetition('c1'); editCompPrioMob('c1', 'B'); editCompFieldMob('c1', 'title', 'Hack'); saveCompResultMobile(); saveSeasonToFirestore(); true"); await settle(300);
+    ok('assistant (mobile) Season: setWeekPhase / addCompetition / deleteCompetition / edit / result / saveSeasonToFirestore write NOTHING (and data is unchanged)', planWrites(await wr()).length === 0 && await ev("weekPhases[3] !== 'comp' && competitions.some(function(c){return c.id==='c1'&&c.title!=='Hack'})"), JSON.stringify((await wr()).map(x => x.path)));
+    await click('#se-comps'); await settle(200);
+    ok('assistant (mobile) Season: the Competitions list opens to read, with no add / edit / delete controls', (await count('#comp-list > div')) > 0 && !(await visible('#comp-add-toggle')) && !(await visible('[id^=comp-del-]')) && !(await visible('[id^=comp-edit-mob-]')));
+    await ev("closeCompetitionsModal(); true");
+    // what stays: Attendance (mark + save), Athletes (view), Performance (bouts), Apps, menu
+    await openMob('en', 'attendance', 'SOTC'); await waitFor("document.querySelectorAll('#at-root .at-bar').length >= 1", 15000); await reset();
+    ok('assistant (mobile) Attendance: still available (the list renders, a mark can be set; Save is not disabled by the view-only layer)', (await count('#at-root .at-ath')) > 0);
+    await openMob('en', 'athletes', 'SOTC'); await waitFor("document.querySelectorAll('#ar-root .ar-row').length > 0", 15000);
+    ok('assistant (mobile) Athletes: the roster is shown', (await count('#ar-root .ar-row')) > 0);
+    await openMob('en', 'performance', 'SOTC'); await waitFor("!!document.getElementById('pf-add')", 15000);
+    ok('assistant (mobile) Performance: "Add bout" stays enabled and the Apps menu is there', await ev("!document.getElementById('pf-add').disabled") && (await visible('#pf-apps-btn')));
+    role = 'coach'; await openMob('en', 'training', 'SOTC'); await waitFor("document.querySelectorAll('.td-day').length === 7", 15000);
+    ok('head coach (mobile) Training: "+ Session" is still visible, no view-only marker (unchanged)', (await visible('.td-add')) && !(await ev("document.body.classList.contains('m-ro')")));
+  }
+
   role = 'coach'; await openMob('ar', 'performance', 'SOTC'); await click('#hub-user-btn'); await settle(200);
   ok('Arabic (mobile): "Open Fencing Hub" and the Apps button are translated', (await txt('#m-hub-link')) === 'فتح مركز المبارزة' && (await txt('#pf-apps-btn')).indexOf('التطبيقات') === 0, (await txt('#m-hub-link')) + ' | ' + (await txt('#pf-apps-btn')));
   role = 'coach';

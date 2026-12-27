@@ -118,6 +118,7 @@ const EXPECT = [
   ['assistantCoach', 'fencing', '/fencing/coach-mobile.html', true],
   ['assistantCoach', 'fencing', '/fencing-hub/', false, true],
   ['athlete', 'fencing', '/fencing/coach-desktop.html', false],
+  ['athlete', 'fencing', '/fencing/coach-mobile.html', false],
   ['hpd', 'fencing', '/fencing/coach-desktop.html', false],
   ['hpd', 'fencing', '/fencing/coach-mobile.html', false],
   ['coach', 'fencing', '/fencing/coach-mobile.html', true],
@@ -162,7 +163,7 @@ function check(name, ok, detail) {
     // The ONE intended difference from the frozen baseline: a coach/assistant on exactly '/<their discipline>-hub'.
     // Third intended difference (2026-12, role split): a FENCING assistant on the Hub / desktop coach app goes to the mobile coach app; a fencing athlete on the desktop coach app goes to the athlete app
     const asstBlocked = role === 'assistantCoach' && disc === 'fencing' && (p === '/fencing-hub' || p.indexOf('/fencing-hub/') === 0 || p === '/fencing/coach-desktop.html');
-    const athDeskBlocked = role === 'athlete' && disc === 'fencing' && p === '/fencing/coach-desktop.html';
+    const athDeskBlocked = role === 'athlete' && disc === 'fencing' && (p === '/fencing/coach-desktop.html' || p === '/fencing/coach-mobile.html');
     const intended = (role === 'coach' || role === 'assistantCoach') && !!disc && p === '/' + disc + '-hub';
     // Second intended difference (2026-12): a FENCING head coach / assistant who is sent away from a page goes to the Fencing Hub, not to the ADA coach app
     const intended2 = (role === 'coach' || role === 'assistantCoach') && disc === 'fencing' && a.kind === 'redirect';
@@ -225,6 +226,10 @@ function check(name, ok, detail) {
     check('gate: hpd on a hub page at ' + w + 'px stays (ada:ready)', x.kind === 'ready' && !x.href, x.kind);
     x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
     check('gate landing: fencing athlete on coach-desktop at ' + w + 'px -> /fencing/athlete.html', x.href === '/fencing/athlete.html', x.href);
+    x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing/coach-mobile.html', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing athlete on coach-mobile at ' + w + 'px -> /fencing/athlete.html', x.href === '/fencing/athlete.html' && !x.hasUser, x.href);
+    x = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing/coach-mobile.html', hasDoc: true, innerWidth: w });
+    check('gate landing: hpd on coach-mobile at ' + w + 'px -> /fencing-hub/', x.href === '/fencing-hub/' && !x.hasUser, x.href);
     x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, innerWidth: w });
     check('gate landing: fencing athlete on a hub page at ' + w + 'px -> /fencing/athlete.html', x.href === '/fencing/athlete.html', x.href);
     x = await run(NEW_SRC, { role: 'assistantCoach', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, innerWidth: w });
@@ -268,7 +273,8 @@ function check(name, ok, detail) {
     check('next: ...a hub page wins too (head coach)', N('coach', 'fencing', '/fencing-hub/periodization/weeks/?cat=Senior#week-4') === '/fencing-hub/periodization/weeks/?cat=Senior#week-4');
     check('next: a fencing assistant cannot be sent to the hub or the desktop app (mobile app applies)', N('assistantCoach', 'fencing', '/fencing-hub/periodization/weeks/') === '/fencing/coach-mobile.html' && N('assistantCoach', 'fencing', '/fencing/coach-desktop.html?week=3') === '/fencing/coach-mobile.html');
     check('next: ...but the mobile app link is honoured', N('assistantCoach', 'fencing', '/fencing/coach-mobile.html?x=1') === '/fencing/coach-mobile.html?x=1');
-    check('next: a fencing athlete cannot be sent to the desktop coach app', N('athlete', 'fencing', '/fencing/coach-desktop.html') === '/fencing/athlete.html');
+    check('next: a fencing athlete cannot be sent to a coach app (desktop or mobile)', N('athlete', 'fencing', '/fencing/coach-desktop.html') === '/fencing/athlete.html' && N('athlete', 'fencing', '/fencing/coach-mobile.html') === '/fencing/athlete.html');
+    check('next: hpd cannot be sent to coach-mobile (default applies)', N('hpd', 'fencing', '/fencing/coach-mobile.html') === '/fencing-hub/');
     check('next: ...the standalone-style hub path', N('coach', 'fencing', '/fencing-hub/attendance/') === '/fencing-hub/attendance/');
     check('next: a handball coach\'s own page wins', N('coach', 'handball', '/handball/coach-mobile.html') === '/handball/coach-mobile.html');
     check('next: hpd -> a hub page wins', N('hpd', 'fencing', '/fencing-hub/periodization/season/') === '/fencing-hub/periodization/season/');

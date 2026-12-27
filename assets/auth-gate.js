@@ -65,7 +65,7 @@
     // Fencing role split (not in the standalone Attendance app): the Fencing Hub and fencing/coach-desktop.html are for the head coach (and the HPD, hub only).
     // An assistant coach works on fencing/coach-mobile.html only; an athlete never opens the desktop coach app. Anything else here falls through to the folder rule below.
     var inDesk = /^\/fencing\/coach-desktop(\.html)?$/.test(path);
-    if (role === 'athlete' && inDesk) return false;
+    if (role === 'athlete' && (inDesk || /^\/fencing\/coach-mobile(\.html)?$/.test(path))) return false;   // an athlete never opens a fencing coach app (HPD: not in /fencing/ at all, so already sent to the Hub)
     if (role === 'assistantCoach' && !window.ADA_APP_HOME && (inDesk || path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0)) return false;   // the standalone Attendance app (ADA_APP_HOME) stays open to assistants
     // Coaches (head + assistant) and athletes must be inside their sport folder
     var sportFolder = '/' + (discipline||'other') + '/';
