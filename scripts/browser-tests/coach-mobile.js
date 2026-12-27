@@ -425,6 +425,25 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('Arabic (mobile): "Open Fencing Hub" and the Apps button are translated', (await txt('#m-hub-link')) === 'فتح مركز المبارزة' && (await txt('#pf-apps-btn')).indexOf('التطبيقات') === 0, (await txt('#m-hub-link')) + ' | ' + (await txt('#pf-apps-btn')));
   role = 'coach';
 
+  // ============ opening plan: the Senior plan (Training + Season share one target) ============
+  {
+    // "Cadet Plan" (U17, the org DEFAULT) sorts before everything else; Senior must still open. Variants: 1 Senior team attached; 2 only the NAME says Senior; 3 nothing Senior -> the org default.
+    const variant = (v) => "var D = window.__docs, P = 'seasonTemplates/u1/templates/'; D[P + 'T0'] = JSON.parse(JSON.stringify(D[P + 'T1'])); D[P + 'T0'].name = 'Cadet Plan'; D[P + 'T0'].team = 'U17'; D[P + 'T0'].isDefault = true; D[P + 'T1'].isDefault = false;" +
+      (v >= 2 ? " delete D[P + 'T1'].team;" : "") + (v >= 3 ? " D[P + 'T1'].name = 'Plan Z'; D[P + 'T0'].isDefault = true;" : "");
+    const opened = async (tab) => { await openMob('en', tab, 'SOTC'); await waitFor(tab === 'season' ? "!!document.getElementById('season-select')" : "document.querySelectorAll('.td-day').length === 7", 15000); await settle(150); return ev("JSON.stringify({ t: currentSeasonTarget && currentSeasonTarget.templateId, sel: (document.getElementById('season-select') || {}).value, opts: Array.from(document.querySelectorAll('#season-select option')).map(function(o){return o.textContent}) })").then(JSON.parse); };
+    for (const [v, want, why] of [[1, 'T1', 'the template attached to Senior wins over the default Cadet plan that sorts first'], [2, 'T1', 'no Senior team field: the name "Senior Plan" wins'], [3, 'T0', 'nothing Senior: the org default']]) {
+      EXTRA = variant(v);
+      for (const tab of ['training', 'season']) {
+        const r = await opened(tab);
+        ok('opening plan (' + tab + ', variant ' + v + '): ' + why + ' -> ' + want, r.t === want, JSON.stringify(r));
+      }
+    }
+    EXTRA = variant(1);
+    const r = await opened('season');
+    ok('opening plan: the coach can still switch plans (Cadet is in the selector) and the switch is not remembered on the next open', r.opts.length >= 4 && r.opts.some(o => /Cadet/.test(o)) && await (async () => { await ev("var s=document.getElementById('season-select'); s.selectedIndex = Array.from(s.options).findIndex(function(o){return /Cadet/.test(o.textContent)}); s.dispatchEvent(new Event('change')); true"); await settle(500); const sw = await ev("currentSeasonTarget.templateId"); const again = await opened('season'); return sw === 'T0' && again.t === 'T1'; })());
+    EXTRA = '';
+  }
+
   // ============ Arabic ============
   ok('Arabic: loads, tabs translated, layout stays LTR', await openMob('ar') && eq(await sels('#m-nav button'), ['الحضور', 'التدريب', 'الموسم', 'اللاعبون', 'الأداء']) && (await ev("document.documentElement.dir")) === 'ltr', JSON.stringify(await sels('#m-nav button')));
   ok('Arabic: no raw i18n keys leak into any tab', await (async () => { for (const t of ['attendance', 'training', 'season', 'athletes', 'performance']) { await ev("goTab('" + t + "'); true"); await settle(250); if (/\bmob\.[a-z]+\.|\bper\.[a-z]+\.|\batt\.[a-z]+\b/.test(await ev("document.getElementById('layer-app').innerText"))) return false; } return true; })());

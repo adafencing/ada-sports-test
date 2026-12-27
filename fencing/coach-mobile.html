@@ -784,13 +784,17 @@ function seasonDocRef(db, target) {
   return db.collection('seasons').doc(target.orgId); // legacy fallback
 }
 
-// The plan the Training / Season tabs open on: the org default, else the first by name (null only when the org has zero templates). Deliberately NO per-device
-// "last used" memory - that could open a different plan than the one the desktop shows. The plan bar's selector then switches to any template by id.
+// The plan the Training AND Season tabs open on (one shared target, resolved once at boot), in this order: the template attached to category Senior (team === 'Senior',
+// the default one first) -> a template whose name starts with "Senior" -> the org default -> the first by name (null only when the org has zero templates).
+// Deliberately NO per-device "last used" memory - that could open a different plan than the one the desktop shows. The plan bar's selector then switches to any template by id.
 function pickBootTemplate(orgId, list) {
   if (!list || !list.length) return null;
-  var def = list.filter(function(t){ return t.isDefault; })[0];
-  if (def) return def.id;
-  return list.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })[0].id;
+  var byName = list.slice().sort(function(a,b){ return (b.isDefault?1:0) - (a.isDefault?1:0) || a.name.localeCompare(b.name); });   // default first, then by name
+  var hit = byName.filter(function(t){ return t.team === 'Senior'; })[0]
+    || byName.filter(function(t){ return /^senior/i.test(String(t.name || '').trim()); })[0]
+    || byName.filter(function(t){ return t.isDefault; })[0]
+    || byName[0];
+  return hit.id;
 }
 
 // The org's templates [{id, name, isDefault}], default first then by name. The ONE template query on this page: used by
@@ -798,7 +802,7 @@ function pickBootTemplate(orgId, list) {
 var seasonTemplatesList = [];
 async function loadTemplateList(db, orgId) {
   const snap = await db.collection('seasonTemplates').doc(orgId).collection('templates').get();
-  seasonTemplatesList = snap.docs.map(function(d){ var x = d.data(); return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault }; })
+  seasonTemplatesList = snap.docs.map(function(d){ var x = d.data(); return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, team: x.team || null }; })
     .sort(function(a,b){ return (b.isDefault?1:0) - (a.isDefault?1:0) || a.name.localeCompare(b.name); });
   return seasonTemplatesList;
 }
