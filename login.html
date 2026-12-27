@@ -110,7 +110,8 @@ function buildDest(role, discipline) {
   if (role === 'athlete')    return '/' + (discipline||'individual-general') + '/athlete.html';
   if (role === 'hpd')        return '/fencing-hub/';   // High Performance Director: the Fencing Hub only
   if (role === 'coach' || role === 'assistantCoach') {
-    if (discipline === 'fencing') return '/fencing-hub/';   // fencing head coach + assistant: the Fencing Hub first (ADA is one click away on its Home); every other sport keeps its coach app
+    if (discipline === 'fencing' && role === 'assistantCoach') return '/fencing/coach-mobile.html';   // fencing assistant: the mobile coach app on any device (never the Hub or the desktop app)
+    if (discipline === 'fencing') return '/fencing-hub/';   // fencing head coach: the Fencing Hub first (ADA is one click away on its Home); every other sport keeps its coach app
     var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
     return '/' + (discipline||'individual-general') + '/' + app;
   }
@@ -124,6 +125,8 @@ function nextAllowed(role, discipline, path) {
   if (role === 'admin')      return path.indexOf('/admin/') === 0;
   if (role === 'hpd')        return path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0;
   var folder = '/' + (discipline || 'other') + '/';
+  if (role === 'assistantCoach' && discipline === 'fencing') return path.indexOf('/fencing/') === 0 && !/^\/fencing\/coach-desktop/.test(path);   // no Hub, no desktop app
+  if (role === 'athlete' && /^\/fencing\/coach-desktop/.test(path)) return false;
   if (role === 'coach' || role === 'assistantCoach') { var hub = '/' + (discipline || 'other') + '-hub'; return path.indexOf(folder) === 0 || path === hub || path.indexOf(hub + '/') === 0; }
   if (role === 'athlete') return path.indexOf(folder) === 0;
   return false;

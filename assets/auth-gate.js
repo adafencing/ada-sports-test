@@ -47,7 +47,8 @@
     if (role === 'athlete')    return '/' + (discipline||'other') + '/athlete.html';
     if (role === 'hpd')        return '/fencing-hub/';          // the HPD lives in the Fencing Hub only
     if (role === 'coach' || role === 'assistantCoach') {
-      if (discipline === 'fencing') return '/fencing-hub/';   // fencing staff: the Fencing Hub first; every other sport unchanged
+      if (discipline === 'fencing' && role === 'assistantCoach') return '/fencing/coach-mobile.html';   // fencing assistant: the mobile coach app on any device (no Hub, no desktop app)
+      if (discipline === 'fencing') return '/fencing-hub/';   // fencing head coach: the Fencing Hub first; every other sport unchanged
       var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       return '/' + (discipline||'other') + '/' + app;
     }
@@ -61,6 +62,11 @@
     if (role === 'admin')      return path.indexOf('/admin/')      === 0;
     // High Performance Director: /fencing-hub and /fencing-hub/... ONLY (never an ADA page of any sport, whatever the discipline field says)
     if (role === 'hpd')        return path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0;
+    // Fencing role split (not in the standalone Attendance app): the Fencing Hub and fencing/coach-desktop.html are for the head coach (and the HPD, hub only).
+    // An assistant coach works on fencing/coach-mobile.html only; an athlete never opens the desktop coach app. Anything else here falls through to the folder rule below.
+    var inDesk = /^\/fencing\/coach-desktop(\.html)?$/.test(path);
+    if (role === 'athlete' && inDesk) return false;
+    if (role === 'assistantCoach' && !window.ADA_APP_HOME && (inDesk || path === '/fencing-hub' || path.indexOf('/fencing-hub/') === 0)) return false;   // the standalone Attendance app (ADA_APP_HOME) stays open to assistants
     // Coaches (head + assistant) and athletes must be inside their sport folder
     var sportFolder = '/' + (discipline||'other') + '/';
     if (role === 'coach' || role === 'assistantCoach') {

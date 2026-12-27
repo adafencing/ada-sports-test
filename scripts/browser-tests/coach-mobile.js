@@ -373,6 +373,28 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('assistant (mobile): the individual season is view only - the edit is refused with a notice and nothing is written', (await wr()).length === 0 && (await ev('window.__alerts.join()')).includes('View only'), await ev('window.__alerts.join()'));
   role = 'coach';
 
+  // ============ role split (2026-12): profile menu per role + Performance "Apps" menu ============
+  const APPS = [['Fencing Pool', 'https://fencingpool.netlify.app/'], ['DE Brackets', 'https://debrackets.netlify.app/'], ['Team Relay', 'https://fencing-team-sheet.netlify.app/']];
+  for (const [r, isHead] of [['coach', true], ['assistantCoach', false]]) {
+    role = r; await openMob('en', 'performance', 'SOTC');
+    await click('#hub-user-btn'); await settle(200);
+    const hub = await ev("(function(){var a=document.querySelector('#hub-user-menu #m-hub-link');return a?JSON.stringify({t:a.textContent.trim(),h:a.getAttribute('href')}):null})()").then(x => x && JSON.parse(x));
+    ok(r + ' (mobile): profile menu ' + (isHead ? 'has "Open Fencing Hub" -> /fencing-hub/' : 'has NO hub link'), isHead ? !!hub && hub.t === 'Open Fencing Hub' && hub.h === '/fencing-hub/' : hub === null, JSON.stringify(hub));
+    const items = await sels('#hub-user-menu .hub-menu-item, #hub-user-menu .m-del-link');
+    ok(r + ' (mobile): profile menu keeps Sign out + Delete account (no hub dependency), and no hidden-only ADA/hub item is visible', items.includes('Sign out') && items.includes('Delete account') && !(await visible('#hub-menu-ada')), JSON.stringify(items));
+    ok(r + ' (mobile): Delete account opens the in-page delete dialog; Sign out is the menu button', await (async () => { await click('#m-del-link'); await settle(150); const open = await ev("document.getElementById('del-modal-overlay').classList.contains('open')"); await ev("closeDeleteModal(); true"); return open && (await count('#hub-menu-signout')) === 1; })());
+    await ev("document.getElementById('hub-user-btn').click(); true"); await settle(100);
+    await click('#pf-apps-btn'); await settle(150);
+    const links = await ev("JSON.stringify(Array.from(document.querySelectorAll('#pf-apps-list a')).map(function(a){return [a.textContent.trim(),a.getAttribute('href'),a.getAttribute('target'),a.getAttribute('rel')]}))").then(JSON.parse);
+    ok(r + ' (mobile): Performance "Apps" menu lists the three fencing apps, each opening in a new tab (rel=noopener)', eq(links.map(x => x.slice(0, 2)), APPS) && links.every(x => x[2] === '_blank' && x[3] === 'noopener') && await visible('#pf-apps-list'), JSON.stringify(links));
+    ok(r + ' (mobile): the Apps list URLs are the Hub list (HUB_TRAINING_APPS), not a copy', eq(links.map(x => x[1]), await ev('HUB_TRAINING_APPS.map(function(a){return a.href})')));
+    await click('#pf-apps-btn'); await settle(100);
+    ok(r + ' (mobile): the Apps button toggles the list closed again', !(await visible('#pf-apps-list')));
+  }
+  role = 'coach'; await openMob('ar', 'performance', 'SOTC'); await click('#hub-user-btn'); await settle(200);
+  ok('Arabic (mobile): "Open Fencing Hub" and the Apps button are translated', (await txt('#m-hub-link')) === 'فتح مركز المبارزة' && (await txt('#pf-apps-btn')).indexOf('التطبيقات') === 0, (await txt('#m-hub-link')) + ' | ' + (await txt('#pf-apps-btn')));
+  role = 'coach';
+
   // ============ Arabic ============
   ok('Arabic: loads, tabs translated, layout stays LTR', await openMob('ar') && eq(await sels('#m-nav button'), ['الحضور', 'التدريب', 'الموسم', 'اللاعبون', 'الأداء']) && (await ev("document.documentElement.dir")) === 'ltr', JSON.stringify(await sels('#m-nav button')));
   ok('Arabic: no raw i18n keys leak into any tab', await (async () => { for (const t of ['attendance', 'training', 'season', 'athletes', 'performance']) { await ev("goTab('" + t + "'); true"); await settle(250); if (/\bmob\.[a-z]+\.|\bper\.[a-z]+\.|\batt\.[a-z]+\b/.test(await ev("document.getElementById('layer-app').innerText"))) return false; } return true; })());

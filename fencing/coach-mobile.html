@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=f9ef3d30"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=8a8325a7"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -55,6 +55,11 @@ body{min-height:0}
 .m-head .hub-user-chev{display:none}
 .m-head .hub-user-dot{width:36px;height:36px}
 #hub-menu-ada{display:none!important}
+.pf-apps{flex-shrink:0;padding:8px 12px 0}
+.pf-apps-list{display:flex;flex-direction:column;margin-top:6px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;overflow:hidden}
+.pf-apps-list[hidden]{display:none}
+.pf-apps-list a{display:flex;align-items:center;min-height:44px;padding:0 14px;color:var(--ts-ink);font:600 .88rem var(--ts-body);text-decoration:none;border-top:1px solid var(--ts-border)}
+.pf-apps-list a:first-child{border-top:0}
 .m-del-link{display:block;width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--red);font:600 .8rem var(--ts-body);text-align:left;cursor:pointer;text-decoration:underline}
 /* ── tabs / screens ── */
 #m-planbar{flex-shrink:0;display:none;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--ts-border)}
@@ -390,7 +395,10 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
   <div class="screen" id="s-athletes"><div class="sb" id="ar-root"></div></div>
 
   <!-- 5 PERFORMANCE -->
-  <div class="screen" id="s-performance"><div class="sb" id="pf-root"></div></div>
+  <div class="screen" id="s-performance">
+    <div class="pf-apps" id="pf-apps"><button type="button" class="m-btn ghost" id="pf-apps-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pf-apps-list"></button><div class="pf-apps-list" id="pf-apps-list" role="menu" hidden></div></div>
+    <div class="sb" id="pf-root"></div>
+  </div>
 
   <!-- ATHLETE DETAIL -->
   <div class="overlay" id="ath-overlay">
@@ -3579,8 +3587,15 @@ function installDeleteLink() {
   var menu = $('hub-user-menu');
   if (!menu || menu._delObs) return;
   function add() {
-    if (menu.querySelector('.m-del-link')) return;
     if (menu.querySelector('.hub-menu-codes-top')) return;       // not inside the invite-codes view
+    var u = window.ADA_USER || {}, pw = menu.querySelector('#hub-menu-pw');
+    /* "Open Fencing Hub": the head coach only (an assistant coach has no Hub; the gate sends them back here). Sits above Change password. */
+    if (u.role === 'coach' && pw && !menu.querySelector('#m-hub-link')) {
+      var h = el('a', 'hub-menu-item'); h.id = 'm-hub-link'; h.href = '/fencing-hub/'; h.setAttribute('role', 'menuitem'); h.setAttribute('data-mi', 'hub');
+      h.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.ada) + '<span></span>'; h.lastChild.textContent = hubT('mob.openHub');
+      menu.insertBefore(h, pw);
+    }
+    if (menu.querySelector('.m-del-link')) return;
     var b = el('button', 'm-del-link', hubT('ap.del.title')); b.type = 'button'; b.id = 'm-del-link';
     b.addEventListener('click', function () { if (typeof hubCloseUserMenu === 'function') hubCloseUserMenu(false); openDeleteModal(); });
     menu.appendChild(b);
@@ -3598,8 +3613,31 @@ function installProfileLabel() {
   btn._lblObs.observe(btn, { attributes: true, attributeFilter: ['aria-label'] });
   paint();
 }
-window.addEventListener('hub:lang', function () { setTimeout(installProfileLabel, 0); });
-window.addEventListener('ada:ready', function () { setTimeout(installDeleteLink, 0); setTimeout(installProfileLabel, 0); });
+/* Performance tab "Apps ▾": the three fencing apps, from the Hub's own list (HUB_TRAINING_APPS in hub-constants.js: one place for the URLs), each in a new tab. Every coach role. */
+function paintApps() {
+  var btn = $('pf-apps-btn'), list = $('pf-apps-list');
+  if (!btn || !list) return;
+  btn.textContent = hubT('mob.apps') + ' \u25BE';
+  btn.setAttribute('aria-label', hubT('mob.appsLabel'));
+  list.textContent = '';
+  HUB_TRAINING_APPS.forEach(function (app) {
+    var a = el('a', null, app.title); a.href = app.href; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('role', 'menuitem'); a.dataset.app = app.id;
+    a.addEventListener('click', function () { setAppsOpen(false); });
+    list.appendChild(a);
+  });
+}
+function setAppsOpen(open) { var b = $('pf-apps-btn'), l = $('pf-apps-list'); if (!b || !l) return; l.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+function installApps() {
+  var btn = $('pf-apps-btn');
+  if (!btn || btn._appsInit) return;
+  btn._appsInit = true;
+  btn.addEventListener('click', function () { setAppsOpen($('pf-apps-list').hidden); });
+  document.addEventListener('click', function (e) { if (!$('pf-apps').contains(e.target)) setAppsOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setAppsOpen(false); });
+  paintApps();
+}
+window.addEventListener('hub:lang', function () { setTimeout(installProfileLabel, 0); paintApps(); });
+window.addEventListener('ada:ready', function () { setTimeout(installDeleteLink, 0); setTimeout(installProfileLabel, 0); installApps(); });
 
 </script>
 <script src="/assets/pwa-register.js"></script>

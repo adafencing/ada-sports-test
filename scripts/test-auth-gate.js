@@ -113,8 +113,14 @@ const EXPECT = [
   ['coach', 'fencing', '/fencing-hub/attendance/', true],
   ['coach', 'fencing', '/fencing-hub/attendance/reports/', true],
   ['coach', 'fencing', '/fencing-hub/', true],
-  ['assistantCoach', 'fencing', '/fencing-hub/attendance/', true],
-  ['assistantCoach', 'fencing', '/fencing/coach-desktop.html', true],
+  ['assistantCoach', 'fencing', '/fencing-hub/attendance/', false, true],     // [5] = still allowed in the standalone Attendance app (ADA_APP_HOME)
+  ['assistantCoach', 'fencing', '/fencing/coach-desktop.html', false, true],
+  ['assistantCoach', 'fencing', '/fencing/coach-mobile.html', true],
+  ['assistantCoach', 'fencing', '/fencing-hub/', false, true],
+  ['athlete', 'fencing', '/fencing/coach-desktop.html', false],
+  ['hpd', 'fencing', '/fencing/coach-desktop.html', false],
+  ['hpd', 'fencing', '/fencing/coach-mobile.html', false],
+  ['coach', 'fencing', '/fencing/coach-mobile.html', true],
   ['coach', 'handball', '/fencing-hub/attendance/', false],
   ['coach', 'handball', '/fencing-hub/', false],
   ['coach', 'squash', '/fencing-hub/', false],
@@ -130,7 +136,7 @@ const EXPECT = [
   ['coach', 'fencing', '/fencingX/a', false],          // lookalike folder
   ['coach', 'fencing', '/fencing-hubX/', false],       // lookalike hub folder
   ['coach', 'fencing', '/fencing-hub', true],          // exact hub path without a trailing slash is allowed
-  ['assistantCoach', 'fencing', '/fencing-hub', true],
+  ['assistantCoach', 'fencing', '/fencing-hub', false, true],
   ['coach', 'fencing', '/fencing-hubX', false],        // lookalikes stay rejected
   ['assistantCoach', 'fencing', '/fencing-hubX', false],
   ['assistantCoach', 'fencing', '/fencing-hubX/', false],
@@ -154,11 +160,16 @@ function check(name, ok, detail) {
     const a = await run(OLD_SRC, c), b = await run(NEW_SRC, c);
     n1++;
     // The ONE intended difference from the frozen baseline: a coach/assistant on exactly '/<their discipline>-hub'.
+    // Third intended difference (2026-12, role split): a FENCING assistant on the Hub / desktop coach app goes to the mobile coach app; a fencing athlete on the desktop coach app goes to the athlete app
+    const asstBlocked = role === 'assistantCoach' && disc === 'fencing' && (p === '/fencing-hub' || p.indexOf('/fencing-hub/') === 0 || p === '/fencing/coach-desktop.html');
+    const athDeskBlocked = role === 'athlete' && disc === 'fencing' && p === '/fencing/coach-desktop.html';
     const intended = (role === 'coach' || role === 'assistantCoach') && !!disc && p === '/' + disc + '-hub';
     // Second intended difference (2026-12): a FENCING head coach / assistant who is sent away from a page goes to the Fencing Hub, not to the ADA coach app
     const intended2 = (role === 'coach' || role === 'assistantCoach') && disc === 'fencing' && a.kind === 'redirect';
-    if (intended) check('hook-off: ' + role + '/' + disc + ' ' + p + ' now allowed (baseline redirected)', a.kind === 'redirect' && b.kind === 'ready' && !b.href, a.kind + ' -> ' + b.kind);
-    else if (intended2) check('hook-off: ' + role + '/' + disc + ' ' + p + ' redirected to the Fencing Hub (baseline: the ADA coach app)', b.kind === 'redirect' && b.href === '/fencing-hub/' && /^\/fencing\/coach-(desktop|mobile)\.html$/.test(a.href) && !b.log.includes('signOut'), a.href + ' -> ' + b.href);
+    if (asstBlocked) check('hook-off: assistantCoach/fencing ' + p + ' -> /fencing/coach-mobile.html (role split)', b.kind === 'redirect' && b.href === '/fencing/coach-mobile.html' && !b.hasUser && !b.log.includes('signOut'), b.kind + ' ' + b.href);
+    else if (athDeskBlocked) check('hook-off: athlete/fencing ' + p + ' -> /fencing/athlete.html (role split)', b.kind === 'redirect' && b.href === '/fencing/athlete.html' && !b.hasUser, b.kind + ' ' + b.href);
+    else if (intended) check('hook-off: ' + role + '/' + disc + ' ' + p + ' now allowed (baseline redirected)', a.kind === 'redirect' && b.kind === 'ready' && !b.href, a.kind + ' -> ' + b.kind);
+    else if (intended2) check('hook-off: ' + role + '/' + disc + ' ' + p + ' redirected to the Fencing Hub (baseline: the ADA coach app)', b.kind === 'redirect' && b.href === (role === 'assistantCoach' ? '/fencing/coach-mobile.html' : '/fencing-hub/') && /^\/fencing\/coach-(desktop|mobile)\.html$/.test(a.href) && !b.log.includes('signOut'), a.href + ' -> ' + b.href);
     else check('hook-off identical ' + role + '/' + disc + ' ' + p, sig(a) === sig(b), sig(a) + ' vs ' + sig(b));
   }
   for (const c of [
@@ -170,13 +181,13 @@ function check(name, ok, detail) {
   }
 
   // 2) named expectations (hook off => redirect to buildDest on mismatch; allowed => ready)
-  for (const [role, disc, p, allowed] of EXPECT) {
+  for (const [role, disc, p, allowed, onAllowed] of EXPECT) {
     const off = await run(NEW_SRC, { role, discipline: disc, pathname: p, hasDoc: true });
     check('expect(off) ' + role + '/' + disc + ' ' + p + ' allowed=' + allowed, (off.kind === 'ready') === allowed, off.kind + ' ' + off.href);
     if (!allowed) check('  mismatch redirects (off) ' + role + '/' + disc + ' ' + p, off.kind === 'redirect' && !!off.href, off.kind);
     // 3) hook ON
     const on = await run(NEW_SRC, { role, discipline: disc, pathname: p, hasDoc: true, appHome: true });
-    if (allowed) {
+    if (allowed || onAllowed) {
       check('hook-on allowed ' + role + '/' + disc + ' ' + p, on.kind === 'ready' && on.href === null && !on.log.length, on.kind + ' ' + on.href);
     } else {
       check('hook-on coaches-only ' + role + '/' + disc + ' ' + p, on.kind === 'coachesOnly' && on.href === null && !on.log.length && !on.hasUser, on.kind + ' ' + on.href + ' ' + on.log);
@@ -189,7 +200,8 @@ function check(name, ok, detail) {
     const c = { role, discipline: disc, pathname: p, hasDoc: true };
     const off = await run(NEW_SRC, c), on = await run(NEW_SRC, Object.assign({ appHome: true }, c));
     n3++;
-    if (off.kind === 'ready') check('hook-on same allow ' + role + '/' + disc + ' ' + p, on.kind === 'ready' && !on.log.length, on.kind);
+    if (role === 'assistantCoach' && disc === 'fencing' && off.kind === 'redirect' && /^\/fencing-hub(\/|$)|^\/fencing\/coach-desktop\.html$/.test(p)) check('hook-on: assistant keeps the standalone Attendance app ' + p, on.kind === 'ready' && !on.log.length, on.kind);
+    else if (off.kind === 'ready') check('hook-on same allow ' + role + '/' + disc + ' ' + p, on.kind === 'ready' && !on.log.length, on.kind);
     else check('hook-on never redirects ' + role + '/' + disc + ' ' + p, on.kind === 'coachesOnly' && on.href === null && !on.log.length, on.kind + ' ' + on.href);
   }
 
@@ -198,7 +210,8 @@ function check(name, ok, detail) {
     const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
     for (const role of ['coach', 'assistantCoach']) {
       let x = await run(NEW_SRC, { role, discipline: 'fencing', pathname: '/handball/coach-desktop.html', hasDoc: true, innerWidth: w });
-      check('gate landing: fencing ' + role + ' at ' + w + 'px sent from a wrong page -> /fencing-hub/', x.kind === 'redirect' && x.href === '/fencing-hub/', x.href);
+      const want = role === 'assistantCoach' ? '/fencing/coach-mobile.html' : '/fencing-hub/';
+      check('gate landing: fencing ' + role + ' at ' + w + 'px sent from a wrong page -> ' + want, x.kind === 'redirect' && x.href === want, x.href);
       for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
         x = await run(NEW_SRC, { role, discipline: d, pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
         check('gate landing: ' + d + ' ' + role + ' at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', x.kind === 'redirect' && x.href === '/' + d + '/' + app, x.href);
@@ -208,9 +221,23 @@ function check(name, ok, detail) {
     check('gate landing: fencing athlete at ' + w + 'px -> /fencing/athlete.html (unchanged)', x.href === '/fencing/athlete.html', x.href);
     x = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
     check('gate landing: hpd at ' + w + 'px -> /fencing-hub/ (unchanged)', x.href === '/fencing-hub/', x.href);
+    x = await run(NEW_SRC, { role: 'hpd', discipline: 'fencing', pathname: '/fencing-hub/periodization/weeks/', hasDoc: true, innerWidth: w });
+    check('gate: hpd on a hub page at ' + w + 'px stays (ada:ready)', x.kind === 'ready' && !x.href, x.kind);
+    x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing athlete on coach-desktop at ' + w + 'px -> /fencing/athlete.html', x.href === '/fencing/athlete.html', x.href);
+    x = await run(NEW_SRC, { role: 'athlete', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing athlete on a hub page at ' + w + 'px -> /fencing/athlete.html', x.href === '/fencing/athlete.html', x.href);
+    x = await run(NEW_SRC, { role: 'assistantCoach', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing assistant on a hub page at ' + w + 'px -> /fencing/coach-mobile.html (no content: redirect before ada:ready)', x.href === '/fencing/coach-mobile.html' && !x.hasUser, x.href);
+    x = await run(NEW_SRC, { role: 'assistantCoach', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
+    check('gate landing: fencing assistant on coach-desktop at ' + w + 'px -> /fencing/coach-mobile.html', x.href === '/fencing/coach-mobile.html' && !x.hasUser, x.href);
+    x = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/', hasDoc: true, innerWidth: w });
+    check('gate: fencing head coach on a hub page at ' + w + 'px stays (ada:ready)', x.kind === 'ready' && !x.href, x.kind);
+    x = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', hasDoc: true, innerWidth: w });
+    check('gate: fencing head coach on coach-desktop at ' + w + 'px stays (ada:ready)', x.kind === 'ready' && !x.href, x.kind);
   }
   { // opened directly, a fencing coach's ADA deep link still loads (no redirect)
-    const x = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', search: '?template=T1&week=3', hasDoc: true });
+    const x = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing/coach-desktop.html', search: '?template=T1&week=3', hasDoc: true });   // head coach only
     check('deep link: a fencing coach opening /fencing/coach-desktop.html?template=&week= directly stays there (ada:ready, no redirect)', x.kind === 'ready' && !x.href, x.kind + ' ' + x.href);
     const y = await run(NEW_SRC, { role: 'assistantCoach', discipline: 'fencing', pathname: '/fencing/coach-mobile.html', hasDoc: true, innerWidth: 390 });
     check('deep link: ...an assistant on the mobile ADA page too', y.kind === 'ready' && !y.href, y.kind + ' ' + y.href);
@@ -223,7 +250,7 @@ function check(name, ok, detail) {
     for (const w of [1280, 390]) {
       const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       check('login: fencing coach at ' + w + 'px -> /fencing-hub/', land('coach', 'fencing', w) === '/fencing-hub/', land('coach', 'fencing', w));
-      check('login: fencing assistant at ' + w + 'px -> /fencing-hub/', land('assistantCoach', 'fencing', w) === '/fencing-hub/');
+      check('login: fencing assistant at ' + w + 'px -> /fencing/coach-mobile.html (any device)', land('assistantCoach', 'fencing', w) === '/fencing/coach-mobile.html', land('assistantCoach', 'fencing', w));
       check('login: fencing athlete at ' + w + 'px -> /fencing/athlete.html', land('athlete', 'fencing', w) === '/fencing/athlete.html');
       check('login: hpd at ' + w + 'px -> /fencing-hub/', land('hpd', 'fencing', w) === '/fencing-hub/');
       for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
@@ -238,7 +265,10 @@ function check(name, ok, detail) {
     // ?next=
     const N = (role, disc, next) => land(role, disc, 1280, '?next=' + encodeURIComponent(next));
     check('next: a fencing coach\'s same-origin ADA deep link wins over the hub', N('coach', 'fencing', '/fencing/coach-desktop.html?template=T1&week=3') === '/fencing/coach-desktop.html?template=T1&week=3');
-    check('next: ...a hub page wins too', N('assistantCoach', 'fencing', '/fencing-hub/periodization/weeks/?cat=Senior#week-4') === '/fencing-hub/periodization/weeks/?cat=Senior#week-4');
+    check('next: ...a hub page wins too (head coach)', N('coach', 'fencing', '/fencing-hub/periodization/weeks/?cat=Senior#week-4') === '/fencing-hub/periodization/weeks/?cat=Senior#week-4');
+    check('next: a fencing assistant cannot be sent to the hub or the desktop app (mobile app applies)', N('assistantCoach', 'fencing', '/fencing-hub/periodization/weeks/') === '/fencing/coach-mobile.html' && N('assistantCoach', 'fencing', '/fencing/coach-desktop.html?week=3') === '/fencing/coach-mobile.html');
+    check('next: ...but the mobile app link is honoured', N('assistantCoach', 'fencing', '/fencing/coach-mobile.html?x=1') === '/fencing/coach-mobile.html?x=1');
+    check('next: a fencing athlete cannot be sent to the desktop coach app', N('athlete', 'fencing', '/fencing/coach-desktop.html') === '/fencing/athlete.html');
     check('next: ...the standalone-style hub path', N('coach', 'fencing', '/fencing-hub/attendance/') === '/fencing-hub/attendance/');
     check('next: a handball coach\'s own page wins', N('coach', 'handball', '/handball/coach-mobile.html') === '/handball/coach-mobile.html');
     check('next: hpd -> a hub page wins', N('hpd', 'fencing', '/fencing-hub/periodization/season/') === '/fencing-hub/periodization/season/');
@@ -261,7 +291,7 @@ function check(name, ok, detail) {
     for (const w of [1280, 390]) {
       const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       check('signup: fencing coach at ' + w + 'px -> /fencing-hub/', dest('coach', 'fencing', w) === '/fencing-hub/');
-      check('signup: fencing assistant at ' + w + 'px -> /fencing-hub/', dest('assistantCoach', 'fencing', w) === '/fencing-hub/');
+      check('signup: fencing assistant at ' + w + 'px -> /fencing/coach-mobile.html', dest('assistantCoach', 'fencing', w) === '/fencing/coach-mobile.html');
       check('signup: fencing athlete at ' + w + 'px -> /fencing/athlete.html (unchanged)', dest('athlete', 'fencing', w) === '/fencing/athlete.html');
       for (const d of ['handball', 'squash', 'team-sport', 'individual-general', 'table-tennis']) {
         check('signup: ' + d + ' coach / assistant at ' + w + 'px -> /' + d + '/' + app + ' (unchanged)', dest('coach', d, w) === '/' + d + '/' + app && dest('assistantCoach', d, w) === '/' + d + '/' + app);

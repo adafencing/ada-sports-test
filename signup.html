@@ -241,7 +241,8 @@ function togglePw(id, btn){
     if (role === 'superadmin') return '/superadmin/';
     if (role === 'athlete')    return '/' + (discipline||'individual-general') + '/athlete.html';
     if (role === 'coach' || role === 'assistantCoach') {
-      if (discipline === 'fencing') return '/fencing-hub/';   // same landing rule as login.html: fencing staff start in the Fencing Hub
+      if (discipline === 'fencing' && role === 'assistantCoach') return '/fencing/coach-mobile.html';   // same landing rule as login.html: a fencing assistant uses the mobile coach app
+      if (discipline === 'fencing') return '/fencing-hub/';   // same landing rule as login.html: the fencing head coach starts in the Fencing Hub
       var app = window.innerWidth <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
       return '/' + (discipline||'individual-general') + '/' + app;
     }
