@@ -75,8 +75,10 @@ const labels = r => r.sessions.map(s => s.label);
     'var currentSeasonTarget = null;'].join('\n'), m);
   const run = c => vm.runInContext(c, m);
   check('no per-device "last used" memory in the mobile file', !/readLastTemplate|saveLastTemplate|lastTemplate/.test(mob.replace(/\/\/[^\n]*/g, '')));
-  const list = ['ORG', 'SEN', 'U20'].map(id => ({ id, name: store[TP + id].name, isDefault: !!store[TP + id].isDefault }));
-  check('boot plan = the org default even when this device remembered another plan (localStorage says U20)', run('pickBootTemplate')(O, list) === 'ORG');
+  const list = ['ORG', 'SEN', 'U20'].map(id => ({ id, name: store[TP + id].name, isDefault: !!store[TP + id].isDefault, team: store[TP + id].team || null }));
+  check('boot plan = the Senior plan (team Senior) even when the org default is another plan and this device remembered U20 (localStorage says U20)', run('pickBootTemplate')(O, list) === 'SEN');
+  check('boot plan: no Senior team, but a name starting "Senior" -> that plan', run('pickBootTemplate')(O, list.map(t => Object.assign({}, t, { team: null }))) === 'SEN');
+  check('boot plan: nothing Senior -> the org default', run('pickBootTemplate')(O, list.filter(t => t.id !== 'SEN')) === 'ORG');
   async function training(templateId) {
     run('sessions = {}; microStamps = {}; coach.seasonStart = null; currentSeasonTarget = ' + JSON.stringify({ kind: 'template', orgId: O, templateId }));
     await run('loadSeasonIntoState')(db);
