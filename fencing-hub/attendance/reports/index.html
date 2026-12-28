@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=554a2104"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=d8ba4849"></script>
 <style>
 .rp-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .rp-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -64,6 +64,8 @@ a.rp-btn{display:inline-flex;align-items:center}
 .rp-cell.I{background:#f59e0b;color:#14301F}
 .rp-cell.A{background:#C2410C;color:#fff}
 .rp-cell.U{background:#EEF1EF;color:#9AA7A0}
+.rp-ac{min-width:78px;padding:4px 8px !important}
+.rp-tag{display:block;font-size:.58rem;font-weight:700;line-height:1.1;color:#0E7490}
 .rp-pct{min-width:64px;font-weight:700;padding:4px 8px !important;white-space:nowrap}
 .rp-num{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .rp-pct.low{background:#FDEEE4;color:#C2410C}
@@ -167,6 +169,7 @@ a.rp-btn{display:inline-flex;align-items:center}
         <li><b data-i18n="rep.defAttT">Attended</b> <span data-i18n="rep.defAtt">= P, L or I (I = attended with a modified plan).</span></li>
         <li><b data-i18n="rep.defCntT">Counted</b> <span data-i18n="rep.defCnt">= any mark (P, L, I, E, A). An unmarked athlete is not counted for that session.</span></li>
         <li><b data-i18n="rep.defRateT">Rate</b> <span data-i18n="rep.defRate">= attended ÷ counted. With the toggle on, the denominator is counted minus E.</span></li>
+        <li data-i18n="rep.defSplit">Fencing and S&amp;C follow the type saved on each record (old records: their stored type). Each shows attended / counted; Total % is over both.</li>
         <li data-i18n="rep.defNote">With athlete filters active, only sessions where at least one selected athlete is marked are listed. Every record of the period counts, old and new.</li>
       </ul>
       <div class="rp-row" style="margin-top:12px">
@@ -266,6 +269,7 @@ function groupOf(a) {
   }
   return null;
 }
+function isSc(r) { return r && r.type === 'sc'; }   // the record's stored type; anything else (old records without a type too) counts as Fencing
 function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) {
   var ids = {};
@@ -282,12 +286,13 @@ function computeReport(recs, athletes, opts) {
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 }, lessons: 0 };
+    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, f: { att: 0, cnt: 0 }, s: { att: 0, cnt: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 }, lessons: 0 };
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
       st.t.cnt++;
-      if (ATTENDED[m.s]) st.t.att++;
+      var ty = isSc(r) ? st.s : st.f; ty.cnt++;                 // Fencing / S&C split; Total stays over both
+      if (ATTENDED[m.s]) { st.t.att++; ty.att++; }
       if (m.s === 'E') st.t.e++;
       st.n[m.s]++;
       if (r.lessons && r.lessons[a.id] === true && (m.s === 'P' || m.s === 'L')) st.lessons++;   // one per record, only when the athlete was there (P / L)
@@ -326,21 +331,21 @@ function csvText(rows) { return rows.map(function (r) { return r.map(csvCell).jo
 function pctCsv(r) { return r == null ? '' : (Math.round(r * 1000) / 10).toFixed(1); }
 function summaryCsvRows(rep) {
   var out = [[hubT('rep.hAthlete'), hubT('rep.team'), hubT('rep.programme'), hubT('att.fLocation'),
-              hubT('rep.hTotal')]
+              hubT('csv.fAtt'), hubT('csv.fCnt'), hubT('csv.sAtt'), hubT('csv.sCnt'), hubT('rep.hTotal')]
              .concat(CODES.map(function (c) { return hubT('common.mark.' + c + '.btn'); })).concat([hubT('csv.lessons')])];
   rep.rows.forEach(function (r) {
     out.push([r.a.name, r.a.team || '', r.a.programme || '', r.a.location || '',
-              pctCsv(r.rateT), r.n.P, r.n.L, r.n.I, r.n.E, r.n.A, r.lessons]);
+              r.f.att, r.f.cnt, r.s.att, r.s.cnt, pctCsv(r.rateT), r.n.P, r.n.L, r.n.I, r.n.E, r.n.A, r.lessons]);
   });
   return out;
 }
 function logCsvRows(rep) {
-  var out = [[hubT('att.date'), hubT('csv.sessionTitle'), hubT('rep.hAthlete'), hubT('rep.team'), hubT('csv.mark'), hubT('att.note'), hubT('csv.lesson')]];
+  var out = [[hubT('att.date'), hubT('csv.sessionTitle'), hubT('csv.type'), hubT('rep.hAthlete'), hubT('rep.team'), hubT('csv.mark'), hubT('att.note'), hubT('csv.lesson')]];
   rep.recs.forEach(function (rec) {
     rep.rows.forEach(function (r) {
       var m = rec.marks && rec.marks[r.a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      out.push([rec.date, recTitle(rec), r.a.name, r.a.team || '', m.s, m.note || '', rec.lessons && rec.lessons[r.a.id] === true && (m.s === 'P' || m.s === 'L') ? 1 : '']);
+      out.push([rec.date, recTitle(rec), isSc(rec) ? hubT('att.typeSc') : hubT('att.typeFencing'), r.a.name, r.a.team || '', m.s, m.note || '', rec.lessons && rec.lessons[r.a.id] === true && (m.s === 'P' || m.s === 'L') ? 1 : '']);
     });
   });
   return out;
@@ -545,11 +550,14 @@ function renderGrid(rep) {
     var th = el('th', 'rp-day' + (g === days[0] ? '' : ' rp-ds')); th.appendChild(el('span', null, hubFmtDate(g.date, 'wd'))); th.appendChild(el('span', null, g.date.slice(8, 10) + '/' + g.date.slice(5, 7))); th.colSpan = g.recs.length; th.title = hubFmtDate(g.date, 'long');
     hr.appendChild(th);
     g.recs.forEach(function (r, i) {
-      var t2 = el('th', 'rp-sess' + (i === 0 && g !== days[0] ? ' rp-ds' : ''), sessLabel(r));
-      t2.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r);
+      var t2 = el('th', 'rp-sess' + (i === 0 && g !== days[0] ? ' rp-ds' : '') + (isSc(r) ? ' rp-sc' : ''));
+      t2.appendChild(el('span', null, sessLabel(r)));
+      if (isSc(r)) t2.appendChild(el('span', 'rp-tag', hubT('att.typeSc')));   // small "S&C" tag under the session number
+      t2.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r) + (isSc(r) ? ' · ' + hubT('att.typeSc') : '');
       hr2.appendChild(t2);
     });
   });
+  [hubT('rep.hFencing'), hubT('rep.hSc')].forEach(function (h, k) { var th = el('th', 'rp-ac ' + (k ? 'rp-sc-ac' : 'rp-f-ac'), h); th.rowSpan = 2; th.title = h + ' · ' + hubT('rep.hAttCnt'); hr.appendChild(th); });
   [hubT('rep.hTotal'), hubT('rep.hLessons')].forEach(function (h, k) { var th = el('th', 'rp-pct' + (k ? ' rp-les' : ''), h); th.rowSpan = 2; hr.appendChild(th); });
   thead.appendChild(hr); thead.appendChild(hr2); t.appendChild(thead);
 
@@ -565,6 +573,7 @@ function renderGrid(rep) {
       c.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r) + ' · ' + (code === 'U' ? hubT('common.unmarked') : markNameOf(code)) + (m && m.note ? ' · ' + m.note : '');
       td.appendChild(c); tr.appendChild(td);
     }); });
+    [row.f, row.s].forEach(function (x, k) { var ac = el('td', 'rp-ac ' + (k ? 'rp-sc-ac' : 'rp-f-ac')); ac.appendChild(numSpan(x.att + '/' + x.cnt)); tr.appendChild(ac); });   // attended / counted
     [row.rateT].forEach(function (v) {
       var pc = el('td', 'rp-pct' + (v != null && v < THRESHOLD ? ' low' : '')); pc.appendChild(numSpan(pct(v))); tr.appendChild(pc);
     });

@@ -26,7 +26,7 @@ check('dayItems: keep(rec) hides a record (the hub hides records of the other pr
 check('fixedId / fixedTitle', A.fixedId('2026-12-16', 2) === '2026-12-16_t2' && A.fixedTitle(1) === 'Training 1' && A.fixedTitle(2) === 'Training 2');
 check('no plan code is left in HubAtt (slotsFor / listFor are gone)', !('slotsFor' in A) && !('listFor' in A));
 
-const w = A.makeWork({ type: 'sc', title: 'T', marks: { x: { s: 'L', note: 'late' }, y: { s: 'E' } }, lessons: { x: true }, teams: ['Senior'] });
+const w = A.makeWork({ type: 'fencing', title: 'T', marks: { x: { s: 'L', note: 'late' }, y: { s: 'E' } }, lessons: { x: true }, teams: ['Senior'] });
 check('legacy L / E marks load as they are', w.marks.x.s === 'L' && w.marks.y.s === 'E' && w.marks.x.note === 'late' && w.lessons.x === true);
 check('the lesson is only enabled with P (a legacy L is not enabled but its tick is kept)', !A.lessonEnabled(w, 'x') && !A.toggleLesson(w, 'x') && w.lessons.x === true);
 A.setMark(w, 'x', 'P'); check('L -> P: lesson now enabled but the old tick is cleared only when leaving P / L', A.lessonEnabled(w, 'x') && w.lessons.x === true);
@@ -36,6 +36,16 @@ const w2 = A.makeWork(null, { title: 'N' }); const list = [{ id: 'p' }, { id: 'q
 check('allPresent: marks only the unmarked', A.allPresent(w2, list) === 1 && w2.marks.p.s === 'A' && w2.marks.q.s === 'P' && A.unmarkedCount(w2, list) === 0);
 check('counts', j(A.counts(w2, list)) === '{"P":1,"I":0,"A":1,"other":0,"none":0,"lessons":0}', A.counts(w2, list));
 
+/* Fencing | S&C per session */
+check('makeWork: a new session defaults to Fencing; a record keeps its stored type (sc / fencing); an unknown or missing type reads as Fencing', A.makeWork(null).type === 'fencing' && A.makeWork({ type: 'sc' }).type === 'sc' && A.makeWork({ type: 'fencing' }).type === 'fencing' && A.makeWork({}).type === 'fencing' && A.makeWork({ type: 'x' }).type === 'fencing');
+const ts = A.makeWork({ type: 'fencing', title: 'T', marks: { x: { s: 'P', note: '' }, y: { s: 'P', note: '' } }, lessons: { x: true } });
+check('hasLessons / setType: switching to the same type changes nothing; Fencing -> S&C clears the working lessons and the lesson is no longer enabled', A.hasLessons(ts) === true && A.setType(ts, 'fencing') === false && ts.dirty === false && A.setType(ts, 'sc') === true && ts.type === 'sc' && A.hasLessons(ts) === false && !A.lessonEnabled(ts, 'y') && A.toggleLesson(ts, 'y') === false && ts.dirty === true);
+const sb = A.buildSave({ work: ts, user: { orgId: 'o', uid: 'u' }, date: 'd', programmeAthletes: [{ id: 'x' }, { id: 'y' }] }, FV);
+check('buildSave after Fencing -> S&C: type "sc", the old lesson becomes a delete marker in the lessons map (so the lessonLog entry is deleted too)', sb.data.type === 'sc' && sb.data.lessons.x.__del === 1 && !('y' in sb.data.lessons));
+const swr = []; const sdb = { batch: () => { const ops = []; return { set: (r, d) => ops.push(['set', r.path, d]), delete: (r) => ops.push(['del', r.path]), commit: () => { swr.push(ops); return Promise.resolve(); } }; }, collection: (c) => ({ doc: (d) => { const mk = (p) => ({ path: p, collection: (x) => ({ doc: (y) => mk(p + '/' + x + '/' + y) }) }); return mk(c + '/' + d); } }) };
+A.setType(ts, 'fencing'); check('S&C -> Fencing brings the lesson button back (nothing to ask), the removed lessons stay removed', A.lessonEnabled(ts, 'y') && !A.hasLessons(ts) && ts.type === 'fencing');
+A.setType(ts, 'sc');
+A.save(sdb, FV, { user: { orgId: 'o', uid: 'u' }, date: 'd', recordId: 'd_x_1', programmeAthletes: [{ id: 'x' }, { id: 'y' }], work: ts }).then(() => check('save after Fencing -> S&C: ONE batch = the record (type sc, lesson delete marker) + the delete of lessonLog/o/entries/d_x_1_x', swr.length === 1 && swr[0].length === 2 && swr[0][0][2].type === 'sc' && swr[0][1][0] === 'del' && swr[0][1][1] === 'lessonLog/o/entries/d_x_1_x', swr));
 const nw = A.makeWork(null, { title: A.fixedTitle(1) }); nw.marks.b = { s: 'P', note: '' }; nw.lessons.b = true;
 const b = A.buildSave({ work: nw, user: { orgId: 'o', uid: 'u' }, date: '2026-12-16', programme: 'SOTC', programmeAthletes: A.athletesIn(R, 'SOTC') }, FV);
 check('buildSave (new): the existing fields (no programme), takenBy / sourceRef on create, teams = the athletes categories', j(Object.keys(b.data).sort()) === j(['date', 'lessons', 'location', 'marks', 'orgId', 'sourceRef', 'takenBy', 'teams', 'time', 'title', 'type', 'updatedAt', 'updatedBy'].sort()) && !('programme' in b.data) && j(b.data.teams) === '["Senior","U20"]' && b.data.title === 'Training 1' && b.data.type === 'fencing' && b.data.time === '' && b.data.takenBy === 'u', b.data);

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=554a2104"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=d8ba4849"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -147,6 +147,7 @@ function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1
 function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
 function last30(todayISO) { var t = parseISO(todayISO); return [toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 29)), todayISO]; }
 function rateOf(att, cnt, e, excl) { var den = cnt - (excl ? e : 0); return den > 0 ? att / den : null; }   // verbatim from Attendance Reports
+function isSc(r) { return r && r.type === 'sc'; }   // verbatim from Attendance Reports: the record's stored type; anything else counts as Fencing
 function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) {       // verbatim from Attendance Reports (rows + the session list)
   var ids = {};
@@ -163,12 +164,13 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
+    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, f: { att: 0, cnt: 0 }, s: { att: 0, cnt: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
       st.t.cnt++;
-      if (ATTENDED[m.s]) st.t.att++;
+      var ty = isSc(r) ? st.s : st.f; ty.cnt++;
+      if (ATTENDED[m.s]) { st.t.att++; ty.att++; }
       if (m.s === 'E') st.t.e++;
       st.n[m.s]++;
     });
@@ -182,7 +184,7 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
 function athleteAttendance(recs, athlete) {
   var rep = computeReport(recs, [athlete], { excl: false, filtersActive: true }), row = rep.rows[0];
   var cells = rep.recs.slice(-MAX_CELLS).map(function (r) { var m = r.marks && r.marks[athlete.id]; return { date: r.date, id: r.id || '', title: r.title || '', code: m && CODES.indexOf(m.s) > -1 ? m.s : 'U', note: m && m.note ? m.note : '' }; });
-  return { rateT: row.rateT, counts: row.n, cells: cells, sessions: rep.recs.length };
+  return { rateT: row.rateT, fencing: row.f, sc: row.s, counts: row.n, cells: cells, sessions: rep.recs.length };
 }
 function ageOf(dobISO, todayISO) {                    // completed years; null for a missing / impossible / future date
   if (!isISODate(dobISO) || !isISODate(todayISO) || dobISO > todayISO) return null;
@@ -421,6 +423,8 @@ function renderAttendance(root) {
   c.appendChild(el('div', 'ap-sub', hubT('athl.profile.last30')));
   if (!att) { c.appendChild(el('div', 'ap-empty', attErr ? hubT('athl.profile.attError', { err: errText(attErr) }) : '–')); root.appendChild(c); return; }
   var p = el('div', 'ap-pct');
+  [[hubT('rep.hFencing'), att.fencing, 'fencing'], [hubT('rep.hSc'), att.sc, 'sc']].forEach(function (x) {   // attended / counted
+    var d = el('div'); d.appendChild(el('span', 'ap-k', x[0])); d.appendChild(document.createTextNode(' ')); var b = el('b', null, x[1].att + '/' + x[1].cnt); b.dataset.ac = x[2]; b.style.direction = 'ltr'; b.style.unicodeBidi = 'isolate'; b.style.display = 'inline-block'; d.appendChild(b); p.appendChild(d); });
   [[hubT('rep.hTotal'), att.rateT]].forEach(function (x) {
     var d = el('div'); d.appendChild(el('span', 'ap-k', x[0])); d.appendChild(document.createTextNode(' ')); var b = el('b', x[1] != null && x[1] < THRESHOLD ? 'low' : '', pct(x[1])); b.dataset.rate = x[1] == null ? '' : String(Math.round(x[1] * 100)); d.appendChild(b); p.appendChild(d); });
   c.appendChild(p);

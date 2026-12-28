@@ -3,7 +3,7 @@
    Attendance does NOT depend on the training plan (no templates, microcycles, recommended weeks or individual days): every day has two fixed sessions.
 
    Record: attendance/{orgId}/records/{date}_t1 | {date}_t2 (older records keep their ids {date}_{slotKey}: not converted, shown as extra chips, still editable).
-     { orgId, date, time, type:'fencing'|'sc', title, location, teams:[categories], marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
+     { orgId, date, time, type:'fencing'|'sc' (chosen per session: Fencing | S&C switch; default fencing), title, location, teams:[categories], marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
    + the lessonLog mirror lessonLog/{org}/entries/{recordId}_{uid} (one batch with the record). Both programmes share one record per session (marks are keyed by athlete), so a save only
    touches the marks AND lessons of the athletes it lists (the programme's athletes), never the other programme's, so saving one programme can't overwrite the other; the record has no `programme` field (nothing reads it: a record belongs to a programme through the athletes it marks); `teams` always keeps the categories of earlier saves.
    Taking buttons are P (present), I (injured / ill), A (absent). Legacy L (late) and E (excused) marks in old records are kept as loaded, still shown, still counted by Reports. */
@@ -76,7 +76,18 @@ var HubAtt = (function () {
     if (!work.marks[uid] || (code !== 'P' && code !== 'L')) delete work.lessons[uid];
     work.dirty = true;
   }
-  function lessonEnabled(work, uid) { var m = work.marks[uid]; return !!m && m.s === 'P'; }
+  /* Fencing | S&C per session (stored in the record's existing type field). An S&C session has no lessons: the lesson button is hidden / disabled.
+     setType(work, type): switching Fencing -> S&C clears the working lessons; the save then deletes them from the record's lessons map AND their lessonLog entries (origLessons -> delete markers, exactly like an un-ticked lesson).
+     The caller asks "Remove lessons for this session?" first (hasLessons). */
+  function hasLessons(work) { return Object.keys(work.lessons).some(function (k) { return work.lessons[k] === true; }); }
+  function setType(work, type) {
+    type = type === 'sc' ? 'sc' : 'fencing';
+    if (work.type === type) return false;
+    work.type = type;
+    if (type === 'sc') work.lessons = {};
+    work.dirty = true; return true;
+  }
+  function lessonEnabled(work, uid) { var m = work.marks[uid]; return work.type !== 'sc' && !!m && m.s === 'P'; }
   function toggleLesson(work, uid) {
     if (!lessonEnabled(work, uid)) return false;
     if (work.lessons[uid]) delete work.lessons[uid]; else work.lessons[uid] = true;
@@ -127,6 +138,6 @@ var HubAtt = (function () {
     });
     return batch.commit();
   }
-  return { CODES: CODES, LEGACY: LEGACY, athletesIn: athletesIn, groupOf: groupOf, groups: groups, sorted: sorted, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
+  return { CODES: CODES, LEGACY: LEGACY, hasLessons: hasLessons, setType: setType, athletesIn: athletesIn, groupOf: groupOf, groups: groups, sorted: sorted, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
            toggleLesson: toggleLesson, allPresent: allPresent, unmarkedCount: unmarkedCount, counts: counts, buildSave: buildSave, save: save, teamRank: teamRank };
 })();

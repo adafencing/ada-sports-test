@@ -65,7 +65,7 @@ const FAKE_GATE = (role, extra) => `
   function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, ref: mkdoc(p), data: function () { return clone(data); } }; }
   function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
   function stamp(d) { var o = clone(d); Object.keys(o).forEach(function (k) { if (o[k] && o[k].__sv) o[k] = '2026-12-18T00:00:00.000Z'; }); return o; }
-  function deepMerge(a, b) { var o = Object.assign({}, a || {}); Object.keys(b).forEach(function (k) { var v = b[k]; o[k] = (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? deepMerge(o[k], v) : v; }); return o; }   /* Firestore set(merge:true) merges nested maps */
+  function deepMerge(a, b) { var o = Object.assign({}, a || {}); Object.keys(b).forEach(function (k) { var v = b[k]; if (v && v.__del) { delete o[k]; return; } o[k] = (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? deepMerge(o[k], v) : v; }); return o; }   /* Firestore set(merge:true) merges nested maps */
   function applySet(p, d, o) { window.__docs[p] = (o && o.merge) ? deepMerge(window.__docs[p], stamp(d)) : stamp(d); }
   function mkdoc(p) { return { path: p, id: p.split('/').pop(), collection: function (c) { return mkcol(p + '/' + c); },
     get: function () { if (window.__deny[p.split('/')[0]]) return Promise.reject({ code: 'permission-denied', message: 'denied' }); return Promise.resolve(snap(p, window.__docs[p] || null)); },
@@ -80,7 +80,7 @@ const FAKE_GATE = (role, extra) => `
         var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.firebase = window.firebase || {}; window.firebase.firestore = window.firebase.firestore || {}; window.firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: true }; } };
+  window.firebase = window.firebase || {}; window.firebase.firestore = window.firebase.firestore || {}; window.firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: true }; }, delete: function () { return { __del: true }; } };
   window.db = { runTransaction: function (fn) { var staged = [];
       return Promise.resolve(fn({ get: function (r) { return r.get(); }, update: function (r, d) { staged.push(['update', r, d]); }, set: function (r, d) { staged.push(['set', r, d]); } })).then(function () {
         return staged.reduce(function (pr, x) { return pr.then(function () { return x[0] === 'update' ? x[1].update(x[2]) : x[1].set(x[2]); }); }, Promise.resolve()); }); },
@@ -250,6 +250,35 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   // a rest day: the plan has nothing, attendance still has both sessions with every fencer
   await gotoDay(wk(2, 3));
   ok('a day with NO training in the plan (rest day): still two chips, every fencer listed, Save there', eq(await sels('#at-sess .at-sc'), ['Training 1', 'Training 2']) && (await count('#at-ath .at-ath')) === 4 && (await count('#at-save')) === 1 && (await count('#at-none')) === 0, await txt('#at-right'));
+  // Fencing | S&C per session: default, S&C hides lessons, locked after Save (Edit unlocks), Fencing -> S&C with lessons removes record lessons + lessonLog entries, chip tag
+  await gotoDay(wk(2, 4)); await stubConfirm(true);
+  const scOn = () => ev("(document.querySelector('#at-type button.on')||{dataset:{}}).dataset.type");
+  const lsShown = () => ev("Array.from(document.querySelectorAll('#at-ath .at-ls')).filter(function(b){return getComputedStyle(b).display!=='none'}).length");
+  ok('type switch: every session has a small "Fencing | S&C" switch above the athlete list, default Fencing, the lesson buttons are there', (await count('#at-type button')) === 2 && (await sels('#at-type button')).join('|') === 'Fencing|S&C' && (await scOn()) === 'fencing' && (await lsShown()) === 4 && (await ev("!!(document.getElementById('at-type').compareDocumentPosition(document.getElementById('at-ath'))&4)")) === true);
+  await click('#at-type button[data-type=sc]'); await settle(100);
+  ok('Fencing -> S&C (no lessons): no question, the lesson buttons are hidden, chip "Training 1 · S&C"', (await ev("window.__confirms.length")) === 0 && (await scOn()) === 'sc' && (await lsShown()) === 0 && (await sels('#at-sess .at-sc'))[0] === 'Training 1 · S&C', JSON.stringify(await sels('#at-sess .at-sc')));
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-st.P').click(); document.querySelector('#at-ath .at-ath[data-uid=a2] .at-st.A').click(); document.querySelector('#at-ath .at-ath[data-uid=a3] .at-st.P').click(); document.querySelector('#at-ath .at-ath[data-uid=a4] .at-st.P').click(); true");
+  await reset(); await click('#at-save'); await settle(250);
+  const sw1 = (await wr()).find(x => /^attendance\/u1\/records\//.test(x.path));
+  ok('Save as S&C: the record has type "sc" and no lessons; after the save the switch is LOCKED (both buttons disabled, S&C shown) and the chip reads "Training 1 · S&C ✓"', !!sw1 && sw1.data.type === 'sc' && !('lessons' in sw1.data) && (await scOn()) === 'sc' && (await ev("Array.from(document.querySelectorAll('#at-type button')).every(function(b){return b.disabled})")) === true && (await sels('#at-sess .at-sc'))[0] === 'Training 1 · S&C ✓' && (await count('#at-ath .at-lesson')) === 0, JSON.stringify(sw1 && sw1.data.type));
+  await click('#at-save'); await settle(150);
+  ok('Edit unlocks the switch (both buttons enabled) together with the marks', (await txt('#at-save')) === 'Save' && (await ev("Array.from(document.querySelectorAll('#at-type button')).every(function(b){return !b.disabled})")) === true && (await count('#at-ath .at-st')) === 12);
+  await click('#at-type button[data-type=fencing]'); await settle(100);
+  ok('S&C -> Fencing: no question, the lesson buttons are back (a1 / a3 / a4 enabled with P)', (await ev("window.__confirms.length")) === 0 && (await scOn()) === 'fencing' && (await lsShown()) === 4 && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').disabled")) === false);
+  await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').click(); true"); await reset(); await click('#at-save'); await settle(250);
+  const sw2 = await wr(); const sr2 = sw2.find(x => /^attendance\/u1\/records\//.test(x.path));
+  ok('Save as Fencing with a lesson: type "fencing", lessons {a1} + the lessonLog mirror; locked again, a lesson icon on Ali, chip "Training 1 ✓" (no tag)', sr2.data.type === 'fencing' && eq(Object.keys(sr2.data.lessons), ['a1']) && sw2.some(x => /^lessonLog\/u1\/entries\/.+_t1_a1$/.test(x.path)) && (await count('#at-ath .at-ath[data-uid=a1] .at-lesson')) === 1 && (await sels('#at-sess .at-sc'))[0] === 'Training 1 ✓', JSON.stringify(sw2.map(x => x.path)));
+  await click('#at-save'); await settle(150); await stubConfirm(false);
+  await click('#at-type button[data-type=sc]'); await settle(100);
+  ok('Edit, Fencing -> S&C with a lesson asks "Remove lessons for this session?"; Cancel keeps Fencing and the lesson', (await ev("JSON.stringify(window.__confirms)")) === '["Remove lessons for this session?"]' && (await scOn()) === 'fencing' && (await ev("document.querySelector('#at-ath .at-ath[data-uid=a1] .at-ls').getAttribute('aria-pressed')")) === 'true');
+  await stubConfirm(true); await click('#at-type button[data-type=sc]'); await settle(100);
+  ok('confirmed: S&C, the lesson buttons hidden', (await scOn()) === 'sc' && (await lsShown()) === 0);
+  await reset(); await click('#at-save'); await settle(250);
+  const sw3 = await wr(), sr3 = sw3.find(x => /^attendance\/u1\/records\//.test(x.path)), sdoc = await ev("JSON.stringify(window.__docs['" + sr3.path + "'])").then(JSON.parse);
+  ok('Save: type "sc"; the record\'s lessons map loses Ali (delete marker, none left in the stored record) AND the lessonLog entry is deleted (one batch: unit-tested in test-hub-attendance)', sr3.data.type === 'sc' && JSON.stringify(sr3.data.lessons) === '{"a1":{"__del":true}}' && !('a1' in (sdoc.lessons || {})) && sw3.some(x => x.op === 'delete' && /^lessonLog\/u1\/entries\/.+_t1_a1$/.test(x.path)) && (await ev("!!window.__docs['lessonLog/u1/entries/" + sr3.path.split('/').pop() + "_a1']")) === false, JSON.stringify(sw3.map(x => x.op + ' ' + x.path)));
+  await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150);
+  ok('Arabic: the switch reads "مبارزة | لياقة" and the chip tag "لياقة"', (await sels('#at-type button')).join('|') === 'مبارزة|لياقة' && /· لياقة ✓/.test((await sels('#at-sess .at-sc'))[0]), JSON.stringify(await sels('#at-sess .at-sc')));
+  await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150); await gotoDay(wk(2, 3));
   // language switch: wording only, all five tabs, remembered
   await click('.m-head .hub-lang-btn[data-lang=ar]'); await settle(150);
   ok('language switch EN -> عربي: title, subtitle and the tab bar change, the layout stays LTR, the choice is remembered', (await txt('#m-tab-title')) === 'الحضور' && (await txt('#m-sub')) === 'المنتخب السعودي · المبارزة' && (await ev("document.documentElement.dir")) === 'ltr' && (await ev("localStorage.getItem('hub.lang')")) === 'ar' && (await sels('#m-nav button'))[0] === 'الحضور' && eq(await sels('#at-sess .at-sc'), ['تدريب 1', 'تدريب 2']), await txt('#m-tab-title'));

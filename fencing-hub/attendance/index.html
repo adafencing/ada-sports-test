@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
-<script src="/fencing-hub/assets/hub-i18n.js?v=554a2104"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=d8ba4849"></script>
 <style>
 .at-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .at-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -139,7 +139,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=58ebce1b"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
 <script>
 /* ═══════════════════════════════════════
    ATTENDANCE
@@ -192,7 +192,8 @@ function renderChips() {
   var box = document.getElementById('at-sess');
   box.textContent = '';
   dayItems.forEach(function (i) {
-    var taken = !!i.rec, b = el('button', 'at-chip at-sc' + (cur && cur.item === i ? ' on' : '') + (taken ? ' done' : ''), itemTitle(i) + (taken ? ' ✓' : '')); b.type = 'button';
+    var taken = !!i.rec, isSc = (cur && cur.item === i ? cur.work.type : (i.rec && i.rec.type)) === 'sc';
+    var b = el('button', 'at-chip at-sc' + (cur && cur.item === i ? ' on' : '') + (taken ? ' done' : ''), itemTitle(i) + (isSc ? ' · ' + hubT('att.typeSc') : '') + (taken ? ' ✓' : '')); b.type = 'button';
     b.dataset.record = i.recordId; b.setAttribute('aria-pressed', cur && cur.item === i ? 'true' : 'false');
     b.addEventListener('click', function () { selectItem(i, false); });
     box.appendChild(b);
@@ -300,18 +301,23 @@ function renderRight() {
   loc.value = w.location;
   loc.addEventListener('change', function () { w.location = loc.value; touch(); });
   grid.appendChild(field(hubT('att.fLocation'), loc));
-  var seg = el('div', 'at-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', hubT('att.sessionType'));
-  [['fencing', hubT('common.fencing')], ['sc', hubT('common.sc')]].forEach(function (t) {
-    var b = el('button', w.type === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.setAttribute('aria-pressed', w.type === t[0] ? 'true' : 'false');
+  det.appendChild(grid);
+  if (!cur.item.fixed) box.appendChild(det);   // title / time / location are only editable on an older record; Training 1 / 2 have fixed values (the Fencing | S&C switch below is on every session)
+
+  /* Fencing | S&C: stored in the record's type field. S&C hides the lesson button; Fencing -> S&C with lessons asks first, the save then removes them from the record and the lessonLog */
+  var seg = el('div', 'at-seg'); seg.id = 'at-type'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', hubT('att.sessionType'));
+  [['fencing', 'att.typeFencing'], ['sc', 'att.typeSc']].forEach(function (t) {
+    var b = el('button', w.type === t[0] ? 'on' : '', hubT(t[1])); b.type = 'button'; b.dataset.type = t[0]; b.setAttribute('aria-pressed', w.type === t[0] ? 'true' : 'false');
     b.addEventListener('click', function () {
-      w.type = t[0]; touch();
-      Array.prototype.forEach.call(seg.children, function (c, i) { var on = ['fencing', 'sc'][i] === w.type; c.className = on ? 'on' : ''; c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (t[0] === 'sc' && w.type !== 'sc' && HubAtt.hasLessons(w) && !window.confirm(hubT('att.scRemoveLessons'))) return;
+      if (!HubAtt.setType(w, t[0])) return;
+      setMsg('');
+      Array.prototype.forEach.call(seg.children, function (c) { var on = c.dataset.type === w.type; c.className = on ? 'on' : ''; c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      renderChips(); renderAthletes();
     });
     seg.appendChild(b);
   });
-  grid.appendChild(field(hubT('att.fType'), seg));
-  det.appendChild(grid);
-  if (!cur.item.fixed) box.appendChild(det);   // title / time / location / type are only editable on an older record; Training 1 / 2 have fixed values
+  box.appendChild(seg);
 
   box.appendChild(el('div', 'at-legend', HubAtt.CODES.map(function (c) { return hubT('common.mark.' + c + '.cell') + ' = ' + markName(c); }).join('  ·  ')));
   var ath = el('div'); ath.id = 'at-ath';
@@ -349,6 +355,7 @@ function renderAthletes() {
     var btns = [];
     var ls = el('button', 'at-ls', hubT('att.lesson')); ls.type = 'button'; ls.dataset.uid = a.id;
     ls.setAttribute('aria-label', hubT('att.lessonFor', { name: a.name }));
+    if (w.type === 'sc') ls.style.display = 'none';   // S&C session: no lessons
     var paint = function () {
       var m = w.marks[a.id];
       var canLesson = HubAtt.lessonEnabled(w, a.id);
