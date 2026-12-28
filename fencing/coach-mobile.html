@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=c04b214c">
-<script src="/fencing-hub/assets/hub-i18n.js?v=86b965a3"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=11fc7d78">
+<script src="/fencing-hub/assets/hub-i18n.js?v=fdf8e49e"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -232,16 +232,6 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 .pf-seg{display:flex;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden}
 .pf-seg button{flex:1;min-height:44px;border:0;background:#fff;font:600 .85rem var(--ts-body);cursor:pointer}
 .pf-seg button.on{background:var(--ts-mint);color:var(--ts-ink)}
-.pf-seg button.on.loss{background:#D64545;color:#fff}
-.pf-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pf-cap{font-size:.7rem;color:var(--ts-muted);display:block;margin-bottom:2px}
-.pf-stp{display:flex;align-items:center;border:1px solid var(--bdr2);border-radius:10px;overflow:hidden;background:#fff}
-.pf-stp button{width:44px;min-height:44px;border:0;background:var(--s1);font:700 1.1rem var(--ts-body);cursor:pointer}
-.pf-stp button:disabled{opacity:.35}
-.pf-stp input{flex:1;min-width:0;width:100%;border:0;text-align:center;font:600 .95rem var(--ts-body);min-height:44px;background:#fff}
-.pf-stp input.bad{color:#D64545}
-.pf-frow{background:#fff;border:1px solid var(--ts-border);border-radius:10px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
-.pf-fn{grid-column:1/3;font-weight:600;font-size:.85rem}
 .pf-segblk h4{font-size:.9rem;color:var(--ts-green);margin:6px 0}
 .pf-tot{display:flex;gap:14px;font-size:.82rem}
 .pf-err{color:#8a1f17;font-size:.82rem;min-height:1em}
@@ -372,7 +362,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
-<script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
+<script src="/fencing-hub/assets/hub-perf.js?v=c4d07cf9"></script>
 <div class="shell" id="shell">
 
 <div id="layer-loading">
@@ -3361,17 +3351,6 @@ async function pfSave(old, bout) {
     if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments;
   }
 }
-function pfStepper(id, val, max, onChange) {
-  var w = el('div', 'pf-stp'), m = el('button', null, '−'), p = el('button', null, '+'), inp = el('input'); m.type = p.type = 'button';
-  inp.type = 'number'; inp.id = id; inp.inputMode = 'numeric'; inp.min = '0'; inp.max = String(max); inp.value = String(val);
-  m.setAttribute('aria-label', hubT('perf.less')); p.setAttribute('aria-label', hubT('perf.more')); m.id = id + '-m'; p.id = id + '-p';
-  function cur() { var n = parseInt(inp.value, 10); return isNaN(n) ? 0 : n; }
-  m.addEventListener('click', function () { inp.value = String(Math.max(0, cur() - 1)); onChange(); });
-  p.addEventListener('click', function () { inp.value = String(Math.min(max, cur() + 1)); onChange(); });
-  inp.addEventListener('input', onChange); inp.addEventListener('change', onChange);
-  w.appendChild(m); w.appendChild(inp); w.appendChild(p);
-  return { node: w, input: inp, minus: m, plus: p, get: function () { var s = inp.value.trim(); return s === '' ? 0 : (/^\d+$/.test(s) ? Number(s) : NaN); } };
-}
 function pfFill(sel, opts, val) { sel.textContent = ''; opts.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; sel.appendChild(op); }); sel.value = val; }
 
 /* b = an existing bout (edit) or null (add); uid = the athlete to start on (null = pick). after = called once saved. */
@@ -3400,30 +3379,14 @@ async function pfForm(b, uid, after) {
   var cSel = el('select', 'pf-in'); cSel.id = 'pf-m-comp'; var cField = field(hubT('perf.fComp'), cSel); cField.id = 'pf-m-compf';
   var cChip = el('div', 'm-msg'); cChip.id = 'pf-m-prio'; cField.appendChild(cChip);
   var oIn = el('input', 'pf-in'); oIn.type = 'text'; oIn.id = 'pf-m-opp'; oIn.maxLength = HubPerf.LIMITS.opponent; oIn.value = st.opponent; field(hubT('perf.fOpp'), oIn);
-  var rSeg = el('div', 'pf-seg'); rSeg.setAttribute('role', 'group');
-  ['W', 'L'].forEach(function (r) { var rb = el('button', r === 'L' ? 'loss' : '', hubT(r === 'W' ? 'perf.win' : 'perf.loss')); rb.type = 'button'; rb.dataset.v = r; rb.id = 'pf-m-res-' + r; rb.addEventListener('click', function () { st.result = r; paint(); }); rSeg.appendChild(rb); });
-  field(hubT('perf.fResult'), rSeg);
-  var sf = pfStepper('pf-m-sf', st.scoreFor, HubPerf.LIMITS.score, read), sa = pfStepper('pf-m-sa', st.scoreAgainst, HubPerf.LIMITS.score, read);
-  var pair = el('div', 'pf-pair'); var d1 = el('div'); d1.appendChild(el('span', 'pf-cap', hubT('perf.scoreFor'))); d1.appendChild(sf.node); var d2 = el('div'); d2.appendChild(el('span', 'pf-cap', hubT('perf.scoreAgainst'))); d2.appendChild(sa.node); pair.appendChild(d1); pair.appendChild(d2);
-  field(hubT('perf.fScore'), pair);
-  var aBox = el('div'); aBox.id = 'pf-m-actions'; field(hubT('perf.fActions'), aBox);
+  var rc = HubPerf.bf.resultCard({ t: hubT, onChange: read, scoreFor: st.scoreFor, scoreAgainst: st.scoreAgainst, result: st.result, max: HubPerf.LIMITS.score }); m.appendChild(rc.node);
+  var aBox = el('div'); aBox.id = 'pf-m-actions'; field(hubT('perf.fActionsAS'), aBox);
   var tot = el('div', 'pf-tot'); tot.id = 'pf-m-tot'; m.appendChild(tot);
   var steppers = {};
-  function famRows(host, prefix, src) {
-    HubPerf.FAMILIES.forEach(function (f) {
-      var row = el('div', 'pf-frow'); row.dataset.fam = f; row.appendChild(el('span', 'pf-fn', hubT('perf.fam.' + f)));
-      ['att', 'pts'].forEach(function (k) {
-        var id = 'pf-m-' + k + '-' + (prefix ? prefix + '-' : '') + f, s = pfStepper(id, src[f][k], HubPerf.LIMITS.att, read);
-        steppers[k + '-' + (prefix ? prefix + '-' : '') + f] = s;
-        var c = el('div'); c.appendChild(el('span', 'pf-cap', hubT(k === 'att' ? 'perf.attempts' : 'perf.points'))); c.appendChild(s.node); row.appendChild(c);
-      });
-      host.appendChild(row);
-    });
-  }
   function buildActions() {
-    aBox.textContent = ''; steppers = {};
-    if (st.kind === 'competition') HubPerf.SEGMENTS.forEach(function (sg) { var blk = el('div', 'pf-segblk'); blk.dataset.seg = sg; blk.appendChild(el('h4', null, hubT('perf.seg.' + sg))); famRows(blk, sg, st.segments[sg]); aBox.appendChild(blk); });
-    else famRows(aBox, '', st.actions);
+    aBox.textContent = ''; steppers = {}; var ho = { t: hubT, onChange: read, steppers: steppers };
+    if (st.kind === 'competition') HubPerf.SEGMENTS.forEach(function (sg) { var blk = el('div', 'pf-segblk'); blk.dataset.seg = sg; blk.appendChild(el('h4', null, hubT('perf.seg.' + sg))); HubPerf.bf.actions(blk, sg, st.segments[sg], ho); aBox.appendChild(blk); });
+    else HubPerf.bf.actions(aBox, '', st.actions, ho);
   }
   var nIn = el('textarea', 'pf-in'); nIn.id = 'pf-m-notes'; nIn.rows = 3; nIn.maxLength = HubPerf.LIMITS.notes; nIn.value = st.notes; field(hubT('perf.fNotes'), nIn);
   var err = el('div', 'pf-err'); err.id = 'pf-m-err'; err.setAttribute('role', 'alert'); m.appendChild(err);
@@ -3448,7 +3411,6 @@ async function pfForm(b, uid, after) {
   }
   function paint() {
     Array.prototype.forEach.call(kSeg.children, function (x) { var on = x.dataset.v === st.kind; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    Array.prototype.forEach.call(rSeg.children, function (x) { var on = x.dataset.v === st.result; x.className = (on ? 'on ' : '') + (x.dataset.v === 'L' ? 'loss' : ''); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     paintComp(); buildActions(); read();
   }
   function collect() {
@@ -3462,13 +3424,13 @@ async function pfForm(b, uid, after) {
     var bout = {
       athleteUid: st.athleteUid, date: st.date, seasonKey: t && HubPerf.isISO(t.startDate) ? HubPerf.seasonKey(st.date, t.startDate) : null, kind: st.kind,
       priority: st.kind === 'competition' ? (comp ? HubPerf.prioLetter(comp) : (b && b.competitionId === st.competitionId && b.priority ? b.priority : null)) : null,
-      opponent: st.opponent.trim(), result: st.result, scoreFor: sf.get(), scoreAgainst: sa.get(), actions: actions, notes: st.notes
+      opponent: st.opponent.trim(), result: rc.getResult(), scoreFor: rc.sf.get(), scoreAgainst: rc.sa.get(), actions: actions, notes: st.notes
     };
     if (st.kind === 'competition') { bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
     var errors = [];
     if (!st.athleteUid || !a) errors.push('athlete'); else if (!t || !HubPerf.isISO(t.startDate)) errors.push('noTemplate');
     errors = errors.concat(HubPerf.validateBout(bout, { today: today() }).filter(function (c) { return !(c === 'season' && errors.length); }));
-    if ([sf.get(), sa.get()].some(isNaN) && errors.indexOf('scoreFor') < 0) errors.push('scoreFor');
+    if ([rc.sf.get(), rc.sa.get()].some(isNaN) && errors.indexOf('scoreFor') < 0) errors.push('scoreFor');
     return { bout: bout, errors: errors };
   }
   function read() {

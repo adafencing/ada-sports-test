@@ -1,4 +1,4 @@
-/* Team Saudi Fencing hub — Performance Analysis: shared logic (plain script, no DOM, no Firestore). Épée only.
+/* Team Saudi Fencing hub — Performance Analysis: shared logic (plain script, no Firestore; the DOM is touched only by HubPerf.bf, the bout form UI at the end). Épée only.
    Used by /fencing-hub/performance/, the Athlete Profile "Performance" card and (step 2) the ADA athlete page. Tested by scripts/test-perf-metrics.js
    under TZ=UTC and TZ=Europe/Budapest.
 
@@ -215,12 +215,81 @@ var HubPerf = (function () {
   function emptyActions() { return empty(); }
   function emptySegments() { var o = {}; SEGMENTS.forEach(function (s) { o[s] = empty(); }); return o; }
 
+  /* ───────── bout form UI (shared by the coach mobile Performance tab and the athlete app Performance tab) ─────────
+     Visual only: the same fields, keys and validation as before. DOM is touched only when these are called (the file still loads under node).
+     bf.resultCard(o) -> {node, sf, sa, getResult(), sync()}   Me : Opponent score, big - / +, and a Win / Loss badge set from the score.
+         A tie shows no badge and a small Win | Loss choice instead (an epee tie is decided by priority, and the stored `result` must be W or L).
+     bf.actions(host, prefix, src, o)                          four coloured cards (ATT, P-R, ATTp, 2IN): Attempted LEFT, Scored RIGHT; fills o.steppers['att-'+prefix+f] / ['pts-...'].
+     o = { t: translate fn, onChange: fn, steppers: {} (actions) }. Colours: --bf-* in hub.css. Layout is forced LTR (dir="ltr") in both languages. */
+  var BF_GROUPS = { attack: 'att', parry: 'pr', counter: 'attp', second: 'in2' };
+  function bfEl(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function bfStepper(id, val, max, onChange, t) {
+    var w = bfEl('div', 'bf-stp'), m = bfEl('button', 'bf-b', '−'), p = bfEl('button', 'bf-b', '+'), inp = bfEl('input', 'bf-n');
+    m.type = p.type = 'button'; m.id = id + '-m'; p.id = id + '-p';
+    m.setAttribute('aria-label', t('perf.less')); p.setAttribute('aria-label', t('perf.more'));
+    inp.type = 'number'; inp.id = id; inp.min = '0'; inp.max = String(max); inp.inputMode = 'numeric'; inp.dir = 'ltr'; inp.value = String(val || 0);
+    function cur() { var n = parseInt(inp.value, 10); return isNaN(n) ? 0 : n; }
+    m.addEventListener('click', function () { inp.value = String(Math.max(0, cur() - 1)); onChange(); });
+    p.addEventListener('click', function () { inp.value = String(Math.min(max, cur() + 1)); onChange(); });
+    inp.addEventListener('input', onChange); inp.addEventListener('change', onChange);
+    w.appendChild(m); w.appendChild(inp); w.appendChild(p);
+    return { node: w, input: inp, minus: m, plus: p, get: function () { var s = inp.value.trim(); return s === '' ? 0 : (/^\d+$/.test(s) ? Number(s) : NaN); } };
+  }
+  function bfResultCard(o) {
+    var t = o.t, result = o.result === 'L' ? 'L' : 'W', api;
+    var card = bfEl('div', 'bf-result'); card.id = 'pf-m-resultcard'; card.setAttribute('dir', 'ltr');
+    var head = bfEl('div', 'bf-rhead'); head.appendChild(bfEl('span', 'bf-rlabel', t('perf.fResult')));
+    var badge = bfEl('span', 'bf-badge'); badge.id = 'pf-m-badge'; badge.setAttribute('role', 'status'); head.appendChild(badge); card.appendChild(head);
+    var onC = function () { api.sync(); o.onChange(); };
+    var sf = bfStepper('pf-m-sf', o.scoreFor, o.max, onC, t), sa = bfStepper('pf-m-sa', o.scoreAgainst, o.max, onC, t);
+    var grid = bfEl('div', 'bf-rgrid');
+    [['perf.scoreFor', sf], ['perf.scoreAgainst', sa]].forEach(function (x, i) {
+      var col = bfEl('div', 'bf-rcol'); col.appendChild(bfEl('span', 'bf-cap', t(x[0]))); col.appendChild(x[1].node); grid.appendChild(col);
+      if (i === 0) grid.appendChild(bfEl('span', 'bf-colon', ':'));
+    });
+    card.appendChild(grid);
+    var tie = bfEl('div', 'bf-tie'); tie.id = 'pf-m-tie'; tie.setAttribute('role', 'group');
+    ['W', 'L'].forEach(function (r) {
+      var b = bfEl('button', null, t(r === 'W' ? 'perf.win' : 'perf.loss')); b.type = 'button'; b.id = 'pf-m-res-' + r; b.dataset.v = r;
+      b.addEventListener('click', function () { result = r; api.sync(); o.onChange(); }); tie.appendChild(b);
+    });
+    card.appendChild(tie);
+    api = {
+      node: card, sf: sf, sa: sa, getResult: function () { return result; },
+      sync: function () {
+        var a = sf.get(), b = sa.get(), valid = !isNaN(a) && !isNaN(b);
+        if (valid && a > b) result = 'W'; else if (valid && a < b) result = 'L';
+        var tied = valid && a === b, show = valid && !tied;
+        badge.hidden = !show; badge.textContent = show ? t(result === 'W' ? 'perf.win' : 'perf.loss') : ''; badge.dataset.result = show ? result : '';
+        tie.hidden = !tied;
+        Array.prototype.forEach.call(tie.children, function (x) { var on = x.dataset.v === result; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      }
+    };
+    api.sync();
+    return api;
+  }
+  function bfActions(host, prefix, src, o) {
+    var t = o.t;
+    FAMILIES.forEach(function (f) {
+      var card = bfEl('div', 'bf-act bf-' + BF_GROUPS[f]); card.dataset.fam = f; card.setAttribute('dir', 'ltr');
+      var h = bfEl('div', 'bf-ahead'); h.appendChild(bfEl('span', 'bf-code', t('perf.abbr.' + f))); h.appendChild(bfEl('span', 'bf-aname', t('perf.fam.' + f))); card.appendChild(h);
+      var g = bfEl('div', 'bf-agrid');
+      ['att', 'pts'].forEach(function (k) {
+        var key = k + '-' + (prefix ? prefix + '-' : ''), s = bfStepper('pf-m-' + key + f, src[f][k], LIMITS.att, o.onChange, t);
+        o.steppers[key + f] = s;
+        var col = bfEl('div', 'bf-acol'); col.dataset.k = k; col.appendChild(bfEl('span', 'bf-cap', t(k === 'att' ? 'perf.attempts' : 'perf.points'))); col.appendChild(s.node); g.appendChild(col);
+      });
+      card.appendChild(g); host.appendChild(card);
+    });
+  }
+
   return {
     FAMILIES: FAMILIES, SEGMENTS: SEGMENTS, KINDS: KINDS, PRIORITIES: PRIORITIES, LIMITS: LIMITS, NUM_WEEKS: NUM_WEEKS,
     isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
     sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, seFrom: seFrom, rolling: rolling, seTrend: seTrend, seasonSaturdays: seasonSaturdays, windowFrom: windowFrom, inWindow: inWindow, lessonCount: lessonCount, addDaysISO: addDaysISO, WINDOW_DAYS: WINDOW_DAYS, tse: tse,
     familyEfficiency: familyEfficiency, segmentSeries: segmentSeries, lateDrop: lateDrop,
     actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
-    prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments
+    prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments,
+    bf: { resultCard: bfResultCard, actions: bfActions }
   };
 })();

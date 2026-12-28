@@ -172,3 +172,53 @@ a.hub-tab:hover{color:var(--ts-green)}
 :lang(ar) input[type=email],:lang(ar) input[type=password]{unicode-bidi:normal}
 /* numbers and percentages stay left-to-right inside Arabic text */
 .hub-num{direction:ltr;unicode-bidi:isolate}
+
+/* Bout form (HubPerf.bf, shared by the coach mobile Performance tab and the athlete app). All colours live here: a tint, a border, a button shade and the DARK shade of the same colour for text on the tint. */
+:root{
+  --bf-att-bg:#FDECE7;--bf-att-bd:#EE9B85;--bf-att-btn:#F7C3B5;--bf-att-ink:#8A2A12;
+  --bf-pr-bg:#E8F0FD;--bf-pr-bd:#8FB1EE;--bf-pr-btn:#BED3F7;--bf-pr-ink:#1B3F8C;
+  --bf-attp-bg:#F2EAFC;--bf-attp-bd:#BB9BEA;--bf-attp-btn:#DACBF4;--bf-attp-ink:#4A2685;
+  --bf-in2-bg:#FEF2D6;--bf-in2-bd:#E9BC55;--bf-in2-btn:#F6DA97;--bf-in2-ink:#6F4300;
+  --bf-win-bg:#67C29A;--bf-win-ink:#14301F;--bf-loss-bg:#F7C3B5;--bf-loss-ink:#8A2A12;
+}
+.bf-result{background:var(--ts-green);color:#fff;border-radius:14px;padding:12px 12px 14px}
+.bf-rhead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;margin-bottom:6px}
+.bf-rlabel{font:700 .8rem var(--ts-body);text-transform:uppercase;letter-spacing:.06em;color:var(--ts-tint)}
+.bf-badge{padding:2px 12px;border-radius:999px;font:700 .85rem var(--ts-body);background:var(--bf-win-bg);color:var(--bf-win-ink)}
+.bf-badge[data-result=L]{background:var(--bf-loss-bg);color:var(--bf-loss-ink)}
+.bf-rgrid{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:4px}
+.bf-colon{font:700 30px/44px var(--ts-body);padding-bottom:0}
+.bf-rcol,.bf-acol{min-width:0}
+.bf-cap{display:block;font:600 .72rem var(--ts-body);text-align:center;margin-bottom:4px;overflow-wrap:anywhere}
+.bf-result .bf-cap{color:var(--ts-tint)}
+.bf-stp{display:flex;align-items:center;gap:2px}
+.bf-b{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;border:1.5px solid transparent;font:700 24px/1 var(--ts-body);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.bf-b:disabled{opacity:.35;cursor:default}
+.bf-n{flex:1 1 0;min-width:0;width:100%;height:44px;padding:0;border:0;background:transparent;text-align:center;font:700 22px var(--ts-body);color:inherit;-moz-appearance:textfield;appearance:textfield}
+.bf-n::-webkit-outer-spin-button,.bf-n::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.bf-n:focus-visible,.bf-b:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.bf-result .bf-n{font-size:30px}
+.bf-result .bf-b{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:#fff}
+.bf-tie{display:flex;gap:8px;margin-top:10px}
+.bf-tie[hidden],.bf-badge[hidden]{display:none}
+.bf-tie button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:600 .85rem var(--ts-body);cursor:pointer}
+.bf-tie button.on{background:#fff;color:var(--ts-green);border-color:#fff}
+.bf-act{border:1.5px solid;border-radius:14px;padding:10px;margin-bottom:8px}
+.bf-ahead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bf-code{padding:1px 8px;border-radius:8px;font:700 .75rem var(--ts-body)}
+.bf-aname{font:600 .85rem var(--ts-body)}
+.bf-agrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bf-act .bf-cap{color:inherit}
+.bf-n.bad{color:#B3261E}
+.bf-att{background:var(--bf-att-bg);border-color:var(--bf-att-bd);color:var(--bf-att-ink)}
+.bf-att .bf-code{background:var(--bf-att-btn);color:var(--bf-att-ink)}
+.bf-att .bf-b{background:var(--bf-att-btn);border-color:var(--bf-att-bd);color:var(--bf-att-ink)}
+.bf-pr{background:var(--bf-pr-bg);border-color:var(--bf-pr-bd);color:var(--bf-pr-ink)}
+.bf-pr .bf-code{background:var(--bf-pr-btn);color:var(--bf-pr-ink)}
+.bf-pr .bf-b{background:var(--bf-pr-btn);border-color:var(--bf-pr-bd);color:var(--bf-pr-ink)}
+.bf-attp{background:var(--bf-attp-bg);border-color:var(--bf-attp-bd);color:var(--bf-attp-ink)}
+.bf-attp .bf-code{background:var(--bf-attp-btn);color:var(--bf-attp-ink)}
+.bf-attp .bf-b{background:var(--bf-attp-btn);border-color:var(--bf-attp-bd);color:var(--bf-attp-ink)}
+.bf-in2{background:var(--bf-in2-bg);border-color:var(--bf-in2-bd);color:var(--bf-in2-ink)}
+.bf-in2 .bf-code{background:var(--bf-in2-btn);color:var(--bf-in2-ink)}
+.bf-in2 .bf-b{background:var(--bf-in2-btn);border-color:var(--bf-in2-bd);color:var(--bf-in2-ink)}
