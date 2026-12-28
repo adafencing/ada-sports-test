@@ -222,8 +222,8 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   ok('totals line: attempts 5, points 3, CES 60', /^Attempts: 5\s*Points: 3\s*CES: 60$/.test(await txt('#pf-m-tot')), await txt('#pf-m-tot'));
   await setV('pf-m-date', '2027-01-01'); ok('a future date is rejected ("cannot be in the future"); Save disabled', (await txt('#pf-m-err')) === 'The date cannot be in the future.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
   await setV('pf-m-date', '2025-06-01'); ok('a date outside the team season is rejected ("No season of the team template covers this date"); Save disabled', (await txt('#pf-m-err')) === 'No season of the team template covers this date.' && await disabled('#pf-m-save'), await txt('#pf-m-err'));
-  await setV('pf-m-date', '2026-12-15'); await setV('pf-m-opp', 'x'.repeat(80)); await click('#pf-m-res-W'); await setV('pf-m-sf', 5); await setV('pf-m-sa', 2);
-  await setV('pf-m-sa', 9); ok('result Win with 5–9 is rejected ("does not match the score")', (await txt('#pf-m-err')) === 'The result does not match the score.', await txt('#pf-m-err'));
+  await setV('pf-m-date', '2026-12-15'); await setV('pf-m-opp', 'x'.repeat(80)); await setV('pf-m-sf', 5); await setV('pf-m-sa', 2);
+  await setV('pf-m-sa', 9); ok('the result follows the score: 5–9 shows the Loss badge and is valid (no "does not match" error any more)', (await txt('#pf-m-badge')) === 'Loss' && (await txt('#pf-m-err')) === '', await txt('#pf-m-err'));
   await setV('pf-m-sa', 2); await setV('pf-m-sf', 46); ok('score above 45 is rejected', /0 to 45/.test(await txt('#pf-m-err')) && await disabled('#pf-m-save'), await txt('#pf-m-err'));
   await setV('pf-m-sf', 5); await setV('pf-m-notes', 'n'.repeat(500)); await setV('pf-m-opp', 'Bader');
   await click('#pf-m-cancel'); await sleep(100);
@@ -246,13 +246,13 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   await setV('pf-m-date', '2026-11-13'); await click('#pf-m-kind-competition'); await sleep(100);
   ok('kind = Competition: the competition picker appears and is filled automatically with "Gulf Open" (the template competition that contains the date), priority A shown', (await ev("getComputedStyle(document.getElementById('pf-m-compf')).display")) !== 'none' && (await ev("document.getElementById('pf-m-comp').value")) === 'c1' && (await txt('#pf-m-prio')) === 'Priority A' && (await all('#pf-m-comp option')).split('|').length === 3, [await ev("document.getElementById('pf-m-comp').value"), await all('#pf-m-comp option')]);
   ok('picker options come from the Senior template: none, Gulf Open (12 Nov – 14 Nov, A), Riyadh Cup (importance 3 -> B)', /^No competition chosen\|Gulf Open · .*\(A\)\|Riyadh Cup · .*\(B\)$/.test(await all('#pf-m-comp option')), await all('#pf-m-comp option'));
-  ok('competition form: three segments (Early / Middle / Late), each with the four families (24 steppers), no training steppers', (await all('#pf-m-actions .pf-segblk h4')) === 'Early|Middle|Late' && (await ev("document.querySelectorAll('#pf-m-actions input').length")) === 24 && !(await exists('#pf-m-att-attack')));
+  ok('competition form: Pool | DE picker (DE selected), the Early | Middle | Late tabs, only the early segment\'s four cards (8 steppers), no training ids', (await txt('#pf-m-stage-pool')) === 'Pool' && (await ev("document.getElementById('pf-m-stage-de').getAttribute('aria-pressed')")) === 'true' && /^Early.*Middle.*Late/.test(await txt('#pf-m-seg')) && (await ev("document.querySelectorAll('#pf-m-actions input').length")) === 8 && !(await exists('#pf-m-att-attack')) && (await exists('#pf-m-att-early-attack')));
   await setV('pf-m-date', '2026-12-03'); ok('changing the date to 3 Dec re-fills the picker with "Riyadh Cup" (B)', (await ev("document.getElementById('pf-m-comp').value")) === 'c2' && (await txt('#pf-m-prio')) === 'Priority B');
   await setV('pf-m-date', '2026-11-13'); await setV('pf-m-opp', 'Comp opp'); await setV('pf-m-sf', 15); await setV('pf-m-sa', 12);
-  await setV('pf-m-att-early-attack', 5); await setV('pf-m-pts-early-attack', 3); await setV('pf-m-att-mid-parry', 4); await setV('pf-m-pts-mid-parry', 2); await setV('pf-m-att-late-attack', 3); await setV('pf-m-pts-late-attack', 3);
+  await setV('pf-m-att-early-attack', 5); await setV('pf-m-pts-early-attack', 3); await click('#pf-m-seg-mid'); await setV('pf-m-att-mid-parry', 4); await setV('pf-m-pts-mid-parry', 2); await click('#pf-m-seg-late'); await setV('pf-m-att-late-attack', 3); await setV('pf-m-pts-late-attack', 3);
   await shot('modal-competition');
   ok('totals line sums the segments: attempts 12, points 8, CES 67', /^Attempts: 12\s*Points: 8\s*CES: 67$/.test(await txt('#pf-m-tot')), await txt('#pf-m-tot'));
-  await setV('pf-m-pts-mid-parry', 5); ok('points > attempts inside a segment is blocked too', (await txt('#pf-m-err')) === 'Points cannot be higher than attempts.' && await disabled('#pf-m-save') && await ev("document.getElementById('pf-m-pts-mid-parry').classList.contains('bad')"));
+  await click('#pf-m-seg-mid'); await setV('pf-m-pts-mid-parry', 5); ok('points > attempts inside a segment is blocked too', (await txt('#pf-m-err')) === 'Points cannot be higher than attempts.' && await disabled('#pf-m-save') && await ev("document.getElementById('pf-m-pts-mid-parry').classList.contains('bad')"));
   await setV('pf-m-pts-mid-parry', 2); await click('#pf-m-save'); await sleep(300); w = await writes(); const cadd = w[w.length - 1];
   ok('competition add: kind competition, competitionId c1, priority A snapshot, segments early/mid/late, actions = the sum of the segments (attack 8/6, parry 4/2)', cadd.op === 'add' && cadd.data.kind === 'competition' && cadd.data.competitionId === 'c1' && cadd.data.priority === 'A' && cadd.data.date === '2026-11-13' && cadd.data.seasonKey === '2026-27'
     && JSON.stringify(cadd.data.segments.early.attack) === '{"att":5,"pts":3}' && JSON.stringify(cadd.data.segments.mid.parry) === '{"att":4,"pts":2}' && JSON.stringify(cadd.data.segments.late.attack) === '{"att":3,"pts":3}'
@@ -330,6 +330,62 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   const opts1 = await all('#pf-m-comp option');
   ok('individual competitions: Ali (no adjustments) still gets the team list - Gulf Open and Riyadh Cup, no Dubai Masters', /Gulf Open/.test(opts1) && /Riyadh Cup/.test(opts1) && !/Dubai Masters/.test(opts1), opts1);
   await click('#pf-m-cancel'); await sleep(100);
+
+
+  // ===================== Pool | DE (hub form = the shared HubPerf.bf component, same saved shapes as coach mobile) =====================
+  await openPage('en', '?uid=a1');
+  {
+    const BASE = ['actions','athleteUid','createdAt','date','enteredBy','enteredRole','kind','notes','opponent','priority','result','scoreAgainst','scoreFor','seasonKey','updatedAt','verified','verifiedBy'];
+    const F = o => Object.assign({ attack: Z, parry: Z, counter: Z, second: Z }, o);
+    const val = i => ev("(function(){var e=document.getElementById(" + JSON.stringify(i) + ");return e?e.value:null})()");
+    const pressed = i => ev("(function(){var e=document.getElementById(" + JSON.stringify(i) + ");return e?e.getAttribute('aria-pressed'):null})()");
+    const tabs = () => ev("JSON.stringify(['early','mid','late'].map(function(s){var c=document.querySelector('#pf-m-seg-'+s+' .bf-segcount');return c?c.textContent:null}))").then(JSON.parse);
+    const last = async () => { const w = await writes(); return w[w.length - 1]; };
+    const bump = async (i, k) => { for (let n = 0; n < k; n++) await click('#' + i); };
+    await ev("window.confirm = function (m) { window.__cmsg = m; return window.__confirm; }; true");
+    ok('hub form (shared component): the result card, kind buttons, stage picker, action cards and 44px buttons are the HubPerf.bf ones', await (async () => { await click('#pf-d-add'); await sleep(200); const r = await ev("(function(){return JSON.stringify({rc:!!document.querySelector('#pf-m-resultcard.bf-result'),cards:document.querySelectorAll('#pf-m-actions .bf-act').length,small:Array.from(document.querySelectorAll('#pf-ov .bf-b')).filter(function(b){return b.getBoundingClientRect().width<43.5||b.getBoundingClientRect().height<43.5}).length,old:document.querySelectorAll('#pf-ov .pf-stp,#pf-ov .pf-frow,#pf-ov .pf-segblk,#pf-ov .pf-pair').length,stage:getComputedStyle(document.getElementById('pf-m-stage').parentNode).display})})()").then(JSON.parse); await click('#pf-m-cancel'); await sleep(80); return r.rc && r.cards === 4 && r.small === 0 && r.old === 0 && r.stage === 'none'; })());
+    // ---- create a Pool bout (competition c1 is picked from the date)
+    await click('#pf-d-add'); await sleep(200); await setV('pf-m-date', '2026-11-13'); await click('#pf-m-kind-competition'); await sleep(100); await setV('pf-m-opp', 'Pool opp');
+    await click('#pf-m-stage-pool'); await sleep(100);
+    ok('hub: Pool shows the four cards directly (no segment tabs), attempted left / scored right', (await ev("document.querySelectorAll('#pf-m-seg').length")) === 0 && (await ev("document.querySelectorAll('#pf-m-actions .bf-act').length")) === 4 && await ev("(function(){var c=document.querySelector('#pf-m-actions .bf-act');return c.querySelector('[data-k=att]').getBoundingClientRect().left<c.querySelector('[data-k=pts]').getBoundingClientRect().left})()"));
+    await bump('pf-m-sf-p', 15); await bump('pf-m-sa-p', 10); await setV('pf-m-att-attack', 6); await setV('pf-m-pts-attack', 4);
+    ok('hub: 15:10 sets the Win badge by itself', (await txt('#pf-m-badge')) === 'Win');
+    await click('#pf-m-save'); await sleep(300); let pa = await last();
+    ok('hub Pool create: stage "pool", NO segments, actions as entered, competition c1 + priority A; same keys as coach mobile (+ competitionId)', pa.op === 'add' && pa.data.stage === 'pool' && !('segments' in pa.data) && pa.data.kind === 'competition' && pa.data.competitionId === 'c1' && pa.data.priority === 'A' && pa.data.result === 'W' && JSON.stringify(pa.data.actions) === JSON.stringify(F({ attack: { att: 6, pts: 4 } })) && JSON.stringify(Object.keys(pa.data).sort()) === JSON.stringify(BASE.concat(['competitionId', 'stage']).sort()), JSON.stringify(pa.data).slice(0, 260));
+    const poolId = 'new101';
+    // ---- edit that Pool bout: opens as Pool; change the totals; stays Pool (segments delete marker, stage written)
+    await click('#pf-list tr[data-id=' + poolId + '] .pf-edit'); await sleep(200);
+    ok('hub: the saved Pool bout opens as Pool with its totals (attack 6/4)', (await pressed('pf-m-stage-pool')) === 'true' && (await val('pf-m-att-attack')) === '6' && (await val('pf-m-pts-attack')) === '4' && (await ev("document.querySelectorAll('#pf-m-seg').length")) === 0);
+    await setV('pf-m-att-attack', 7); await click('#pf-m-save'); await sleep(300); pa = await last();
+    ok('hub Pool edit: ONE update with stage "pool", actions attack 7/4, segments removed with the delete marker', pa.op === 'update' && pa.data.stage === 'pool' && JSON.stringify(pa.data.segments) === '{"__sv":"del"}' && pa.data.actions.attack.att === 7 && !('athleteUid' in pa.data) && !('enteredBy' in pa.data), JSON.stringify(Object.keys(pa.data)));
+    // ---- create a DE bout
+    await click('#pf-d-add'); await sleep(200); await setV('pf-m-date', '2026-11-13'); await click('#pf-m-kind-competition'); await sleep(100); await setV('pf-m-opp', 'DE opp');
+    ok('hub: a new competition bout defaults to DE with the Early | Middle | Late tabs', (await pressed('pf-m-stage-de')) === 'true' && (await pressed('pf-m-seg-early')) === 'true');
+    await bump('pf-m-sf-p', 15); await bump('pf-m-sa-p', 12);
+    await setV('pf-m-att-early-attack', 5); await setV('pf-m-pts-early-attack', 3); await click('#pf-m-seg-mid'); await setV('pf-m-att-mid-parry', 4); await setV('pf-m-pts-mid-parry', 2); await click('#pf-m-seg-late'); await setV('pf-m-att-late-attack', 3); await setV('pf-m-pts-late-attack', 3);
+    ok('hub: each tab counts scored/attempted (Early 3/5, Middle 2/4, Late 3/3)', JSON.stringify(await tabs()) === '["3/5","2/4","3/3"]', JSON.stringify(await tabs()));
+    await click('#pf-m-save'); await sleep(300); let de = await last(); const deId = 'new102';
+    ok('hub DE create: stage "de", the three segments, actions = their sum (attack 8/6, parry 4/2); same keys as coach mobile (+ competitionId)', de.op === 'add' && de.data.stage === 'de' && JSON.stringify(de.data.segments.early.attack) === '{"att":5,"pts":3}' && JSON.stringify(de.data.segments.mid.parry) === '{"att":4,"pts":2}' && JSON.stringify(de.data.segments.late.attack) === '{"att":3,"pts":3}' && JSON.stringify(de.data.actions.attack) === '{"att":8,"pts":6}' && JSON.stringify(de.data.actions.parry) === '{"att":4,"pts":2}' && JSON.stringify(Object.keys(de.data).sort()) === JSON.stringify(BASE.concat(['competitionId', 'segments', 'stage']).sort()), JSON.stringify(de.data).slice(0, 260));
+    // ---- edit the DE bout; DE -> Pool asks, Cancel stays, OK merges
+    await click('#pf-list tr[data-id=' + deId + '] .pf-edit'); await sleep(200);
+    ok('hub: the saved DE bout opens as DE with its segments', (await pressed('pf-m-stage-de')) === 'true' && JSON.stringify(await tabs()) === '["3/5","2/4","3/3"]');
+    await ev('window.__confirm=false; window.__cmsg=null'); await click('#pf-m-stage-pool'); await sleep(120);
+    ok('hub: DE -> Pool asks "Merge segments into Pool totals?"; Cancel stays on DE', (await ev('window.__cmsg')) === 'Merge segments into Pool totals?' && (await pressed('pf-m-stage-de')) === 'true' && (await ev("document.querySelectorAll('#pf-m-seg').length")) === 1);
+    await ev('window.__confirm=true'); await click('#pf-m-stage-pool'); await sleep(120);
+    ok('hub: OK merges into the Pool totals (attack 8/6, parry 4/2)', (await pressed('pf-m-stage-pool')) === 'true' && (await val('pf-m-att-attack')) === '8' && (await val('pf-m-pts-attack')) === '6' && (await val('pf-m-att-parry')) === '4' && (await val('pf-m-pts-parry')) === '2');
+    await click('#pf-m-save'); await sleep(300); de = await last();
+    ok('hub DE -> Pool edit: stage "pool", segments removed (delete marker), actions = the merged totals', de.op === 'update' && de.data.stage === 'pool' && JSON.stringify(de.data.segments) === '{"__sv":"del"}' && JSON.stringify(de.data.actions.attack) === '{"att":8,"pts":6}' && JSON.stringify(de.data.actions.parry) === '{"att":4,"pts":2}', JSON.stringify(de.data));
+    // ---- a legacy competition bout (b3: no stage) opens as DE with its segments and is saved as DE
+    await click('#pf-list tr[data-id=b3] .pf-edit'); await sleep(200);
+    ok('hub: legacy competition bout b3 (no stage) opens as DE with its segments (Early 4/6, Middle 3/6, Late 5/6)', (await pressed('pf-m-stage-de')) === 'true' && JSON.stringify(await tabs()) === '["4/6","3/6","5/6"]', JSON.stringify(await tabs()));
+    await setV('pf-m-opp', 'Legacy edited'); await click('#pf-m-save'); await sleep(300); const lg = await last();
+    ok('hub legacy edit: update with stage "de", the same three segments and totals (attack 18/12), competitionId kept', lg.op === 'update' && lg.path === 'performance/o1/bouts/b3' && lg.data.stage === 'de' && lg.data.opponent === 'Legacy edited' && JSON.stringify(lg.data.segments) === JSON.stringify(seg(fm(6, 4), fm(6, 3), fm(6, 5))) && JSON.stringify(lg.data.actions.attack) === '{"att":18,"pts":12}' && lg.data.competitionId === 'c1', JSON.stringify(lg.data).slice(0, 240));
+    // ---- Arabic wording on the hub form
+    await openPage('ar', '?uid=a1'); await click('#pf-d-add'); await sleep(200); await click('#pf-m-kind-competition'); await sleep(120);
+    const AR = await ev("JSON.stringify({pool:document.getElementById('pf-m-stage-pool').textContent,de:document.getElementById('pf-m-stage-de').textContent,seg:document.getElementById('pf-m-seg').textContent.replace(/[0-9\\/]/g,''),dir:getComputedStyle(document.getElementById('pf-m-stage')).direction})").then(JSON.parse);
+    ok('hub (Arabic): stage and segment pickers use the Arabic wording and stay left to right', AR.pool === 'المجموعات' && AR.de === 'خروج المغلوب' && AR.seg === 'البدايةالوسطالنهاية' && AR.dir === 'ltr', JSON.stringify(AR));
+    await click('#pf-m-cancel'); await sleep(80);
+  }
 
   // ===================== 390px =====================
   role = 'coach'; await setW(390); await openPage('ar');

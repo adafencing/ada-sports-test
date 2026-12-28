@@ -82,6 +82,11 @@ const aBout = o => bout(Object.assign({ enteredBy: 'ath1', enteredRole: 'athlete
   await t('update: dropping segments while stage stays de is refused', false, 'ath1', db => updateDoc(D(db, P + 's10'), { segments: deleteField(), updatedAt: ts }));
   await t('update: de -> pool needs the segments removed in the same write', false, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', updatedAt: ts }));
   await t('update: de -> pool WITH segments removed', true, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', segments: deleteField(), updatedAt: ts }));
+  // the hub desktop form's update patch shapes (every save carries stage / segments / competitionId, or the delete marker)
+  await t('hub edit: a legacy competition bout (no stage) is saved as stage de with its segments', true, 'coach1', db => updateDoc(D(db, P + 's6'), { stage: 'de', segments: seg(), actions: acts(), competitionId: deleteField(), opponent: 'Edited', updatedAt: ts }));
+  await t('hub edit: a pool bout is saved with stage pool and the segments delete marker', true, 'coach1', db => updateDoc(D(db, P + 's1'), { stage: 'pool', segments: deleteField(), opponent: 'Edited', updatedAt: ts }));
+  await t('hub edit: a training bout carries stage + segments + competitionId delete markers (all absent) and is accepted', true, 'coach1', db => updateDoc(D(db, P + 'verified1'), { stage: deleteField(), segments: deleteField(), competitionId: deleteField(), opponent: 'T', updatedAt: ts }));
+  await t('hub edit: a de bout saved without its segments is refused', false, 'coach1', db => updateDoc(D(db, P + 's3'), { stage: 'de', segments: deleteField(), updatedAt: ts }));
   await t('points above attempts refused', false, 'coach1', db => setDoc(D(db, P + 'v1'), bout({ actions: { attack: fam(3, 4), parry: Z, counter: Z, second: Z } })));
   await t('attempts above 200 refused', false, 'coach1', db => setDoc(D(db, P + 'v2'), bout({ actions: { attack: fam(201, 1), parry: Z, counter: Z, second: Z } })));
   await t('score above 45 refused', false, 'coach1', db => setDoc(D(db, P + 'v3'), bout({ scoreFor: 46 })));

@@ -105,26 +105,13 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 .pf-mfield{margin-bottom:14px}
 .pf-mfield .pf-lbl{margin-bottom:6px}
 .pf-mfull{width:100%}
-.pf-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pf-seg{display:flex;border:1px solid var(--ts-border);border-radius:10px;overflow:hidden}
 .pf-seg button{flex:1;min-height:44px;border:0;background:#fff;color:var(--ts-muted);font:600 .9rem var(--ts-body);cursor:pointer}
 .pf-seg button.on{background:var(--ts-green);color:#fff}
-.pf-seg button.on.loss{background:var(--ts-warn)}
 .pf-seg button:focus-visible{outline:2px solid var(--ts-mint);outline-offset:-2px}
-.pf-stp{display:flex;align-items:stretch}
-.pf-stp button{width:44px;min-height:44px;border:1px solid var(--ts-border);background:#fff;color:var(--ts-green);font:700 1.3rem var(--ts-body);cursor:pointer}
-.pf-stp button:first-child{border-radius:10px 0 0 10px}
-.pf-stp button:last-child{border-radius:0 10px 10px 0}
-.pf-stp button:disabled{opacity:.45;cursor:not-allowed}
-.pf-stp input{width:100%;min-width:44px;flex:1;min-height:44px;border:1px solid var(--ts-border);border-inline:0;text-align:center;font:700 1rem var(--ts-body);color:var(--ts-ink);background:#fff;-moz-appearance:textfield}
-.pf-stp input::-webkit-outer-spin-button,.pf-stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.pf-stp input.bad{background:#FDEEE4;color:var(--ts-warn);border-color:var(--ts-warn)}
-.pf-segblk{border:1px solid var(--ts-border);border-radius:10px;padding:10px;margin-bottom:10px}
-.pf-segblk h4{font:700 .95rem var(--ts-head);color:var(--ts-green);margin-bottom:6px}
-.pf-frow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-bottom:10px}
-.pf-frow>span.pf-fn{grid-column:1/-1;font-weight:600;font-size:.88rem}
-.pf-cap{display:block;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ts-muted);margin-bottom:2px}
 .pf-tot{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;background:var(--ts-bg);border-radius:10px;font-size:.85rem;margin-bottom:14px}
+.pf-modal .bf-result{margin-bottom:14px}
+.pf-modal .bf-pick{width:100%}
 .pf-err{color:var(--ts-warn);font-size:.85rem;font-weight:600;min-height:1.3em;margin-top:8px}
 .pf-mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
 .pf-mright{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-inline-start:auto}
@@ -234,7 +221,11 @@ function famName(f) { return hubT('perf.fam.' + f); }
 /* abbreviations for charts and compact tables (ATT, P-R, ATTp, 2IN; the data key stays 'counter'); the PDF table shows the full name followed by the abbreviation */
 function famAbbr(f) { return hubT('perf.abbr.' + f); }
 function famFull(f) { return famName(f) + ' (' + famAbbr(f) + ')'; }
-function tmplOf(team) { return team ? HubPlanned.pickTemplate(templates, team) : null; }
+function tmplOf(team, uid) {      // a bout's plan: the athlete's own (HubPlanned.templateForAthlete: templateId -> category template -> org default -> first by name), never only a team-field match; team alone = the category rule
+  var a = uid ? athlete(uid) : null;
+  if (a) return HubPlanned.templateForAthlete(templates, a);
+  return team ? HubPlanned.pickTemplate(templates, team) : null;
+}
 function athlete(uid) { return roster.filter(function (a) { return a.id === uid; })[0] || null; }
 function targetOf(team) { return team && HUB_PERF_TARGETS[team] ? HUB_PERF_TARGETS[team] : null; }
 /* SE is a rolling 365-day value: every bout of the athlete in the window (all kinds, whatever season / kind filter is on) + the athlete's ticked lessons. */
@@ -266,7 +257,7 @@ async function loadRoster() {
   var rows = snap.docs;
   if (Array.isArray(assigned) && assigned.length === 0) rows = [];
   else if (Array.isArray(assigned)) { var set = {}; assigned.forEach(function (x) { set[x] = true; }); rows = rows.filter(function (d) { return set[d.id] || set[d.data().uid]; }); }
-  roster = rows.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  roster = rows.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || hubT('common.athlete'), team: x.team || null, templateId: x.templateId || null }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 var adjDocs = {};             // uid -> athleteAdjustments/{org}/athletes/{uid} (individually added / skipped competitions); a failed read = the team's competitions only
 async function loadAdjustmentDocs() {
@@ -274,7 +265,7 @@ async function loadAdjustmentDocs() {
   await Promise.all(roster.map(function (a) { return HubPlanned.loadAthleteDoc(window.db, user.orgId, a.id).then(function (d) { if (d) adjDocs[a.id] = d; }, function (e) { console.warn('[hub] individual competitions not available for', a.id, errText(e)); }); }));
 }
 /* the competitions of one athlete: the team template's - skipped + individually added (AdjCore.effectiveCompetitions) */
-function effComps(team, uid) { var t = tmplOf(team); return AdjCore.effectiveCompetitions(t ? t.competitions || [] : [], uid ? adjDocs[uid] : null); }
+function effComps(team, uid) { var t = tmplOf(team, uid); return AdjCore.effectiveCompetitions(t ? t.competitions || [] : [], uid ? adjDocs[uid] : null); }
 async function loadTemplates() {
   var snap = await window.db.collection('seasonTemplates').doc(user.orgId).collection('templates').get();
   templates = snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, team: x.team || null, startDate: x.startDate || null, competitions: Array.isArray(x.competitions) ? x.competitions : [] }; });
@@ -579,7 +570,7 @@ function boutList(a, all) {
   return p;
 }
 /* a bout's competition: looked up among the athlete's effective competitions first, then the whole team template (a competition skipped later still names its old bouts) */
-function compOf(team, id, uid) { if (!id) return null; var hit = effComps(team, uid).filter(function (c) { return c && c.id === id; })[0]; if (hit) return hit; var t = tmplOf(team); return t ? (t.competitions || []).filter(function (c) { return c && c.id === id; })[0] || null : null; }
+function compOf(team, id, uid) { if (!id) return null; var hit = effComps(team, uid).filter(function (c) { return c && c.id === id; })[0]; if (hit) return hit; var t = tmplOf(team, uid); return t ? (t.competitions || []).filter(function (c) { return c && c.id === id; })[0] || null : null; }
 
 /* ───────── write: verify / delete ───────── */
 async function verifyBout(b) {
@@ -597,17 +588,6 @@ async function deleteBout(b) {
 /* ───────── the bout modal ───────── */
 var modalClose = null;
 function closeModal() { if (modalClose) modalClose(); }
-function stepper(id, val, max, onChange) {
-  var w = el('div', 'pf-stp'), m = el('button', null, '−'), p = el('button', null, '+'), inp = el('input'); m.type = p.type = 'button';
-  inp.type = 'number'; inp.id = id; inp.inputMode = 'numeric'; inp.min = '0'; inp.max = String(max); inp.value = String(val);
-  m.setAttribute('aria-label', hubT('perf.less')); p.setAttribute('aria-label', hubT('perf.more')); m.id = id + '-m'; p.id = id + '-p';
-  function cur() { var n = parseInt(inp.value, 10); return isNaN(n) ? 0 : n; }
-  m.addEventListener('click', function () { inp.value = String(Math.max(0, cur() - 1)); onChange(); });
-  p.addEventListener('click', function () { inp.value = String(Math.min(max, cur() + 1)); onChange(); });
-  inp.addEventListener('input', onChange); inp.addEventListener('change', onChange);
-  w.appendChild(m); w.appendChild(inp); w.appendChild(p);
-  return { node: w, input: inp, minus: m, plus: p, get: function () { var s = inp.value.trim(); return s === '' ? 0 : (/^\d+$/.test(s) ? Number(s) : NaN); } };
-}
 function compOptions(team, uid) {
   return effComps(team, uid).filter(function (c) { return c && c.id && c.startDate; }).sort(function (x, y) { return x.startDate < y.startDate ? -1 : 1; });
 }
@@ -621,7 +601,7 @@ function openModal(b, uid) {
     athleteUid: b ? b.athleteUid : (uid || ''), date: b ? b.date : today(), kind: b ? b.kind : 'training', competitionId: b && b.competitionId ? b.competitionId : '',
     opponent: b ? b.opponent || '' : '', result: b ? b.result : 'W', scoreFor: b ? b.scoreFor : 0, scoreAgainst: b ? b.scoreAgainst : 0,
     actions: b && b.actions ? JSON.parse(JSON.stringify(b.actions)) : HubPerf.emptyActions(),
-    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : ''
+    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : '', stage: b && b.kind === 'competition' && b.stage === 'pool' ? 'pool' : 'de', seg: 'early'
   };
   var prevFocus = document.activeElement;
   var ov = el('div', 'pf-ov'); ov.id = 'pf-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', hubT(edit ? 'perf.mEdit' : 'perf.mAdd'));
@@ -643,35 +623,15 @@ function openModal(b, uid) {
   // competition
   var cSel = el('select', 'pf-in pf-mfull'); cSel.id = 'pf-m-comp'; var cField = field(hubT('perf.fComp'), cSel); cField.id = 'pf-m-compf';
   var cChip = el('div', 'pf-sub'); cChip.id = 'pf-m-prio'; cField.appendChild(cChip);
+  // Pool | DE (competition only) + the action cards and Early | Middle | Late tabs: the shared HubPerf.bf.panel
+  var panel = HubPerf.bf.panel(st, { t: hubT, onChange: read }); var stageField = field(hubT('perf.fStage'), panel.stageNode);
   // opponent
   var oIn = el('input', 'pf-in pf-mfull'); oIn.type = 'text'; oIn.id = 'pf-m-opp'; oIn.maxLength = HubPerf.LIMITS.opponent; oIn.value = st.opponent; field(hubT('perf.fOpp'), oIn);
-  // result
-  var rSeg = el('div', 'pf-seg'); rSeg.setAttribute('role', 'group');
-  ['W', 'L'].forEach(function (r) { var rb = el('button', r === 'L' ? 'loss' : '', hubT(r === 'W' ? 'perf.win' : 'perf.loss')); rb.type = 'button'; rb.dataset.v = r; rb.id = 'pf-m-res-' + r; rb.addEventListener('click', function () { st.result = r; paint(); }); rSeg.appendChild(rb); });
-  field(hubT('perf.fResult'), rSeg);
-  var sf = stepper('pf-m-sf', st.scoreFor, HubPerf.LIMITS.score, read), sa = stepper('pf-m-sa', st.scoreAgainst, HubPerf.LIMITS.score, read);
-  var pair = el('div', 'pf-pair'); var d1 = el('div'); d1.appendChild(el('span', 'pf-cap', hubT('perf.scoreFor'))); d1.appendChild(sf.node); var d2 = el('div'); d2.appendChild(el('span', 'pf-cap', hubT('perf.scoreAgainst'))); d2.appendChild(sa.node); pair.appendChild(d1); pair.appendChild(d2);
-  field(hubT('perf.fScore'), pair);
+  // result card: Me : Opponent score, Win / Loss badge from the score (a tie asks for Win | Loss)
+  var rc = HubPerf.bf.resultCard({ t: hubT, onChange: read, scoreFor: st.scoreFor, scoreAgainst: st.scoreAgainst, result: st.result, max: HubPerf.LIMITS.score }); m.appendChild(rc.node);
   // actions
-  var aBox = el('div'); aBox.id = 'pf-m-actions'; field(hubT('perf.fActions'), aBox);
+  field(hubT('perf.fActionsAS'), panel.body);
   var tot = el('div', 'pf-tot'); tot.id = 'pf-m-tot'; m.appendChild(tot);
-  var steppers = {};      // key 'att-attack' / 'pts-early-attack' -> stepper
-  function famRows(host, prefix, src) {
-    HubPerf.FAMILIES.forEach(function (f) {
-      var row = el('div', 'pf-frow'); row.dataset.fam = f; row.appendChild(el('span', 'pf-fn', famName(f)));
-      ['att', 'pts'].forEach(function (k) {
-        var id = 'pf-m-' + k + '-' + (prefix ? prefix + '-' : '') + f, s = stepper(id, src[f][k], HubPerf.LIMITS.att, read);
-        steppers[k + '-' + (prefix ? prefix + '-' : '') + f] = s;
-        var c = el('div'); c.appendChild(el('span', 'pf-cap', hubT(k === 'att' ? 'perf.attempts' : 'perf.points'))); c.appendChild(s.node); row.appendChild(c);
-      });
-      host.appendChild(row);
-    });
-  }
-  function buildActions() {
-    aBox.textContent = ''; steppers = {};
-    if (st.kind === 'competition') HubPerf.SEGMENTS.forEach(function (sg) { var blk = el('div', 'pf-segblk'); blk.dataset.seg = sg; blk.appendChild(el('h4', null, hubT('perf.seg.' + sg))); famRows(blk, sg, st.segments[sg]); aBox.appendChild(blk); });
-    else famRows(aBox, '', st.actions);
-  }
   // notes
   var nIn = el('textarea', 'pf-in'); nIn.id = 'pf-m-notes'; nIn.rows = 3; nIn.maxLength = HubPerf.LIMITS.notes; nIn.value = st.notes; field(hubT('perf.fNotes'), nIn);
   var err = el('div', 'pf-err'); err.id = 'pf-m-err'; err.setAttribute('role', 'alert'); m.appendChild(err);
@@ -697,32 +657,24 @@ function openModal(b, uid) {
   }
   function paint() {
     Array.prototype.forEach.call(kSeg.children, function (x) { var on = x.dataset.v === st.kind; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    Array.prototype.forEach.call(rSeg.children, function (x) { var on = x.dataset.v === st.result; x.className = (on ? 'on ' : '') + (x.dataset.v === 'L' ? 'loss' : ''); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    paintComp(); buildActions(); read();
+    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; panel.render(); read();
   }
   /* build the bout from the form; returns {bout, errors} */
   function collect() {
-    var a = athlete(st.athleteUid), t = a ? tmplOf(a.team) : null;
-    var actions, segments = null;
-    if (st.kind === 'competition') {
-      segments = {};
-      HubPerf.SEGMENTS.forEach(function (sg) { segments[sg] = {}; HubPerf.FAMILIES.forEach(function (f) { segments[sg][f] = { att: steppers['att-' + sg + '-' + f] ? steppers['att-' + sg + '-' + f].get() : 0, pts: steppers['pts-' + sg + '-' + f] ? steppers['pts-' + sg + '-' + f].get() : 0 }; }); });
-      actions = HubPerf.actionsFromSegments(segments);
-    } else {
-      actions = {}; HubPerf.FAMILIES.forEach(function (f) { actions[f] = { att: steppers['att-' + f] ? steppers['att-' + f].get() : 0, pts: steppers['pts-' + f] ? steppers['pts-' + f].get() : 0 }; });
-    }
+    var a = athlete(st.athleteUid), t = a ? tmplOf(a.team, a.id) : null;
+    var pc = panel.collect(), actions = pc.actions, segments = pc.segments;
     var comp = st.kind === 'competition' && st.competitionId ? compOptions(a ? a.team : null, st.athleteUid).filter(function (c) { return c.id === st.competitionId; })[0] : null;
     var bout = {
       athleteUid: st.athleteUid, date: st.date, seasonKey: t && HubPerf.isISO(t.startDate) ? HubPerf.seasonKey(st.date, t.startDate) : null, kind: st.kind,
       priority: st.kind === 'competition' ? (comp ? HubPerf.prioLetter(comp) : (b && b.competitionId === st.competitionId && b.priority ? b.priority : null)) : null,
-      opponent: st.opponent.trim(), result: st.result, scoreFor: sf.get(), scoreAgainst: sa.get(), actions: actions, notes: st.notes
+      opponent: st.opponent.trim(), result: rc.getResult(), scoreFor: rc.sf.get(), scoreAgainst: rc.sa.get(), actions: actions, notes: st.notes
     };
-    if (st.kind === 'competition') { bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
+    if (st.kind === 'competition') { bout.stage = pc.stage; if (segments) bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
     var errors = [];
     if (!st.athleteUid) errors.push('athlete'); else if (!a) errors.push('athlete');
     else if (!t || !HubPerf.isISO(t.startDate)) errors.push('noTemplate');
     errors = errors.concat(HubPerf.validateBout(bout, { today: today() }).filter(function (c) { return !(c === 'season' && errors.length); }));
-    if ([sf.get(), sa.get()].some(isNaN) && errors.indexOf('scoreFor') < 0) errors.push('scoreFor');
+    if ([rc.sf.get(), rc.sa.get()].some(isNaN) && errors.indexOf('scoreFor') < 0) errors.push('scoreFor');
     return { bout: bout, errors: errors };
   }
   function totalsText(r) {
@@ -734,8 +686,8 @@ function openModal(b, uid) {
     st.athleteUid = aSel.value; st.date = dIn.value; st.opponent = oIn.value; st.notes = nIn.value; st.competitionId = st.kind === 'competition' ? cSel.value : '';
     var r = collect();
     // mark points > attempts on the offending steppers
-    Object.keys(steppers).forEach(function (k) {
-      if (k.slice(0, 4) !== 'pts-') return; var att = steppers['att-' + k.slice(4)], pts = steppers[k];
+    Object.keys(panel.steppers).forEach(function (k) {
+      if (k.slice(0, 4) !== 'pts-') return; var att = panel.steppers['att-' + k.slice(4)], pts = panel.steppers[k];
       var bad = att && pts.get() > att.get(); pts.input.classList.toggle('bad', !!bad); pts.input.setAttribute('aria-invalid', bad ? 'true' : 'false'); pts.plus.disabled = att ? pts.get() >= att.get() : false;
     });
     var t = totalsText(r); tot.textContent = ''; [['perf.attempts', t.att], ['perf.points', t.pts], ['perf.colCes', t.att > 0 ? Math.round(Math.min(1, t.pts / t.att) * 100) : null]].forEach(function (x) { var s = el('span'); s.appendChild(document.createTextNode(hubT(x[0]) + ': ')); var b2 = el('b'); b2.appendChild(num(x[1])); s.appendChild(b2); tot.appendChild(s); });
@@ -778,10 +730,10 @@ async function saveBout(old, bout) {
     var local = Object.assign({}, doc, { id: ref.id }); bouts.push(local);   // every season of the loaded range stays in memory; the list filters by the picked season
   } else {
     var patch = { date: bout.date, seasonKey: bout.seasonKey, kind: bout.kind, priority: bout.priority, opponent: bout.opponent, result: bout.result, scoreFor: bout.scoreFor, scoreAgainst: bout.scoreAgainst,
-                  actions: bout.actions, notes: bout.notes, updatedAt: fv().serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : fv().delete(), segments: bout.segments ? bout.segments : fv().delete() };
+                  actions: bout.actions, notes: bout.notes, updatedAt: fv().serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : fv().delete(), segments: bout.segments ? bout.segments : fv().delete(), stage: bout.stage ? bout.stage : fv().delete() };
     await col().doc(old.id).update(patch);
     Object.keys(patch).forEach(function (k) { old[k] = patch[k]; });
-    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments;
+    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments; if (!bout.stage) delete old.stage;
   }
   render();
 }
