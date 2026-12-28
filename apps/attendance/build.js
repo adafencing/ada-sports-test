@@ -12,7 +12,7 @@
  *   - window.ADA_APP_HOME is injected right before the auth-gate tag (enables the standalone hook)
  *   - with ADA_FIREBASE=production the config <script> is pointed at the production config
  *   - the "← Home" link and the breadcrumb are removed from the two pages (standalone has no hub to go back to)
- *   - the install-banner title in the pwa-register.js copy says "Team Saudi Attendance" instead of "ADA Sports"
+ *   - the install-banner name in the pwa-register.js copy says "Team Saudi Attendance" instead of "ADA Sports"; hub pages' /teamsaudi/ manifest + apple-touch links point back to the app's own /site.webmanifest and icon
  * The source pages in fencing-hub/ are never modified.
  */
 'use strict';
@@ -76,6 +76,8 @@ function patchHtml(destRel, opts) {
     once(t, GATE_TAG, 'auth-gate tag in ' + destRel);
     t = t.replace(GATE_TAG, INJECT + GATE_TAG);
   }
+  // the fencing/hub pages now link the Team Saudi (fencing) home-screen manifest; this app ships its own site.webmanifest and icons at the root
+  t = t.split('/teamsaudi/manifest.webmanifest').join('/site.webmanifest').split('/teamsaudi/apple-touch-icon.png').join('/apple-touch-icon.png');
   fs.writeFileSync(p, t);
 }
 
@@ -112,8 +114,9 @@ fs.writeFileSync(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 {
   const p = path.join(DIST, 'assets', 'pwa-register.js');
   let t = fs.readFileSync(p, 'utf8');
-  once(t, 'Install ADA Sports', 'install-banner title in pwa-register.js');
-  fs.writeFileSync(p, t.replace('Install ADA Sports', 'Install Team Saudi Attendance'));
+  // (the banner name is the ADA default of brand(); this app's pages link /site.webmanifest, so the default is what shows)
+  once(t, "name: 'ADA Sports'", 'install-banner name in pwa-register.js');
+  fs.writeFileSync(p, t.replace("name: 'ADA Sports'", "name: 'Team Saudi Attendance'"));
 }
 patchHtml('fencing-hub/attendance/index.html', { injectHome: true });
 patchHtml('fencing-hub/attendance/reports/index.html', { injectHome: true });
