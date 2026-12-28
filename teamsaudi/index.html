@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team Saudi</title>
+<link rel="manifest" href="/teamsaudi/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/teamsaudi/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/teamsaudi/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Team Saudi">
+<meta name="theme-color" content="#204F35">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/teamsaudi/teamsaudi.css">
+</head>
+<body>
+<div class="ts-top"><div class="ts-lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">عربي</button></div></div>
+<div class="ts-wrap">
+  <img class="ts-logo" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+  <div class="ts-card">
+    <div class="error-box" id="error-box" role="alert"></div>
+    <div id="login-form">
+      <div class="ts-field">
+        <label for="l-email" data-i="si.email">Email</label>
+        <input type="email" id="l-email" autocomplete="email" inputmode="email" autocapitalize="none">
+      </div>
+      <div class="ts-field">
+        <label for="l-pass" data-i="si.password">Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="l-pass" autocomplete="current-password">
+          <button type="button" class="pw-toggle" onclick="togglePw()" tabindex="-1" data-i-aria="si.showPw" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+      <button class="btn-full" id="login-btn" onclick="doLogin()" data-i="si.submit">Sign in</button>
+      <div class="ts-center" style="margin-top:6px"><button type="button" class="ts-link" onclick="doReset()" data-i="si.forgot">Forgot password?</button></div>
+    </div>
+    <div class="loading-wrap" id="loading-wrap">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text"></div>
+    </div>
+  </div>
+  <div class="ts-sub"><span data-i="si.new">New here?</span> <a class="ts-link" id="create-link" href="/teamsaudi/signup.html" data-i="si.create">Create account</a></div>
+  <div class="ts-foot"><span data-i="foot.powered">Powered by</span> <b>ADA Sports</b></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
+<script src="/teamsaudi/ts-i18n.js"></script>
+<script>
+firebase.initializeApp(FIREBASE_CONFIG);
+// The sign-in logic is assets/login-core.js, the same file login.html uses (landing rules, ?next=, errors); only wording and the reset continue URL differ here.
+window.ADA_LOGIN_CFG = { t: function (k) { return window.tsT(k); }, resetContinueUrl: window.location.origin + '/teamsaudi/' };
+</script>
+<script src="/assets/login-core.js"></script>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>

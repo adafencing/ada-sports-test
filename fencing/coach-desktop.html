@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ADA Sports — Coach Desktop</title>
-<link rel="manifest" href="/site.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="ADA Sports">
+<link rel="manifest" href="/teamsaudi/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/teamsaudi/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Team Saudi">
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -6310,7 +6310,7 @@ async function removeAssistant(assistantUid, btn){
 }
 
 function doSignOut(){
-  firebase.auth().signOut().then(function(){ window.location.href='/login.html'; });
+  firebase.auth().signOut().then(function(){ window.location.href='/teamsaudi/'; });
 }
 
 function openDeleteModal() {
@@ -6363,7 +6363,7 @@ async function confirmDeleteAccount() {
       ? 'deleteAssistantCoachAccount'
       : 'deleteCoachAccount';
     await firebase.app().functions('asia-southeast1').httpsCallable(fnName)();
-    window.location.href = '/login.html';
+    window.location.href = '/teamsaudi/';
   } catch(e) {
     setDelStatus('Error: ' + (e.message || 'deletion failed.'));
     btn.disabled = false;

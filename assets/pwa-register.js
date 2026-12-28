@@ -73,15 +73,24 @@
     if (el) { el.classList.remove('ada-pwa-show'); setTimeout(function () { el.remove(); }, 300); }
   }
 
+  // Pages that link the Team Saudi manifest (the fencing apps, /teamsaudi/) offer "Install Team Saudi" with its icon; every other page stays ADA Sports.
+  function brand() {
+    var m = document.querySelector('link[rel="manifest"]');
+    return m && /\/teamsaudi\//.test(m.getAttribute('href') || '')
+      ? { name: 'Team Saudi', icon: '/teamsaudi/icon-192.png' }
+      : { name: 'ADA Sports', icon: '/android-chrome-192x192.png' };
+  }
+
   function showInstallBanner(onInstallClick, iosMode) {
     if (document.getElementById('ada-pwa-banner')) return;
+    var br = brand();
     ensureStyles();
     var el = document.createElement('div');
     el.id = 'ada-pwa-banner';
     el.innerHTML =
-      '<div class="ada-pwa-icon"><img src="/android-chrome-192x192.png" alt=""></div>' +
+      '<div class="ada-pwa-icon"><img src="' + br.icon + '" alt=""></div>' +
       '<div class="ada-pwa-body">' +
-      '<p class="ada-pwa-title">Install ADA Sports</p>' +
+      '<p class="ada-pwa-title">Install ' + br.name + '</p>' +
       '<p class="ada-pwa-sub">' +
       (iosMode
         ? 'Tap Share, then "Add to Home Screen"'

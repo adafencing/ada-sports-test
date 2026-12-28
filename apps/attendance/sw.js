@@ -20,7 +20,7 @@ const BYPASS_HOSTS = [
 // The Firebase config file name differs between test and production builds, so it is cached at runtime instead.
 const PRECACHE_URLS = [
   '/fencing-hub/attendance/', '/fencing-hub/attendance/reports/', '/login.html',
-  '/fencing-hub/assets/hub.css?v=f8d2aff9', '/fencing-hub/assets/hub-constants.js?v=a627f0ea', '/fencing-hub/assets/hub-planned.js?v=09976d58', '/fencing-hub/assets/hub-attendance.js?v=d3a83d4a', '/fencing-hub/assets/hub-i18n.js?v=1c873cb6',
+  '/fencing-hub/assets/hub.css?v=f8d2aff9', '/fencing-hub/assets/hub-constants.js?v=a627f0ea', '/fencing-hub/assets/hub-planned.js?v=09976d58', '/fencing-hub/assets/hub-attendance.js?v=d3a83d4a', '/fencing-hub/assets/hub-i18n.js?v=2bfb2ea0',
   '/assets/auth-gate.js', '/assets/pwa-register.js', '/assets/team-saudi-logo.png',
   '/site.webmanifest', '/favicon.ico', '/apple-touch-icon.png',
   '/android-chrome-192x192.png', '/android-chrome-512x512.png',

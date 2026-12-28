@@ -1,3 +1,10 @@
+# Team Saudi site (teamsaudi.netlify.app): the root is the Team Saudi sign-in page (/teamsaudi/). login.html / signup.html stay reachable for the other sports.
+# NOTE: netlify.toml is per repo, not per site: if this same file is also deployed as the ADA Sports site, its "/" would redirect there too.
+[[redirects]]
+  from = "/"
+  to = "/teamsaudi/"
+  status = 302
+
 [[redirects]]
   from = "/login"
   to = "/login.html"

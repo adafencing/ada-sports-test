@@ -1,5 +1,5 @@
 // Real Chrome (CDP): the hub's user PROFILE MENU (every page, three roles, the standalone Attendance app): open / close (click, outside click, Esc, keyboard), the items per role, Change password (STUBBED sendPasswordResetEmail), language, and Sign out via the menu: signs out via a STUBBED firebase.auth() (the session is a localStorage key,
-// 'fake.session', so the real login.html can be loaded afterwards and show whether it forwards back into the app), unsaved-changes guards, Arabic, 390px. and a fake Firestore (transactions, range queries) that records every write.
+// 'fake.session', so the real /teamsaudi/ sign-in page can be loaded afterwards and show whether it forwards back into the app), unsaved-changes guards, Arabic, 390px. and a fake Firestore (transactions, range queries) that records every write.
 // Run with the repo served on :5500 (see home.js header for the serve config).
 const { spawn } = require('child_process');
 const fs = require('fs'); const path = require('path'); const os = require('os');
@@ -233,9 +233,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('Copy (assistant): the assistant code is on the clipboard', (await ev('JSON.stringify(window.__clip)')) === '["ABC123","XYZ789"]');
   const ORIGIN = await ev('location.origin');
   await click('#hub-link-athlete'); await settle.peek();
-  ok('Copy sign-up link (athlete): <current origin>/signup.html?role=athlete&code=ABC123 on the clipboard, button says "Copied" then "Copy sign-up link"', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/signup.html?role=athlete&code=ABC123' && (await txt('#hub-link-athlete')) === 'Copied' && (await (async () => { return await waitFor("document.getElementById('hub-link-athlete').textContent.trim()==='Copy sign-up link'", 5000); })()), await ev('window.__clip.slice(-1)[0]'));
+  ok('Copy sign-up link (athlete): <current origin>/teamsaudi/signup.html?role=athlete&code=ABC123 on the clipboard, button says "Copied" then "Copy sign-up link"', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/teamsaudi/signup.html?role=athlete&code=ABC123' && (await txt('#hub-link-athlete')) === 'Copied' && (await (async () => { return await waitFor("document.getElementById('hub-link-athlete').textContent.trim()==='Copy sign-up link'", 5000); })()), await ev('window.__clip.slice(-1)[0]'));
   await click('#hub-link-assistant'); await settle.peek();
-  ok('Copy sign-up link (assistant): <current origin>/signup.html?role=assistant&code=XYZ789', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/signup.html?role=assistant&code=XYZ789' && (await ev('window.__clip.length')) === 4);
+  ok('Copy sign-up link (assistant): <current origin>/teamsaudi/signup.html?role=assistant&code=XYZ789', (await ev('window.__clip.slice(-1)[0]')) === ORIGIN + '/teamsaudi/signup.html?role=assistant&code=XYZ789' && (await ev('window.__clip.length')) === 4);
   // Generate new code asks first
   await ev("localStorage.removeItem('fake.calls'); true"); await click('#hub-code-gen'); await settle(150);
   ok('Generate new code (a code exists): asks "Generate a new assistant code? The current code will stop working for new sign-ups." with [Cancel] [Generate]; Cancel is focused; nothing was called yet; the old code is still shown', (await txt('#hub-code-confirm .hub-code-confirm-t')) === 'Generate a new assistant code? The current code will stop working for new sign-ups.' && (await txt('#hub-code-cancel')) === 'Cancel' && (await txt('#hub-code-ok')) === 'Generate' && (await ev('document.activeElement.id')) === 'hub-code-cancel' && (await ev("localStorage.getItem('fake.calls')")) === null && (await codes()).s === 'XYZ789' && (await ev("document.getElementById('hub-code-gen').disabled")) === true);
@@ -270,7 +270,7 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('ar: the panel is Arabic (wording only), the codes stay Latin / monospace / ltr, the layout does not mirror', cd.title === 'رموز الدعوة' && JSON.stringify(cd.lbls) === JSON.stringify(['رمز اللاعب', 'رمز المدرب المساعد']) && cd.helps[0] === 'يسجّل اللاعبون كلاعبين بهذا الرمز' && cd.helps[1] === 'يسجّل المدربون المساعدون كمدرب ← مدرب مساعد بهذا الرمز' && cd.ca.t === 'نسخ' && cd.gen.t === 'إنشاء رمز جديد' && cd.a === 'ABC123' && (await ev("document.documentElement.dir")) === 'ltr' && (await txt('#hub-menu-back')) === 'رجوع', JSON.stringify(cd));
   ok('ar: "Copy sign-up link" and the confirm wording are Arabic', (await txt('#hub-link-athlete')) === 'نسخ رابط التسجيل' && await (async () => { await click('#hub-code-gen'); await settle(150); const t = await txt('#hub-code-confirm .hub-code-confirm-t'), c = await txt('#hub-code-cancel'), g = await txt('#hub-code-ok'); await click('#hub-code-cancel'); return t === 'هل تريد إنشاء رمز جديد للمدرب المساعد؟ سيتوقف الرمز الحالي عن العمل في التسجيلات الجديدة.' && c === 'إلغاء' && g === 'إنشاء'; })());
   await click('#hub-link-assistant'); await settle(150);
-  ok('ar: the sign-up link copied is the same URL (code and role in Latin)', (await ev('window.__clip.slice(-1)[0]')) === (await ev('location.origin')) + '/signup.html?role=assistant&code=XYZ789');
+  ok('ar: the sign-up link copied is the same URL (code and role in Latin)', (await ev('window.__clip.slice(-1)[0]')) === (await ev('location.origin')) + '/teamsaudi/signup.html?role=assistant&code=XYZ789');
   await ev('window.__clip=[]; true'); await click('#hub-copy-athlete'); await settle.peek();
   ok('ar: Copy shows "تم النسخ" and copies the code', (await txt('#hub-copy-athlete')) === 'تم النسخ' && (await ev('JSON.stringify(window.__clip)')) === '["ABC123"]');
   // hidden for assistant, HPD, and the standalone app
@@ -295,13 +295,13 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await ev("document.querySelector('.hub-header-inner > .hub-lang .hub-lang-btn[data-lang=\"en\"]').click(); true"); await settle(150);
   ok('the header toggle still works and the open menu follows it (back to English)', (await txt('#hub-menu-pw')) === 'Change password' && (await ev("document.querySelector('#hub-user-menu .hub-menu-lang-btn.on').getAttribute('data-lang')")) === 'en');
 
-  // ---------- control: with a session the login page forwards into the app (so "does not redirect back" below is a real test) ----------
+  // ---------- control: with a session the sign-in page forwards into the app (so "does not redirect back" below is a real test) ----------
   role = 'coach'; await send('Page.navigate', { url: BASE + '/__blank' }); await settle(150);
   await ev("localStorage.setItem('fake.session', " + JSON.stringify(SESSION('coach')) + "); true");
-  await send('Page.navigate', { url: BASE + '/login.html' }); await settle(250);
-  ok('control: /login.html with a live session forwards a fencing coach to the Fencing Hub first (the stub login behaves like the real one)', (await where()) === '/fencing-hub/', await where());
+  await send('Page.navigate', { url: BASE + '/teamsaudi/' }); await settle(250);
+  ok('control: /teamsaudi/ with a live session forwards a fencing coach to the Fencing Hub first (the stub login behaves like the real one)', (await where()) === '/fencing-hub/', await where());
 
-  // ---------- click: sign out, then /login.html; the login page does not send us back ----------
+  // ---------- click: sign out, then /teamsaudi/; the login page does not send us back ----------
   for (const [r, pg] of [['coach', 'home'], ['assistantCoach', 'att'], ['hpd', 'weeks'], ['coach', 'season']]) {
     role = r; await open(PAGES[pg], 'ar');
     const before = await prefs();
@@ -309,9 +309,9 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
     await signOutMenu();
     await settle.peek();
     ok(r + ' / ' + pg + ': nothing happens before the sign-out finishes (no early navigation, no confirm dialog), the button is disabled meanwhile', (await where()).indexOf(PAGES[pg].split('?')[0]) === 0 && (await ev('window.__confirms.length')) === 0 && (await ev("document.getElementById('hub-menu-signout').disabled")) === true, await where());
-    const landed = await waitFor("location.pathname==='/login.html'", 8000);
+    const landed = await waitFor("location.pathname==='/teamsaudi/'", 8000);
     await settle(250);
-    ok(r + ' / ' + pg + ': firebase.auth().signOut() ran ONCE, then the browser is on /login.html - and STAYS there (the login page does not auto-redirect back into the hub)', landed && (await where()) === '/login.html' && (await ev("localStorage.getItem('fake.signouts')")) === '1' && (await ev("localStorage.getItem('fake.session')")) === null, await where() + ' signouts=' + await ev("localStorage.getItem('fake.signouts')"));
+    ok(r + ' / ' + pg + ': firebase.auth().signOut() ran ONCE, then the browser is on /teamsaudi/ - and STAYS there (the login page does not auto-redirect back into the hub)', landed && (await where()) === '/teamsaudi/' && (await ev("localStorage.getItem('fake.signouts')")) === '1' && (await ev("localStorage.getItem('fake.session')")) === null, await where() + ' signouts=' + await ev("localStorage.getItem('fake.signouts')"));
     ok(r + ' / ' + pg + ': only the session ended - language, last category and last week are still in localStorage', (await prefs()) === before, before + ' -> ' + await prefs());
   }
   ok('back button: location.replace() keeps the hub page out of the history (history.back() does not return to a hub page)', await (async () => { await ev("history.back(); true"); await settle(250); return !/fencing-hub/.test(await where()); })());
@@ -332,18 +332,18 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('weekly plan: Sign out asks the page\'s own guard first ("unsaved changes to this week"); "Cancel" -> nothing signed out, still on the page with the edit', (await ev('window.__confirms.length')) === 1 && /unsaved changes to this week/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null && (await where()).indexOf('/fencing-hub/periodization/weeks/') === 0 && (await ev("document.getElementById('wk-dirtybar').hidden")) === false && (await ev("document.getElementById('hub-menu-signout').disabled")) === false && (await ev('window.ADA_SIGNING_OUT')) !== true);
   await ev("window.__confirmAnswer=true; window.__confirms=[]; true");
   await signOutMenu();
-  const landedW = await waitFor("location.pathname==='/login.html'", 8000); await settle(250);
-  ok('weekly plan: after "OK" it signs out and lands on /login.html - and the browser\'s own "Leave site?" prompt is NOT shown a second time', landedW && dialogs.length === 0, JSON.stringify(dialogs));
+  const landedW = await waitFor("location.pathname==='/teamsaudi/'", 8000); await settle(250);
+  ok('weekly plan: after "OK" it signs out and lands on /teamsaudi/ - and the browser\'s own "Leave site?" prompt is NOT shown a second time', landedW && dialogs.length === 0, JSON.stringify(dialogs));
   // season: the edit guard (beforeunload) is asked with a synthetic event
   await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-user-btn')" });
   await ev("window.__confirms=[]; window.__confirmAnswer=false; editing = true; changedCount = function () { return 2; }; true");
   await signOutMenu(); await settle(150);
   ok('season: with unsaved edits Sign out asks "You have unsaved changes. Sign out anyway?"; "Cancel" keeps the session', (await ev('window.__confirms.length')) === 1 && /unsaved changes\. Sign out anyway/.test(await ev('window.__confirms[0]')) && (await ev("localStorage.getItem('fake.signouts')")) === null && (await where()).indexOf('/fencing-hub/periodization/season/') === 0);
   await ev("window.__confirmAnswer=true; true"); await signOutMenu();
-  ok('season: "OK" signs out and goes to /login.html', await waitFor("location.pathname==='/login.html'", 8000) && dialogs.length === 0);
+  ok('season: "OK" signs out and goes to /teamsaudi/', await waitFor("location.pathname==='/teamsaudi/'", 8000) && dialogs.length === 0);
   await open(PAGES.season, 'en', { ready: "document.querySelectorAll('a.sx-wk').length===52 && !!document.getElementById('hub-user-btn')" });
   await ev("window.__confirms=[]; true"); await signOutMenu();
-  ok('season: with NOTHING unsaved there is no question at all', await waitFor("location.pathname==='/login.html'", 8000) && true);
+  ok('season: with NOTHING unsaved there is no question at all', await waitFor("location.pathname==='/teamsaudi/'", 8000) && true);
   // attendance: its own guard
   await open(PAGES.att, 'en', { ready: "document.querySelectorAll('#at-sess .at-sc').length>0 && !!document.getElementById('hub-user-btn')" });
   await click('#at-sess .at-sc'); await waitFor("!!document.getElementById('at-ath')");

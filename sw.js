@@ -18,7 +18,7 @@
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v66';
+const CACHE_VERSION = 'ada-sports-v67';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -40,6 +40,20 @@ const PRECACHE_URLS = [
   '/index.html',
   '/login.html',
   '/signup.html',
+  '/teamsaudi/',
+  '/teamsaudi/index.html',
+  '/teamsaudi/signup.html',
+  '/teamsaudi/teamsaudi.css',
+  '/teamsaudi/ts-i18n.js',
+  '/teamsaudi/manifest.webmanifest',
+  '/teamsaudi/icon-192.png',
+  '/teamsaudi/icon-512.png',
+  '/teamsaudi/maskable-192.png',
+  '/teamsaudi/maskable-512.png',
+  '/teamsaudi/apple-touch-icon.png',
+  '/assets/team-saudi-logo.png',
+  '/assets/login-core.js',
+  '/assets/signup-core.js',
   '/privacy-policy.html',
   '/terms.html',
   '/site.webmanifest',
@@ -86,7 +100,7 @@ const PRECACHE_URLS = [
   '/fencing-hub/assets/hub-attendance.js?v=d3a83d4a',
   '/fencing-hub/assets/hub-comments.js?v=07fb562e',
   '/fencing-hub/assets/hub-perf.js?v=6b7faca0',
-  '/fencing-hub/assets/hub-i18n.js?v=1c873cb6',
+  '/fencing-hub/assets/hub-i18n.js?v=2bfb2ea0',
   '/fencing-hub/athlete-profiles/groups/index.html',
   '/fencing-hub/attendance/index.html',
   '/fencing-hub/attendance/reports/index.html',
@@ -233,7 +247,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   // The manifest drives install-time metadata (start_url, icons, name): freshness matters, but it must never be answered with HTML.
-  if (url.pathname === '/site.webmanifest') {
+  if (url.pathname === '/site.webmanifest' || url.pathname === '/teamsaudi/manifest.webmanifest') {
     event.respondWith(networkCacheOrError(request));
     return;
   }

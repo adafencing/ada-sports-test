@@ -89,8 +89,8 @@
       window.location.href = '/login.html?next=' +
         encodeURIComponent(window.location.pathname + window.location.search);
     } else if (/^\/fencing(-hub)?(\/|$)/.test(window.location.pathname)) {
-      // a fencing page (ADA deep link, hub page): login.html sends the user back here when the path is allowed for them
-      window.location.href = '/login.html?next=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+      // a fencing page (ADA deep link, hub page): the Team Saudi sign-in page sends the user back here when the path is allowed for them (it runs assets/login-core.js, as login.html does)
+      window.location.href = '/teamsaudi/?next=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
     } else {
       window.location.href = '/login.html';
     }

@@ -249,8 +249,8 @@ function check(name, ok, detail) {
   }
   // login.html: the REAL buildDest / landing functions, run in a vm (location + width stubbed)
   {
-    const src = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), a = src.indexOf('function buildDest'), b = src.indexOf('let redirecting');
-    check('login.html: buildDest / nextAllowed / landing found', a > -1 && b > a);
+    const src = fs.readFileSync(path.join(ROOT, 'assets', 'login-core.js'), 'utf8'), a = src.indexOf('function buildDest'), b = src.indexOf('let redirecting');
+    check('login-core.js (login.html): buildDest / nextAllowed / landing found', a > -1 && b > a);
     const land = (role, disc, width, search) => vm.runInNewContext(src.slice(a, b) + '; landing(role, disc)', { role, disc, URL, URLSearchParams, window: { innerWidth: width, location: { search: search || '', origin: 'https://ada.example' } } });
     for (const w of [1280, 390]) {
       const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
@@ -291,8 +291,8 @@ function check(name, ok, detail) {
 
   // signup.html: the REAL buildDest, same landing rule as login.html
   {
-    const src = fs.readFileSync(path.join(ROOT, 'signup.html'), 'utf8'), a = src.indexOf('function buildDest(role, discipline)'), b = src.indexOf('function resetDisciplineUI');
-    check('signup.html: buildDest found', a > -1 && b > a);
+    const src = fs.readFileSync(path.join(ROOT, 'assets', 'signup-core.js'), 'utf8'), a = src.indexOf('function buildDest(role, discipline)'), b = src.indexOf('function resetDisciplineUI');
+    check('signup-core.js (signup.html): buildDest found', a > -1 && b > a);
     const dest = (role, disc, w) => vm.runInNewContext(src.slice(a, b) + '; buildDest(role, disc)', { role, disc, window: { innerWidth: w } });
     for (const w of [1280, 390]) {
       const app = w <= 768 ? 'coach-mobile.html' : 'coach-desktop.html';
@@ -310,9 +310,9 @@ function check(name, ok, detail) {
 
   // 4) no user
   let r = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/attendance/reports/', search: '?date=2026-11-03' });
-  check('no user, hook off, a FENCING page -> /login.html?next=<path+search> (login sends the user back when the path is allowed for them)', r.href === '/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/reports/?date=2026-11-03') && !r.log.includes('signOut'), r.href);
+  check('no user, hook off, a FENCING page -> /teamsaudi/?next=<path+search> (the Team Saudi sign-in sends the user back when the path is allowed for them)', r.href === '/teamsaudi/?next=' + encodeURIComponent('/fencing-hub/attendance/reports/?date=2026-11-03') && !r.log.includes('signOut'), r.href);
   r = await run(NEW_SRC, { noUser: true, pathname: '/fencing/coach-desktop.html', search: '?template=T1&week=3', hash: '#x' });
-  check('no user, an ADA deep link (fencing/coach-desktop.html?template=&week=) keeps the whole link in ?next', r.href === '/login.html?next=' + encodeURIComponent('/fencing/coach-desktop.html?template=T1&week=3#x'), r.href);
+  check('no user, an ADA deep link (fencing/coach-desktop.html?template=&week=) keeps the whole link in ?next (to /teamsaudi/)', r.href === '/teamsaudi/?next=' + encodeURIComponent('/fencing/coach-desktop.html?template=T1&week=3#x'), r.href);
   for (const p of ['/handball/coach-desktop.html', '/squash/athlete.html', '/admin/', '/fencingX/a', '/fencing-hubX/'])
     { r = await run(NEW_SRC, { noUser: true, pathname: p, search: '?a=1' }); check('no user, hook off, ' + p + ' -> plain /login.html (unchanged for every other sport)', r.href === '/login.html', r.href); }
   r = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/attendance/reports/', search: '?date=2026-11-03', appHome: true });
@@ -320,7 +320,7 @@ function check(name, ok, detail) {
 
   // 5) no users doc: sign out FIRST, then login
   r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/' });
-  check('no doc, hook off, a fencing page: signOut then /login.html?next=', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html?next=' + encodeURIComponent('/fencing-hub/attendance/')]), JSON.stringify(r.log));
+  check('no doc, hook off, a fencing page: signOut then /teamsaudi/?next=', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/teamsaudi/?next=' + encodeURIComponent('/fencing-hub/attendance/')]), JSON.stringify(r.log));
   r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'handball', pathname: '/handball/coach-desktop.html' });
   check('no doc, hook off, another sport: signOut then plain /login.html', JSON.stringify(r.log) === JSON.stringify(['signOut', 'href:/login.html']), JSON.stringify(r.log));
   r = await run(NEW_SRC, { hasDoc: false, role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/attendance/', appHome: true });
@@ -379,7 +379,7 @@ function check(name, ok, detail) {
     const so = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/periodization/weeks/', signingOut: true, appHome });
     check('signing out' + (appHome ? ' (standalone)' : '') + ': no user -> the gate stays silent (no redirect, no sign-out call, no ada:ready)', so.kind === 'none' && so.href === null && !so.log.length && !so.hasUser, so.kind + ' ' + so.href);
     const norm = await run(NEW_SRC, { noUser: true, pathname: '/fencing-hub/periodization/weeks/', appHome });
-    check('not signing out' + (appHome ? ' (standalone)' : '') + ': no user -> /login.html as before', norm.kind === 'redirect' && /^\/login\.html/.test(norm.href), norm.href);
+    check('not signing out' + (appHome ? ' (standalone)' : '') + ': no user -> ' + (appHome ? '/login.html as before' : '/teamsaudi/ (fencing page)'), norm.kind === 'redirect' && (appHome ? /^\/login\.html/ : /^\/teamsaudi\/\?next=/).test(norm.href), norm.href);
   }
   { const sr = await run(NEW_SRC, { role: 'coach', discipline: 'fencing', pathname: '/fencing-hub/', hasDoc: true, signingOut: true });
     check('the flag does not change what a signed-in user gets (ada:ready still fires)', sr.kind === 'ready'); }

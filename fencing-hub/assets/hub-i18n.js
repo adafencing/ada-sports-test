@@ -3783,7 +3783,7 @@ if (typeof window.addEventListener === 'function') {
      4 "Change password": firebase.auth().sendPasswordResetEmail(own email), then "Check your email" (no password fields in the hub);
      5 divider, "Sign out".
    Sign out: the page's own unsaved-changes guard first (Weekly plan / Attendance: confirmDiscard(); Season / Mesocycle / Individual plans: their
-   beforeunload guard, asked with a synthetic event), then firebase.auth().signOut(), then location.replace('/login.html'). Only the session ends:
+   beforeunload guard, asked with a synthetic event), then firebase.auth().signOut(), then location.replace('/teamsaudi/'). Only the session ends:
    localStorage preferences (language, last template / week) stay. ADA_SIGNING_OUT keeps the auth gate from starting its own redirect while the
    sign-out is in flight and silences the pages' beforeunload prompt once the user has confirmed. */
 function hubUnsavedBlocksSignOut() {
@@ -3798,7 +3798,7 @@ function hubSignOut() {
   var b = document.getElementById('hub-menu-signout');
   window.ADA_SIGNING_OUT = true;
   if (b) b.disabled = true;
-  var go = function () { window.location.replace('/login.html'); };
+  var go = function () { window.location.replace(window.ADA_APP_HOME ? '/login.html' : '/teamsaudi/'); };   // the standalone Attendance app (ADA_APP_HOME) has no /teamsaudi/: its own login.html
   var fail = function (e) { window.ADA_SIGNING_OUT = false; if (b) b.disabled = false; console.error('[hub] sign out failed', e); window.alert(hubT('common.signOutFailed')); };
   try { firebase.auth().signOut().then(go, fail); } catch (e) { fail(e); }
 }
@@ -3843,8 +3843,8 @@ function hubLoadCodes() {
     }, fail);
   } catch (e) { fail(e); }
 }
-/* Sign-up link for a code: the CURRENT origin (test or production) + signup.html, which reads ?role=athlete|assistant and ?code= and prefills the matching field. */
-function hubSignupLink(role, code) { return window.location.origin + '/signup.html?role=' + role + '&code=' + encodeURIComponent(code); }
+/* Sign-up link for a code: the CURRENT origin + /teamsaudi/signup.html (the Team Saudi create-account page), which reads ?role=athlete|assistant and ?code= and prefills the matching field. */
+function hubSignupLink(role, code) { return window.location.origin + '/teamsaudi/signup.html?role=' + role + '&code=' + encodeURIComponent(code); }
 /* "Generate new code": when there is a code to replace, ask first (inline, Cancel / Generate; Cancel has the focus). A first-ever code has nothing to replace: no question. */
 function hubAskGenerate() {
   var c = HUB_MENU.codes; if (!c || c.busy) return;
@@ -4001,8 +4001,15 @@ function hubChangePassword() {
   HUB_MENU.pw = 'sending'; hubRenderUserMenu(); var keep = document.getElementById('hub-menu-pw'); if (keep) keep.focus();
   var done = function (s) { HUB_MENU.pw = s; hubRenderUserMenu(); var k = document.getElementById('hub-menu-pw'); if (k && HUB_MENU.open) k.focus(); };
   if (!u.email) { console.error('[hub] password reset: no email on the account'); done('fail'); return; }
-  try { firebase.auth().sendPasswordResetEmail(u.email).then(function () { done('sent'); }, function (e) { console.error('[hub] password reset failed', e); done('fail'); }); }
-  catch (e) { console.error('[hub] password reset failed', e); done('fail'); }
+  // continue URL = the Team Saudi sign-in page on the current origin; a domain not yet in the project's Authorized domains is refused (auth/unauthorized-continue-uri): then send without it
+  var copt = window.ADA_APP_HOME ? null : { url: window.location.origin + '/teamsaudi/' };
+  var a = firebase.auth(), sent = function () { done('sent'); }, fail = function (e) { console.error('[hub] password reset failed', e); done('fail'); };
+  try {
+    a.sendPasswordResetEmail(u.email, copt).then(sent, function (e) {
+      if (e && (e.code === 'auth/unauthorized-continue-uri' || e.code === 'auth/invalid-continue-uri' || e.code === 'auth/missing-continue-uri')) a.sendPasswordResetEmail(u.email).then(sent, fail); else fail(e);
+    });
+  }
+  catch (e) { fail(e); }
 }
 function hubPlaceUserMenu() {
   var p = document.getElementById('hub-user-menu'), b = document.getElementById('hub-user-btn'); if (!p || !b || p.hidden) return;

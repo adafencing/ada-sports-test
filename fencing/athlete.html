@@ -7,15 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Team Saudi Fencing – Athlete</title>
-<link rel="manifest" href="/site.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="ADA Sports">
+<link rel="manifest" href="/teamsaudi/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/teamsaudi/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Team Saudi">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
 <script src="/assets/invite-code.js"></script>
-<script src="/fencing-hub/assets/hub-i18n.js?v=1c873cb6"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=2bfb2ea0"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=09976d58"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
@@ -1928,7 +1928,7 @@ function submitNameEdit(ev) {
   return false;
 }
 window.addEventListener('ada:namechanged', function () { renderMe(); });
-function doSignOut() { firebase.auth().signOut().then(function () { window.location.href = '/login.html'; }); }
+function doSignOut() { firebase.auth().signOut().then(function () { window.location.href = '/teamsaudi/'; }); }
 
 /* ═══ DELETE ACCOUNT (same deletions as before) ═══ */
 function openDeleteModal() {
@@ -1954,7 +1954,7 @@ async function confirmDeleteAccount() {
     await Promise.all(injSnap.docs.map(function (d) { return d.ref.delete(); }));
     await db.collection('users').doc(uid).delete();
     await user.delete();
-    window.location.href = '/login.html';
+    window.location.href = '/teamsaudi/';
   } catch (e) { setDelStatus(t('ap.del.error', { err: e.message || t('ap.del.failed') })); btn.disabled = false; }
 }
 

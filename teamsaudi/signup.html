@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team Saudi — Create account</title>
+<link rel="manifest" href="/teamsaudi/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/teamsaudi/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/teamsaudi/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Team Saudi">
+<meta name="theme-color" content="#204F35">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/teamsaudi/teamsaudi.css">
+</head>
+<body>
+<div class="ts-top">
+  <a class="ts-back" href="/teamsaudi/" data-i="su.back">‹ Sign in</a>
+  <div class="ts-lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">عربي</button></div>
+</div>
+<div class="ts-wrap" style="justify-content:flex-start">
+  <img class="ts-logo sm" src="/assets/team-saudi-logo.png" alt="Team Saudi">
+  <h1 class="ts-title" data-i="su.title">Create account</h1>
+
+  <div class="role-toggle">
+    <button type="button" class="role-btn active" id="tab-athlete" data-i="su.roleAthlete">Athlete</button>
+    <button type="button" class="role-btn" id="tab-assistant" data-i="su.roleAssistant">Assistant coach</button>
+  </div>
+
+  <div class="ts-card" id="form-card">
+    <div class="form-error" id="form-error" role="alert"></div>
+    <form id="signup-form" autocomplete="off">
+      <div class="ts-field"><label for="f-name" data-i="su.name">Name</label><input type="text" id="f-name" required autocomplete="name"></div>
+      <div class="ts-field"><label for="f-email" data-i="su.email">Email</label><input type="email" id="f-email" required autocomplete="email" inputmode="email" autocapitalize="none"></div>
+      <div class="ts-field">
+        <label for="f-password" data-i="su.password">Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="f-password" minlength="6" required autocomplete="new-password">
+          <button type="button" class="pw-toggle" onclick="togglePw('f-password',this)" tabindex="-1" data-i-aria="si.showPw" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div class="field-hint" data-i="su.pwHint">At least 6 characters.</div>
+      </div>
+      <div class="ts-field">
+        <label for="f-password2" data-i="su.password2">Repeat password</label>
+        <div class="pw-wrap">
+          <input type="password" id="f-password2" minlength="6" required autocomplete="new-password">
+          <button type="button" class="pw-toggle" onclick="togglePw('f-password2',this)" tabindex="-1" data-i-aria="si.showPw" aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div class="field-error" id="pw-match-error" data-i="su.pwMismatch">Passwords do not match.</div>
+      </div>
+
+      <!-- The sport is fixed to fencing (ADA_SIGNUP_CFG.discipline); the shared sign-up logic still reads these two elements, so they stay, hidden. -->
+      <div id="discipline-field" hidden><select id="sport-select"><option value="">-</option><option value="fencing">fencing</option></select><div id="sport-inherited"></div></div>
+
+      <div class="ts-field" id="code-field" style="display:none">
+        <label for="f-code"><span data-i="su.athCodeLabel">Coach invite code</span><span class="optional-tag" data-i="su.optional">Optional</span></label>
+        <input type="text" id="f-code" style="text-transform:uppercase;letter-spacing:.1em">
+        <div class="field-hint" data-i="su.athCodeHint">Have a code from your coach? Enter it now to link instantly — or skip and link later from your app.</div>
+        <div class="code-status" id="code-status"></div>
+      </div>
+      <div class="ts-field" id="assistant-code-field" style="display:none">
+        <label for="f-assistant-code" data-i="su.astCodeLabel">Assistant invite code</label>
+        <input type="text" id="f-assistant-code" style="text-transform:uppercase;letter-spacing:.1em">
+        <div class="field-hint" data-i="su.astCodeHint">Enter the invite code your head coach gave you.</div>
+        <div class="code-status" id="assistant-code-status"></div>
+      </div>
+
+      <button type="submit" class="submit-btn" id="submit-btn" data-i="su.submit">Create account</button>
+    </form>
+    <div class="ts-sub"><span data-i="su.have">Already have an account?</span> <a class="ts-link" href="/teamsaudi/" data-i="su.signIn">Sign in</a></div>
+  </div>
+
+  <div class="ts-card success-card" id="success-card">
+    <div class="check">✓</div>
+    <h2 id="success-title"></h2>
+    <p id="success-sub"></p>
+    <div id="success-invite" style="display:none"></div>
+  </div>
+  <div class="ts-foot"><span data-i="foot.powered">Powered by</span> <b>ADA Sports</b></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
+<script src="/assets/firebase-config.test.js"></script>
+<script src="/assets/invite-code.js"></script>
+<script src="/teamsaudi/ts-i18n.js"></script>
+<script>
+firebase.initializeApp(FIREBASE_CONFIG);
+// Account creation is assets/signup-core.js, the same file signup.html uses (fields, validation, invite-code lookups, the users/{uid} write, landing);
+// here the sport is fixed to fencing, the roles are Athlete | Assistant coach, and the wording comes from ts-i18n.js.
+window.ADA_SIGNUP_CFG = { t: function (k, v) { return window.tsT(k, v); }, discipline: 'fencing', defaultRole: 'athlete' };
+// the code check results are text set once: after a language switch, check again so they read in the new language
+window.addEventListener('ts:lang', function () {
+  ['f-code', 'f-assistant-code'].forEach(function (id) { var i = document.getElementById(id); if (i && i.value) i.dispatchEvent(new Event('input', { bubbles: true })); });
+});
+</script>
+<script src="/assets/signup-core.js"></script>
+<script src="/assets/pwa-register.js"></script>
+</body>
+</html>
