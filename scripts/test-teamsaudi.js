@@ -29,7 +29,16 @@ const sw = read('sw.js'), pre = (sw.match(/const PRECACHE_URLS = \[([\s\S]*?)\];
 ['/teamsaudi/', '/teamsaudi/index.html', '/teamsaudi/signup.html', '/teamsaudi/teamsaudi.css', '/teamsaudi/ts-i18n.js', '/teamsaudi/manifest.webmanifest', '/assets/team-saudi-logo.png', '/assets/login-core.js', '/assets/signup-core.js']
   .forEach(u => check('sw precache has ' + u, pre.indexOf("'" + u + "'") > -1));
 check('sw: the Team Saudi manifest is served network-first like the ADA one', /pathname === '\/teamsaudi\/manifest\.webmanifest'/.test(sw));
-check('netlify.toml: "/" redirects to /teamsaudi/', /from = "\/"\s+to = "\/teamsaudi\/"/.test(read('netlify.toml').replace(/\r/g, '')));
+{
+  // Netlify serves an existing file in preference to a non-forced redirect, and a root index.html (the ADA landing page) exists: the "/" rule must be forced, so "/" never serves it.
+  const toml = read('netlify.toml').replace(/\r/g, ''), blocks = toml.split('[[redirects]]').slice(1), root = blocks.findIndex(b => /^\s*from = "\/"\s*$/m.test(b));
+  const rb = blocks[root] || '';
+  check('netlify.toml: "/" -> /teamsaudi/ with status 302 and force = true', root > -1 && /^\s*to = "\/teamsaudi\/"/m.test(rb) && /^\s*status = 302/m.test(rb) && /^\s*force = true/m.test(rb), rb.trim());
+  check('the root index.html (ADA landing page) exists, so the forced rule is what stops it being served at "/"', fs.existsSync(path.join(ROOT, 'index.html')));
+  const catchAll = blocks.findIndex(b => /^\s*from = "\/\*"\s*$/m.test(b));
+  check('the "/" rule comes before the catch-all', root > -1 && catchAll > root);
+  check('no other rule rewrites "/" or "/index.html" to the ADA landing page ahead of it', !blocks.slice(0, root).some(b => /^\s*from = "\/(index\.html)?"\s*$/m.test(b)));
+}
 const cfgOf = f => (read(f).match(/\/assets\/firebase-config[\w.]*\.js/) || [])[0];
 ['teamsaudi/index.html', 'teamsaudi/signup.html'].forEach(f => check(f + ': loads the same firebase config file as login.html (config swap is by group)', cfgOf(f) === cfgOf('login.html'), cfgOf(f) + ' vs ' + cfgOf('login.html')));
 console.log('teamsaudi: ' + pass + ' checks passed, ' + fail + ' failed');

@@ -4,6 +4,7 @@
   from = "/"
   to = "/teamsaudi/"
   status = 302
+  force = true   # index.html (the ADA landing page) exists at the root: without force Netlify serves the file and ignores this rule
 
 [[redirects]]
   from = "/login"
