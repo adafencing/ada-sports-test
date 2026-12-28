@@ -82,7 +82,7 @@ const PRECACHE_URLS = [
   '/fencing-hub/index.html',
   '/fencing-hub/assets/hub.css?v=11fc7d78',
   '/fencing-hub/assets/hub-constants.js?v=a627f0ea',
-  '/fencing-hub/assets/hub-planned.js?v=d395c78b',
+  '/fencing-hub/assets/hub-planned.js?v=09976d58',
   '/fencing-hub/assets/hub-attendance.js?v=d3a83d4a',
   '/fencing-hub/assets/hub-comments.js?v=07fb562e',
   '/fencing-hub/assets/hub-perf.js?v=c4d07cf9',

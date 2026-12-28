@@ -360,7 +360,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=09976d58"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c4d07cf9"></script>
 <div class="shell" id="shell">
@@ -3116,7 +3116,7 @@ var pf = { templates: [], seasons: [], season: '', bouts: [], loaded: false, err
 var pfOpenAfter = null;          // an athlete id to open once the tab has rendered (quick link from the Athletes detail)
 function pfCol() { return window.db.collection('performance').doc(coach.orgId).collection('bouts'); }
 function pfAthlete(uid) { return athletes.filter(function (a) { return a.id === uid; })[0] || null; }
-function pfTmpl(team) { return team ? HubPlanned.pickTemplate(pf.templates, team) : null; }
+function pfTmpl(uid) { var a = pfAthlete(uid); return a ? HubPlanned.templateForAthlete(pf.templates, a) : null; }   // the shared resolver: templateId -> category template -> org default -> first by name
 function pfBoutsOf(uid) { return pf.bouts.filter(function (b) { return b.athleteUid === uid && b.seasonKey === pf.season; }); }
 function pfDesc(x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : x.id < y.id ? 1 : -1; }
 function pfCan() { return hubIsHead(window.ADA_USER) || hubIsAssistant(window.ADA_USER); }
@@ -3133,7 +3133,7 @@ async function pfLoad() {
   try {
     if (!pf.templates.length) {
       var tsnap = await window.db.collection('seasonTemplates').doc(coach.orgId).collection('templates').get();
-      pf.templates = tsnap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '', startDate: x.startDate || null }; });
+      pf.templates = tsnap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, name: x.name || '', startDate: x.startDate || null, team: x.team || null, isDefault: x.isDefault === true, competitions: x.competitions || [] }; });
       var keys = {};
       pf.templates.forEach(function (t) { if (HubPerf.isISO(t.startDate)) keys[HubPerf.seasonKeyFor(t.startDate)] = true; });
       pf.seasons = Object.keys(keys).sort().reverse();
@@ -3333,8 +3333,8 @@ async function pfDelete(b) {
   try { await pfCol().doc(b.id).delete(); pf.bouts = pf.bouts.filter(function (x) { return x.id !== b.id; }); }
   catch (e) { console.error('[ADA] delete failed', e); window.alert(hubT('perf.saveError', { err: errText(e) })); }
 }
-function pfEffComps(team, uid) { var t = pfTmpl(team); return AdjCore.effectiveCompetitions(t ? t.competitions || [] : [], uid ? pf.adj[uid] : null); }
-function pfCompOptions(team, uid) { return pfEffComps(team, uid).filter(function (c) { return c && c.id && c.startDate; }).sort(function (x, y) { return x.startDate < y.startDate ? -1 : 1; }); }
+function pfEffComps(uid) { var t = pfTmpl(uid); return AdjCore.effectiveCompetitions(t ? t.competitions || [] : [], uid ? pf.adj[uid] : null); }
+function pfCompOptions(uid) { return pfEffComps(uid).filter(function (c) { return c && c.id && c.startDate; }).sort(function (x, y) { return x.startDate < y.startDate ? -1 : 1; }); }
 function pfCompLabel(c) { var e = c.endDate && c.endDate !== c.startDate ? ' – ' + hubFmtDate(c.endDate, 'short') : ''; return (c.title || hubT('perf.competition')) + ' · ' + hubFmtDate(c.startDate, 'short') + e + ' (' + HubPerf.prioLetter(c) + ')'; }
 async function pfSave(old, bout) {
   var role = hubIsHead(window.ADA_USER) ? 'coach' : 'assistant', FV = firebase.firestore.FieldValue;
@@ -3396,13 +3396,12 @@ async function pfForm(b, uid, after) {
   var canB = btn('m-btn ghost', hubT('perf.cancel'), 'pf-m-cancel'), savB = btn('m-btn', hubT('perf.save'), 'pf-m-save');
   if (delB) foot.appendChild(delB); foot.appendChild(canB); foot.appendChild(savB); m.appendChild(foot);
 
-  function team() { var a = pfAthlete(st.athleteUid); return a ? a.team : null; }
   function autoComp() {
-    var hit = pfCompOptions(team(), st.athleteUid).filter(function (c) { return st.date >= c.startDate && st.date <= (c.endDate && c.endDate >= c.startDate ? c.endDate : c.startDate); })[0];
+    var hit = pfCompOptions(st.athleteUid).filter(function (c) { return st.date >= c.startDate && st.date <= (c.endDate && c.endDate >= c.startDate ? c.endDate : c.startDate); })[0];
     if (hit) st.competitionId = hit.id;
   }
   function paintComp() {
-    var opts = pfCompOptions(team(), st.athleteUid);
+    var opts = pfCompOptions(st.athleteUid);
     pfFill(cSel, [['', hubT('perf.compNone')]].concat(opts.map(function (c) { return [c.id, pfCompLabel(c)]; })), st.competitionId);
     if (st.competitionId && !opts.some(function (c) { return c.id === st.competitionId; })) { var oo = el('option', null, st.competitionId); oo.value = st.competitionId; cSel.appendChild(oo); cSel.value = st.competitionId; }
     var c = opts.filter(function (x) { return x.id === st.competitionId; })[0];
@@ -3414,13 +3413,13 @@ async function pfForm(b, uid, after) {
     paintComp(); buildActions(); read();
   }
   function collect() {
-    var a = pfAthlete(st.athleteUid), t = a ? pfTmpl(a.team) : null, actions, segments = null;
+    var a = pfAthlete(st.athleteUid), t = a ? pfTmpl(st.athleteUid) : null, actions, segments = null;
     if (st.kind === 'competition') {
       segments = {};
       HubPerf.SEGMENTS.forEach(function (sg) { segments[sg] = {}; HubPerf.FAMILIES.forEach(function (f) { segments[sg][f] = { att: steppers['att-' + sg + '-' + f] ? steppers['att-' + sg + '-' + f].get() : 0, pts: steppers['pts-' + sg + '-' + f] ? steppers['pts-' + sg + '-' + f].get() : 0 }; }); });
       actions = HubPerf.actionsFromSegments(segments);
     } else { actions = {}; HubPerf.FAMILIES.forEach(function (f) { actions[f] = { att: steppers['att-' + f] ? steppers['att-' + f].get() : 0, pts: steppers['pts-' + f] ? steppers['pts-' + f].get() : 0 }; }); }
-    var comp = st.kind === 'competition' && st.competitionId ? pfCompOptions(a ? a.team : null, st.athleteUid).filter(function (c) { return c.id === st.competitionId; })[0] : null;
+    var comp = st.kind === 'competition' && st.competitionId ? pfCompOptions(st.athleteUid).filter(function (c) { return c.id === st.competitionId; })[0] : null;
     var bout = {
       athleteUid: st.athleteUid, date: st.date, seasonKey: t && HubPerf.isISO(t.startDate) ? HubPerf.seasonKey(st.date, t.startDate) : null, kind: st.kind,
       priority: st.kind === 'competition' ? (comp ? HubPerf.prioLetter(comp) : (b && b.competitionId === st.competitionId && b.priority ? b.priority : null)) : null,

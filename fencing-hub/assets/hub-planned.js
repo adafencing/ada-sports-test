@@ -355,6 +355,18 @@ var HubPlanned = (function () {
     return id ? (list.filter(function (t) { return t && t.id === id; })[0] || null) : null;
   }
 
+  /* The plan a bout (or any single-athlete reader without a template of its own) belongs to: users.templateId when that template exists -> the template attached to the athlete's
+     category (pickTemplate: template.team === athlete.team; desktop never sets it, so this rarely matches) -> the org default -> the first template by name; null = no templates at all.
+     athlete = {templateId, team} (a users doc or a roster row). */
+  function templateForAthlete(templates, athlete) {
+    var list = (templates || []).filter(function (t) { return t && t.id; }), a = athlete || {}, hit = null;
+    if (a.templateId) hit = list.filter(function (t) { return t.id === a.templateId; })[0] || null;
+    if (!hit && a.team) hit = pickTemplate(list, a.team);
+    if (!hit) hit = list.filter(function (t) { return t.isDefault; })[0] || null;
+    if (!hit && list.length) hit = list.slice().sort(function (x, y) { return String(x.name || '').localeCompare(String(y.name || '')); })[0];
+    return hit;
+  }
+
   /* ───────── attaching an athlete to the plan of their team (PURE; Groups, Category plans and scripts/sync-athlete-plans.js use it) ───────── */
   /* the plan an athlete follows today: users.templateId when that template exists, else the org default; null when neither */
   function followedPlanId(templates, templateId) {
@@ -527,7 +539,7 @@ var HubPlanned = (function () {
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
-    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
+    seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, templateForAthlete: templateForAthlete, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
     followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();

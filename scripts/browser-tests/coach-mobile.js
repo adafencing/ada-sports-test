@@ -415,10 +415,12 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     await bump('pf-m-sf-m', 3); await bump('pf-m-sa-m', 3); await bump('pf-m-sf-p', 5); await bump('pf-m-sa-p', 3);
     ok('bout form (coach mobile): score is now 5:3 and the badge says Win', (await cur()) === '5:3' && (await bd()).txt === 'Win', await cur());
   }
-  { // pick Ali, enter the same inputs as the athlete test, save: the stored bout is the pre-redesign shape
+  { // the desktop never sets team on a template: drop it from the loaded list (the fixture docs keep it for the other suites) - the bout must resolve through templateId / the default
+    ok('shared resolver HubPlanned.templateForAthlete: templateId -> category template -> org default -> first by name -> null', await ev("(function(){var T=[{id:'z',name:'Zed',team:null,isDefault:false},{id:'a',name:'Alpha',team:'U20',isDefault:false},{id:'d',name:'Mid',team:null,isDefault:true}];var f=HubPlanned.templateForAthlete,id=function(x){return x?x.id:null};var N=[{id:'z',name:'Zed'},{id:'a',name:'Alpha'}];return [id(f(T,{templateId:'z',team:'U20'})),id(f(T,{templateId:'gone',team:'U20'})),id(f(T,{team:'U20'})),id(f(T,{team:'Senior'})),id(f(T,{})),id(f(N,{team:'Senior'})),id(f([],{templateId:'x'}))].join()})()") === 'z,a,a,d,d,a,'+'');
+    await ev("pf.templates.forEach(function(t){t.team=null}); true");
+    ok('the Performance template list keeps team, isDefault and competitions of each template', await ev("(function(){var t=pf.templates.filter(function(x){return x.id==='T1'})[0];return !!t&&('team' in t)&&t.isDefault===true&&Array.isArray(t.competitions)&&t.competitions.length===1})()"));
     await ev("(function(){var s=document.getElementById('pf-m-athlete');s.value='a1';s.dispatchEvent(new Event('change',{bubbles:true}));return true})()"); await settle(300);
-    // KNOWN PRE-EXISTING BUG (reported, not fixed here): pfLoad() keeps only {id,name,startDate} of each template, so pfTmpl(team) is always null and coach mobile cannot save a bout ("no team season template"). The test supplies the team so the saved SHAPE can still be compared.
-    await ev("pf.templates.forEach(function(t){t.team='Senior'}); true"); await settle(100); await reset();
+    await reset();
     await ev("(function(){var o=document.getElementById('pf-m-opp');o.value='Zed';o.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
     for (let i = 0; i < 4; i++) await click('#pf-m-att-attack-p'); await click('#pf-m-pts-attack-p'); await click('#pf-m-pts-attack-p');
     ok('bout form (coach mobile): scored cannot pass attempted (+ disabled at 4/4)', await (async () => { for (let i = 0; i < 4; i++) await click('#pf-m-pts-attack-p'); const r = await ev("document.getElementById('pf-m-pts-attack').value + '|' + document.getElementById('pf-m-pts-attack-p').disabled"); for (let i = 0; i < 2; i++) await click('#pf-m-pts-attack-m'); return r === '4|true'; })());
@@ -431,6 +433,16 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     const A = await ev("(function(){var c=document.getElementById('pf-m-resultcard'),a=document.querySelectorAll('#pf-m-actions .bf-act');var s=Array.from(document.querySelectorAll('#pf-m-resultcard .bf-b,#pf-m-actions .bf-b')).filter(function(b){var r=b.getBoundingClientRect();return r.width<43.5||r.height<43.5}).length;var f=a[0],l=f.querySelector('[data-k=att]').getBoundingClientRect().left,r=f.querySelector('[data-k=pts]').getBoundingClientRect().left;return JSON.stringify({dir:getComputedStyle(c).direction,n:a.length,small:s,lr:l<r,res:c.querySelector('.bf-rlabel').textContent,fam:f.querySelector('.bf-aname').textContent,att:f.querySelector('[data-k=att] .bf-cap').textContent,hdr:document.getElementById('pf-m-actions').parentNode.querySelector('.m-lbl').textContent})})()").then(JSON.parse);
     ok('bout form (coach mobile, Arabic): labels from the existing keys, new header, LTR kept, attempted still left, buttons >= 44px', A.dir === 'ltr' && A.n === 4 && A.small === 0 && A.lr && A.res === 'النتيجة' && A.fam === 'هجوم' && A.att === 'المحاولات' && A.hdr === 'الحركات · المحاولات / المسجّلة', JSON.stringify(A));
     await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); true"); await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150); await setW(390, 844); await settle(150);
+  }
+  { // a fencer with NO templateId (and a category no template carries) falls back to the org default plan and saves
+    await ev("(function(){var a=athletes.filter(function(x){return x.id==='a2'})[0];a.templateId=null;a.team='NoSuchCategory';return true})()");
+    await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); document.getElementById('pf-add').click(); true"); await settle(250);
+    await ev("(function(){var s=document.getElementById('pf-m-athlete');s.value='a2';s.dispatchEvent(new Event('change',{bubbles:true}));return true})()"); await settle(300);
+    await click('#pf-m-sf-p'); await click('#pf-m-sf-p');
+    ok('bout form (coach mobile): no templateId -> default plan: Save is enabled and the season is the default template\'s', !(await ev("document.getElementById('pf-m-save').disabled")) && /2026-27/.test(await txt('#pf-m-sub')), (await txt('#pf-m-err')) + ' | ' + (await txt('#pf-m-sub')));
+    await click('#pf-m-save'); await settle(500);
+    const k2 = (await ev("Object.keys(window.__docs).filter(function(k){return /^performance\\/u1\\/bouts\\//.test(k) && window.__docs[k].athleteUid==='a2'})")).slice(-1)[0], d2 = k2 ? await ev('JSON.stringify(window.__docs[' + JSON.stringify(k2) + '])').then(JSON.parse) : null;
+    ok('saved: a2 bout stored with the default template\'s seasonKey, result W from 2:0', !!d2 && d2.athleteUid === 'a2' && /^\d{4}-\d{2}$/.test(d2.seasonKey) && d2.result === 'W' && d2.scoreFor === 2 && d2.scoreAgainst === 0, JSON.stringify(d2));
   }
 
 
