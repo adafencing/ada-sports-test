@@ -222,3 +222,10 @@ a.hub-tab:hover{color:var(--ts-green)}
 .bf-in2{background:var(--bf-in2-bg);border-color:var(--bf-in2-bd);color:var(--bf-in2-ink)}
 .bf-in2 .bf-code{background:var(--bf-in2-btn);color:var(--bf-in2-ink)}
 .bf-in2 .bf-b{background:var(--bf-in2-btn);border-color:var(--bf-in2-bd);color:var(--bf-in2-ink)}
+.bf-pick{display:flex;border:1.5px solid var(--ts-border);border-radius:12px;overflow:hidden;background:#fff}
+.bf-pick button{flex:1;min-height:44px;border:0;background:#fff;color:var(--ts-ink);font:600 .85rem var(--ts-body);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px 4px}
+.bf-pick button+button{border-left:1px solid var(--ts-border)}
+.bf-pick button.on{background:var(--ts-green);color:#fff}
+.bf-segcount{font:600 .7rem var(--ts-body);opacity:.85}
+.bf-segcount.bad{color:#B3261E;opacity:1}
+.bf-pick button.on .bf-segcount.bad{color:#FFD2CC}

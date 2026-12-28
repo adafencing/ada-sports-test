@@ -67,6 +67,21 @@ const aBout = o => bout(Object.assign({ enteredBy: 'ath1', enteredRole: 'athlete
   await t('competition bout with segments', true, 'coach1', db => setDoc(D(db, P + 'c1'), bout({ kind: 'competition', competitionId: 'cmp1', priority: 'A', segments: seg() })));
   await t('competition bout WITHOUT segments is refused', false, 'coach1', db => setDoc(D(db, P + 'c2'), bout({ kind: 'competition' })));
   await t('training bout WITH segments is refused', false, 'coach1', db => setDoc(D(db, P + 'c3'), bout({ segments: seg() })));
+  // ---- stage: pool | de (optional, competition only; a competition bout without stage is DE and needs segments)
+  await t('stage pool WITHOUT segments (competition)', true, 'coach1', db => setDoc(D(db, P + 's1'), bout({ kind: 'competition', stage: 'pool', competitionId: 'cmp1', priority: 'A' })));
+  await t('stage pool WITH segments is refused', false, 'coach1', db => setDoc(D(db, P + 's2'), bout({ kind: 'competition', stage: 'pool', segments: seg() })));
+  await t('stage de WITH segments', true, 'coach1', db => setDoc(D(db, P + 's3'), bout({ kind: 'competition', stage: 'de', segments: seg() })));
+  await t('stage de WITHOUT segments is refused', false, 'coach1', db => setDoc(D(db, P + 's4'), bout({ kind: 'competition', stage: 'de' })));
+  await t('legacy competition (no stage) WITHOUT segments is refused', false, 'coach1', db => setDoc(D(db, P + 's5'), bout({ kind: 'competition' })));
+  await t('legacy competition (no stage) WITH segments still allowed', true, 'coach1', db => setDoc(D(db, P + 's6'), bout({ kind: 'competition', segments: seg() })));
+  await t('stage on a TRAINING bout is refused (pool)', false, 'coach1', db => setDoc(D(db, P + 's7'), bout({ stage: 'pool' })));
+  await t('stage on a TRAINING bout is refused (de)', false, 'coach1', db => setDoc(D(db, P + 's8'), bout({ stage: 'de', segments: seg() })));
+  await t('unknown stage is refused', false, 'coach1', db => setDoc(D(db, P + 's9'), bout({ kind: 'competition', stage: 'semi', segments: seg() })));
+  await t('athlete creates OWN pool bout (unverified, no segments)', true, 'ath1', db => setDoc(D(db, P + 's10'), aBout({ kind: 'competition', stage: 'pool' })));
+  await t('athlete edits OWN pool bout into DE (stage + segments)', true, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'de', segments: seg(), updatedAt: ts }));
+  await t('update: dropping segments while stage stays de is refused', false, 'ath1', db => updateDoc(D(db, P + 's10'), { segments: deleteField(), updatedAt: ts }));
+  await t('update: de -> pool needs the segments removed in the same write', false, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', updatedAt: ts }));
+  await t('update: de -> pool WITH segments removed', true, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', segments: deleteField(), updatedAt: ts }));
   await t('points above attempts refused', false, 'coach1', db => setDoc(D(db, P + 'v1'), bout({ actions: { attack: fam(3, 4), parry: Z, counter: Z, second: Z } })));
   await t('attempts above 200 refused', false, 'coach1', db => setDoc(D(db, P + 'v2'), bout({ actions: { attack: fam(201, 1), parry: Z, counter: Z, second: Z } })));
   await t('score above 45 refused', false, 'coach1', db => setDoc(D(db, P + 'v3'), bout({ scoreFor: 46 })));

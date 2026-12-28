@@ -193,5 +193,19 @@ eq('lateDrop: late 37 vs early 70 (-47%) over 3 competition bouts -> 47', P.late
 eq('lateDrop: fewer than 3 bouts -> null', P.lateDrop(P.segmentSeries([cb(F(10, 8), F(10, 5), F(10, 1)), cb(F(10, 8), F(10, 5), F(10, 1))])), null);
 eq('lateDrop: a drop under 20% (early 70, late 60) -> null; exactly 20% (50 -> 40) counts', [P.lateDrop({ n: 5, early: 70, mid: 65, late: 60 }), P.lateDrop({ n: 5, early: 50, mid: 45, late: 40 }), P.lateDrop({ n: 5, early: 50, mid: 45, late: 60 }), P.lateDrop({ n: 5, early: null, mid: 1, late: 1 })], [null, 20, null, null]);
 eq('segmentSeries: no competition bouts -> n 0 and null segments', P.segmentSeries([bout({ kind: 'training' })]), { n: 0, early: null, mid: null, late: null });
+// ---- competition stage: Pool | DE
+const pool = (o) => bout(Object.assign({ kind: 'competition', stage: 'pool', actions: acts(F(10, 4), F(5, 2), Z, Z) }, o));
+const vp = (b) => P.validateBout(b, { today: '2026-12-16' });
+eq('stage: a pool competition bout WITHOUT segments is valid', vp(pool()), []);
+eq('stage: a pool bout WITH segments is refused (segmentsOnly)', vp(pool({ segments: segs })), ['segmentsOnly']);
+eq('stage: a DE bout needs its segments (and the stored totals are their sum)', [vp(bout({ kind: 'competition', stage: 'de', actions: P.actionsFromSegments(segs), segments: segs })), vp(bout({ kind: 'competition', stage: 'de', actions: acts(F(4, 2), Z, Z, Z) }))], [[], ['segments']]);
+eq('stage: a competition bout WITHOUT stage is DE: segments required, valid with them', [vp(bout({ kind: 'competition', actions: acts(F(4, 2), Z, Z, Z) })), vp(bout({ kind: 'competition', actions: P.actionsFromSegments(segs), segments: segs }))], [['segments'], []]);
+eq('stage: a training bout with a stage is refused; an unknown stage is refused', [vp(bout({ stage: 'pool' })), vp(bout({ stage: 'de' })), vp(pool({ stage: 'semi' }))], [['stage'], ['stage'], ['stage', 'segments']]);
+eq('stage: pool points over attempts is caught like any bout', vp(pool({ actions: acts(F(1, 2), Z, Z, Z) })), ['pointsOverAttempts']);
+// Pool bouts (no segments) count in totals, CES and win rate, but never in the segment analysis
+const mixB = [pool({ result: 'W' }), cb(F(10, 8), F(10, 5), F(10, 4)), cb(F(10, 6), F(10, 5), F(10, 4)), cb(F(10, 7), F(10, 5), F(10, 3))];
+eq('segmentSeries / lateDrop / TSE ignore the Pool bout (n 3, same numbers as without it)', [P.segmentSeries(mixB), P.lateDrop(P.segmentSeries(mixB)), P.tse(mixB)], [P.segmentSeries(mixB.slice(1)), P.lateDrop(P.segmentSeries(mixB.slice(1))), P.tse(mixB.slice(1))]);
+eq('the Pool bout is in the totals, CES and win rate: CES of pool alone 6/15 = 40; win rate counts it', [P.ces(P.sumFamilies([pool()])), P.winRate([pool({ result: 'W' }), pool({ result: 'L', scoreFor: 1, scoreAgainst: 5 })]), P.sumFamilies(mixB).attack.att], [40, 50, 100]);
+
 console.log('\ntest-perf-metrics (' + process.env.PERF_EXPECT_TZ + '): ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

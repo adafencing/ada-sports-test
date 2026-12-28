@@ -652,7 +652,7 @@ service cloud.firestore {
       }
       function boutValid(d) {
         return d.keys().hasOnly(['athleteUid', 'date', 'seasonKey', 'kind', 'competitionId', 'priority',
-                                 'opponent', 'result', 'scoreFor', 'scoreAgainst', 'actions', 'segments',
+                                 'opponent', 'result', 'scoreFor', 'scoreAgainst', 'actions', 'segments', 'stage',
                                  'notes', 'enteredBy', 'enteredRole', 'verified', 'verifiedBy',
                                  'createdAt', 'updatedAt'])
                && d.athleteUid is string
@@ -666,7 +666,9 @@ service cloud.firestore {
                && d.scoreFor is int && d.scoreFor >= 0 && d.scoreFor <= 45
                && d.scoreAgainst is int && d.scoreAgainst >= 0 && d.scoreAgainst <= 45
                && actionsOk(d.actions)
-               && (d.kind == 'training' ? !('segments' in d) : segmentsOk(d.segments))
+               && (d.get('stage', null) == null || (d.kind == 'competition' && d.stage in ['pool', 'de']))
+               && ((d.kind == 'training' || d.get('stage', null) == 'pool')
+                     ? !('segments' in d) : segmentsOk(d.segments))
                && d.notes is string && d.notes.size() <= 500
                && d.enteredBy is string
                && d.enteredRole in ['coach', 'assistant', 'athlete']

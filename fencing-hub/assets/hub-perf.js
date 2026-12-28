@@ -108,11 +108,11 @@ var HubPerf = (function () {
     (dates || []).forEach(function (d) { if (d > today) return; var v = se(bouts, lessonDates, target, d); if (v !== null) out.push({ date: d, se: v }); });
     return out;
   }
-  /* TSE (Time-segment Efficiency) over competition bouts that have segments: the mean of the clamped points / attempts of the early, mid and late segments,
+  /* TSE (Time-segment Efficiency) over competition bouts that have segments (DE and older stage-less ones; Pool bouts have none and count only in totals, CES and win rate): the mean of the clamped points / attempts of the early, mid and late segments,
      skipping a segment with no attempts (it has no efficiency; the old app counted it as 0), * 100 rounded; null when no segment has attempts. */
   function tse(bouts) {
     var effs = [];
-    SEGMENTS.forEach(function (s) { var t = totalOf(sumFamilies((bouts || []).filter(function (b) { return b && b.kind === 'competition'; }), s)); if (t.att > 0) effs.push(clamp01(t.pts / t.att)); });
+    SEGMENTS.forEach(function (s) { var t = totalOf(sumFamilies((bouts || []).filter(function (b) { return b && b.kind === 'competition' && b.segments; }), s)); if (t.att > 0) effs.push(clamp01(t.pts / t.att)); });
     if (!effs.length) return null;
     var sum = 0; effs.forEach(function (e) { sum += e; });
     return round0(sum / effs.length * 100);
@@ -166,6 +166,7 @@ var HubPerf = (function () {
     if (!isISO(b.date)) e.push('date'); else if (today && b.date > today) e.push('dateFuture');
     if (!isSeasonKey(b.seasonKey)) e.push('season');
     if (KINDS.indexOf(b.kind) < 0) e.push('kind');
+    if (b.stage != null && !(b.kind === 'competition' && (b.stage === 'pool' || b.stage === 'de'))) e.push('stage');   // optional, competition only; none = DE (an older competition bout)
     if (b.kind !== 'competition' && b.competitionId) e.push('competitionOnly');
     if (b.competitionId != null && (typeof b.competitionId !== 'string' || b.competitionId.length < 1 || b.competitionId.length > 100)) e.push('competition');
     if (b.priority != null && PRIORITIES.indexOf(b.priority) < 0) e.push('priority');
@@ -186,7 +187,7 @@ var HubPerf = (function () {
       return out;
     }
     famErrors(b.actions).forEach(function (c) { if (e.indexOf(c) < 0) e.push(c); });
-    if (b.kind === 'competition') {                             // a competition bout is entered per segment (early / mid / late); its totals are their sum
+    if (b.kind === 'competition' && b.stage !== 'pool') {       // a DE (or older, stage-less) competition bout is entered per segment (early / mid / late); its totals are their sum. A pool bout has no segments
       if (!b.segments || typeof b.segments !== 'object') e.push('segments');
       else {
         var sum = empty(), bad = false;
@@ -283,6 +284,64 @@ var HubPerf = (function () {
     });
   }
 
+  /* bf.panel(st, o) -> {stageNode, body, steppers, render(), collect()}   The competition stage + the action cards, on ONE shared state object st
+     ({kind, stage: 'pool' | 'de', seg: 'early' | 'mid' | 'late', actions, segments}; the page owns st and its other fields).
+       training            -> the four cards on st.actions (no stage, no segments)
+       competition + pool  -> the same four cards on st.actions; saved stage 'pool', NO segments
+       competition + de    -> an Early | Middle | Late picker (each tab shows scored/attempted entered in it) and the cards of the selected segment only;
+                              saved stage 'de', segments as before, actions = the sum of the three segments (HubPerf.actionsFromSegments)
+     DE -> Pool with segment data asks o.confirm(t('perf.stageMerge')) (default window.confirm): OK keeps the totals and drops the segments, Cancel stays on DE.
+     Values live in st (every stepper change is copied there), so a hidden segment keeps its numbers. collect() -> {stage, segments, actions}. o = {t, onChange, confirm}. */
+  function bfPick(id, items, onPick) {
+    var node = bfEl('div', 'bf-pick'); node.id = id; node.setAttribute('role', 'group'); node.setAttribute('dir', 'ltr'); var btn = {};
+    items.forEach(function (x) { var b = bfEl('button'); b.type = 'button'; b.id = id + '-' + x[0]; b.dataset.v = x[0]; b.appendChild(bfEl('span', 'bf-pl', x[1])); b.addEventListener('click', function () { onPick(x[0]); }); node.appendChild(b); btn[x[0]] = b; });
+    return { node: node, btn: btn, set: function (v) { Object.keys(btn).forEach(function (k) { var on = k === v; btn[k].className = on ? 'on' : ''; btn[k].setAttribute('aria-pressed', on ? 'true' : 'false'); }); } };
+  }
+  function bfNum(x) { return typeof x === 'number' && isFinite(x) ? x : 0; }
+  function bfPanel(st, o) {
+    var t = o.t, steppers = {}, conf = o.confirm || function (m) { return window.confirm(m); };
+    if (st.stage !== 'pool') st.stage = 'de'; if (SEGMENTS.indexOf(st.seg) < 0) st.seg = 'early';
+    var body = bfEl('div'); body.id = 'pf-m-actions';
+    var stagePick = bfPick('pf-m-stage', [['pool', t('perf.stage.pool')], ['de', t('perf.stage.de')]], setStage);
+    var segPick = bfPick('pf-m-seg', SEGMENTS.map(function (s) { return [s, t('perf.seg.' + s)]; }), function (s) { st.seg = s; render(); });
+    SEGMENTS.forEach(function (s) { var c = bfEl('span', 'bf-segcount'); c.dataset.seg = s; segPick.btn[s].appendChild(c); });
+    function isDe() { return st.kind === 'competition' && st.stage === 'de'; }
+    function cur() { return isDe() ? { prefix: st.seg + '-', dst: st.segments[st.seg] } : { prefix: '', dst: st.actions }; }
+    function sync() {
+      var c = cur(); FAMILIES.forEach(function (f) { var a = steppers['att-' + c.prefix + f], p = steppers['pts-' + c.prefix + f]; if (a && p) c.dst[f] = { att: a.get(), pts: p.get() }; });
+    }
+    function counts() {
+      SEGMENTS.forEach(function (s) {
+        var a = 0, p = 0, bad = false; FAMILIES.forEach(function (f) { var x = st.segments[s][f] || {}; a += bfNum(x.att); p += bfNum(x.pts); if (bfNum(x.pts) > bfNum(x.att)) bad = true; });
+        var c = segPick.btn[s].querySelector('.bf-segcount'); c.textContent = p + '/' + a; c.classList.toggle('bad', bad);
+      });
+    }
+    function hasSegData() { return SEGMENTS.some(function (s) { return FAMILIES.some(function (f) { var x = st.segments[s][f] || {}; return bfNum(x.att) > 0 || bfNum(x.pts) > 0; }); }); }
+    function setStage(s) {
+      if (s === st.stage) return;
+      if (s === 'pool' && hasSegData()) {
+        if (!conf(t('perf.stageMerge'))) return;                                   // Cancel: stay on DE
+        st.actions = actionsFromSegments(st.segments); st.segments = emptySegments(); st.seg = 'early';
+      }
+      st.stage = s; render(); o.onChange();
+    }
+    function onStep() { sync(); counts(); o.onChange(); }
+    function render() {
+      body.textContent = ''; Object.keys(steppers).forEach(function (k) { delete steppers[k]; });
+      stagePick.set(st.stage); segPick.set(st.seg);
+      var c = cur(); if (isDe()) { body.appendChild(segPick.node); counts(); }
+      bfActions(body, isDe() ? st.seg : '', c.dst, { t: t, onChange: onStep, steppers: steppers });
+    }
+    function collect() {
+      sync();
+      function copy(x) { return JSON.parse(JSON.stringify(x, function (k, v) { return typeof v === 'number' && !isFinite(v) ? 'NaN' : v; }), function (k, v) { return v === 'NaN' ? NaN : v; }); }
+      if (st.kind !== 'competition') return { stage: null, segments: null, actions: copy(st.actions) };
+      if (st.stage === 'pool') return { stage: 'pool', segments: null, actions: copy(st.actions) };
+      var segs = copy(st.segments); return { stage: 'de', segments: segs, actions: actionsFromSegments(segs) };
+    }
+    return { stageNode: stagePick.node, body: body, steppers: steppers, render: render, collect: collect };
+  }
+
   return {
     FAMILIES: FAMILIES, SEGMENTS: SEGMENTS, KINDS: KINDS, PRIORITIES: PRIORITIES, LIMITS: LIMITS, NUM_WEEKS: NUM_WEEKS,
     isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
@@ -290,6 +349,6 @@ var HubPerf = (function () {
     familyEfficiency: familyEfficiency, segmentSeries: segmentSeries, lateDrop: lateDrop,
     actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
     prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments,
-    bf: { resultCard: bfResultCard, actions: bfActions }
+    bf: { resultCard: bfResultCard, panel: bfPanel }
   };
 })();

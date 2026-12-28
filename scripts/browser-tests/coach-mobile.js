@@ -445,6 +445,83 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
     ok('saved: a2 bout stored with the default template\'s seasonKey, result W from 2:0', !!d2 && d2.athleteUid === 'a2' && /^\d{4}-\d{2}$/.test(d2.seasonKey) && d2.result === 'W' && d2.scoreFor === 2 && d2.scoreAgainst === 0, JSON.stringify(d2));
   }
 
+  { // bout form: competition stage Pool | DE (coach mobile)
+    const A = {
+      reopen: true,
+      open: async () => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); document.getElementById('pf-add').click(); true"); await settle(250); await ev("(function(){var s=document.getElementById('pf-m-athlete');s.value='a1';s.dispatchEvent(new Event('change',{bubbles:true}));return true})()"); await settle(300); },
+      closeForm: async () => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); true"); await settle(100); },
+      save: async () => { await click('#pf-m-save'); await settle(500); },
+      keys: () => ev("Object.keys(window.__docs).filter(function(k){return /^performance\\/u1\\/bouts\\/auto/.test(k)})"),
+      adds: async () => (await A.keys()).length,
+      last: async () => { const k = (await A.keys()).slice(-1)[0]; return k ? ev('JSON.stringify(window.__docs[' + JSON.stringify(k) + '])').then(JSON.parse) : null; },
+      seed: async (idd, o) => { const b = Object.assign({ id: idd, athleteUid: 'a1', date: '2026-12-10', kind: 'training', priority: null, opponent: 'خصم', result: 'W', scoreFor: 15, scoreAgainst: 9, notes: '', enteredBy: 'u1', enteredRole: 'coach', verified: true, verifiedBy: 'u1' }, o); await ev("(function(){var b=" + JSON.stringify(b) + ";b.seasonKey=pf.season;pf.bouts=pf.bouts.filter(function(x){return x.id!==b.id});pf.bouts.push(b);return true})()"); },
+      edit: async (idd) => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); pfForm(pf.bouts.filter(function(x){return x.id==='" + idd + "'})[0], null, null); true"); },
+      lang: async (l) => { await click('.m-head .hub-lang-btn[data-lang=' + l + ']'); await settle(150); }
+    };
+    const val = i => ev("(function(){var e=document.getElementById(" + JSON.stringify(i) + ");return e?e.value:null})()");
+    const bump = async (i, k) => { for (let n = 0; n < k; n++) await click('#' + i); };
+    const pressed = i => ev("(function(){var e=document.getElementById(" + JSON.stringify(i) + ");return e?e.getAttribute('aria-pressed'):null})()");
+    const shown = sel => ev("(function(){var e=document.querySelector(" + JSON.stringify(sel) + ");return !!e&&e.offsetParent!==null})()");
+    const tabs = () => ev("(function(){return JSON.stringify(['early','mid','late'].map(function(s){var c=document.querySelector('#pf-m-seg-'+s+' .bf-segcount');return c?c.textContent:null}))})()").then(JSON.parse);
+    const answer = a => ev("window.__confirms=[]; window.__confirmAnswer=" + a + "; true");
+    const BASE = ['actions','athleteUid','createdAt','date','enteredBy','enteredRole','kind','notes','opponent','priority','result','scoreAgainst','scoreFor','seasonKey','updatedAt','verified','verifiedBy'];
+    const Z4 = { attack: { att: 0, pts: 0 }, parry: { att: 0, pts: 0 }, counter: { att: 0, pts: 0 }, second: { att: 0, pts: 0 } };
+    const fam = o => Object.assign(JSON.parse(JSON.stringify(Z4)), o);
+    // --- training: no stage picker, no segments
+    await A.open(); await ev("document.getElementById('pf-m-kind-training').click(); true"); await sleep(120);
+    ok('stage (coach mobile): a TRAINING bout shows no Pool | DE picker and no segment tabs, just the four cards', !(await shown('#pf-m-stage')) && (await count('#pf-m-seg')) === 0 && (await count('#pf-m-actions .bf-act')) === 4);
+    // --- competition: Pool | DE picker, DE by default, segment tabs, only the selected segment's cards
+    await click('#pf-m-kind-competition'); await sleep(150);
+    ok('stage (coach mobile): competition shows the Pool | DE picker, DE selected by default, left to right Pool then DE', (await shown('#pf-m-stage')) && (await pressed('pf-m-stage-de')) === 'true' && (await pressed('pf-m-stage-pool')) === 'false' && (await txt('#pf-m-stage-pool')) === 'Pool' && (await txt('#pf-m-stage-de')) === 'DE' && await ev("(function(){var a=document.getElementById('pf-m-stage-pool').getBoundingClientRect(),b=document.getElementById('pf-m-stage-de').getBoundingClientRect();return a.left<b.left&&a.height>=44&&b.height>=44})()"));
+    ok('stage (coach mobile): DE shows the Early | Middle | Late tabs (Early selected) and ONLY the early segment\'s four cards', (await txt('#pf-m-seg')) .startsWith('Early') && /Early.*Middle.*Late/.test(await txt('#pf-m-seg')) && (await pressed('pf-m-seg-early')) === 'true' && (await count('#pf-m-actions .bf-act')) === 4 && (await count('#pf-m-att-early-attack')) === 1 && (await count('#pf-m-att-mid-attack')) === 0 && (await count('#pf-m-att-attack')) === 0);
+    // enter numbers in two segments
+    await bump('pf-m-att-early-attack-p', 3); await bump('pf-m-pts-early-attack-p', 2);
+    await click('#pf-m-seg-mid'); await sleep(100); await bump('pf-m-att-mid-parry-p', 2); await bump('pf-m-pts-mid-parry-p', 1);
+    ok('stage (coach mobile): switching to Middle shows its own empty cards; each tab counts scored/attempted entered in it (Early 2/3, Middle 1/2, Late 0/0)', (await pressed('pf-m-seg-mid')) === 'true' && (await val('pf-m-att-early-attack')) === null && (await val('pf-m-att-mid-parry')) === '2' && eq(await tabs(), ['2/3', '1/2', '0/0']), JSON.stringify(await tabs()));
+    await click('#pf-m-seg-early'); await sleep(100);
+    ok('stage (coach mobile): back on Early the numbers are still there (3 attempted, 2 scored)', (await val('pf-m-att-early-attack')) === '3' && (await val('pf-m-pts-early-attack')) === '2');
+    // DE -> Pool: Cancel stays on DE, OK merges
+    await answer(false); await click('#pf-m-stage-pool'); await sleep(150);
+    ok('stage (coach mobile): DE -> Pool with segment data asks "Merge segments into Pool totals?"; Cancel stays on DE with the data', eq(await ev('window.__confirms'), ['Merge segments into Pool totals?']) && (await pressed('pf-m-stage-de')) === 'true' && (await count('#pf-m-seg')) === 1 && (await val('pf-m-att-early-attack')) === '3', JSON.stringify(await ev('window.__confirms')));
+    await answer(true); await click('#pf-m-stage-pool'); await sleep(150);
+    ok('stage (coach mobile): OK -> Pool: the four cards show the merged totals (attack 3/2, parry 2/1), no segment tabs', (await pressed('pf-m-stage-pool')) === 'true' && (await count('#pf-m-seg')) === 0 && (await count('#pf-m-actions .bf-act')) === 4 && (await val('pf-m-att-attack')) === '3' && (await val('pf-m-pts-attack')) === '2' && (await val('pf-m-att-parry')) === '2' && (await val('pf-m-pts-parry')) === '1');
+    await answer(true); await click('#pf-m-stage-de'); await sleep(150);
+    ok('stage (coach mobile): Pool -> DE asks nothing and the segments are empty again (the merge dropped them)', (await ev('window.__confirms.length')) === 0 && eq(await tabs(), ['0/0', '0/0', '0/0']));
+    await click('#pf-m-stage-pool'); await sleep(100);
+    ok('stage (coach mobile): Pool with no segment data -> no question either way', (await ev('window.__confirms.length')) === 0 && (await pressed('pf-m-stage-pool')) === 'true');
+    // save as Pool
+    await bump('pf-m-sf-p', 2); await bump('pf-m-att-attack-p', 4); await bump('pf-m-pts-attack-p', 2);
+    const n0 = await A.adds(); await A.save(); const pool = await A.last();
+    ok('stage (coach mobile): a Pool bout is saved with stage "pool", NO segments, the merged totals plus the values entered (attack 7/4, parry 2/1) as actions', (await A.adds()) === n0 + 1 && !!pool && pool.kind === 'competition' && pool.stage === 'pool' && !('segments' in pool) && eq(pool.actions, fam({ attack: { att: 7, pts: 4 }, parry: { att: 2, pts: 1 } })) && eq(Object.keys(pool).sort(), BASE.concat(['stage']).sort()), JSON.stringify(pool));
+    // save as DE: segments as before, actions = their sum
+    await A.open(); await click('#pf-m-kind-competition'); await sleep(120);
+    await bump('pf-m-sf-p', 5); await bump('pf-m-sa-p', 3);
+    await bump('pf-m-att-early-attack-p', 3); await bump('pf-m-pts-early-attack-p', 2);
+    await click('#pf-m-seg-late'); await sleep(100); await bump('pf-m-att-late-second-p', 4); await bump('pf-m-pts-late-second-p', 1);
+    const n1 = await A.adds(); await A.save(); const de = await A.last();
+    const sg = { early: fam({ attack: { att: 3, pts: 2 } }), mid: fam({}), late: fam({ second: { att: 4, pts: 1 } }) };
+    ok('stage (coach mobile): a DE bout is saved with stage "de", the three segments, and actions = the sum of the segments', (await A.adds()) === n1 + 1 && !!de && de.stage === 'de' && eq(de.segments, sg) && eq(de.actions, fam({ attack: { att: 3, pts: 2 }, second: { att: 4, pts: 1 } })) && eq(Object.keys(de).sort(), BASE.concat(['segments', 'stage']).sort()), JSON.stringify(de));
+    // a training bout is unchanged: no stage, no segments (also covered by the redesign test above)
+    await A.open(); await click('#pf-m-kind-training'); await sleep(100); await bump('pf-m-sf-p', 3); await bump('pf-m-att-attack-p', 2);
+    const n2 = await A.adds(); await A.save(); const tr = await A.last();
+    ok('stage (coach mobile): a Training bout is saved exactly as before: no stage, no segments', (await A.adds()) === n2 + 1 && !!tr && tr.kind === 'training' && !('stage' in tr) && !('segments' in tr) && eq(Object.keys(tr).sort(), BASE), JSON.stringify(tr));
+    // editing: an OLD competition bout without stage opens as DE with its segments; a Pool bout opens as Pool
+    const old = await A.seed('old1', { kind: 'competition', segments: sg, actions: fam({ attack: { att: 3, pts: 2 }, second: { att: 4, pts: 1 } }) });
+    await A.edit('old1'); await sleep(250);
+    ok('stage (coach mobile): an old competition bout without stage opens as DE with its segments (Early 2/3, Late 1/4)', (await pressed('pf-m-stage-de')) === 'true' && (await count('#pf-m-seg')) === 1 && eq(await tabs(), ['2/3', '0/0', '1/4']) && (await val('pf-m-att-early-attack')) === '3', JSON.stringify(await tabs()));
+    await A.closeForm();
+    await A.seed('pool1', { kind: 'competition', stage: 'pool', actions: fam({ attack: { att: 4, pts: 2 } }) });
+    await A.edit('pool1'); await sleep(250);
+    ok('stage (coach mobile): a Pool bout opens as Pool with its totals and no segment tabs', (await pressed('pf-m-stage-pool')) === 'true' && (await count('#pf-m-seg')) === 0 && (await val('pf-m-att-attack')) === '4' && (await val('pf-m-pts-attack')) === '2');
+    await A.closeForm();
+    // Arabic: wording, LTR kept
+    await A.open(); await click('#pf-m-kind-competition'); await sleep(120);
+    await A.lang('ar'); await sleep(250); if (A.reopen) { await A.open(); await click('#pf-m-kind-competition'); await sleep(120); }
+    const AR = await ev("(function(){var g=function(i){var e=document.getElementById(i);return e?e.textContent.replace(/[0-9\\/]/g,'').trim():null};var p=document.getElementById('pf-m-stage'),s=document.getElementById('pf-m-seg');var f=p.parentNode.firstChild.textContent;return JSON.stringify({pool:g('pf-m-stage-pool'),de:g('pf-m-stage-de'),early:g('pf-m-seg-early'),mid:g('pf-m-seg-mid'),late:g('pf-m-seg-late'),dir:getComputedStyle(p).direction+'/'+getComputedStyle(s).direction,label:f})})()").then(JSON.parse);
+    ok('stage (coach mobile, Arabic): the Pool | DE and Early | Middle | Late pickers use the Arabic wording and stay left to right', AR.pool === 'المجموعات' && AR.de === 'خروج المغلوب' && AR.early === 'البداية' && AR.mid === 'الوسط' && AR.late === 'النهاية' && AR.dir === 'ltr/ltr' && AR.label === 'المرحلة', JSON.stringify(AR));
+    await answer(true); await A.lang('en'); await sleep(200); await A.closeForm();
+  }
+
 
   // ---- Season / Training in ATHLETE MODE (individual season): writes athleteAdjustments only, never the team season or microcycles
   const teamW = ws => ws.filter(x => /^seasonTemplates\//.test(x.path)), athW = ws => ws.filter(x => /^athleteAdjustments\//.test(x.path));
