@@ -377,6 +377,24 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   ok('Verify: ONE update on performance/u1/bouts/b2 with only verified/verifiedBy/updatedAt', vw.length === 1 && vw[0].op === 'update' && vw[0].path === 'performance/u1/bouts/b2' && eq(Object.keys(vw[0].data).sort(), ['updatedAt', 'verified', 'verifiedBy']) && vw[0].data.verified === true, JSON.stringify(vw));
   await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); pfDetail('a1'); true"); await settle(250);
   ok('Performance detail: CES speedometer, win rate, radar and the bouts list', (await count('#pf-detail #tile-ces svg')) >= 1 && (await count('#pf-detail svg')) >= 2 && /Opp 1/.test(await ev("document.getElementById('pf-detail').textContent")));
+  { // CES / Win rate explanations: same shared keys as the athlete app, EN + AR, tap opens / closes
+    const defs = async (lang) => ev("(function(){var o={};['ces','win'].forEach(function(k){o[k]=hubT('perf.def.'+k)});o.aria=hubT('ap.perf.def');return JSON.stringify(o)})()").then(JSON.parse);
+    for (const lang of ['en', 'ar']) {
+      await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); true"); await click('.m-head .hub-lang-btn[data-lang=' + lang + ']'); await settle(150);
+      await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); pfDetail('a1'); true"); await settle(250);
+      const d = await defs(lang);
+      ok('Performance detail (' + lang + '): both tiles have an info button, no explanation shown at first', (await count('#tile-ces .pf-info')) === 1 && (await count('#tile-win .pf-info')) === 1 && (await count('#pf-detail .pf-tip')) === 0 && (await ev("document.querySelector('#tile-ces .pf-info').getAttribute('aria-label')")) === d.aria);
+      await click('#tile-ces .pf-info');
+      { const shown = await txt('#tile-ces .pf-tip'), exp = await ev("document.querySelector('#tile-ces .pf-info').getAttribute('aria-expanded')");
+        ok('CES info opens the shared perf.def.ces text (' + lang + ')', shown === d.ces && exp === 'true' && (lang === 'en' ? /attack on preparation/i.test(d.ces) : /[\u0600-\u06FF]/.test(d.ces)), JSON.stringify({ shown, want: d.ces, exp })); }
+      await click('#tile-win .pf-info');
+      ok('Win rate info opens the shared perf.def.win text (' + lang + ')', (await txt('#tile-win .pf-tip')) === d.win && (await count('#pf-detail .pf-tip')) === 2);
+      await click('#tile-ces .pf-info'); await click('#tile-win .pf-info');
+      ok('a second tap closes both explanations (' + lang + ')', (await count('#pf-detail .pf-tip')) === 0 && (await ev("document.querySelector('#tile-ces .pf-info').getAttribute('aria-expanded')")) === 'false');
+    }
+    ok('CES level colours unchanged (>=70 green, 50-69 amber, <50 red)', await ev("hubCesLevel(70)==='above' && hubCesLevel(69)==='average' && hubCesLevel(50)==='average' && hubCesLevel(49)==='below' && CES_COL.above==='#1F9D55' && CES_COL.average==='#E0A100' && CES_COL.below==='#D64545'"));
+    await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); true"); await click('.m-head .hub-lang-btn[data-lang=en]'); await settle(150);
+  }
   ok('Add bout opens the bout form', await (async () => { await ev("document.querySelectorAll('.pf-ov').forEach(function(o){o.parentNode.removeChild(o)}); document.getElementById('pf-add').click(); true"); await settle(150); return (await count('.pf-ov')) >= 1; })());
 
 

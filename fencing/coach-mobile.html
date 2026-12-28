@@ -204,6 +204,10 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .pf-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pf-tile{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px;text-align:center}
 .pf-tile .big{font-size:1.9rem;font-weight:700}
+.pf-th{display:flex;align-items:center;justify-content:space-between;gap:4px;text-align:start}
+.pf-info{width:44px;height:44px;margin:-12px -12px -12px 0;border:0;background:transparent;color:var(--ts-muted);display:flex;align-items:center;justify-content:center}
+.pf-info span{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ts-muted);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700}
+.pf-tip{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--ts-tint);font-size:.82rem;color:var(--ts-ink);text-align:start}
 .gauge{width:100%;max-width:220px}
 .radar{width:100%;max-width:300px;display:block;margin:0 auto}
 .leg{display:flex;justify-content:center;gap:14px;font-size:.78rem;margin-top:4px}
@@ -3286,6 +3290,17 @@ function pfReview() {
   }
   draw();
 }
+/* tile title + the "i" button of the athlete app (same shared perf.def.* keys): tap shows / hides the definition under the tile */
+function pfTileHead(tile, label, key) {
+  var h = el('div', 'pf-th'); h.appendChild(el('div', 'm-lbl', label));
+  var b = el('button', 'pf-info'); b.type = 'button'; b.setAttribute('aria-label', hubT('ap.perf.def')); b.setAttribute('aria-expanded', 'false'); b.innerHTML = '<span>i</span>';
+  b.addEventListener('click', function () {
+    var ex = tile.querySelector('.pf-tip');
+    if (ex) { ex.parentNode.removeChild(ex); b.setAttribute('aria-expanded', 'false'); return; }
+    var p = el('div', 'pf-tip', hubT(key)); p.setAttribute('role', 'note'); tile.appendChild(p); b.setAttribute('aria-expanded', 'true');
+  });
+  h.appendChild(b); return h;
+}
 function pfDetail(uid) {
   var a = pfAthlete(uid); if (!a) return;
   var o = pfOverlay(a.name); o.ov.id = 'pf-detail';
@@ -3294,12 +3309,12 @@ function pfDetail(uid) {
     var list = pfBoutsOf(uid), ces = HubPerf.ces(HubPerf.sumFamilies(list)), lv = hubCesLevel(ces), win = HubPerf.winRate(list), cw = HubPerf.winRate(list.filter(function (b) { return b.kind === 'competition'; }));
     var tiles = el('div', 'pf-tiles');
     var t1 = el('div', 'pf-tile'); t1.id = 'tile-ces'; t1.dataset.level = lv || '';
-    t1.appendChild(el('div', 'm-lbl', hubT('perf.colCes')));
+    t1.appendChild(pfTileHead(t1, hubT('perf.colCes'), 'perf.def.ces'));
     var g = el('div'); g.innerHTML = pfGauge(ces, false); t1.appendChild(g);
     var gv = el('div', 'big', ces == null ? '–' : String(ces)); gv.id = 'ces-val'; if (lv) gv.style.color = CES_COL[lv]; t1.appendChild(gv);
     t1.appendChild(el('div', 'm-msg', lv ? hubT('ap.perf.' + lv) : hubT('ap.perf.noData')));
     tiles.appendChild(t1);
-    var t2 = el('div', 'pf-tile'); t2.id = 'tile-win'; t2.appendChild(el('div', 'm-lbl', hubT('perf.colWin')));
+    var t2 = el('div', 'pf-tile'); t2.id = 'tile-win'; t2.appendChild(pfTileHead(t2, hubT('perf.colWin'), 'perf.def.win'));
     var bp = el('div', 'big', win == null ? '–' : win + '%'); bp.id = 'win-val'; t2.appendChild(bp);
     var wc = el('div', 'm-msg', hubT('ap.perf.compWin', { pct: cw == null ? '–' : cw + '%' })); wc.id = 'win-comp'; t2.appendChild(wc);
     tiles.appendChild(t2);
