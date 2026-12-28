@@ -44,6 +44,7 @@ const RECS = {
   r6: rec('2026-11-20', { a2: { s: 'P', note: '' } }),                              // no lessons field at all
   r7: rec('2026-11-23', { a1: { s: 'P', note: '' }, a2: { s: 'P', note: '' } }, { a1: false })   // false is not a lesson
 };
+let TEMPLATES_NO_TEAM = false;   // second scenario at the end: season templates WITHOUT a team field (as a real org's), the athlete keeps a templateId
 function fixtureDocs() {
   const docs = {};
   docs['users/u1'] = { name: 'Head Coach', role: 'coach', orgId: 'o1', assignedAthletes: null };
@@ -57,6 +58,7 @@ function fixtureDocs() {
   docs['seasonTemplates/o1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: true, startDate: '2026-08-30', endDate: '2027-08-29', weekPhases: phases, competitions: [
     { id: 'c1', title: 'Gulf Open', startDate: '2026-11-12', endDate: '2026-11-14', importance: 5, priority: 'A' }, { id: 'c2', title: 'Riyadh Cup', startDate: '2026-12-03', endDate: '2026-12-04', importance: 3 }] };
   docs['seasonTemplates/o1/templates/T2'] = { name: 'U20 Plan', team: 'U20', isDefault: true, startDate: '2026-08-30', endDate: '2027-08-29', weekPhases: phases, competitions: [] };
+  if (TEMPLATES_NO_TEAM) Object.keys(docs).filter(k => /^seasonTemplates\//.test(k)).forEach(k => { delete docs[k].team; });
   Object.keys(BOUTS).forEach(id => { docs['performance/o1/bouts/' + id] = BOUTS[id]; });
   Object.keys(RECS).forEach(id => { docs['attendance/o1/records/' + id] = RECS[id]; });   // the source of truth (the pages must NOT read it any more)
   // the lessonLog mirror the Attendance save writes: one entry per ticked record + athlete, only while the mark is P / L (what scripts/backfill-lesson-log.js derives)
@@ -437,6 +439,16 @@ const ROLE_UID = { coach: 'u1', assistantCoach: 'as1', hpd: 'h1' };
   role = 'assistantCoach'; await openProfile('a3', 'en'); ok('Athlete Profile of an athlete with no bouts: "No bouts logged this season." and the link still there', /No bouts logged this season/.test(await txt('#ap-perf')) && await exists('#ap-perf-open'), await txt('#ap-perf'));
   role = 'coach'; await openProfile('a1', 'ar'); ok('Athlete Profile (ar): the card in Arabic, numbers unchanged', (await txt('#ap-perf h2')) === 'الأداء' && /3–2/.test(await txt('#ap-perf [data-k=wl]')) && (await txt('#ap-perf-open')) === 'فتح في تحليل الأداء', await txt('#ap-perf h2'));
   await setW(390); await openProfile('a1', 'en'); ok('Athlete Profile 390px: no horizontal scroll with the card', await noScrollX());
+
+  // ----- templates with NO team field + the athlete has a templateId: the bout still saves (the bout's plan resolves through HubPlanned.templateForAthlete, never through template.team)
+  TEMPLATES_NO_TEAM = true; role = 'coach'; await setW(1400); await openPage('en', '?uid=a1');
+  ok('no-team templates: the page loads and the athlete detail opens', await exists('#pf-d-add'));
+  await click('#pf-d-add'); await sleep(200);
+  await setV('pf-m-date', '2026-12-15'); await setV('pf-m-opp', 'NoTeam'); await setV('pf-m-sf', 5); await setV('pf-m-sa', 3); await setV('pf-m-att-attack', 4); await setV('pf-m-pts-attack', 2);
+  ok('no-team templates: the form is valid (no "No season of the team template" error), Save enabled', (await txt('#pf-m-err')) === '' && !(await disabled('#pf-m-save')), await txt('#pf-m-err'));
+  await click('#pf-m-save'); await sleep(300); const nt = await writes();
+  ok('no-team templates: Save writes ONE add on performance/o1/bouts for Ali (seasonKey 2026-27, W 5-3), modal closed, no alert', nt.length === 1 && nt[0].op === 'add' && nt[0].path === 'performance/o1/bouts' && nt[0].data.athleteUid === 'a1' && nt[0].data.seasonKey === '2026-27' && nt[0].data.opponent === 'NoTeam' && nt[0].data.result === 'W' && !(await exists('#pf-ov')) && (await ev('window.__alerts.length')) === 0, JSON.stringify(nt).slice(0, 220));
+  TEMPLATES_NO_TEAM = false;
 
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));

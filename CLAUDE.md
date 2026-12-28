@@ -27,7 +27,7 @@ Long history, finished-task notes and per-feature detail live in `docs/notes.md`
 - **`table-tennis` is dormant**: its three pages are a copy of IG's (rebuilt 2 Nov 2026), never loaded in a browser against a real org; `signup.html` has no `table-tennis` option. Go-live needs: signup option, rules + functions confirmed on the target project, a decision on the competition result vocabulary (currently IG's round list), `table-tennis/_backup_pre_rebuild/` absent before deploy, browser testing on `ada-handball`.
 - **Fencing weeks run Sunday–Saturday (`WEEK_START = 0`), weekend Fri + Sat.** Other sports use Monday weeks.
 - Fencing `athlete.html` calls `lookupCoachByInviteCode` inline (no `clbLookupCoachFn` wrapper, unlike the other verticals). Don't "fix" this unless asked.
-- **Firestore rules are not in the repo** (pasted into the Console per project). Always ask for the current rules text when a task depends on them; never assume the live state. Rules are not filters: a list query must structurally match the rule's own field comparison (e.g. `loadTimData()` queries `users` by `orgId` then filters client-side).
+- **Firestore rules live in the repo: `firestore.rules` (root) is the source of truth; the Console of each project must match it (publish by pasting that file).** Check the file, not memory, when a task touches a field or path; ask the user only whether a project's published rules are current. Rules are not filters: a list query must structurally match the rule's own field comparison (e.g. `loadTimData()` queries `users` by `orgId` then filters client-side).
 - `functions/index.js` holds real transactional logic (signup counters, org/athlete lifecycle, cascading deletes, encrypted Polar tokens). Change with extra scrutiny; deploy is a manual `firebase deploy --only functions` by the user. Run `firebase functions:list` against the target project before assuming a function is deployed (`ada-handball` is known to lack `checkInviteCodesAvailable`, `onUserCreated`/`onUserUpdated` and the Polar functions; production unchecked).
 - A PIE integration is planned but not started; no PIE code or docs exist.
 
@@ -98,7 +98,7 @@ Long history, finished-task notes and per-feature detail live in `docs/notes.md`
 1. Confirm the issue still exists in the actual current file (not a summary or remembered line number).
 2. Stay scoped to the vertical(s) named (usually squash only).
 3. Search Cloud Function logic that might already handle the case.
-4. If a field name, document shape or collection path is touched, ask for the current Firestore rules text.
+4. If a field name, document shape or collection path is touched, read `firestore.rules` and update it in the same change.
 
 ## Change discipline
 
