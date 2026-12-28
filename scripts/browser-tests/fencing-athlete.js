@@ -471,6 +471,30 @@ function startStatic(port, oldFile) {
   for (const tab of ['today', 'plan', 'perf', 'me']) { await click('#tab-' + tab); await sleep(300); ok('390px AR: no horizontal scroll on ' + tab, await noScrollX()); }
   ok('390px AR: no layout mirroring (dir ltr, tab order unchanged)', (await ev("document.documentElement.dir")) === 'ltr' && (await ev("Array.from(document.querySelectorAll('.tabbar .tab')).map(function(b){return b.id}).join()")) === 'tab-today,tab-plan,tab-perf,tab-me');
 
+  // ---------- Edit own name (Me tab) ----------
+  ok('name edit: opens (EN)', await open('en'));
+  await click('#tab-me'); await sleep(300);
+  const nameW = async () => (await writes()).filter(w => w.path === 'users/a1' && w.data && 'name' in w.data);
+  const setNm = v => ev("document.getElementById('me-name-input').value=" + JSON.stringify(v) + "; true");
+  const nerr = () => ev("(function(){var e=document.getElementById('me-name-err');return e.hidden?null:e.textContent})()");
+  ok('Me: a pencil "Edit name" sits next to the name (44px), the form is hidden', await ev("(function(){var b=document.getElementById('me-name-edit');return b.getAttribute('aria-label')==='Edit name'&&b.getBoundingClientRect().height>=43.5&&document.getElementById('me-name-form').hidden})()"));
+  await click('#me-name-edit'); await sleep(150);
+  ok('pencil opens the inline form: prefilled with the current name, focused, pencil hidden, Save + Cancel', await ev("(function(){var i=document.getElementById('me-name-input');return i.value==='Ali Senior'&&document.activeElement===i&&document.getElementById('me-name-edit').hidden&&document.getElementById('me-name-save').textContent==='Save'&&document.getElementById('me-name-cancel').textContent==='Cancel'})()"));
+  for (const [v, msg] of [['  ', 'Enter your name.'], ['Z', 'The name must be at least 2 characters.'], ['y'.repeat(61), 'The name must be 60 characters or fewer.']]) {
+    await setNm(v); await click('#me-name-save'); await sleep(150);
+    ok('invalid name (' + (v.length > 3 ? v.length + ' chars' : JSON.stringify(v)) + ') -> "' + msg + '", nothing written, form stays open', (await nerr()) === msg && (await nameW()).length === 0 && await ev("!document.getElementById('me-name-form').hidden"), await nerr());
+  }
+  await setNm('  Ali   Bin   Senior '); await click('#me-name-save'); await sleep(250);
+  const nw1 = await nameW();
+  ok('Save: ONE write to users/a1 = {name: "Ali Bin Senior"} (trimmed, collapsed) with merge:true; no other doc written for the name', nw1.length === 1 && eq(nw1[0].data, { name: 'Ali Bin Senior' }) && nw1[0].merge === true && (await writes()).every(w => !/name/.test(JSON.stringify(w.data || {})) || w.path === 'users/a1'), JSON.stringify(nw1));
+  ok('after Save: form closed, pencil back, the Me tab and ADA_USER show the new name at once', await ev("document.getElementById('me-name-form').hidden&&!document.getElementById('me-name-edit').hidden&&document.getElementById('me-name').textContent==='Ali Bin Senior'&&window.ADA_USER.name==='Ali Bin Senior'&&window.__docs['users/a1'].name==='Ali Bin Senior'"));
+  await click('#me-name-edit'); await setNm('Nope Nope'); await click('#me-name-cancel'); await sleep(120);
+  ok('Cancel: form closed, no new write, name unchanged', (await nameW()).length === 1 && await ev("document.getElementById('me-name-form').hidden&&document.getElementById('me-name').textContent==='Ali Bin Senior'"));
+  ok('the coach name (Me: Coach) still reads the coach\'s own live doc', (await txt('#me-coach')) === 'Head Coach');
+  ok('name edit: opens (AR)', await open('ar')); await click('#tab-me'); await sleep(300); await click('#me-name-edit'); await sleep(120); await setNm(''); await click('#me-name-save'); await sleep(120);
+  ok('AR: the form is Arabic (الاسم / حفظ / إلغاء) with the Arabic empty-name error', (await txt('label[for=me-name-input]')) === 'الاسم' && (await txt('#me-name-save')) === 'حفظ' && (await txt('#me-name-cancel')) === 'إلغاء' && (await nerr()) === 'أدخل اسمك.', await nerr());
+  await ev("window.dispatchEvent(new Event('resize')); true");
+
   ws.close(); chrome.kill();
   const real = errors.filter(e => e && !/ERR_|favicon/i.test(e));
   console.log('\nscript errors: ' + (real.length ? real.slice(0, 3).join(' || ') : 'none'));

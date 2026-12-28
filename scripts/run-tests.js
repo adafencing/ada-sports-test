@@ -44,7 +44,7 @@ const CHECKS = ['test-auth-gate', 'test-service-workers'];    // plain node test
 const BROWSER = ['adjustments', 'athlete-mode', 'athlete-profiles', 'coach-mobile', 'attendance', 'attendance-lessons', 'attendance-programme', 'attendance-type', 'fencing-ada', 'fencing-athlete', 'home', 'hub-hpd', 'hub-signout', 'performance', 'plan-copy', 'periodization-calendar',
   'periodization-individual', 'periodization-mesocycle', 'periodization-plans', 'periodization-print', 'periodization-season', 'periodization-season-edit', 'periodization-template-pick',
   'periodization-weeks', 'signup-links'];
-const RULES = [{ id: 'test-rules', project: 'demo-ada-rules' }, { id: 'test-rules-performance', project: 'demo-ada-rules-perf' }, { id: 'test-rules-lessonlog', project: 'demo-ada-rules-ll' }, { id: 'test-rules-adjustments', project: 'demo-ada-rules-aa' }];
+const RULES = [{ id: 'test-rules', project: 'demo-ada-rules' }, { id: 'test-rules-performance', project: 'demo-ada-rules-perf' }, { id: 'test-rules-lessonlog', project: 'demo-ada-rules-ll' }, { id: 'test-rules-adjustments', project: 'demo-ada-rules-aa' }, { id: 'test-rules-name', project: 'demo-ada-rules-name' }];
 const AREAS = {
   attendance:   { unit: ['test-planned-sessions', 'test-mobile-plan-parity', 'test-mobile-effective-week', 'test-hub-attendance', 'test-service-workers'], browser: ['attendance', 'attendance-lessons', 'attendance-programme', 'attendance-type'], needsApp: true },
   periodization: { unit: ['test-periodization', 'test-plan-copy', 'test-mesocycle', 'test-weekly-rows', 'test-individual-plans', 'test-planned-sessions', 'test-adjustments'],

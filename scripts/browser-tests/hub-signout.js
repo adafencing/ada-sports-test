@@ -181,12 +181,12 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   await key('Escape', 'Escape', 27); await ev("document.getElementById('hub-user-btn').focus(); true"); await key(' ', 'Space', 32, ' '); mi = await menuInfo();
   ok('keyboard: Space opens it too', !mi.hidden);
   await key('Escape', 'Escape', 27); await ev("document.getElementById('hub-user-btn').focus(); true"); await key('ArrowDown', 'ArrowDown', 40); mi = await menuInfo();
-  ok('keyboard: ArrowDown on the closed button opens it and focuses the first item (EN)', !mi.hidden && mi.active === 'en', JSON.stringify(mi));
-  const seq = []; for (let i = 0; i < 6; i++) { await key('ArrowDown', 'ArrowDown', 40); seq.push((await menuInfo()).active); }
-  ok('keyboard: ArrowDown walks the items (EN > AR > Open ADA > Invite codes > Change password > Sign out) and wraps to the first', JSON.stringify(seq) === JSON.stringify(['ar', 'hub-menu-ada', 'hub-menu-codes', 'hub-menu-pw', 'hub-menu-signout', 'en']), JSON.stringify(seq));
+  ok('keyboard: ArrowDown on the closed button opens it and focuses the first item (the Edit name pencil)', !mi.hidden && mi.active === 'hub-menu-editname', JSON.stringify(mi));
+  const seq = []; for (let i = 0; i < 7; i++) { await key('ArrowDown', 'ArrowDown', 40); seq.push((await menuInfo()).active); }
+  ok('keyboard: ArrowDown walks the items (Edit name > EN > AR > Open ADA > Invite codes > Change password > Sign out) and wraps to the first', JSON.stringify(seq) === JSON.stringify(['en', 'ar', 'hub-menu-ada', 'hub-menu-codes', 'hub-menu-pw', 'hub-menu-signout', 'hub-menu-editname']), JSON.stringify(seq));
   await key('ArrowUp', 'ArrowUp', 38); ok('keyboard: ArrowUp goes back (wraps to Sign out)', (await menuInfo()).active === 'hub-menu-signout');
   await key('Home', 'Home', 36); const hm = (await menuInfo()).active; await key('End', 'End', 35); const en = (await menuInfo()).active;
-  ok('keyboard: Home / End jump to the first / last item', hm === 'en' && en === 'hub-menu-signout', hm + ' ' + en);
+  ok('keyboard: Home / End jump to the first / last item', hm === 'hub-menu-editname' && en === 'hub-menu-signout', hm + ' ' + en);
   await key('Tab', 'Tab', 9); mi = await menuInfo();
   ok('keyboard: Tab leaves the menu and closes it', mi.hidden);
 
@@ -377,6 +377,41 @@ const dayLoadOf = arr => arr.filter(s => s.type !== 'rest').reduce((t, s) => t +
   ok('ar / hpd: the badge and the menu role are Arabic, no "Open ADA Sports"', (await txt('#hub-hpd-badge')) === 'مدير الأداء العالي · للعرض فقط' && (await txt('.hub-menu-role')) === 'مدير الأداء العالي' && (await count('#hub-menu-ada')) === 0);
   await open(PAGES.weeks, 'ar', { hash: '#week-10', ready: "document.getElementById('wk-body') && document.getElementById('wk-body').style.display==='block' && !!document.getElementById('hub-user-btn')" });
   ok('ar: the hub:lang repaint keeps ONE profile button and ONE menu', (await count('#hub-user-btn')) === 1 && (await count('#hub-user-menu')) === 1);
+
+  // ---------- Edit name (own users/{uid}.name only) ----------
+  const NW = () => ev("JSON.stringify(window.__writes.filter(function(w){return /^users\\//.test(w.path||'')}))").then(JSON.parse);
+  const setName = v => ev("(function(){var i=document.getElementById('hub-name-input');i.value=" + JSON.stringify(v) + ";return true})()");
+  const NERR = () => txt('#hub-name-err');
+  for (const r of ['coach', 'assistantCoach', 'hpd']) {
+    role = r; const uid = UIDS[r];
+    await open(PAGES.att, 'en'); await click('#hub-user-btn'); await settle(150);
+    ok(r + ': the menu header has an "Edit name" pencil (aria-label + title, 44px), the form is closed', await ev("(function(){var b=document.getElementById('hub-menu-editname');var h=b.getBoundingClientRect();return b.getAttribute('aria-label')==='Edit name'&&b.title==='Edit name'&&h.height>=43.5&&!document.getElementById('hub-name-form')})()"));
+    await click('#hub-menu-editname'); await settle(100);
+    ok(r + ': pencil opens the form: field prefilled with the current name and focused, Save + Cancel, label "Name"', await ev("(function(){var i=document.getElementById('hub-name-input');return i.value==='Coach'&&document.activeElement===i&&document.getElementById('hub-name-save').textContent==='Save'&&document.getElementById('hub-name-cancel').textContent==='Cancel'&&document.querySelector('label[for=hub-name-input]').textContent==='Name'&&!document.getElementById('hub-menu-editname')})()"));
+    const w0 = (await NW()).length;
+    for (const [v, msg] of [['   ', 'Enter your name.'], ['A', 'The name must be at least 2 characters.'], [' ' + 'x'.repeat(61) + ' ', 'The name must be 60 characters or fewer.']]) {
+      await setName(v); await click('#hub-name-save'); await settle(100);
+      ok(r + ': invalid ' + JSON.stringify(v.length > 5 ? v.length + ' chars' : v) + ' -> "' + msg + '", nothing written, form stays open', (await NERR()) === msg && (await NW()).length === w0 && await ev("document.getElementById('hub-name-input').getAttribute('aria-invalid')==='true'&&document.activeElement.id==='hub-name-input'"), await NERR());
+    }
+    await setName('x'.repeat(60)); await click('#hub-name-save'); await settle(150);
+    ok(r + ': exactly 60 characters is accepted', (await NW()).length === w0 + 1 && (await ev("document.getElementById('hub-menu-editname')!==null")));
+    await click('#hub-menu-editname'); await settle(100); await setName('  Ali   Bin   Rashid '); await click('#hub-name-save'); await settle(150);
+    const nw = await NW(), last = nw[nw.length - 1] || {};
+    ok(r + ': Save writes ONLY {name} (trimmed, spaces collapsed) with merge:true to users/' + uid, last.path === 'users/' + uid && eq(last.data, { name: 'Ali Bin Rashid' }) && !!last.opts && last.opts.merge === true && nw.every(x => x.path === 'users/' + uid), JSON.stringify(last));
+    ok(r + ': after Save the form is closed, the menu stays open, the menu name + header name + initials + ADA_USER show the new name, focus is on the pencil', await ev("(function(){return !document.getElementById('hub-name-form')&&!document.getElementById('hub-user-menu').hidden&&document.querySelector('.hub-menu-name').textContent==='Ali Bin Rashid'&&document.getElementById('hub-user-name').textContent==='Ali Bin Rashid'&&document.getElementById('hub-user-initials').textContent==='AB'&&window.ADA_USER.name==='Ali Bin Rashid'&&document.activeElement.id==='hub-menu-editname'})()"));
+    await click('#hub-menu-editname'); await settle(100); await setName('Someone Else'); await click('#hub-name-cancel'); await settle(100);
+    ok(r + ': Cancel closes the form, writes nothing, keeps the name', (await NW()).length === nw.length && (await txt('.hub-menu-name')) === 'Ali Bin Rashid' && await ev("document.activeElement.id==='hub-menu-editname'"));
+    await click('#hub-menu-editname'); await settle(100); await key('Escape', 'Escape', 27); await settle(100);
+    ok(r + ': Esc in the form closes only the form (menu stays open, focus back on the pencil)', await ev("!document.getElementById('hub-name-form')&&!document.getElementById('hub-user-menu').hidden&&document.activeElement.id==='hub-menu-editname'"));
+  }
+  role = 'coach'; await open(PAGES.att, 'ar'); await click('#hub-user-btn'); await settle(150); await click('#hub-menu-editname'); await settle(100);
+  ok('ar: the form is Arabic (label الاسم, حفظ, إلغاء) and an empty name gives the Arabic error', await (async () => { await setName(''); await click('#hub-name-save'); await settle(100); return (await txt('label[for=hub-name-input]')) === 'الاسم' && (await txt('#hub-name-save')) === 'حفظ' && (await txt('#hub-name-cancel')) === 'إلغاء' && (await NERR()) === 'أدخل اسمك.'; })());
+  await key('Escape', 'Escape', 27);
+  role = 'coach'; await open(PAGES.att, 'en'); await click('#hub-user-btn'); await settle(150); await click('#hub-menu-editname'); await settle(100);
+  await ev("window.db.__orig=window.db.collection; window.db.collection=function(c){var o=window.db.__orig(c);if(c==='users'){var d=o.doc;o.doc=function(i){var x=d.call(o,i);x.set=function(){return Promise.reject({code:'unavailable'})};return x}}return o}; true");
+  await setName('Valid Name'); await click('#hub-name-save'); await settle(300);
+  ok('a failed save keeps the form open with the typed name and a clear error; the header name is unchanged', (await NERR()) === 'Could not save the name. Check your connection and try again.' && await ev("document.getElementById('hub-name-input').value==='Valid Name'&&document.getElementById('hub-user-name').textContent==='Coach'&&!document.getElementById('hub-name-save').disabled"));
+  await key('Escape', 'Escape', 27);
 
   // ---------- 390px: avatar only ----------
   await setW(390, 900); role = 'coach';

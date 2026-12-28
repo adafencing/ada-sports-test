@@ -324,6 +324,16 @@ var HUB_STRINGS = {
     'menu.pwSent': 'Check your email',
     'menu.pwSentSub': 'We sent a password reset link to {email}.',
     'menu.pwFail': 'Could not send the email. Check your connection and try again.',
+    'name.edit': 'Edit name',
+    'name.label': 'Name',
+    'name.save': 'Save',
+    'name.cancel': 'Cancel',
+    'name.saving': 'Saving…',
+    'name.errEmpty': 'Enter your name.',
+    'name.errShort': 'The name must be at least 2 characters.',
+    'name.errLong': 'The name must be 60 characters or fewer.',
+    'name.errSave': 'Could not save the name. Check your connection and try again.',
+    'name.saved': 'Name updated.',
     'menu.codes': 'Invite codes',
     'menu.back': 'Back',
     'menu.codeAthlete': 'Athlete code',
@@ -2135,6 +2145,16 @@ var HUB_STRINGS = {
     'menu.pwSent': 'تحقق من بريدك الإلكتروني',
     'menu.pwSentSub': 'أرسلنا رابط إعادة تعيين كلمة المرور إلى {email}.',
     'menu.pwFail': 'تعذر إرسال البريد الإلكتروني. تحقق من الاتصال وحاول مرة أخرى.',
+    'name.edit': 'تعديل الاسم',
+    'name.label': 'الاسم',
+    'name.save': 'حفظ',
+    'name.cancel': 'إلغاء',
+    'name.saving': 'جارٍ الحفظ…',
+    'name.errEmpty': 'أدخل اسمك.',
+    'name.errShort': 'يجب ألا يقل الاسم عن حرفين.',
+    'name.errLong': 'يجب ألا يزيد الاسم عن 60 حرفاً.',
+    'name.errSave': 'تعذر حفظ الاسم. تحقق من الاتصال وحاول مرة أخرى.',
+    'name.saved': 'تم تحديث الاسم.',
     'menu.codes': 'رموز الدعوة',
     'menu.back': 'رجوع',
     'menu.codeAthlete': 'رمز اللاعب',
@@ -3773,10 +3793,11 @@ function hubSignOut() {
 /* "Open ADA Sports": the same device check ADA itself uses (width <= 768 = the mobile coach app). One source for the Home button and the menu item. */
 function hubAdaHref() { return window.innerWidth <= 768 ? '/fencing/coach-mobile.html' : '/fencing/coach-desktop.html'; }
 
-var HUB_MENU = { user: null, open: false, headName: null, headFor: null, pw: null, view: 'main', codes: null };   // pw: null | 'sending' | 'sent' | 'fail'
+var HUB_MENU = { user: null, open: false, headName: null, headFor: null, pw: null, view: 'main', codes: null, nameEdit: null };   // pw: null | 'sending' | 'sent' | 'fail'
 var HUB_ICON_SVG = function (inner) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>'; };
 var HUB_MENU_ICONS = {
   chevron: '<path d="M6 9l6 6 6-6"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   codes: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h2M7 14h2M12 10h5M12 14h5"/>',
   ada: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
@@ -3866,6 +3887,40 @@ function hubRenderCodesView(p) {
   block('assistant', hubT('menu.codeAssistant'), hubT('menu.codeAssistHelp'), c.assistant, true, 'assistant');
 }
 
+/* Own display name: users/{uid}.name only (never Auth displayName, never orgName, never copies in older records). One validator + one writer for the profile menu and the athlete Me tab. */
+function hubCleanName(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+function hubValidateName(s) {
+  var n = hubCleanName(s), len = Array.from(n).length;
+  if (!n) return { ok: false, key: 'name.errEmpty' };
+  if (len < 2) return { ok: false, key: 'name.errShort' };
+  if (len > 60) return { ok: false, key: 'name.errLong' };
+  return { ok: true, name: n };
+}
+function hubInitialsOfName(name) { return (name || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 2) || '?'; }
+function hubSaveOwnName(raw) {   // -> Promise<{ok, name} | {ok:false, key}>
+  var v = hubValidateName(raw); if (!v.ok) return Promise.resolve(v);
+  var me = window.ADA_USER; if (!me || !me.uid || !window.db) return Promise.resolve({ ok: false, key: 'name.errSave' });
+  return window.db.collection('users').doc(me.uid).set({ name: v.name }, { merge: true }).then(function () {
+    me.name = v.name; if (HUB_MENU.user) HUB_MENU.user.name = v.name;
+    var nm = document.getElementById('hub-user-name'); if (nm) nm.textContent = v.name;
+    var ini = document.getElementById('hub-user-initials'); if (ini) ini.textContent = hubInitialsOfName(v.name);
+    try { window.dispatchEvent(new CustomEvent('ada:namechanged', { detail: { name: v.name } })); } catch (e) { /* old browser */ }
+    return { ok: true, name: v.name };
+  }, function (e) { console.error('[hub] name save failed', e); return { ok: false, key: 'name.errSave' }; });
+}
+function hubStartNameEdit() { HUB_MENU.nameEdit = { busy: false, err: null }; hubRenderUserMenu(); var i = document.getElementById('hub-name-input'); if (i) { i.focus(); i.select(); } }
+function hubEndNameEdit(refocus) { HUB_MENU.nameEdit = null; hubRenderUserMenu(); if (refocus) { var b = document.getElementById('hub-menu-editname'); if (b) b.focus(); } }
+function hubSubmitNameEdit(ev) {
+  if (ev) ev.preventDefault();
+  var st = HUB_MENU.nameEdit, inp = document.getElementById('hub-name-input'); if (!st || st.busy || !inp) return;
+  var v = hubValidateName(inp.value);
+  if (!v.ok) { st.err = v.key; hubRenderUserMenu(); var i2 = document.getElementById('hub-name-input'); if (i2) { i2.value = inp.value; i2.focus(); } return; }
+  st.busy = true; st.err = null; hubRenderUserMenu();
+  hubSaveOwnName(v.name).then(function (r) {
+    if (r.ok) { HUB_MENU.nameEdit = null; hubRenderUserMenu(); var b = document.getElementById('hub-menu-editname'); if (b) b.focus(); return; }
+    st.busy = false; st.err = r.key; hubRenderUserMenu(); var i3 = document.getElementById('hub-name-input'); if (i3) { i3.value = v.name; i3.focus(); }
+  });
+}
 function hubRenderUserMenu() {
   var u = HUB_MENU.user, p = document.getElementById('hub-user-menu'), btn = document.getElementById('hub-user-btn');
   if (!u || !p || !btn) return;
@@ -3876,7 +3931,22 @@ function hubRenderUserMenu() {
   p.textContent = '';
   if (HUB_MENU.view === 'codes' && u.role === 'coach' && !window.ADA_APP_HOME) { hubRenderCodesView(p); hubPlaceUserMenu(); if (keepId) { var kk = document.getElementById(keepId); if (kk && !kk.disabled) kk.focus(); } return; }
   var head = hubMenuEl('div', 'hub-menu-id');
-  head.appendChild(hubMenuEl('div', 'hub-menu-name', name));
+  var ne = HUB_MENU.nameEdit;
+  if (ne) {
+    var fm = hubMenuEl('form', 'hub-name-form'); fm.id = 'hub-name-form'; fm.noValidate = true;
+    var lb = hubMenuEl('label', 'hub-name-lbl', hubT('name.label')); lb.setAttribute('for', 'hub-name-input'); fm.appendChild(lb);
+    var inp = hubMenuEl('input', 'hub-name-input'); inp.id = 'hub-name-input'; inp.type = 'text'; inp.autocomplete = 'name'; inp.value = ne.keep != null ? ne.keep : (u.name || ''); inp.disabled = ne.busy;
+    inp.setAttribute('aria-invalid', ne.err ? 'true' : 'false'); if (ne.err) inp.setAttribute('aria-describedby', 'hub-name-err'); fm.appendChild(inp);
+    if (ne.err) { var er = hubMenuEl('div', 'hub-menu-status err', hubT(ne.err)); er.id = 'hub-name-err'; er.setAttribute('role', 'alert'); fm.appendChild(er); }
+    var rw = hubMenuEl('div', 'hub-name-btns');
+    var sv = hubMenuEl('button', 'hub-name-save', ne.busy ? hubT('name.saving') : hubT('name.save')); sv.type = 'submit'; sv.id = 'hub-name-save'; sv.disabled = ne.busy; sv.setAttribute('data-mi', 'namesave');
+    var cn2 = hubMenuEl('button', 'hub-name-cancel', hubT('name.cancel')); cn2.type = 'button'; cn2.id = 'hub-name-cancel'; cn2.disabled = ne.busy; cn2.setAttribute('data-mi', 'namecancel'); cn2.addEventListener('click', function () { hubEndNameEdit(true); });
+    rw.appendChild(sv); rw.appendChild(cn2); fm.appendChild(rw); fm.addEventListener('submit', hubSubmitNameEdit); head.appendChild(fm);
+  } else {
+    var nr = hubMenuEl('div', 'hub-menu-namerow'); nr.appendChild(hubMenuEl('div', 'hub-menu-name', name));
+    var eb = hubMenuEl('button', 'hub-menu-edit'); eb.type = 'button'; eb.id = 'hub-menu-editname'; eb.setAttribute('data-mi', 'editname'); eb.setAttribute('aria-label', hubT('name.edit')); eb.title = hubT('name.edit');
+    eb.innerHTML = HUB_ICON_SVG(HUB_MENU_ICONS.pencil); eb.addEventListener('click', hubStartNameEdit); nr.appendChild(eb); head.appendChild(nr);
+  }
   if (u.email) { var em = hubMenuEl('div', 'hub-menu-email', u.email); em.id = 'hub-menu-email'; head.appendChild(em); }
   head.appendChild(hubMenuEl('div', 'hub-menu-role', hubMenuRoleLabel(u))).id = 'hub-menu-role';
   if (u.role !== 'coach') { var tm = hubMenuEl('div', 'hub-menu-team', HUB_MENU.headName ? hubT('menu.teamOf', { name: HUB_MENU.headName }) : ''); tm.id = 'hub-menu-team'; tm.hidden = !HUB_MENU.headName; head.appendChild(tm); }
@@ -3943,7 +4013,7 @@ function hubLookupHeadName() {
 }
 function hubOpenUserMenu(focusFirst) {
   var p = document.getElementById('hub-user-menu'), b = document.getElementById('hub-user-btn'); if (!p || !b) return;
-  HUB_MENU.open = true; HUB_MENU.pw = null; HUB_MENU.view = 'main'; HUB_MENU.codes = null; hubRenderUserMenu(); p.hidden = false; b.setAttribute('aria-expanded', 'true'); hubPlaceUserMenu(); hubLookupHeadName();
+  HUB_MENU.open = true; HUB_MENU.pw = null; HUB_MENU.view = 'main'; HUB_MENU.codes = null; HUB_MENU.nameEdit = null; hubRenderUserMenu(); p.hidden = false; b.setAttribute('aria-expanded', 'true'); hubPlaceUserMenu(); hubLookupHeadName();
   if (focusFirst) { var it = hubMenuItems(); if (it.length) it[0].focus(); }
 }
 function hubCloseUserMenu(refocus) {
@@ -3964,15 +4034,16 @@ function hubBuildUserMenu(u) {
     btn.addEventListener('click', function () { if (HUB_MENU.open) hubCloseUserMenu(false); else hubOpenUserMenu(false); });
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!HUB_MENU.open) hubOpenUserMenu(true); else { var it = hubMenuItems(); if (it.length) it[e.key === 'ArrowUp' ? it.length - 1 : 0].focus(); } } });
     p.addEventListener('keydown', function (e) {
+      if (e.target && e.target.tagName === 'INPUT') return;                  // the name field keeps its own caret keys; Tab moves on to Save / Cancel
       var it = hubMenuItems(), i = it.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); it[(i + 1) % it.length].focus(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); it[(i - 1 + it.length) % it.length].focus(); }
       else if (e.key === 'Home') { e.preventDefault(); it[0].focus(); }
       else if (e.key === 'End') { e.preventDefault(); it[it.length - 1].focus(); }
-      else if (e.key === 'Tab') hubCloseUserMenu(false);
+      else if (e.key === 'Tab' && !HUB_MENU.nameEdit) hubCloseUserMenu(false);
     });
     document.addEventListener('click', function (e) { if (HUB_MENU.open && !host.contains(e.target)) hubCloseUserMenu(false); }, true);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && HUB_MENU.open) { e.stopPropagation(); if (HUB_MENU.codes && HUB_MENU.codes.confirm) hubCancelGenerate(); else hubCloseUserMenu(true); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && HUB_MENU.open) { e.stopPropagation(); if (HUB_MENU.nameEdit) { if (!HUB_MENU.nameEdit.busy) hubEndNameEdit(true); } else if (HUB_MENU.codes && HUB_MENU.codes.confirm) hubCancelGenerate(); else hubCloseUserMenu(true); } }, true);
     window.addEventListener('resize', hubPlaceUserMenu); window.addEventListener('scroll', hubPlaceUserMenu, true);
   }
   hubRenderUserMenu();

@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=49c8a2d3">
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=733ce5bf">
 <script src="/assets/invite-code.js"></script>
-<script src="/fencing-hub/assets/hub-i18n.js?v=d8ba4849"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=86b965a3"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=d395c78b"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=c7181e3f"></script>
@@ -290,7 +290,13 @@ textarea.f-in{resize:vertical;min-height:84px}
     <!-- ME -->
     <section class="view" id="v-me" aria-labelledby="tab-me">
       <div class="card"><h2 data-i18n="ap.me.profile">Profile</h2>
-        <div class="kv"><span data-i18n="ap.me.name">Name</span><b id="me-name">–</b></div>
+        <div class="kv"><span data-i18n="ap.me.name">Name</span><span style="display:inline-flex;align-items:center;gap:6px;min-width:0"><b id="me-name">–</b><button type="button" class="hub-menu-edit" id="me-name-edit" onclick="startNameEdit()" data-i18n-aria="name.edit" data-i18n-title="name.edit" aria-label="Edit name"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></span></div>
+        <form class="hub-name-form" id="me-name-form" hidden onsubmit="return submitNameEdit(event)" novalidate style="padding:10px 0;border-bottom:1px solid var(--ts-border)">
+          <label class="hub-name-lbl" for="me-name-input" data-i18n="name.label">Name</label>
+          <input class="hub-name-input" id="me-name-input" type="text" autocomplete="name">
+          <div class="hub-menu-status err" id="me-name-err" role="alert" hidden></div>
+          <div class="hub-name-btns"><button type="submit" class="hub-name-save" id="me-name-save" data-i18n="name.save">Save</button><button type="button" class="hub-name-cancel" id="me-name-cancel" onclick="endNameEdit()" data-i18n="name.cancel">Cancel</button></div>
+        </form>
         <div class="kv"><span data-i18n="ap.me.email">Email</span><b id="me-email">–</b></div>
         <div class="kv"><span data-i18n="ap.me.role">Role</span><b data-i18n="ap.me.roleAthlete">Athlete</b></div>
         <div class="kv"><span data-i18n="ap.me.coach">Coach</span><b id="me-coach">–</b></div>
@@ -1948,6 +1954,27 @@ function renderMe() {
   set('me-coach', u.coachId ? (_coachName || t('ap.me.linked')) : t('ap.me.notLinked'));
   var lb = $('me-link'); if (lb) lb.style.display = u.coachId ? 'none' : '';
 }
+/* Edit own name (users/{uid}.name; validation + write shared with the hub menu: hubValidateName / hubSaveOwnName in hub-i18n.js) */
+function startNameEdit() {
+  var f = $('me-name-form'); if (!f) return;
+  $('me-name-input').value = (window.ADA_USER && window.ADA_USER.name) || ''; $('me-name-err').hidden = true; $('me-name-input').removeAttribute('aria-invalid');
+  f.hidden = false; $('me-name-edit').hidden = true; $('me-name-input').focus(); $('me-name-input').select();
+}
+function endNameEdit() { var f = $('me-name-form'); if (!f) return; f.hidden = true; $('me-name-edit').hidden = false; $('me-name-edit').focus(); }
+function submitNameEdit(ev) {
+  if (ev) ev.preventDefault();
+  var inp = $('me-name-input'), err = $('me-name-err'), sv = $('me-name-save'), cn = $('me-name-cancel');
+  var v = hubValidateName(inp.value);
+  function fail(key) { err.textContent = t(key); err.hidden = false; inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', 'me-name-err'); inp.focus(); }
+  if (!v.ok) { fail(v.key); return false; }
+  err.hidden = true; inp.removeAttribute('aria-invalid'); sv.disabled = cn.disabled = inp.disabled = true; sv.textContent = t('name.saving');
+  hubSaveOwnName(v.name).then(function (r) {
+    sv.disabled = cn.disabled = inp.disabled = false; sv.textContent = t('name.save');
+    if (r.ok) { renderMe(); endNameEdit(); } else fail(r.key);
+  });
+  return false;
+}
+window.addEventListener('ada:namechanged', function () { renderMe(); });
 function doSignOut() { firebase.auth().signOut().then(function () { window.location.href = '/login.html'; }); }
 
 /* ═══ DELETE ACCOUNT (same deletions as before) ═══ */

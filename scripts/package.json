@@ -9,7 +9,8 @@
     "diagnose:groups": "firebase emulators:exec --only firestore --project demo-ada-diag --config ../firebase.json \"node diagnose-groups-save.js\"",
     "test:rules-performance": "firebase emulators:exec --only firestore --project demo-ada-rules-perf --config ../firebase.json \"node test-rules-performance.js\"",
     "test:rules-lessonlog": "firebase emulators:exec --only firestore --project demo-ada-rules-ll --config ../firebase.json \"node test-rules-lessonlog.js\"",
-    "test:rules-adjustments": "firebase emulators:exec --only firestore --project demo-ada-rules-aa --config ../firebase.json \"node test-rules-adjustments.js\""
+    "test:rules-adjustments": "firebase emulators:exec --only firestore --project demo-ada-rules-aa --config ../firebase.json \"node test-rules-adjustments.js\"",
+    "test:rules-name": "firebase emulators:exec --only firestore --project demo-ada-rules-name --config ../firebase.json \"node test-rules-name.js\""
   },
   "keywords": [],
   "author": "",
