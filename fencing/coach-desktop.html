@@ -5156,7 +5156,6 @@ async function renderReportedTL(weekIdx) {
    same position + type among the day's non-rest sessions. Reported = that entry's report from HubPlanned.matchReports. Reports matching no card go to the "extra sessions" line.
    Check-ins are loaded for the last 28 days only, so older days get no chip (unknown, not "0 reported"); future days get none either. */
 var RPE_COL = { green: '#1F9D55', amber: '#E0A100', red: '#D64545' };
-function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }   // THE colour rule (same as coach-mobile): 1-4 green, 5-7 amber, 8-10 red
 function repEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function repFmt(v) { return String(Math.round(+v * 10) / 10); }
 function repRpe(s) { var v = s ? +s.rpe : 0; return v > 0 ? Math.min(10, v) : null; }
@@ -5239,7 +5238,7 @@ async function renderReportChips(w) {
 }
 function closeRepPop() { var p = document.getElementById('rep-pop'); if (p) p.remove(); }
 function repNoteToggle(btn) { var tr = btn.closest('tr').nextElementSibling; if (tr && tr.classList.contains('rp-note')) tr.style.display = tr.style.display === 'none' ? '' : 'none'; }
-function repRpeCell(v) { return v === null ? '\u2013' : '<b style="color:' + RPE_COL[rpeBand(v)] + '">' + repFmt(v) + '</b>'; }
+function repRpeCell(v) { return v === null ? '\u2013' : '<b style="color:' + RPE_COL[HubPlanned.rpeBand(v)] + '">' + repFmt(v) + '</b>'; }
 function repNameCell(name, note) { return '<button type="button" class="rp-name" onclick="repNoteToggle(this)">' + repEsc(name) + '</button>'; }
 function repNoteRow(r, cols) { return '<tr class="rp-note" style="display:none"><td colspan="' + cols + '">' + (r && r.note ? repEsc(r.note) : 'No note.') + '</td></tr>'; }
 function openRepPop(ev, iso, k) {

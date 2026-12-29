@@ -394,7 +394,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=bac589a8"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=b653ccd0"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <div class="shell" id="shell">
@@ -2914,7 +2914,7 @@ function renderAthletes() {
     b.appendChild(meta);
     row.appendChild(b);
     var lr = a.lastRpe, chip = el('span', 'rpe-chip'); chip.dataset.rpe = lr ? String(lr.rpe) : '';
-    if (lr) { chip.dataset.band = rpeBand(lr.rpe); chip.appendChild(document.createTextNode(hubT('mob.ath.rpeChip', { n: rpeFmt(lr.rpe) }))); if (lr.date !== today()) chip.appendChild(el('small', null, hubFmtDate(lr.date, 'wd'))); }
+    if (lr) { chip.dataset.band = HubPlanned.rpeBand(lr.rpe); chip.appendChild(document.createTextNode(hubT('mob.ath.rpeChip', { n: rpeFmt(lr.rpe) }))); if (lr.date !== today()) chip.appendChild(el('small', null, hubFmtDate(lr.date, 'wd'))); }
     else chip.textContent = '\u2014';
     row.appendChild(chip);
     row.addEventListener('click', function () { openAthleteDetail(a.id); });
@@ -3081,7 +3081,6 @@ function drawRecovery(host, pick) {
    Link between a report and its planned session: plannedId / plannedIdx + plannedType stored by the athlete app on the sessions[] entry; older reports have none and go by position (HubPlanned.matchReports, shared with the athlete app).
    Planned = HubPlanned.getAthleteRange (rest days left out). */
 var RPE_COL = { green: '#1F9D55', amber: '#E0A100', red: '#D64545' }, RPE_PX = 9;     // bar height = RPE x 9px (0-10 -> 0-90px)
-function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }   // THE colour rule (bars, list chip, detail tile): 1-4 green, 5-7 amber, 8-10 red
 function rpeFmt(v) { return String(Math.round(+v * 10) / 10); }
 function rpeOf(s) { var v = s ? +s.rpe : 0; return v > 0 ? Math.min(10, v) : null; }
 function reportedOf(doc) {      // the sessions a check-in doc holds, in the athlete app's own order (sessions[], else the legacy top-level session)
@@ -3114,7 +3113,7 @@ function drawRpe(card) {
     items.forEach(function (it) {
       var b = el('div', 'rp-bar'); b.dataset.date = d; b.dataset.idx = String(it.i); b.dataset.state = it.rpe != null ? 'rep' : 'plan'; b.dataset.rpe = it.rpe != null ? rpeFmt(it.rpe) : ''; b.dataset.planned = it.plan != null ? rpeFmt(it.plan) : '';
       var f = el('i', 'rp-fill');
-      if (it.rpe != null) { f.style.height = (it.rpe * RPE_PX) + 'px'; f.style.background = RPE_COL[rpeBand(it.rpe)]; f.dataset.band = rpeBand(it.rpe); }
+      if (it.rpe != null) { f.style.height = (it.rpe * RPE_PX) + 'px'; f.style.background = RPE_COL[HubPlanned.rpeBand(it.rpe)]; f.dataset.band = HubPlanned.rpeBand(it.rpe); }
       b.appendChild(f);
       if (it.rpe != null) { var n = el('span', 'rp-n', rpeFmt(it.rpe)); n.style.bottom = (it.rpe * RPE_PX + 3) + 'px'; b.appendChild(n); }
       if (it.plan != null) { var ln = el('u', 'rp-line'); ln.style.bottom = (it.plan * RPE_PX - 1) + 'px'; b.appendChild(ln); }
@@ -3160,7 +3159,7 @@ function drawRpeDetail(card, host, days) {
     } else { var nr = el('small', 'rp-noreport', hubT('mob.ath.rpeNoReport')); info.appendChild(nr); }
     row.appendChild(info);
     var side = el('div', 'rp-side'), tile = el('div', 'rp-tile' + (it.rpe != null ? '' : ' none'), it.rpe != null ? rpeFmt(it.rpe) : '\u2013');
-    if (it.rpe != null) tile.dataset.band = rpeBand(it.rpe), tile.style.background = RPE_COL[rpeBand(it.rpe)];
+    if (it.rpe != null) tile.dataset.band = HubPlanned.rpeBand(it.rpe), tile.style.background = RPE_COL[HubPlanned.rpeBand(it.rpe)];
     side.appendChild(tile);
     var cmp = el('div', 'rp-cmp');
     if (it.plan == null) cmp.textContent = hubT('mob.ath.rpeNoPlan');
