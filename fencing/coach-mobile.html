@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=2bfb2ea0"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=5a40b2cf"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -191,7 +191,42 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .dt-chart{width:100%;height:auto;display:block}
 .dt-links{display:flex;gap:8px}
 .dt-links .m-btn{flex:1}
-.acwr-chip{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.75rem;font-weight:700}
+.rp-chart{display:flex;direction:ltr;gap:2px}
+.rp-day{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:stretch;padding:2px 1px 4px;border:0;border-radius:8px;background:transparent;font:inherit;color:inherit;cursor:pointer}
+.rp-day.sel{background:var(--s1)}
+.rp-bars{position:relative;height:108px;display:flex;align-items:stretch;justify-content:center;gap:3px;border-bottom:1px solid var(--bdr2)}
+.rp-bar{position:relative;flex:1 1 0;min-width:0;max-width:16px}
+.rp-fill{position:absolute;left:0;right:0;bottom:0;height:4px;display:block;border-radius:3px 3px 0 0;background:#D5DDD8}
+.rp-n{position:absolute;left:50%;transform:translateX(-50%);font-size:.66rem;line-height:1;color:var(--tm);white-space:nowrap}
+.rp-day.today .rp-n{font-weight:800;color:var(--tx)}
+.rp-line{position:absolute;left:-2px;right:-2px;height:2px;background:#14301F;display:block}
+.rp-d{margin-top:4px;font-size:.68rem;color:var(--tl);text-align:center;white-space:nowrap}
+.rp-dn{font-size:.72rem;color:var(--tm);text-align:center}
+.rp-day.today .rp-d,.rp-day.today .rp-dn{font-weight:800;color:var(--tx)}
+.dt-leg i.ln{width:12px;height:2px;border-radius:0;background:#14301F;vertical-align:middle}
+.dt-leg i.sw{width:6px;margin-inline-end:0;border-radius:0}
+.dt-leg span.rep{display:inline-flex;align-items:center;margin-inline-end:0}
+.rp-nav{display:flex;direction:ltr;align-items:center;gap:6px;margin:8px 0 4px}
+.rp-nav b{flex:1;text-align:center;font-size:.92rem}
+.rp-nav button{min-width:44px;min-height:44px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;font:700 1.2rem var(--ts-body);cursor:pointer;color:var(--tx)}
+.rp-nav button:disabled{opacity:.35;cursor:default}
+.rp-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bdr)}
+.rp-info{flex:1;min-width:0}
+.rp-info b{display:block;font-size:.92rem;overflow-wrap:anywhere}
+.rp-info small{display:block;margin-top:2px;font-size:.75rem;color:var(--tl)}
+.rp-info .rp-note{margin-top:4px;font-size:.8rem;color:var(--tm);overflow-wrap:anywhere}
+.rp-side{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:46%}
+.rp-tile{min-width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.5rem;color:#fff;background:#D5DDD8}
+.rp-tile[data-band=amber]{color:#14301F}
+.rp-tile.none{color:var(--tl)}
+.rp-cmp{font-size:.74rem;color:var(--tl);text-align:end}
+.rp-cmp[data-diff=red]{color:#C0392B;font-weight:700}
+.rp-cmp[data-diff=amber]{color:#9A6A00;font-weight:700}
+.rpe-chip{flex-shrink:0;display:inline-flex;flex-direction:column;align-items:center;padding:3px 10px;border-radius:20px;font-size:.78rem;font-weight:700;line-height:1.2;background:#EEF3F0;color:var(--tl)}
+.rpe-chip small{font-size:.62rem;font-weight:600}
+.rpe-chip[data-band=green]{background:#E3F4EB;color:#1b4d33}
+.rpe-chip[data-band=amber]{background:#FBF1D3;color:#6b4e00}
+.rpe-chip[data-band=red]{background:#FBE3E1;color:#8a1f17}
 .dt-leg{display:flex;gap:12px;font-size:.72rem;color:var(--ts-muted);margin-top:4px}
 .dt-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px}
 /* ── performance ── */
@@ -602,7 +637,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
    STATE — Firestore backed
 ═══════════════════════════════════════ */
 var coach    = {};
-var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, checkinAt (HH:MM the check-in was saved, when the doc says so), lastCheckin ({date, score} of the latest earlier check-in), restHRToday, acwr, injury}
+var athletes = [];     // the coach's roster: {id, uid, name, team (category), programme (SOTC | Reserve | null), templateId, score, checkin, checkinAt (HH:MM the check-in was saved, when the doc says so), lastCheckin ({date, score} of the latest earlier check-in), restHRToday, lastRpe ({rpe, date}: the latest reported session RPE of the last 7 days, else null), injury}
 var sessions = {};     // keyed by ISO date: the sessions of the plan on screen (a team plan, or one athlete's individual plan)
 
 /* ═══════════════════════════════════════
@@ -685,7 +720,7 @@ async function bootRoster(u) {
     athletes = rows.map(function (d) {
       var x = d.data() || {};
       return { id: d.id, uid: d.id, name: x.name || hubT('common.athlete'), team: HUB_TEAMS.indexOf(x.team) > -1 ? x.team : (x.team || null), programme: hubProgramme(x.programme), templateId: x.templateId || null,
-        score: null, checkin: null, checkinAt: null, lastCheckin: null, restHRToday: null, acwr: null, injury: null };
+        score: null, checkin: null, checkinAt: null, lastCheckin: null, restHRToday: null, lastRpe: null, injury: null };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   } catch (e) { console.error('[ADA] roster load failed', e); athletes = []; }
   try { await Promise.all(athletes.map(loadCheckinsOf)); } catch (e) { console.warn('[ADA] check-ins', e); }
@@ -693,33 +728,7 @@ async function bootRoster(u) {
   loadWeekPlan(u);
 }
 
-// ── Load stats — the same calculations as always ──
-// Helper: total TL from checkin doc — supports both old root-level and new sessions array
-function getTotalTL(doc){
-  if(doc.sessions&&doc.sessions.length) return doc.sessions.reduce(function(s,x){return s+(x.tl||0);},0);
-  return doc.tl||0;
-}
-function calcACWR(checkins) {
-  if (!checkins || !checkins.length) return null;
-  var now = Date.now(), ms7 = 7*86400000, ms28 = 28*86400000;
-  var acute = 0, c28 = 0;
-  checkins.forEach(function(ci) {
-    var d = new Date(ci.date).getTime(), tl = getTotalTL(ci);
-    if (now - d <= ms28) c28 += tl;
-    if (now - d <= ms7)  acute += tl;
-  });
-  var chronic = c28 / 4;
-  return chronic === 0 ? null : Math.round((acute / chronic) * 100) / 100;
-}
-function acwrZone(v) {
-  if (v === null)  return '—';
-  if (v < 0.8)     return 'Low';
-  if (v <= 1.3)    return 'Optimal';
-  if (v <= 1.5)    return 'Caution';
-  return 'High Risk';
-}
-
-/* today's check-in + the last 28 days (ACWR) of one athlete: checkins/{uid}/sessions/{date} */
+/* today's check-in + the latest reported session RPE (last 7 days) of one athlete: checkins/{uid}/sessions/{date} */
 /* The time the athlete saved the morning check, as HH:MM (local, Western digits) - from updatedAt / submittedAt when the check-in doc has one (an ISO string or a Firestore timestamp); null when it does not. */
 function timeOfDoc(d) {
   var v = d && (d.updatedAt || d.submittedAt); if (!v) return null;
@@ -746,7 +755,14 @@ async function loadCheckinsOf(a) {
   }
   a.lastCheckin = null;
   docs.some(function (d) { var sc = d.date && d.date !== todayStr ? scoreOfDoc(d) : null; if (sc == null) return false; a.lastCheckin = { date: d.date, score: sc }; return true; });
-  a.acwr = calcACWR(docs);
+  a.lastRpe = null;
+  var from7 = addDays(todayStr, -6);
+  docs.some(function (d) {
+    if (!d.date || d.date < from7 || d.date > todayStr) return false;
+    var rp = reportedOf(d).filter(function (s) { return rpeOf(s) != null; });
+    if (!rp.length) return false;
+    a.lastRpe = { rpe: rpeOf(rp[rp.length - 1]), date: d.date }; return true;
+  });
 }
 /* the most recent open injury report: injuries/{uid}/reports {date, bodyPart, type, severity, active?, note?, createdAt} */
 async function loadInjuryOf(a) {
@@ -2846,14 +2862,13 @@ async function attSave() {
 
 /* ═══════════════════════════════════════
    ATHLETES — every fencer in one list (grouped like Attendance: category, then programme, names A-Z; category + programme labels) with today's recovery ring and an open-injury chip, a one-line summary, and a detail view:
-   recovery ring + recommendation + today's answers, the open injury, a recovery chart (7 days / 28 days / season), a training-load chart (weeks / days, planned vs
-   executed RPE x min, ACWR with a "watch" chip) and quick links. The recovery score, the load numbers and the ACWR are the ones this page always used
-   (check-in score = round(sum of the five answers / 25 x 100), TL = RPE x minutes, calcACWR) - nothing is recalculated differently.
+   recovery ring + recommendation + today's answers, the open injury, a recovery chart (7 days / 28 days / season), a Session RPE card (last 7 days: reported RPE per session as bars, the planned RPE of that session as a line; tap a day for its details) and quick links.
+   The recovery score is the one this page always used (check-in score = round(sum of the five answers / 25 x 100)). The list row shows the latest reported RPE as a chip; no load bar, no ACWR.
 ═══════════════════════════════════════ */
 var REC_COL = { green: '#1F9D55', yellow: '#E0A100', red: '#D64545' };
 var CES_COL = { above: '#1F9D55', average: '#E0A100', below: '#D64545' };
 var CI_KEYS = ['sleep', 'fat', 'sor', 'stress', 'mood'];
-var _detail = null;                   // { a, rec: '7'|'28'|'season', load: 'weeks'|'days', docs: {date: checkin doc}, planned: {date: entries[]}, plannedErr, sel: date|null }
+var _detail = null;                   // { a, rec: '7'|'28'|'season', docs: {date: checkin doc}, planned: {date: entries[]} (last 7 days), plannedErr, sel: date|null, rpeSel: date|null }
 
 function escH(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function addDays(iso, n) { var d = parseLocalDate(iso); d.setDate(d.getDate() + n); return toISO(d); }
@@ -2898,6 +2913,10 @@ function renderAthletes() {
     if (a.injury) { var ic = el('span', 'm-tag red', hubT('mob.ath.injury')); ic.dataset.injury = '1'; meta.appendChild(ic); }
     b.appendChild(meta);
     row.appendChild(b);
+    var lr = a.lastRpe, chip = el('span', 'rpe-chip'); chip.dataset.rpe = lr ? String(lr.rpe) : '';
+    if (lr) { chip.dataset.band = rpeBand(lr.rpe); chip.appendChild(document.createTextNode(hubT('mob.ath.rpeChip', { n: rpeFmt(lr.rpe) }))); if (lr.date !== today()) chip.appendChild(el('small', null, hubFmtDate(lr.date, 'wd'))); }
+    else chip.textContent = '\u2014';
+    row.appendChild(chip);
     row.addEventListener('click', function () { openAthleteDetail(a.id); });
     root.appendChild(row);
   };
@@ -2918,7 +2937,7 @@ window.addEventListener('popstate', function () {
 function openAthleteDetail(uid) {
   var a = athletes.filter(function (x) { return x.id === uid; })[0];
   if (!a) return;
-  _detail = { a: a, rec: '7', load: 'weeks', docs: null, planned: null, plannedErr: false, loadErr: false, sel: null };
+  _detail = { a: a, rec: '7', docs: null, planned: null, plannedErr: false, loadErr: false, sel: null, rpeSel: null };
   $('ath-overlay').classList.add('open');
   if (!_athHist) { try { window.history.pushState({ adaAthlete: uid }, ''); _athHist = true; } catch (e) {} }
   renderAthleteDetail();
@@ -2931,14 +2950,15 @@ function detailFrom() {
 }
 async function loadDetailData() {
   var st = _detail; if (!st) return;
-  var a = st.a, from = detailFrom(), to = addDays(today(), 7);
+  var a = st.a, from = detailFrom(), pFrom = addDays(today(), -6), pTo = today();
   try {
     var snap = await window.db.collection('checkins').doc(a.id).collection('sessions').where('date', '>=', from).orderBy('date').get();
     if (_detail !== st) return;
     st.docs = {}; snap.docs.forEach(function (d) { var x = d.data() || {}; st.docs[x.date || d.id] = x; });
   } catch (e) { if (_detail !== st) return; console.error('[ADA] check-ins load failed', e); st.docs = {}; st.loadErr = true; }
   try {
-    st.planned = a.team ? await HubPlanned.getAthleteRange(window.db, coach.orgId, a.id, a.team, from, to) : {};
+    /* the athlete's effective plan, as Training / the athlete app resolve it: own day documents, else the plan they follow (users.templateId, else the org default) - saved week, else recommended */
+    st.planned = await HubPlanned.getAthleteRange(window.db, coach.orgId, a.id, a.team || null, pFrom, pTo, a.templateId || null);
   } catch (e) { if (_detail !== st) return; console.warn('[ADA] planned load not available', e); st.planned = {}; st.plannedErr = true; }
   if (_detail !== st) return;
   renderAthleteDetail();
@@ -2991,27 +3011,13 @@ function renderAthleteDetail() {
   body.appendChild(c3);
   if (st.docs) drawRecovery(host, pick); else host.appendChild(el('div', 'm-msg', hubT('common.loading')));
 
-  // load chart
-  var c4 = el('div', 'dt-card'); c4.id = 'dt-loadchart';
-  var h4 = el('div'); h4.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px'; h4.appendChild(el('h3', null, hubT('mob.ath.loadChart')));
-  var ac = acwrOf(a, st.docs); var chip = el('span', 'acwr-chip'); chip.id = 'dt-acwr';
-  if (ac == null) { chip.textContent = 'ACWR –'; chip.style.cssText = 'background:#EEF3F0;color:#5B6B63'; }
-  else {
-    var zone = acwrZone(ac), watch = zone !== 'Optimal'; chip.textContent = 'ACWR ' + ac.toFixed(2) + (watch ? ' · ' + hubT('mob.ath.watch') : '');
-    chip.dataset.watch = watch ? '1' : '0';
-    chip.style.cssText = watch ? 'background:#FDEEE4;color:#C2410C' : 'background:#E3F4EB;color:#1b4d33';
-  }
-  h4.appendChild(chip); c4.appendChild(h4);
-  var seg2 = el('div', 'dt-seg');
-  [['weeks', hubT('mob.ath.weeks')], ['days', hubT('mob.ath.days')]].forEach(function (x) {
-    var b = el('button', st.load === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.dataset.load = x[0]; b.setAttribute('aria-pressed', st.load === x[0] ? 'true' : 'false');
-    b.addEventListener('click', function () { st.load = x[0]; renderAthleteDetail(); });
-    seg2.appendChild(b);
+  // Session RPE: the last 7 days, one bar per session (reported RPE) with a line at the planned RPE of that session
+  var c4 = el('div', 'dt-card'); c4.id = 'dt-rpe';
+  c4.addEventListener('click', function (e) {
+    if (!st.docs || !st.planned || e.target.closest('#rp-detail')) return;
+    var dEl = e.target.closest('.rp-day'); st.rpeSel = dEl ? dEl.dataset.date : (st.rpeSel || today()); drawRpe(c4);
   });
-  c4.appendChild(seg2);
-  var h5 = el('div'); h5.id = 'dt-load-host'; c4.appendChild(h5);
-  if (st.docs && st.planned) drawLoad(h5); else h5.appendChild(el('div', 'm-msg', hubT('common.loading')));
-  if (st.plannedErr) c4.appendChild(el('div', 'm-msg err', hubT('mob.ath.plannedErr')));
+  drawRpe(c4);
   body.appendChild(c4);
 
   // quick links
@@ -3034,11 +3040,6 @@ function dtAnswerRow(k, v) {
   r.appendChild(el('b', null, v ? String(v) : '–'));
   return r;
 }
-function acwrOf(a, docs) {
-  if (docs) { var list = Object.keys(docs).map(function (k) { return docs[k]; }).filter(function (d) { return d && d.date && daysBetweenLocalDates(parseLocalDate(d.date), new Date()) <= 28; }); return calcACWR(list); }
-  return a.acwr == null ? null : a.acwr;
-}
-
 /* recovery chart: one bar per day coloured by band (green 67-100, yellow 34-66, red 0-33); a day without a check-in is a gap; tap a day to see that check-in */
 function recRange(st) {
   var n = st.rec === '7' ? 7 : st.rec === '28' ? 28 : null, end = today(), start;
@@ -3076,31 +3077,101 @@ function drawRecovery(host, pick) {
   } else pick.appendChild(el('div', 'm-msg', hubT('mob.ath.tapDay')));
 }
 
-/* load chart: planned (what the plan said) vs executed (what the athlete reported), RPE x minutes per day or per Sunday-Saturday week */
-function plannedTL(entries) { return (entries || []).reduce(function (s, e) { return s + (e && e.type !== 'rest' ? (+e.rpe || 0) * (+(e.duration || e.dur) || 0) : 0); }, 0); }
-function drawLoad(host) {
-  var st = _detail, slots = [], todayISO = today();
-  if (st.load === 'days') for (var i = 13; i >= 0; i--) { var d = addDays(todayISO, -i); slots.push({ from: d, to: d, label: hubFmtDate(d, 'short') }); }
-  else { var wk = toISO(weekAnchorOf(new Date())); for (var k = 7; k >= 0; k--) { var f = addDays(wk, -7 * k); slots.push({ from: f, to: addDays(f, 6), label: hubFmtDate(f, 'short') }); } }
-  slots.forEach(function (sl) {
-    sl.p = 0; sl.e = 0;
-    for (var d = sl.from; d <= sl.to; d = addDays(d, 1)) { sl.p += plannedTL(st.planned[d]); if (st.docs[d]) sl.e += getTotalTL(st.docs[d]); }
+/* ═══ Session RPE: reported RPE per session (bars, colour by band) against the planned RPE of that session (a dark line) ═══
+   Link between a report and its planned session: the athlete app stores NONE (no id) - it pairs planned[i] with the i-th session of the day's checkins/{uid}/sessions/{date}.sessions[] (legacy docs: the single top-level session).
+   This card uses the same rule: date + position. Planned = HubPlanned.getAthleteRange (rest days left out). */
+var RPE_COL = { green: '#1F9D55', amber: '#E0A100', red: '#D64545' }, RPE_PX = 9;     // bar height = RPE x 9px (0-10 -> 0-90px)
+function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }   // THE colour rule (bars, list chip, detail tile): 1-4 green, 5-7 amber, 8-10 red
+function rpeFmt(v) { return String(Math.round(+v * 10) / 10); }
+function rpeOf(s) { var v = s ? +s.rpe : 0; return v > 0 ? Math.min(10, v) : null; }
+function reportedOf(doc) {      // the sessions a check-in doc holds, in the athlete app's own order (sessions[], else the legacy top-level session)
+  if (!doc) return [];
+  if (Array.isArray(doc.sessions) && doc.sessions.length) return doc.sessions;
+  return doc.type ? [{ type: doc.type, name: doc.name, rpe: doc.rpe, duration: doc.duration, tl: doc.tl, note: doc.note }] : [];
+}
+function rpeDays() { var out = [], t = today(); for (var i = 6; i >= 0; i--) out.push(addDays(t, -i)); return out; }
+/* one entry per planned or reported session of a day: {i, p: planned entry | null, r: reported session | null (no RPE = not reported), rpe, plan} */
+function rpeDayItems(st, date) {
+  var pl = (st.planned && st.planned[date]) || [], rp = reportedOf(st.docs && st.docs[date]), n = Math.max(pl.length, rp.length), out = [];
+  for (var i = 0; i < n; i++) {
+    var p = pl[i] || null, v = rpeOf(rp[i]), r = v != null ? rp[i] : null;
+    if (p || r) out.push({ i: i, p: p, r: r, rpe: v, plan: p && +p.rpe > 0 ? +p.rpe : null });
+  }
+  return out;
+}
+function rpeTypeName(t) { return t ? hubOpt('ap.type', t) : ''; }
+function rpeDayLabel(d) { return hubFmtDate(d, 'wd') + ' ' + d.slice(8) + '/' + d.slice(5, 7); }
+function drawRpe(card) {
+  var st = _detail; if (!st) return;
+  card.textContent = '';
+  card.appendChild(el('h3', null, hubT('mob.ath.rpeTitle')));
+  if (!st.docs || !st.planned) { card.appendChild(el('div', 'm-msg', hubT('common.loading'))); return; }
+  var days = rpeDays(), chart = el('div', 'rp-chart'); chart.id = 'rp-chart';
+  days.forEach(function (d, k) {
+    var col = el('button', 'rp-day' + (k === 6 ? ' today' : '') + (st.rpeSel === d ? ' sel' : '')); col.type = 'button'; col.dataset.date = d;
+    var bars = el('div', 'rp-bars'), items = rpeDayItems(st, d);
+    if (!items.length) { var b0 = el('div', 'rp-bar'); b0.dataset.date = d; b0.dataset.state = 'none'; b0.appendChild(el('i', 'rp-fill')); bars.appendChild(b0); }
+    items.forEach(function (it) {
+      var b = el('div', 'rp-bar'); b.dataset.date = d; b.dataset.idx = String(it.i); b.dataset.state = it.rpe != null ? 'rep' : 'plan'; b.dataset.rpe = it.rpe != null ? rpeFmt(it.rpe) : ''; b.dataset.planned = it.plan != null ? rpeFmt(it.plan) : '';
+      var f = el('i', 'rp-fill');
+      if (it.rpe != null) { f.style.height = (it.rpe * RPE_PX) + 'px'; f.style.background = RPE_COL[rpeBand(it.rpe)]; f.dataset.band = rpeBand(it.rpe); }
+      b.appendChild(f);
+      if (it.rpe != null) { var n = el('span', 'rp-n', rpeFmt(it.rpe)); n.style.bottom = (it.rpe * RPE_PX + 3) + 'px'; b.appendChild(n); }
+      if (it.plan != null) { var ln = el('u', 'rp-line'); ln.style.bottom = (it.plan * RPE_PX - 1) + 'px'; b.appendChild(ln); }
+      bars.appendChild(b);
+    });
+    col.appendChild(bars);
+    col.appendChild(el('span', 'rp-d', k === 6 ? hubT('mob.ath.rpeToday') : hubFmtDate(d, 'wd')));
+    col.appendChild(el('span', 'rp-dn', String(+d.slice(8))));
+    chart.appendChild(col);
   });
-  var max = Math.max.apply(null, slots.map(function (x) { return Math.max(x.p, x.e); }).concat([1]));
-  var W = 340, H = 160, L = 4, R = 4, T = 14, B = 20, pw = W - L - R, ph = H - T - B, gw = pw / slots.length;
-  var s = '<svg class="dt-chart" id="dt-load-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + escH(hubT('mob.ath.loadChart')) + '" data-mode="' + st.load + '">';
-  slots.forEach(function (sl, i) {
-    var x = L + i * gw, bw = gw * 0.38, hp = ph * sl.p / max, he = ph * sl.e / max;
-    s += '<rect x="' + (x + gw * 0.08).toFixed(1) + '" y="' + (T + ph - hp).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hp.toFixed(1) + '" fill="#C9D6CD" data-k="planned" data-from="' + sl.from + '" data-v="' + sl.p + '"/>';
-    s += '<rect x="' + (x + gw * 0.08 + bw + 1).toFixed(1) + '" y="' + (T + ph - he).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + he.toFixed(1) + '" fill="#0E8F83" data-k="executed" data-from="' + sl.from + '" data-v="' + sl.e + '"/>';
-    if (i % (st.load === 'days' ? 3 : 2) === 0) s += '<text x="' + (x + gw / 2).toFixed(1) + '" y="' + (H - 5) + '" font-size="9" fill="#5B6B63" text-anchor="middle">' + escH(sl.label) + '</text>';
+  card.appendChild(chart);
+  var lg = el('div', 'dt-leg'); lg.id = 'rp-legend';
+  var s1 = el('span', 'rep'); ['green', 'amber', 'red'].forEach(function (c) { var i = el('i', 'sw'); i.style.background = RPE_COL[c]; s1.appendChild(i); }); s1.appendChild(document.createTextNode('\u00a0' + hubT('mob.ath.rpeLegRep')));
+  var s2 = el('span'); s2.appendChild(el('i', 'ln')); s2.appendChild(document.createTextNode(hubT('mob.ath.rpeLegPlan')));
+  var s3 = el('span'); var i3 = el('i'); i3.style.background = '#D5DDD8'; s3.appendChild(i3); s3.appendChild(document.createTextNode(hubT('mob.ath.rpeLegNone')));
+  lg.appendChild(s1); lg.appendChild(s2); lg.appendChild(s3); card.appendChild(lg);
+  if (st.loadErr) card.appendChild(el('div', 'm-msg err', hubT('mob.ath.loadErr')));
+  if (st.plannedErr) card.appendChild(el('div', 'm-msg err', hubT('mob.ath.rpeErr')));
+  if (st.rpeSel && days.indexOf(st.rpeSel) > -1) { var det = el('div'); det.id = 'rp-detail'; det.dataset.date = st.rpeSel; card.appendChild(det); drawRpeDetail(card, det, days); }
+}
+function drawRpeDetail(card, host, days) {
+  var st = _detail, date = st.rpeSel, k = days.indexOf(date);
+  var nav = el('div', 'rp-nav');
+  var pv = el('button', null, '\u2039'); pv.type = 'button'; pv.id = 'rp-prev'; pv.disabled = k <= 0; pv.setAttribute('aria-label', hubT('mob.ath.rpePrev'));
+  var nx = el('button', null, '\u203A'); nx.type = 'button'; nx.id = 'rp-next'; nx.disabled = k >= days.length - 1; nx.setAttribute('aria-label', hubT('mob.ath.rpeNext'));
+  var cl = el('button', null, '\u00D7'); cl.type = 'button'; cl.id = 'rp-close'; cl.setAttribute('aria-label', hubT('mob.ath.rpeClose'));
+  var ttl = el('b', null, rpeDayLabel(date)); ttl.id = 'rp-date';
+  pv.addEventListener('click', function () { st.rpeSel = days[k - 1]; drawRpe(card); });
+  nx.addEventListener('click', function () { st.rpeSel = days[k + 1]; drawRpe(card); });
+  cl.addEventListener('click', function () { st.rpeSel = null; drawRpe(card); });
+  nav.appendChild(pv); nav.appendChild(ttl); nav.appendChild(nx); nav.appendChild(cl); host.appendChild(nav);
+  var items = rpeDayItems(st, date);
+  if (!items.length) { host.appendChild(el('div', 'm-msg', hubT('mob.ath.rpeNoSess'))); return; }
+  items.forEach(function (it) {
+    var row = el('div', 'rp-row'); row.dataset.idx = String(it.i); row.dataset.state = it.rpe != null ? 'rep' : 'plan';
+    var info = el('div', 'rp-info'), type = it.p ? it.p.type : it.r.type, dur = it.r ? (+it.r.duration || +it.r.dur || 0) : (+it.p.duration || +it.p.dur || 0);
+    var title = it.p ? (it.p.label || rpeTypeName(it.p.type)) : (it.r.name || rpeTypeName(it.r.type) || hubT('mob.ath.rpeExtra'));
+    info.appendChild(el('b', null, title));
+    info.appendChild(el('small', null, [rpeTypeName(type), dur ? hubT('ap.sess.dur', { n: dur }) : ''].filter(Boolean).join(' \u00b7 ')));
+    if (it.rpe != null) {
+      var tl = +it.r.tl > 0 ? +it.r.tl : Math.round(it.rpe * dur); var ld = el('small', 'rp-load', hubT('mob.ath.rpeLoad', { n: tl })); info.appendChild(ld);
+      if (it.r.note) info.appendChild(el('div', 'rp-note', String(it.r.note)));
+    } else { var nr = el('small', 'rp-noreport', hubT('mob.ath.rpeNoReport')); info.appendChild(nr); }
+    row.appendChild(info);
+    var side = el('div', 'rp-side'), tile = el('div', 'rp-tile' + (it.rpe != null ? '' : ' none'), it.rpe != null ? rpeFmt(it.rpe) : '\u2013');
+    if (it.rpe != null) tile.dataset.band = rpeBand(it.rpe), tile.style.background = RPE_COL[rpeBand(it.rpe)];
+    side.appendChild(tile);
+    var cmp = el('div', 'rp-cmp');
+    if (it.plan == null) cmp.textContent = hubT('mob.ath.rpeNoPlan');
+    else if (it.rpe == null) cmp.textContent = hubT('mob.ath.rpePlanned', { n: rpeFmt(it.plan) });
+    else {
+      var df = Math.round((it.rpe - it.plan) * 10) / 10;
+      cmp.dataset.diff = df >= 2 ? 'red' : df >= 1 ? 'amber' : 'none';      // harder than planned by 2+ = red, by 1 = amber, otherwise neutral
+      cmp.textContent = hubT('mob.ath.rpePlanned', { n: rpeFmt(it.plan) }) + ' \u00b7 ' + (df > 0 ? '+' + rpeFmt(df) : df < 0 ? rpeFmt(df) : '\u00b10');
+    }
+    side.appendChild(cmp); row.appendChild(side); host.appendChild(row);
   });
-  s += '<text x="' + L + '" y="10" font-size="10" fill="#5B6B63">' + max + '</text></svg>';
-  host.innerHTML = s;
-  var lg = el('div', 'dt-leg');
-  [['#C9D6CD', hubT('mob.ath.planned')], ['#0E8F83', hubT('mob.ath.executed')]].forEach(function (x) { var sp = el('span'); var i = el('i'); i.style.background = x[0]; sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); lg.appendChild(sp); });
-  host.appendChild(lg);
-  if (!st.docs || !Object.keys(st.docs).length) host.appendChild(el('div', 'm-msg', hubT('mob.ath.noLoadData')));
 }
 
 
