@@ -394,7 +394,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=09976d58"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=bac589a8"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <div class="shell" id="shell">
@@ -3078,8 +3078,8 @@ function drawRecovery(host, pick) {
 }
 
 /* ═══ Session RPE: reported RPE per session (bars, colour by band) against the planned RPE of that session (a dark line) ═══
-   Link between a report and its planned session: the athlete app stores NONE (no id) - it pairs planned[i] with the i-th session of the day's checkins/{uid}/sessions/{date}.sessions[] (legacy docs: the single top-level session).
-   This card uses the same rule: date + position. Planned = HubPlanned.getAthleteRange (rest days left out). */
+   Link between a report and its planned session: plannedId / plannedIdx + plannedType stored by the athlete app on the sessions[] entry; older reports have none and go by position (HubPlanned.matchReports, shared with the athlete app).
+   Planned = HubPlanned.getAthleteRange (rest days left out). */
 var RPE_COL = { green: '#1F9D55', amber: '#E0A100', red: '#D64545' }, RPE_PX = 9;     // bar height = RPE x 9px (0-10 -> 0-90px)
 function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }   // THE colour rule (bars, list chip, detail tile): 1-4 green, 5-7 amber, 8-10 red
 function rpeFmt(v) { return String(Math.round(+v * 10) / 10); }
@@ -3090,13 +3090,13 @@ function reportedOf(doc) {      // the sessions a check-in doc holds, in the ath
   return doc.type ? [{ type: doc.type, name: doc.name, rpe: doc.rpe, duration: doc.duration, tl: doc.tl, note: doc.note }] : [];
 }
 function rpeDays() { var out = [], t = today(); for (var i = 6; i >= 0; i--) out.push(addDays(t, -i)); return out; }
-/* one entry per planned or reported session of a day: {i, p: planned entry | null, r: reported session | null (no RPE = not reported), rpe, plan} */
+/* one entry per planned or reported session of a day: {i, p: planned entry | null, r: reported session | null (no RPE = not reported), rpe, plan}. Planned sessions first (plan order), then reports that match none.
+   Report <-> planned session: HubPlanned.matchReports (plannedId, else plannedIdx + plannedType, else position for reports saved before the link existed) - the same helper as the athlete app. */
 function rpeDayItems(st, date) {
-  var pl = (st.planned && st.planned[date]) || [], rp = reportedOf(st.docs && st.docs[date]), n = Math.max(pl.length, rp.length), out = [];
-  for (var i = 0; i < n; i++) {
-    var p = pl[i] || null, v = rpeOf(rp[i]), r = v != null ? rp[i] : null;
-    if (p || r) out.push({ i: i, p: p, r: r, rpe: v, plan: p && +p.rpe > 0 ? +p.rpe : null });
-  }
+  var pl = (st.planned && st.planned[date]) || [], rp = reportedOf(st.docs && st.docs[date]), mt = HubPlanned.matchReports(pl, rp), out = [];
+  function add(i, p, rs) { var v = rpeOf(rs), r = v != null ? rs : null; if (p || r) out.push({ i: i, p: p, r: r, rpe: v, plan: p && +p.rpe > 0 ? +p.rpe : null }); }
+  pl.forEach(function (p, i) { var li = mt.byPlanned[i]; add(i, p, li >= 0 ? rp[li] : null); });
+  mt.extras.forEach(function (li, k) { add(pl.length + k, null, rp[li]); });
   return out;
 }
 function rpeTypeName(t) { return t ? hubOpt('ap.type', t) : ''; }

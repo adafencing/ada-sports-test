@@ -17,7 +17,7 @@
 <script src="/assets/invite-code.js"></script>
 <script src="/fencing-hub/assets/hub-i18n.js?v=5a40b2cf"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=09976d58"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=bac589a8"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <style>
 /* Fencing athlete app: the Team Saudi Fencing hub look (hub.css tokens). Phone first; a centred column of at most 480px on a wide screen. */
@@ -643,7 +643,7 @@ var _seasonPhaseMap={};    // cached weekPhases map from season doc
 var restHRVal=null; // resting HR entered in checkin
 var activePlanDay=0,showAllPrev=false,expandedPast=-1;
 var _planFormDay=null,_planFormType='technical',_planFormDur=75,_planFormRpe=6,_planFormNote='';
-var _planFormEditing=false,_planFormOrigId=null,_planFormAddAnother=false,_planFormPlanIdx=0;
+var _planFormEditing=false,_planFormOrigId=null,_planFormAddAnother=false,_planFormPlanIdx=0,_planFormLink=null;   // _planFormLink = {plannedId?, plannedIdx, plannedType} when the report is started from a planned session (see HubPlanned.matchReports)
 // Structured exercise logging (Stage D) — working copy of the currently-open
 // session's actual exercises. Same "uncommitted until Save" pattern as every
 // other _planForm* field: mutated freely here, only written on submitPlanLog.
@@ -968,7 +968,7 @@ function buildSessionsFor(offset) {
           var pt = sessTypeInfo(ps.type);
           var pd = ps.duration || ps.dur || 0;
           var pr = ps.rpe || 0;
-          return { type: ps.type, icon: pt.icon, col: pt.col, name: ps.label || pt.name, label: ps.label || '', dur: pd, rpe: pr, tl: pd * pr, exercises: ps.exercises || [] };
+          return { id: ps.id || null, type: ps.type, icon: pt.icon, col: pt.col, name: ps.label || pt.name, label: ps.label || '', dur: pd, rpe: pr, tl: pd * pr, exercises: ps.exercises || [] };
         });
         out.push({ day: i, type: s.type, icon: tt.icon, col: tt.col, name: s.label || tt.name, dur: dur, rpe: rpe, tl: dur * rpe, done: false, _planned: plannedAll, individual: !!adjDay, reason: adjDay && adjDay.reason || '' });
       }
@@ -994,13 +994,13 @@ function buildSessionsFor(offset) {
   });
   return { sessions: out, weekDates: weekDates, logged: logged, weekIdx: weekIdx };
 }
-function sessRow(ps, logged, idx, canLog, day, off, extra) {
+function sessRow(ps, logged, idx, canLog, day, off, extra, li) {
   var name = extra ? (logged ? plannedTitle({ label: logged.name || '', type: logged.type }) : t('ap.rep.extra')) : plannedTitle(ps);
   var dur = extra ? (logged && (logged.duration || logged.dur) || 0) : ps.dur;
   var col = extra ? ((SESS_TYPES[logged && logged.type] && SESS_TYPES[logged.type].col) || '#67C29A') : ps.col;
   var meta = typeName(extra ? logged && logged.type : ps.type) + (dur ? ' · ' + t('ap.sess.dur', { n: dur }) : '');
   var btn = '';
-  if (logged) btn = '<button type="button" class="pill done" data-act="edit" onclick="openRate(' + off + ',' + day + ',' + idx + ')">' + esc(t('ap.sess.rated', { n: logged.rpe })) + '</button>';
+  if (logged) btn = '<button type="button" class="pill done" data-act="edit" onclick="openRate(' + off + ',' + day + ',' + idx + ',false,' + li + ')">' + esc(t('ap.sess.rated', { n: logged.rpe })) + '</button>';
   else if (canLog) btn = '<button type="button" class="pill" data-act="rate" onclick="openRate(' + off + ',' + day + ',' + idx + ')">' + esc(t('ap.sess.rate')) + '</button>';
   return { col: col, name: name, meta: meta, btn: btn, chip: extra ? '' : timeChip(ps) };
 }
@@ -1010,26 +1010,26 @@ function renderTodaySessions() {
   if (!_planLoaded) { host.innerHTML = '<div class="card muted">' + esc(t('ap.loading')) + '</div>'; return; }
   var w = buildSessionsFor(0), di = weekDayIdx(new Date()), s = w.sessions[di], lg = w.logged[di] || [], h = '';
   if (!s || s.noPlan) { host.innerHTML = '<div class="card muted">' + esc(t('ap.sess.noPlanWeek')) + '</div>'; return; }
-  var planned = s._planned || [];
+  var planned = s._planned || [], mt = HubPlanned.matchReports(planned, lg);
   planned.forEach(function (ps, i) {
-    var r = sessRow(ps, lg[i], i, true, di, 0, false);
+    var li = mt.byPlanned[i], r = sessRow(ps, li >= 0 ? lg[li] : null, i, true, di, 0, false, li);
     h += '<div class="sess" style="border-left-color:' + r.col + '" data-day="' + di + '" data-idx="' + i + '"><div class="sess-b"><div class="sess-n">' + r.chip + ' ' + esc(r.name) + (s.individual ? ' <span class="chip ind" data-tag="individual">' + esc(t('ap.plan.individual')) + '</span>' : '') + '</div><div class="sess-m">' + esc(r.meta) + '</div></div>' + r.btn + '</div>';
   });
-  for (var x = planned.length; x < lg.length; x++) {
-    var r2 = sessRow(null, lg[x], x, true, di, 0, true);
+  mt.extras.forEach(function (li, k) {
+    var x = planned.length + k, r2 = sessRow(null, lg[li], x, true, di, 0, true, li);
     h += '<div class="sess" style="border-left-color:' + r2.col + '" data-day="' + di + '" data-idx="' + x + '"><div class="sess-b"><div class="sess-n">' + esc(r2.name) + '</div><div class="sess-m">' + esc(r2.meta) + '</div></div>' + r2.btn + '</div>';
-  }
+  });
   if (!planned.length && !lg.length) h += '<div class="sess" style="border-left-color:#cbd5e1"><div class="sess-b"><div class="sess-n">' + esc(t('ap.sess.rest')) + (s.individual ? ' <span class="chip ind" data-tag="individual">' + esc(t('ap.plan.individual')) + '</span>' : '') + '</div><div class="sess-m">' + esc(t('ap.sess.restSub')) + '</div></div></div>';
-  if (lg.length >= planned.length) h += '<button type="button" class="link-btn" id="add-extra" onclick="openRate(0,' + di + ',' + Math.max(planned.length, lg.length) + ',true)">' + esc(t(lg.length ? 'ap.sess.addExtra' : 'ap.sess.addSession')) + '</button>';
+  if (mt.byPlanned.indexOf(-1) < 0) h += '<button type="button" class="link-btn" id="add-extra" onclick="openRate(0,' + di + ',' + Math.max(planned.length, lg.length) + ',true)">' + esc(t(lg.length ? 'ap.sess.addExtra' : 'ap.sess.addSession')) + '</button>';
   host.innerHTML = h;
 }
 /* open the training report: "Rate session" (new log), the logged one (edit) or an extra session. off = week offset of the day. */
-function openRate(off, day, idx, extra) {
+function openRate(off, day, idx, extra, li) {      // idx = the PLANNED index of the row (extras: past the planned ones); li = index of its report in the day's sessions[] (HubPlanned.matchReports), -1 / undefined = not reported yet
   if (weekOffset !== off) renderWeek(off);
   var lg = _weekLoggedSessions[day] || [];
   _notesOpen = false;
   if (extra) openPlanForm(day, false, true, idx);
-  else if (lg[idx]) openPlanForm(day, true, false, idx);
+  else if (li >= 0 && lg[li]) openPlanForm(day, true, false, li);
   else openPlanForm(day, false, false, idx);
 }
 
@@ -1250,12 +1250,13 @@ function renderPlanView() {
     if (!planned.length && !lg.length) {
       rows += '<div class="ds"><span class="rest-t">' + esc(s.noPlan ? t('ap.sess.noPlanWeek') : t('ap.plan.rest')) + '</span> ' + ind + ' ' + ev + (canLog && !s.noPlan ? '<button type="button" class="pill" onclick="openRate(' + weekOffset + ',' + s.day + ',0,true)">' + esc(t('ap.sess.addSession')) + '</button>' : '') + '</div>';
     } else {
+      var mt = HubPlanned.matchReports(planned, lg);
       planned.forEach(function (ps, i) {
-        var l = lg[i], btn = l ? '<button type="button" class="pill done" onclick="openRate(' + weekOffset + ',' + s.day + ',' + i + ')">' + esc(t('ap.sess.rated', { n: l.rpe })) + '</button>' : canLog ? '<button type="button" class="pill" onclick="openRate(' + weekOffset + ',' + s.day + ',' + i + ')">' + esc(t('ap.sess.rate')) + '</button>' : '';
+        var li = mt.byPlanned[i], l = li >= 0 ? lg[li] : null, btn = l ? '<button type="button" class="pill done" onclick="openRate(' + weekOffset + ',' + s.day + ',' + i + ',false,' + li + ')">' + esc(t('ap.sess.rated', { n: l.rpe })) + '</button>' : canLog ? '<button type="button" class="pill" onclick="openRate(' + weekOffset + ',' + s.day + ',' + i + ')">' + esc(t('ap.sess.rate')) + '</button>' : '';
         rows += '<div class="ds"><span class="dot" style="background:' + ps.col + '"></span>' + timeChip(ps) + '<span class="ds-n">' + esc(plannedTitle(ps)) + '</span>' + (i === 0 ? ind + ' ' + ev : '') + btn + '</div>';
       });
-      for (var x = planned.length; x < lg.length; x++) rows += '<div class="ds"><span class="dot" style="background:#67C29A"></span><span class="ds-n">' + esc(t('ap.rep.extra')) + '</span><button type="button" class="pill done" onclick="openRate(' + weekOffset + ',' + s.day + ',' + x + ')">' + esc(t('ap.sess.rated', { n: lg[x].rpe })) + '</button></div>';
-      if (canLog && lg.length >= planned.length) rows += '<button type="button" class="link-btn" style="min-height:44px;margin:6px 0 0" onclick="openRate(' + weekOffset + ',' + s.day + ',' + Math.max(planned.length, lg.length) + ',true)">' + esc(t('ap.sess.addExtra')) + '</button>';
+      mt.extras.forEach(function (li, k) { rows += '<div class="ds"><span class="dot" style="background:#67C29A"></span><span class="ds-n">' + esc(t('ap.rep.extra')) + '</span><button type="button" class="pill done" onclick="openRate(' + weekOffset + ',' + s.day + ',' + (planned.length + k) + ',false,' + li + ')">' + esc(t('ap.sess.rated', { n: lg[li].rpe })) + '</button></div>'; });
+      if (canLog && mt.byPlanned.indexOf(-1) < 0) rows += '<button type="button" class="link-btn" style="min-height:44px;margin:6px 0 0" onclick="openRate(' + weekOffset + ',' + s.day + ',' + Math.max(planned.length, lg.length) + ',true)">' + esc(t('ap.sess.addExtra')) + '</button>';
     }
     h += '<div class="day' + (isToday ? ' today' : '') + '" data-day="' + s.day + '"><div class="day-l"><div class="dw">' + esc(hubFmtDate(iso, 'wd')) + '</div><div class="dn">' + d.getDate() + '</div></div><div class="day-b">' + rows + '</div></div>';
   });
@@ -1460,6 +1461,8 @@ function jumpToWeekOffset(n){
   renderWeek(newOffset);
 }
 
+function linkOfPlanned(ps,idx){var o={plannedIdx:idx,plannedType:ps.type};if(ps.id)o.plannedId=ps.id;return o;}
+function linkOfReport(s){var o={};if(s.plannedId!=null&&s.plannedId!=='')o.plannedId=s.plannedId;if(typeof s.plannedIdx==='number')o.plannedIdx=s.plannedIdx;if(s.plannedType)o.plannedType=s.plannedType;return Object.keys(o).length?o:null;}
 function openPlanForm(day,editing,addAnother,planIdx){
   _planFormPlanIdx=(planIdx!==undefined)?planIdx:0;
   _planFormDay=day;_planFormNote='';_planFormEditing=editing;_planFormOrigId=null;
@@ -1475,6 +1478,7 @@ function openPlanForm(day,editing,addAnother,planIdx){
           var s=sarr[_planFormPlanIdx]||sarr[0];
           _planFormType=s.type||'technical';_planFormDur=s.duration||s.dur||75;_planFormRpe=s.rpe||6;_planFormNote=s.note||'';
           _planFormOrigId=s.id||null;
+          _planFormLink=linkOfReport(s);
           // Editing: seed from the previously-saved ACTUAL exercises (real
           // completed/actual values), not re-derived from the plan.
           seedPlanFormExercisesFromLogged(s.exercises);
@@ -1488,6 +1492,7 @@ function openPlanForm(day,editing,addAnother,planIdx){
     // Pre-fill from the specific planned session at planIdx
     var pl=sessions.find(function(x){return x.day===day;});
     var ps=pl&&pl._planned&&pl._planned[_planFormPlanIdx];
+    _planFormLink=(ps&&!addAnother)?linkOfPlanned(ps,_planFormPlanIdx):null;      // only a report STARTED from a planned session is linked to it; an extra session gets none of the fields
     _planFormType=ps?ps.type:((pl&&pl.type!=='rest')?pl.type:'technical');
     _planFormDur=ps?ps.dur:((pl&&pl.dur)||75);
     _planFormRpe=ps?ps.rpe:((pl&&pl.rpe)||6);
@@ -1535,7 +1540,7 @@ function seedPlanFormExercisesFromLogged(loggedExercises){
   });
 }
 
-function cancelPlanForm(){_planFormDay=null;_notesOpen=false;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormPlanIdx=0;_planFormExercises=[];_planFormAddingExercise=false;renderPlan();}
+function cancelPlanForm(){_planFormLink=null;_planFormDay=null;_notesOpen=false;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormPlanIdx=0;_planFormExercises=[];_planFormAddingExercise=false;renderPlan();}
 
 function submitPlanLog(day){
   var noteEl=document.getElementById('pf-note');
@@ -1556,6 +1561,7 @@ function submitPlanLog(day){
     };
   });
   var newSess={id:sessId,type:_planFormType,name:nm,rpe:_planFormRpe,duration:_planFormDur,tl:tl,note:_planFormNote,exercises:exercisesFinal};
+  if(_planFormLink)Object.keys(_planFormLink).forEach(function(k){newSess[k]=_planFormLink[k];});      // plannedId / plannedIdx / plannedType: which planned session this report belongs to
   if(!ADA_UID||!window.db)return;
   if(_planFormAddAnother){
     // Append to existing sessions array — read first, then write

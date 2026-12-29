@@ -537,9 +537,37 @@ var HubPlanned = (function () {
     return out;
   }
 
+  /* ───────── which report belongs to which planned session of ONE day (athlete app + coach mobile Session RPE; the ONE implementation) ─────────
+     planned = the day's planned entries (rest left out, in plan order); logged = the day's reports (checkins/{uid}/sessions/{date}.sessions[], athlete order).
+     A report started from a planned session carries plannedId (the planned entry's id, when it has one) and plannedIdx + plannedType (fallback: recommended-week entries have no stable id).
+     Order of matching: 1. plannedId = the planned entry's id  2. plannedIdx + plannedType (plannedType missing = index alone)  3. a report with NONE of the three fields (saved before the link existed)
+     goes by position: logged[i] <-> planned[i]. A report that carries a link its plan can no longer satisfy stays unmatched (an extra session, no planned line).
+     -> { byPlanned: [index into logged, or -1, per planned entry], extras: [indexes into logged that match no planned entry, in order] } */
+  function matchReports(planned, logged) {
+    var pl = Array.isArray(planned) ? planned : [], lg = Array.isArray(logged) ? logged : [], by = [], used = {}, i;
+    for (i = 0; i < pl.length; i++) by.push(-1);
+    function has(v) { return v != null && v !== ''; }
+    function take(li, pi) { by[pi] = li; used[li] = true; }
+    lg.forEach(function (l, li) {
+      if (!l || !has(l.plannedId)) return;
+      for (var pi = 0; pi < pl.length; pi++) if (by[pi] < 0 && pl[pi] && has(pl[pi].id) && pl[pi].id === l.plannedId) { take(li, pi); return; }
+    });
+    lg.forEach(function (l, li) {
+      if (used[li] || !l || typeof l.plannedIdx !== 'number') return;
+      var pi = l.plannedIdx;
+      if (pi >= 0 && pi < pl.length && by[pi] < 0 && pl[pi] && (!has(l.plannedType) || pl[pi].type === l.plannedType)) take(li, pi);
+    });
+    lg.forEach(function (l, li) {
+      if (used[li] || !l || has(l.plannedId) || typeof l.plannedIdx === 'number') return;
+      if (li < pl.length && by[li] < 0) take(li, li);
+    });
+    var extras = []; lg.forEach(function (l, li) { if (l && !used[li]) extras.push(li); });
+    return { byPlanned: by, extras: extras };
+  }
+
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, templateForAthlete: templateForAthlete, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
-    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
+    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, matchReports: matchReports, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();

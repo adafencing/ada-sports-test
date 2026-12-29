@@ -216,6 +216,7 @@ function startStatic(port, oldFile) {
     ok('question ' + k + ': 5 is better than 1 in the recovery score (answer 1 -> ' + lo + ', answer 5 -> ' + hi + ', others 3)', lo === 52 && hi === 68);
   }
   // ---- training report ----
+  const stripLink = w => { const c = JSON.parse(JSON.stringify(w)); ((c.data && c.data.sessions) || []).forEach(s => { delete s.plannedId; delete s.plannedIdx; delete s.plannedType; }); return c; };   // the recorded pre-redesign payloads predate the report <-> plan link
   await ev("window.__writes=[]; true");
   await click('#t-sessions .sess[data-idx="0"] button[data-act="rate"]'); await sleep(300);
   ok('"Rate session" opens the full-screen training report titled with the session name', (await vis('#sheet-report')) && /Footwork/.test(await txt('#rp-title')) && await ev("document.getElementById('sheet-report').getBoundingClientRect().width>=Math.min(window.innerWidth,480)-2"));
@@ -239,18 +240,36 @@ function startStatic(port, oldFile) {
   await click('#rp-save'); await sleep(500);
   const lw = (await writes()).filter(w => w.path === SESSDOC);
   ok('the session log is written to checkins/a1/sessions/<today> with merge:true', lw.length === 1 && lw[0].merge === true);
-  ok('the session-log payload is IDENTICAL to the one the pre-redesign page wrote (same keys, name, tl, ids, exercises)', lw.length === 1 && eq(lw[0], REC.log), JSON.stringify(lw[0]) + ' vs ' + JSON.stringify(REC.log));
+  ok('the session-log payload is IDENTICAL to the one the pre-redesign page wrote (same keys, name, tl, ids, exercises) apart from the plan link fields', lw.length === 1 && eq(stripLink(lw[0]), REC.log), JSON.stringify(lw[0]) + ' vs ' + JSON.stringify(REC.log));
   ok('after saving, the row reads "Rated · RPE 7" and the report closes', !(await vis('#sheet-report')) && /Rated · RPE 7/.test(await txt('#t-sessions .sess[data-idx="0"]')));
   // second session of the day: append mode
   await ev("window.__writes=[]; true");
   await click('#t-sessions .sess[data-idx="1"] button[data-act="rate"]'); await sleep(300);
   await ev("_planFormRpe=4;_planFormDur=35;renderReport();true"); await click('#rp-save'); await sleep(500);
   const aw = (await writes()).filter(w => w.path === SESSDOC);
-  ok('the second session of the day is appended; payload IDENTICAL to the pre-redesign append write', aw.length === 1 && eq(aw[0], REC.append), JSON.stringify(aw[0]) + ' vs ' + JSON.stringify(REC.append));
+  ok('the second session of the day is appended; payload IDENTICAL to the pre-redesign append write apart from the plan link fields', aw.length === 1 && eq(stripLink(aw[0]), REC.append), JSON.stringify(aw[0]) + ' vs ' + JSON.stringify(REC.append));
   // edit + delete
   await click('#t-sessions .sess[data-idx="1"] button[data-act="edit"]'); await sleep(500);
   ok('tapping "Rated · RPE n" reopens the report on the logged values with a delete link', (await vis('#sheet-report')) && (await vis('#rp-del')) && (await txt('#rp-big')) === '4 · Moderate' && (await txt('#pf-dur')) === '35', [await vis('#sheet-report'), await vis('#rp-del'), await txt('#rp-big'), await txt('#pf-dur')].join(' | '));
   await click('.sh-x[onclick="cancelPlanForm()"]');
+  ok('link: the report started from "AM Footwork" (planned #0) stores plannedId s3 + plannedIdx 0 + plannedType technical; the appended one (PM Bouting) s4 / 1 / tactical; every other field is kept', await (async () => { const a = lw[0].data.sessions[0], b = aw[0].data.sessions[1]; return a.plannedId === 's3' && a.plannedIdx === 0 && a.plannedType === 'technical' && b.plannedId === 's4' && b.plannedIdx === 1 && b.plannedType === 'tactical' && a.rpe === 7 && a.duration === 70 && a.note === 'felt sharp' && Array.isArray(a.exercises); })(), JSON.stringify([lw[0].data.sessions[0], aw[0].data.sessions[1]]).slice(0, 400));
+  // ---- report <-> planned session: pairing in the UI (HubPlanned.matchReports) ----
+  const keepDay = await ev("JSON.stringify({d:window.__docs['" + SESSDOC + "'],c:_allCheckins['" + TODAY + "']})");     // the doc ALSO holds today's check-in answers: put it back exactly
+  const resetDay = async (doc) => { await ev("(function(){var d=" + JSON.stringify(doc) + ";if(d){window.__docs['" + SESSDOC + "']=d;_allCheckins['" + TODAY + "']=d}else{delete window.__docs['" + SESSDOC + "'];delete _allCheckins['" + TODAY + "']}renderWeek(0);renderToday();return true})()"); await sleep(250); };
+  const rate = async (sel, rpe) => { await ev("window.__writes=[]; true"); await click(sel); await sleep(300); await ev("_planFormRpe=" + rpe + ";renderReport();true"); await click('#rp-save'); await sleep(500); return (await writes()).filter(w => w.path === SESSDOC)[0]; };
+  const row = i => txt('#t-sessions .sess[data-idx="' + i + '"]');
+  await resetDay(null);
+  const w1 = await rate('#t-sessions .sess[data-idx="1"] button', 6);
+  ok('the SECOND planned session reported FIRST: stored as sessions[0] with plannedIdx 1 / plannedId s4, and the row of PM Bouting reads "Rated · RPE 6" while AM Footwork is still "Rate session"', w1 && w1.data.sessions.length === 1 && w1.data.sessions[0].plannedIdx === 1 && w1.data.sessions[0].plannedId === 's4' && /Rated · RPE 6/.test(await row(1)) && /Bouting/.test(await row(1)) && (await count('#t-sessions .sess[data-idx="0"] button[data-act="rate"]')) === 1 && !/Rated/.test(await row(0)), await row(0) + ' | ' + await row(1));
+  const w2 = await rate('#t-sessions .sess[data-idx="0"] button', 5);
+  ok('then the FIRST is reported (appended after it in the doc): linked to s3 / 0; each row shows its OWN rating (Footwork RPE 5, Bouting RPE 6), no extra row', w2 && w2.data.sessions.length === 2 && w2.data.sessions[1].plannedId === 's3' && w2.data.sessions[1].plannedIdx === 0 && /Rated · RPE 5/.test(await row(0)) && /Rated · RPE 6/.test(await row(1)) && (await count('#t-sessions .sess')) === 2, await row(0) + ' | ' + await row(1));
+  await click('#t-sessions .sess[data-idx="0"] button[data-act="edit"]'); await sleep(500);
+  ok('editing "Footwork" opens ITS report (RPE 5, not the first array entry), and the link survives a save', (await vis('#sheet-report')) && (await txt('#rp-big')).indexOf('5 · ') === 0 && (await txt('#pf-dur')) === '45' && await (async () => { await click('.sh-x[onclick="cancelPlanForm()"]'); return true; })());
+  const w3 = await rate('#add-extra', 3);
+  ok('an EXTRA session ("add session") gets none of plannedId / plannedIdx / plannedType and shows as a third row after the two planned ones', w3 && w3.data.sessions.length === 3 && ['plannedId', 'plannedIdx', 'plannedType'].every(k => !(k in w3.data.sessions[2])) && (await count('#t-sessions .sess')) === 3 && /Rated · RPE 3/.test(await row(2)) && /Rated · RPE 5/.test(await row(0)) && /Rated · RPE 6/.test(await row(1)), await row(2));
+  await resetDay({ date: TODAY, sessions: [{ id: 'o1', type: 'technical', name: 'Technical', rpe: 6, duration: 45, tl: 270 }, { id: 'o2', type: 'tactical', name: 'Tactical', rpe: 3, duration: 60, tl: 180 }] });
+  ok('OLD reports (no link fields) fall back to position: sessions[0] -> Footwork (RPE 6), sessions[1] -> Bouting (RPE 3)', /Rated · RPE 6/.test(await row(0)) && /Rated · RPE 3/.test(await row(1)) && (await count('#t-sessions .sess')) === 2, await row(0) + ' | ' + await row(1));
+  { const kd = JSON.parse(keepDay); await ev("window.__docs['" + SESSDOC + "']=" + JSON.stringify(kd.d) + ";_allCheckins['" + TODAY + "']=" + JSON.stringify(kd.c) + ";renderWeek(0);renderToday();loadLastCheckin('a1');true"); await sleep(400); }
 
   // ---- injury ----
   await click('#inj-row'); await sleep(200);

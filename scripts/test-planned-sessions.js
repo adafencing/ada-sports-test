@@ -341,6 +341,23 @@ const run = fn => fn();
     check('range: a failed read rejects (the caller can show an error instead of a blank chart)', rejected);
   }
 
+  /* ───────── matchReports: which report belongs to which planned session ───────── */
+  {
+    const P = [{ id: 'a', type: 'technical' }, { id: 'b', type: 'strength' }, { type: 'tactical' }];       // the third (recommended-week style) has no id
+    const m = (pl, lg) => HP.matchReports(pl, lg);
+    check('match: the SECOND planned session reported first (plannedId b) pairs with planned[1], planned[0] stays unreported', eq(m(P, [{ plannedId: 'b', plannedIdx: 1, plannedType: 'strength' }]), { byPlanned: [-1, 0, -1], extras: [] }), m(P, [{ plannedId: 'b' }]));
+    check('match: plannedId wins over a wrong plannedIdx', eq(m(P, [{ plannedId: 'a', plannedIdx: 2, plannedType: 'tactical' }]).byPlanned, [0, -1, -1]));
+    check('match: no id on the plan -> plannedIdx + plannedType (tactical at 2)', eq(m(P, [{ plannedIdx: 2, plannedType: 'tactical' }]).byPlanned, [-1, -1, 0]));
+    check('match: plannedIdx with a DIFFERENT plannedType does not match (the plan changed): the report becomes an extra', eq(m(P, [{ plannedIdx: 1, plannedType: 'conditioning' }]), { byPlanned: [-1, -1, -1], extras: [0] }));
+    check('match: plannedIdx without plannedType matches by index alone', eq(m(P, [{ plannedIdx: 1 }]).byPlanned, [-1, 0, -1]));
+    check('match: reports saved before the link existed go by position (logged[i] <-> planned[i])', eq(m(P, [{ rpe: 6 }, { rpe: 4 }]), { byPlanned: [0, 1, -1], extras: [] }));
+    check('match: more old reports than planned sessions -> the surplus are extras, in order', eq(m(P.slice(0, 1), [{ rpe: 1 }, { rpe: 2 }, { rpe: 3 }]), { byPlanned: [0], extras: [1, 2] }));
+    check('match: an OLD report and a linked one on the same day: the linked one keeps its plan (planned[0]); the old one cannot take the taken position and is an extra', eq(m(P, [{ rpe: 5 }, { plannedId: 'a' }]), { byPlanned: [1, -1, -1], extras: [0] }));
+    check('match: a linked report never takes a planned slot twice (two reports for plannedId a: the first wins, the second is an extra)', eq(m(P, [{ plannedId: 'a' }, { plannedId: 'a' }]), { byPlanned: [0, -1, -1], extras: [1] }));
+    check('match: an unknown plannedId with no index is an extra, NOT position-matched', eq(m(P, [{ plannedId: 'gone' }]), { byPlanned: [-1, -1, -1], extras: [0] }));
+    check('match: nothing planned / nothing logged / junk input never throws', eq(m([], [{ rpe: 3 }]), { byPlanned: [], extras: [0] }) && eq(m(P, []), { byPlanned: [-1, -1, -1], extras: [] }) && eq(m(null, undefined), { byPlanned: [], extras: [] }));
+  }
+
   console.log((fail ? 'FAILED ' : 'ok ') + tz + ': ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e && e.stack || e); process.exit(1); });
