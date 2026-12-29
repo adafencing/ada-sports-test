@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=5a40b2cf"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=e4b7893e"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -206,6 +206,8 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .dt-leg i.ln{width:12px;height:2px;border-radius:0;background:#14301F;vertical-align:middle}
 .dt-leg i.sw{width:6px;margin-inline-end:0;border-radius:0}
 .dt-leg span.rep{display:inline-flex;align-items:center;margin-inline-end:0}
+.rp-week{margin:2px 0 8px;font-size:.84rem;font-weight:700;color:var(--tx)}
+.rp-daytl{margin:2px 0 4px;font-size:.8rem;font-weight:600;color:var(--tm)}
 .rp-nav{display:flex;direction:ltr;align-items:center;gap:6px;margin:8px 0 4px}
 .rp-nav b{flex:1;text-align:center;font-size:.92rem}
 .rp-nav button{min-width:44px;min-height:44px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;font:700 1.2rem var(--ts-body);cursor:pointer;color:var(--tx)}
@@ -2950,7 +2952,7 @@ function detailFrom() {
 }
 async function loadDetailData() {
   var st = _detail; if (!st) return;
-  var a = st.a, from = detailFrom(), pFrom = addDays(today(), -6), pTo = today();
+  var a = st.a, from = detailFrom(), pFrom = addDays(today(), -6), wk0 = toISO(weekAnchorOf(new Date())), pTo = addDays(wk0, 6);   // planned: the 7-day chart window and the whole Sunday-Saturday week (its planned TL counts days still to come)
   try {
     var snap = await window.db.collection('checkins').doc(a.id).collection('sessions').where('date', '>=', from).orderBy('date').get();
     if (_detail !== st) return;
@@ -3088,6 +3090,11 @@ function reportedOf(doc) {      // the sessions a check-in doc holds, in the ath
   if (Array.isArray(doc.sessions) && doc.sessions.length) return doc.sessions;
   return doc.type ? [{ type: doc.type, name: doc.name, rpe: doc.rpe, duration: doc.duration, tl: doc.tl, note: doc.note }] : [];
 }
+/* Training load (TL) = RPE x minutes. Planned TL of a day = its planned sessions that are not rest; reported TL = the reported sessions that carry an RPE (the stored tl, else RPE x minutes) - the same figure as the per-session load in the details. */
+function plannedTLOf(entries) { return (entries || []).reduce(function (s, e) { return s + (e && e.type !== 'rest' ? (+e.rpe || 0) * (+(e.duration || e.dur) || 0) : 0); }, 0); }
+function reportedTLOf(doc) { return reportedOf(doc).reduce(function (s, r) { var v = rpeOf(r); return s + (v == null ? 0 : (+r.tl > 0 ? +r.tl : Math.round(v * (+r.duration || +r.dur || 0)))); }, 0); }
+function tlFmt(n) { return Math.round(+n || 0).toLocaleString('en-US'); }
+function rpeWeekDates() { var a = toISO(weekAnchorOf(new Date())), out = []; for (var i = 0; i < 7; i++) out.push(addDays(a, i)); return out; }
 function rpeDays() { var out = [], t = today(); for (var i = 6; i >= 0; i--) out.push(addDays(t, -i)); return out; }
 /* one entry per planned or reported session of a day: {i, p: planned entry | null, r: reported session | null (no RPE = not reported), rpe, plan}. Planned sessions first (plan order), then reports that match none.
    Report <-> planned session: HubPlanned.matchReports (plannedId, else plannedIdx + plannedType, else position for reports saved before the link existed) - the same helper as the athlete app. */
@@ -3105,6 +3112,8 @@ function drawRpe(card) {
   card.textContent = '';
   card.appendChild(el('h3', null, hubT('mob.ath.rpeTitle')));
   if (!st.docs || !st.planned) { card.appendChild(el('div', 'm-msg', hubT('common.loading'))); return; }
+  var wkP = 0, wkR = 0; rpeWeekDates().forEach(function (d) { wkP += plannedTLOf(st.planned[d]); wkR += reportedTLOf(st.docs[d]); });
+  var wk = el('div', 'rp-week', hubT('mob.ath.weekTL', { p: tlFmt(wkP), r: tlFmt(wkR) })); wk.id = 'rp-week'; wk.dataset.planned = String(wkP); wk.dataset.reported = String(wkR); card.appendChild(wk);
   var days = rpeDays(), chart = el('div', 'rp-chart'); chart.id = 'rp-chart';
   days.forEach(function (d, k) {
     var col = el('button', 'rp-day' + (k === 6 ? ' today' : '') + (st.rpeSel === d ? ' sel' : '')); col.type = 'button'; col.dataset.date = d;
@@ -3145,6 +3154,7 @@ function drawRpeDetail(card, host, days) {
   nx.addEventListener('click', function () { st.rpeSel = days[k + 1]; drawRpe(card); });
   cl.addEventListener('click', function () { st.rpeSel = null; drawRpe(card); });
   nav.appendChild(pv); nav.appendChild(ttl); nav.appendChild(nx); nav.appendChild(cl); host.appendChild(nav);
+  var dP = plannedTLOf(st.planned[date]), dR = reportedTLOf(st.docs[date]), dtl = el('div', 'rp-daytl', hubT('mob.ath.dayTL', { p: tlFmt(dP), r: tlFmt(dR) })); dtl.id = 'rp-daytl'; dtl.dataset.planned = String(dP); dtl.dataset.reported = String(dR); host.appendChild(dtl);
   var items = rpeDayItems(st, date);
   if (!items.length) { host.appendChild(el('div', 'm-msg', hubT('mob.ath.rpeNoSess'))); return; }
   items.forEach(function (it) {
