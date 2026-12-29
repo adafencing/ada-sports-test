@@ -1156,7 +1156,7 @@ function renderNotes() {
   var sh = $('sheet-notes'); if (!sh) return;
   if (!_notesOpen || _planFormDay === null) { sh.classList.remove('open'); return; }
   sh.classList.add('open');
-  var sel = $('nt-type'); sel.innerHTML = Object.keys(SESS_TYPES).filter(function (k) { return k !== 'rest'; }).map(function (k) { return '<option value="' + k + '"' + (k === _planFormType ? ' selected' : '') + '>' + esc(typeName(k)) + '</option>'; }).join('');
+  var sel = $('nt-type'); sel.innerHTML = Object.keys(SESS_TYPES).filter(function (k) { return k !== 'rest'; }).concat(SESS_TYPES[_planFormType] || !_planFormType ? [] : [_planFormType]).map(function (k) { return '<option value="' + k + '"' + (k === _planFormType ? ' selected' : '') + '>' + esc(typeName(k)) + '</option>'; }).join('');
   var ta = $('pf-note'); if (ta && document.activeElement !== ta) ta.value = _planFormNote || '';
   var ex = $('nt-ex'), keepFocus = document.activeElement && ex.contains(document.activeElement) && document.activeElement.id === 'pf-ex-search';
   if (!keepFocus) ex.innerHTML = buildPlanFormExercisesHTML();
@@ -1492,7 +1492,20 @@ function openPlanForm(day,editing,addAnother,planIdx){
     // Pre-fill from the specific planned session at planIdx
     var pl=sessions.find(function(x){return x.day===day;});
     var ps=pl&&pl._planned&&pl._planned[_planFormPlanIdx];
-    _planFormLink=(ps&&!addAnother)?linkOfPlanned(ps,_planFormPlanIdx):null;      // only a report STARTED from a planned session is linked to it; an extra session gets none of the fields
+    if(addAnother){
+      // EXTRA session: no link, nothing seeded from a plan. Type + duration come from the first planned session of the day that has no report yet
+      // (HubPlanned.matchReports); all reported, or nothing planned -> neutral defaults (type training, 60 min).
+      var planned=(pl&&pl._planned)||[],free=HubPlanned.matchReports(planned,loggedArr).byPlanned.indexOf(-1),fp=free>=0?planned[free]:null;
+      _planFormLink=null;
+      _planFormType=fp?fp.type:'training';
+      _planFormDur=fp?(fp.dur||60):60;
+      _planFormRpe=6;
+      seedPlanFormExercisesFromPlanned(null);
+      _planFormAddingExercise=false;
+      renderPlan();
+      return;
+    }
+    _planFormLink=ps?linkOfPlanned(ps,_planFormPlanIdx):null;      // only a report STARTED from a planned session is linked to it; an extra session gets none of the fields
     _planFormType=ps?ps.type:((pl&&pl.type!=='rest')?pl.type:'technical');
     _planFormDur=ps?ps.dur:((pl&&pl.dur)||75);
     _planFormRpe=ps?ps.rpe:((pl&&pl.rpe)||6);
@@ -1563,6 +1576,32 @@ function submitPlanLog(day){
   var newSess={id:sessId,type:_planFormType,name:nm,rpe:_planFormRpe,duration:_planFormDur,tl:tl,note:_planFormNote,exercises:exercisesFinal};
   if(_planFormLink)Object.keys(_planFormLink).forEach(function(k){newSess[k]=_planFormLink[k];});      // plannedId / plannedIdx / plannedType: which planned session this report belongs to
   if(!ADA_UID||!window.db)return;
+  if(_planFormEditing){
+    // EDIT: change only THIS entry of the day's sessions[] (by its id, else its index), on the LATEST doc inside a transaction - never replace the array
+    // (another device's report, or the other reports of the day, stay as they are). The entry keeps every field it has (the planned link included).
+    var eRef=window.db.collection('checkins').doc(ADA_UID).collection('sessions').doc(iso),eId=_planFormOrigId,eIdx=_planFormPlanIdx,eRes=null;
+    window.db.runTransaction(function(tx){
+      return tx.get(eRef).then(function(snap){
+        var d=snap.exists?snap.data():{},legacy=!(d.sessions&&d.sessions.length),sarr=legacy?[]:d.sessions.slice(),at=-1;
+        if(legacy)at=0;
+        else if(eId){at=sarr.findIndex(function(x){return x&&x.id===eId;});}
+        else if(eIdx>=0&&eIdx<sarr.length)at=eIdx;
+        var cur=(legacy||at<0)?null:sarr[at],merged=Object.assign({},cur||{},newSess);
+        if(at<0)sarr.push(merged);else sarr[at]=merged;
+        var total=sarr.reduce(function(s,x){return s+(x&&x.tl||0);},0);
+        eRes={sarr:sarr,total:total};
+        if(legacy)tx.set(eRef,{date:iso,sessions:sarr,tl:total,rpe:_planFormRpe,duration:_planFormDur,type:_planFormType,name:nm,note:_planFormNote},{merge:true});      // an old single-session doc: keep its top-level copy in step, as before
+        else tx.update(eRef,{sessions:sarr,tl:total});
+      });
+    }).then(function(){
+      _allCheckins[iso]=Object.assign({},_allCheckins[iso]||{},{date:iso,sessions:eRes.sarr,tl:eRes.total});
+      _weekLoggedSessions[day]=eRes.sarr;
+      _planFormDay=null;_planFormEditing=false;_planFormOrigId=null;_planFormAddAnother=false;_planFormLink=null;_planFormExercises=[];_planFormAddingExercise=false;
+      renderWeek(weekOffset);
+      showSuccess('ok',t('ap.rep.saved'),t('ap.rep.savedSub',{rpe:_planFormRpe0,dur:_planFormDur0}));
+    }).catch(function(e){console.warn('submitPlanLog edit:',e.message);showSuccess('warn',t('ap.rep.failed'),'');});
+    return;
+  }
   if(_planFormAddAnother){
     // Append to existing sessions array — read first, then write
     var _appendDocData=null;

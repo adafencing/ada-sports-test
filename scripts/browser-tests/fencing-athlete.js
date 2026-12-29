@@ -82,7 +82,7 @@ const FAKE_GATE = `
     return q; }
   window.firebase = window.firebase || {}; window.firebase.firestore = window.firebase.firestore || {};
   window.firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: 1 }; }, arrayUnion: function (x) { return { __au: x }; }, arrayRemove: function (x) { return { __ar: x }; }, delete: function () { return { __del: 1 }; } };
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(function () { return r.set(d, o); }); }, update: function (r, d) { ops.push(function () { return r.update(d); }); }, commit: function () { return ops.reduce(function (pr, f) { return pr.then(f); }, Promise.resolve()); } }; } };
+  window.db = { runTransaction: function (fn) { var staged = []; return Promise.resolve(fn({ get: function (r) { return r.get(); }, update: function (r, d) { staged.push(function () { return r.update(d); }); }, set: function (r, d, o) { staged.push(function () { return r.set(d, o); }); } })).then(function () { return staged.reduce(function (pr, f) { return pr.then(f); }, Promise.resolve()); }); }, collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(function () { return r.set(d, o); }); }, update: function (r, d) { ops.push(function () { return r.update(d); }); }, commit: function () { return ops.reduce(function (pr, f) { return pr.then(f); }, Promise.resolve()); } }; } };
   window.ADA_USER = { uid: 'a1', role: 'athlete', orgId: 'u1', name: 'Ali Senior', email: 'ali@x', discipline: 'fencing', coachId: 'u1', teamId: 'Senior' };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -269,6 +269,36 @@ function startStatic(port, oldFile) {
   ok('an EXTRA session ("add session") gets none of plannedId / plannedIdx / plannedType and shows as a third row after the two planned ones', w3 && w3.data.sessions.length === 3 && ['plannedId', 'plannedIdx', 'plannedType'].every(k => !(k in w3.data.sessions[2])) && (await count('#t-sessions .sess')) === 3 && /Rated · RPE 3/.test(await row(2)) && /Rated · RPE 5/.test(await row(0)) && /Rated · RPE 6/.test(await row(1)), await row(2));
   await resetDay({ date: TODAY, sessions: [{ id: 'o1', type: 'technical', name: 'Technical', rpe: 6, duration: 45, tl: 270 }, { id: 'o2', type: 'tactical', name: 'Tactical', rpe: 3, duration: 60, tl: 180 }] });
   ok('OLD reports (no link fields) fall back to position: sessions[0] -> Footwork (RPE 6), sessions[1] -> Bouting (RPE 3)', /Rated · RPE 6/.test(await row(0)) && /Rated · RPE 3/.test(await row(1)) && (await count('#t-sessions .sess')) === 2, await row(0) + ' | ' + await row(1));
+  // ---- editing a report changes ONLY that entry (transaction on the latest doc) ----
+  const E = [{ id: 'e1', type: 'technical', name: 'Technical', rpe: 6, duration: 45, tl: 270, note: 'one', exercises: [], plannedId: 's3', plannedIdx: 0, plannedType: 'technical' },
+    { id: 'e2', type: 'tactical', name: 'Tactical', rpe: 3, duration: 60, tl: 180, note: 'two', exercises: [], plannedId: 's4', plannedIdx: 1, plannedType: 'tactical', keepMe: 'x' },
+    { id: 'e3', type: 'strength', name: 'Strength', rpe: 8, duration: 30, tl: 240, note: 'three', exercises: [] }];
+  await resetDay({ date: TODAY, sessions: JSON.parse(JSON.stringify(E)), tl: 690 });
+  await click('#t-sessions .sess[data-idx="1"] button[data-act="edit"]'); await sleep(500);
+  ok('3 reports on the day: editing the 2nd (Bouting) opens ITS values (RPE 3, 60 min)', (await vis('#sheet-report')) && (await txt('#rp-big')).indexOf('3 · ') === 0 && (await txt('#pf-dur')) === '60');
+  // a SECOND DEVICE meanwhile saves a new report in FRONT of these (indexes shift) - the edit must find its entry by id and keep the newcomer
+  const E0 = { id: 'e0', type: 'conditioning', name: 'Conditioning', rpe: 5, duration: 20, tl: 100, note: 'other device', exercises: [] };
+  await ev("window.__docs['" + SESSDOC + "'].sessions.unshift(" + JSON.stringify(E0) + "); true");
+  await ev("window.__writes=[]; _planFormRpe=9;_planFormDur=50;renderReport();true"); await click('#rp-save'); await sleep(500);
+  const ew = (await writes()).filter(w => w.path === SESSDOC);
+  const es = ew[0] && ew[0].data.sessions;
+  ok('the edit is ONE transaction write (update of sessions + tl) on the latest doc; the array has 4 entries (the other device\'s report was NOT lost)', ew.length === 1 && ew[0].op === 'update' && es && es.length === 4 && es[0].id === 'e0', JSON.stringify(ew).slice(0, 300));
+  ok('the other reports are byte-for-byte unchanged (e0 other device, e1, e3)', es && eq(es[0], E0) && eq(es[1], E[0]) && eq(es[3], E[2]), JSON.stringify(es && [es[0], es[1], es[3]]).slice(0, 300));
+  ok('the edited one (e2) has the new RPE 9 / 50 min / load 450, keeps its id, its planned link fields (s4 / 1 / tactical) and its other fields', es && es[2].id === 'e2' && es[2].rpe === 9 && es[2].duration === 50 && es[2].tl === 450 && es[2].plannedId === 's4' && es[2].plannedIdx === 1 && es[2].plannedType === 'tactical' && es[2].keepMe === 'x' && es[2].note === 'two', JSON.stringify(es && es[2]));
+  ok('the day total is the sum of the entries (100 + 270 + 450 + 240)', ew[0] && ew[0].data.tl === 1060);
+  ok('the Today row of the edited report shows the new rating (RPE 9), the row before it still RPE 6', /Rated · RPE 9/.test(await row(1)) && /Rated · RPE 6/.test(await row(0)), await row(0) + ' | ' + await row(1));
+  // ---- extra-session form defaults ----
+  const dflt = () => ev("JSON.stringify({t:_planFormType,d:_planFormDur,l:_planFormLink,n:_planFormExercises.length})").then(JSON.parse);
+  await resetDay({ date: TODAY, sessions: [{ id: 'f1', type: 'technical', name: 'Technical', rpe: 6, duration: 45, tl: 270, plannedId: 's3', plannedIdx: 0, plannedType: 'technical' }] });
+  await ev("openPlanForm(3,false,true,2); true");
+  ok('extra form, a planned session still has NO report (PM Bouting): type + duration come from it (tactical, 60 min); no link, nothing seeded', eq(await dflt(), { t: 'tactical', d: 60, l: null, n: 0 }), JSON.stringify(await dflt()));
+  await ev("cancelPlanForm(); true");
+  await resetDay({ date: TODAY, sessions: [{ id: 'f1', type: 'technical', name: 'Technical', rpe: 6, duration: 45, tl: 270, plannedId: 's3', plannedIdx: 0, plannedType: 'technical' }, { id: 'f2', type: 'tactical', name: 'Tactical', rpe: 4, duration: 30, tl: 120, plannedId: 's4', plannedIdx: 1, plannedType: 'tactical' }] });
+  await click('#add-extra'); await sleep(300);
+  ok('extra form, ALL planned sessions reported: neutral defaults (type training, 60 min) - not the first report\'s values', eq(await dflt(), { t: 'training', d: 60, l: null, n: 0 }) && (await txt('#pf-dur')) === '60', JSON.stringify(await dflt()));
+  await ev("cancelPlanForm(); openPlanForm(1,false,true,0); true");
+  ok('extra form on a day with NOTHING planned (Monday, rest): neutral defaults (training, 60 min)', eq(await dflt(), { t: 'training', d: 60, l: null, n: 0 }), JSON.stringify(await dflt()));
+  await ev("cancelPlanForm(); true");
   { const kd = JSON.parse(keepDay); await ev("window.__docs['" + SESSDOC + "']=" + JSON.stringify(kd.d) + ";_allCheckins['" + TODAY + "']=" + JSON.stringify(kd.c) + ";renderWeek(0);renderToday();loadLastCheckin('a1');true"); await sleep(400); }
 
   // ---- injury ----
