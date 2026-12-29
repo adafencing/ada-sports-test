@@ -565,12 +565,61 @@ var HubPlanned = (function () {
     return { byPlanned: by, extras: extras };
   }
 
+  /* ───────── Copy a week to other plans (desktop Weekly Plan + coach mobile Training) ─────────
+     The target week is the target plan's week that holds the SAME calendar dates (Sunday-Saturday), found with the target's OWN season start - never the same week number.
+     The write is one transaction per target that refuses when the target week changed since it was read (the same guard as runGuardedUpdate); nothing else is touched. */
+  function copyWeekMap(sourceWeekStartISO, tpl) {
+    var start = seasonStartOf(tpl && tpl.startDate), w = weekIndexForDate(start, sourceWeekStartISO), ws = weekStartDate(start, w);
+    return { w: w, inSeason: w >= 0 && w < NUM_WEEKS, from: toISO(ws), to: isoAdd(ws, 6) };
+  }
+  /* the source week as a plan to SAVE: all seven day keys, new session ids, every other field kept (type, label, duration, rpe, note, exercises ...), no "recommended" flag; a day without a session = the rest placeholder */
+  function cloneWeekPlan(plan, mkId) {
+    var out = {}, n = 0;
+    DAY_KEYS.forEach(function (dk) {
+      var list = (plan && Array.isArray(plan[dk]) ? plan[dk] : []).filter(function (x) { return x && x.type !== 'rest' && x.id !== 'rest'; });
+      if (!list.length) { out[dk] = [{ id: 'rest', type: 'rest', duration: 0, rpe: 0, label: '', recommended: false }]; return; }
+      out[dk] = list.map(function (x) { var c = JSON.parse(JSON.stringify(x)); n++; c.id = mkId ? mkId(c, n) : (String(c.type || 'session') + '_' + Date.now() + '_' + n + '_' + Math.random().toString(36).slice(2, 6)); c.recommended = false; return c; });
+    });
+    return out;
+  }
+  /* opts: {sourceWeekStart: ISO of the source week's first day, plan: the source week's effective plan, targets: [template ids], uid, confirm(info) -> boolean|Promise (called only for a target week that is already saved)}
+     -> {copied: [{id, name, w, from, to}], skipped: [{id, name, reason: 'outside' | 'cancelled' | 'conflict' | 'missing' | 'error', w?}]} */
+  async function copyWeekToPlans(db, orgId, opts) {
+    var res = { copied: [], skipped: [] }, col = db.collection('seasonTemplates').doc(orgId).collection('templates');
+    for (var k = 0; k < opts.targets.length; k++) {
+      var id = opts.targets[k], name = id;
+      try {
+        var tref = col.doc(id), ts = await tref.get();
+        if (!ts.exists) { res.skipped.push({ id: id, name: name, reason: 'missing' }); continue; }
+        var t = ts.data() || {}; name = t.name || '(untitled)';
+        var m = copyWeekMap(opts.sourceWeekStart, t);
+        if (!m.inSeason) { res.skipped.push({ id: id, name: name, reason: 'outside', w: m.w }); continue; }
+        var mref = tref.collection('microcycles').doc('week_' + m.w), ms = await mref.get(), md = ms.exists ? (ms.data() || {}) : {};
+        var saved = !!(md.plan && typeof md.plan === 'object' && Object.keys(md.plan).length), base = ms.exists ? (md.updatedAt || null) : null;
+        var info = { id: id, name: name, w: m.w, weekNo: m.w + 1, from: m.from, to: m.to };
+        if (saved && !(await opts.confirm(info))) { res.skipped.push({ id: id, name: name, reason: 'cancelled', w: m.w }); continue; }
+        var doc = { weekIdx: m.w, plan: cloneWeekPlan(opts.plan), updatedAt: new Date().toISOString(), updatedBy: opts.uid || null };
+        var wrote = await db.runTransaction(function (tx) {
+          return tx.get(mref).then(function (sn) {
+            var cur = sn.exists ? ((sn.data() || {}).updatedAt || null) : null;
+            if (cur !== base) return false;
+            tx.set(mref, doc, { merge: true });
+            return true;
+          });
+        });
+        if (wrote) res.copied.push({ id: id, name: name, w: m.w, from: m.from, to: m.to }); else res.skipped.push({ id: id, name: name, reason: 'conflict', w: m.w });
+      } catch (e) { console.warn('[ADA] copy week failed for', id, e); res.skipped.push({ id: id, name: name, reason: 'error' }); }
+    }
+    clearCache();
+    return res;
+  }
+
   // THE RPE colour rule (coach mobile + coach desktop): 1-4 green, 5-7 amber, 8-10 red
   function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }
 
   return {
     NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, templateForAthlete: templateForAthlete, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
-    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, matchReports: matchReports, rpeBand: rpeBand, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
+    followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, matchReports: matchReports, rpeBand: rpeBand, copyWeekMap: copyWeekMap, cloneWeekPlan: cloneWeekPlan, copyWeekToPlans: copyWeekToPlans, loadTemplates: loadTemplates, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };
 })();

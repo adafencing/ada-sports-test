@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e4b7893e"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -57,7 +57,7 @@ body{min-height:0}
 #hub-menu-ada{display:none!important}
 /* assistant coach: Training and Season are view only (body.m-ro, set on ada:ready; every writer is also refused in roInstallHooks) */
 body.m-ro .td-add,body.m-ro .se-more,body.m-ro #comp-result-btn,body.m-ro #comp-add-toggle,body.m-ro #comp-add-form,body.m-ro [id^=comp-del-],body.m-ro [id^=comp-edit-mob-],
-body.m-ro #sess-save-btn,body.m-ro #sess-delete-btn,body.m-ro .mob-ex-add-btn,body.m-ro #mob-ex-group-btn{display:none!important}
+body.m-ro #wn-more,body.m-ro #sess-save-btn,body.m-ro #sess-delete-btn,body.m-ro .mob-ex-add-btn,body.m-ro #mob-ex-group-btn{display:none!important}
 body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.m-ro #mob-exercise-rec-section{pointer-events:none}
 .pf-apps{flex-shrink:0;padding:8px 12px 0}
 .pf-apps-list{display:flex;flex-direction:column;margin-top:6px;border:1px solid var(--bdr2);border-radius:10px;background:#fff;overflow:hidden}
@@ -141,6 +141,9 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .td-nav-c{flex:1;text-align:center;min-width:0}
 .td-nav-c b{display:block;font-size:.95rem}
 .td-nav-c span{font-size:.75rem;color:var(--ts-muted)}
+.cw-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px;font-size:.95rem}
+.cw-row input{width:20px;height:20px;flex-shrink:0}
+.cw-toast{position:fixed;left:12px;right:12px;bottom:76px;z-index:9999;background:#14301F;color:#fff;border-radius:12px;padding:10px 14px;font-size:.84rem;font-weight:600;white-space:pre-line;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.2)}
 .td-day{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px}
 .td-day.today{border-color:var(--ts-mint);box-shadow:0 0 0 1px var(--ts-mint)}
 .td-day.wkend{background:#F8FAF9}
@@ -396,7 +399,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=b653ccd0"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <div class="shell" id="shell">
@@ -1237,6 +1240,7 @@ function renderTraining() {
   var next = el('button', 'm-btn ghost', '›'); next.type = 'button'; next.id = 'wn-next'; next.setAttribute('aria-label', hubT('mob.nextWeek'));
   next.addEventListener('click', function () { changeWeek(1); });
   nav.appendChild(prev); nav.appendChild(mid); nav.appendChild(next);
+  if (copyWeekAllowed()) { var more = el('button', 'm-btn ghost', '\u22EF'); more.type = 'button'; more.id = 'wn-more'; more.setAttribute('aria-label', hubT('mob.cw.menu')); more.addEventListener('click', openCopyWeekSheet); nav.appendChild(more); }
   root.appendChild(nav);
 
   // competition of the week (+ its result sheet)
@@ -1286,6 +1290,55 @@ function renderTraining() {
   if (isAthleteMode()) athDecorateWeek();
 }
 
+
+/* ── Copy week to other plans (head coach, team plan view): the target is the target plan's week with the SAME calendar dates (HubPlanned.copyWeekToPlans: the target's own season start).
+   Source = the week as Training shows it: the saved microcycle (read fresh), else the recommended week. Individual days and the source week are never written. ── */
+function copyWeekAllowed() { var u = window.ADA_USER; return !!u && u.role === 'coach' && !planViewOnly() && !isAthleteMode() && !!currentSeasonTarget && currentSeasonTarget.kind === 'template'; }
+function cwFmt(iso) { return hubFmtDate(iso, 'short'); }
+function cwToast(msg) {
+  var t = $('cw-toast'); if (!t) { t = el('div', 'cw-toast'); t.id = 'cw-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.style.display = 'block'; clearTimeout(cwToast._t); cwToast._t = setTimeout(function () { t.style.display = 'none'; }, 9000);
+}
+async function openCopyWeekSheet() {
+  if (!copyWeekAllowed()) return;
+  var dates = getWeekDates(), w = getWeekIdxForDate(dates[0]), body = el('div');
+  body.appendChild(el('div', 'm-msg', hubT('mob.cw.sub', { w: w + 1, from: cwFmt(dates[0]), to: cwFmt(dates[6]) })));
+  var list = el('div'); list.id = 'cw-list'; list.appendChild(el('div', 'm-msg', hubT('common.loading'))); body.appendChild(list);
+  var go = el('button', 'm-btn', hubT('mob.cw.go')); go.type = 'button'; go.id = 'cw-go'; go.disabled = true; go.addEventListener('click', executeCopyWeek); body.appendChild(go);
+  openSheet(hubT('mob.cw.menu'), body);
+  var tpls = [];
+  HubPlanned.clearCache();
+  try { tpls = await HubPlanned.loadTemplates(window.db, coach.orgId); } catch (e) { console.warn('[ADA] plans list failed', e); }
+  if (!$('cw-list')) return;
+  var cur = currentSeasonTarget.templateId, others = tpls.filter(function (t) { return t.id !== cur; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  list.textContent = '';
+  if (!others.length) { list.appendChild(el('div', 'm-msg', hubT('mob.cw.none'))); return; }
+  others.forEach(function (t) {
+    var lb = el('label', 'cw-row'), cb = el('input'); cb.type = 'checkbox'; cb.value = t.id; cb.dataset.name = t.name;
+    lb.appendChild(cb); lb.appendChild(el('span', null, t.name)); list.appendChild(lb);
+  });
+  go.disabled = false;
+}
+async function executeCopyWeek() {
+  if (!copyWeekAllowed()) return;
+  var ids = Array.prototype.slice.call(document.querySelectorAll('#cw-list input:checked')).map(function (c) { return c.value; });
+  if (!ids.length) { cwToast(hubT('mob.cw.pick')); return; }
+  var go = $('cw-go'); if (go) go.disabled = true;
+  var dates = getWeekDates(), w = getWeekIdxForDate(dates[0]), res;
+  try {
+    await flushPendingSaves();
+    var snap = await seasonDocRef(window.db, currentSeasonTarget).collection('microcycles').doc('week_' + w).get();
+    var saved = snap.exists && snap.data() && snap.data().plan && Object.keys(snap.data().plan).length ? snap.data().plan : null;
+    var src = JSON.parse(JSON.stringify(HubPlanned.effectiveWeek(teamTpl(competitions), saved, w).plan));
+    res = await HubPlanned.copyWeekToPlans(window.db, coach.orgId, { sourceWeekStart: dates[0], plan: src, targets: ids, uid: window.ADA_USER.uid,
+      confirm: function (i) { return window.confirm(hubT('mob.cw.replace', { plan: i.name, n: i.weekNo, from: cwFmt(i.from), to: cwFmt(i.to) })); } });
+  } catch (e) { console.error('[ADA] copy week failed', e); cwToast(hubT('mob.cw.error')); if (go) go.disabled = false; return; }
+  closeSheet();
+  var lines = [];
+  if (res.copied.length) lines.push(hubT('mob.cw.done', { list: res.copied.map(function (c) { return c.name + ' W' + (c.w + 1); }).join(', ') }));
+  if (res.skipped.length) lines.push(hubT('mob.cw.skipped', { list: res.skipped.map(function (s) { return s.name + ' (' + hubT('mob.cw.why.' + s.reason) + ')'; }).join(', ') }));
+  cwToast(lines.join('\n') || hubT('mob.cw.nothing'));
+}
 
 // The structured exercise builder (session exercises: My library / Built-in / Custom picker, sets, supersets).
 /* The phase / type exercise recommendations: the text is in hub-i18n (mob.rec.<phase>.<type>.<n>, EN + AR); only how many there are stays here. */

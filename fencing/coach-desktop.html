@@ -598,6 +598,8 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 /* ── Save error toast ── */
 #save-error-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#ef4444;color:#fff;font-family:'JetBrains Mono',monospace;font-size:0.78rem;font-weight:700;padding:10px 18px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.18);display:none;align-items:center;gap:10px;max-width:520px;text-align:center;}
 #save-error-toast.visible{display:flex;}
+#copyto-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9999;background:#14301F;color:#fff;font-family:'JetBrains Mono',monospace;font-size:0.78rem;font-weight:700;padding:10px 18px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.18);display:none;max-width:560px;text-align:center;white-space:pre-line;}
+#copyto-toast.visible{display:block;}
 #micro-conflict-banner{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10000;background:#b45309;color:#fff;font-family:'JetBrains Mono',monospace;font-size:0.8rem;font-weight:700;padding:10px 16px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.25);display:none;align-items:center;gap:12px;max-width:560px;}
 #micro-conflict-banner.visible{display:flex;}
 #micro-conflict-banner button{background:#fff;border:none;color:#b45309;font-size:0.78rem;font-weight:800;padding:6px 12px;border-radius:6px;cursor:pointer;flex-shrink:0;min-height:32px;}
@@ -1016,9 +1018,13 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
             <div style="font-size:0.85rem;color:var(--muted);margin-top:4px;" id="micro-phase-subtitle"></div>
           </div>
           <div class="row gap-8" style="align-items:center;">
+            <!-- the SAME plan / athlete selection as the Season page (one state: currentSeasonTarget + _indiv) -->
+            <select class="nav-btn" id="micro-plan-select" aria-label="Team plan" onchange="microPlanPick(this.value)"></select>
+            <select class="nav-btn purple" id="micro-indiv-select" aria-label="Individual plan" onchange="indivPick(this.value)" disabled title="No individual plans in this team"><option value="">— None —</option></select>
             <button class="nav-btn" id="micro-delete-btn" onclick="toggleDeleteMode()" style="display:none;">&#x1F5D1; Delete</button>
             <button class="nav-btn" onclick="confirmApplyTemplate()">&#128161; Phase Recommendation</button>
             <button class="nav-btn" onclick="openCopyPlanModal()">&#128203; Copy Plan</button>
+            <button class="nav-btn" id="micro-copyto-btn" onclick="openCopyWeekToModal()" style="display:none;">&#128203; Copy week to&hellip;</button>
             <span id="autosave-status" style="font-family:var(--mono);font-size:0.72rem;color:var(--kgreen);opacity:0;transition:opacity 0.6s;margin-right:6px;"></span>
           </div>
         </div>
@@ -1046,6 +1052,20 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
               <div style="font-family:var(--mono);font-size:0.72rem;text-transform:uppercase;color:var(--muted);">Total TL</div>
             </div>
             <div id="mc-monotony-strain" style="flex:1;min-width:220px;"></div>
+          </div>
+        </div>
+
+        <!-- Copy week to other plans (head coach, team mode) -->
+        <div class="modal-overlay" id="copyto-overlay" onclick="closeCopyWeekToModal(event)" style="display:none;">
+          <div class="modal-box" onclick="event.stopPropagation()" style="max-width:380px;">
+            <div class="modal-title">Copy week to&hellip;</div>
+            <div class="modal-sub" id="copyto-sub"></div>
+            <div id="copyto-list" style="margin-top:12px;max-height:260px;overflow:auto;"></div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:10px;">Each plan gets the week with the same calendar dates. The source week and the individual days are not touched.</div>
+            <div class="modal-actions" style="margin-top:16px;">
+              <button class="nav-btn" onclick="closeCopyWeekToModal()">Cancel</button>
+              <button class="nav-btn primary" id="copyto-go" onclick="executeCopyWeekTo()">Copy</button>
+            </div>
           </div>
         </div>
 
@@ -4159,7 +4179,18 @@ function closeTemplateSwitcherOnOutside(e) {
   const wrap = document.getElementById('template-switcher-wrap');
   if (!wrap.contains(e.target)) closeTemplateSwitcher();
 }
+function paintMicroPlanSelect() {
+  var s = document.getElementById('micro-plan-select'); if (!s) return;
+  s.textContent = '';
+  var cur = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null;
+  if (!cur) { var o0 = document.createElement('option'); o0.value = ''; o0.textContent = currentSeasonTarget ? 'Legacy season' : '—'; s.appendChild(o0); s.disabled = true; return; }
+  s.disabled = false;
+  seasonTemplatesCache.forEach(function (t) { var o = document.createElement('option'); o.value = t.id; o.textContent = t.name + (t.isDefault ? ' (default)' : ''); if (t.id === cur) o.selected = true; s.appendChild(o); });
+  s.value = cur;
+}
+function microPlanPick(id) { if (id) switchSeasonTarget(id); }
 function refreshTemplateSwitcherLabel() {
+  paintMicroPlanSelect();
   const el = document.getElementById('template-switcher-label');
   if (!el || !currentSeasonTarget) return;
   if (currentSeasonTarget.kind === 'template') {
@@ -4674,13 +4705,16 @@ var _indiv = { tplId: null, athleteId: null, tok: 0, list: [] };
 function indivSelectEl() { return document.getElementById('indiv-select'); }
 function indivPaint(list) {
   _indiv.list = list || [];
-  var s = indivSelectEl(); if (!s) return;
   var cur = _indiv.athleteId || '';
-  s.innerHTML = '<option value="">— None —</option>' + (list || []).map(function (a) { return '<option value="' + a.id + '">' + String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
-  s.value = cur; if (s.value !== cur) { s.value = ''; }
-  var empty = !list || !list.length;
-  s.disabled = empty; s.title = empty ? 'No individual plans in this team' : '';
+  ['indiv-select', 'micro-indiv-select'].forEach(function (id) {      // the Season page and the Weekly Plan page show the one selection
+    var s = document.getElementById(id); if (!s) return;
+    s.innerHTML = '<option value="">— None —</option>' + (list || []).map(function (a) { return '<option value="' + a.id + '">' + String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join('');
+    s.value = cur; if (s.value !== cur) { s.value = ''; }
+    var empty = !list || !list.length;
+    s.disabled = empty; s.title = empty ? 'No individual plans in this team' : '';
+  });
 }
+function indivSync() { var cur = _indiv.athleteId || ''; ['indiv-select', 'micro-indiv-select'].forEach(function (id) { var s = document.getElementById(id); if (s) s.value = cur; }); }
 function indivReset() {
   athDrop(); _indiv.athleteId = null;
   var tpl = currentSeasonTarget && currentSeasonTarget.kind === 'template' ? currentSeasonTarget.templateId : null, tok = ++_indiv.tok;
@@ -4690,10 +4724,10 @@ function indivReset() {
 }
 // "— None —" = the team plan itself; an athlete = the SAME Season grid / Weekly Plan, showing that athlete's individual season (athlete mode)
 function indivPick(uid) {
-  if (!uid) { _indiv.athleteId = null; leaveAthleteMode(); return; }
-  var s = indivSelectEl(), o = s && s.options[s.selectedIndex], nm = o ? o.textContent : '';
-  _indiv.athleteId = uid;
-  enterAthleteMode(uid, nm).then(function (ok) { if (!ok && _indiv.athleteId === uid) { _indiv.athleteId = null; var s2 = indivSelectEl(); if (s2) s2.value = ''; } });
+  if (!uid) { _indiv.athleteId = null; indivSync(); leaveAthleteMode(); return; }
+  var who = (_indiv.list || []).filter(function (a) { return a.id === uid; })[0], nm = who ? who.name : '';
+  _indiv.athleteId = uid; indivSync();
+  enterAthleteMode(uid, nm).then(function (ok) { if (!ok && _indiv.athleteId === uid) { _indiv.athleteId = null; indivSync(); } });
 }
 
 /* ════════════════════════════════════════════════
@@ -4940,6 +4974,8 @@ function renderMicro() {
   // Load athlete checkins in background if not yet loaded from Roster tab
   if(!timDataLoaded && !_timCheckinsLoading) loadTimCheckinsForMicro();
   document.getElementById('micro-week-label').textContent = `W${w+1}`;
+  paintMicroPlanSelect(); indivSync();
+  var cwb = document.getElementById('micro-copyto-btn'); if (cwb) cwb.style.display = copyWeekToAllowed() ? '' : 'none';
   document.getElementById('micro-phase-subtitle').innerHTML =
     `${getWeekDateLabel(w)} &nbsp;·&nbsp; <span style="color:${pc.color};font-weight:700;">${pc.label}</span>${weekEvents[w] ? ' &nbsp;·&nbsp; ' + weekEvents[w].label : ''}`;
 
@@ -5376,6 +5412,50 @@ function openCopyPlanModal() {
   }
   document.getElementById('copy-from-label').textContent = currentMicroWeek + 1;
   document.getElementById('copy-plan-overlay').style.display = 'flex';
+}
+
+/* ── Copy week to other plans (head coach, team mode): the target is the target plan's week with the SAME calendar dates (HubPlanned.copyWeekMap, the target's own season start) ── */
+function copyWeekToAllowed() { return !!(window.ADA_USER && window.ADA_USER.role === 'coach') && !isAthleteMode() && !!currentSeasonTarget && currentSeasonTarget.kind === 'template'; }
+function cwFmt(iso) { return parseLocalDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+function cwSourceStart() { return toISO(getWeekStartDate(currentMicroWeek)); }
+function cwToast(msg) { var t = document.getElementById('copyto-toast'); if (!t) { alert(msg); return; } t.textContent = msg; t.classList.add('visible'); clearTimeout(cwToast._t); cwToast._t = setTimeout(function () { t.classList.remove('visible'); }, 9000); }
+async function openCopyWeekToModal() {
+  if (!copyWeekToAllowed()) return;
+  var list = document.getElementById('copyto-list'); list.textContent = 'Loading…';
+  document.getElementById('copyto-sub').textContent = 'Copy W' + (currentMicroWeek + 1) + ' (' + cwFmt(cwSourceStart()) + ' – ' + cwFmt(toISO(new Date(getWeekStartDate(currentMicroWeek).getFullYear(), getWeekStartDate(currentMicroWeek).getMonth(), getWeekStartDate(currentMicroWeek).getDate() + 6))) + ') to the plans you tick';
+  document.getElementById('copyto-overlay').style.display = 'flex';
+  HubPlanned.clearCache();
+  var tpls = [];
+  try { tpls = await HubPlanned.loadTemplates(window.db, window.ADA_USER.orgId); } catch (e) { console.warn('[ADA] plans list failed', e); }
+  var cur = currentSeasonTarget.templateId, others = tpls.filter(function (t) { return t.id !== cur; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  list.textContent = '';
+  if (!others.length) { list.textContent = 'There is no other plan.'; document.getElementById('copyto-go').disabled = true; return; }
+  document.getElementById('copyto-go').disabled = false;
+  others.forEach(function (t) {
+    var lb = document.createElement('label'); lb.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 2px;cursor:pointer;font-size:0.85rem;';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = t.id; cb.dataset.name = t.name;
+    lb.appendChild(cb); lb.appendChild(document.createTextNode(t.name)); list.appendChild(lb);
+  });
+}
+function closeCopyWeekToModal(e) { if (e && e.target !== document.getElementById('copyto-overlay')) return; document.getElementById('copyto-overlay').style.display = 'none'; }
+async function executeCopyWeekTo() {
+  if (!copyWeekToAllowed()) return;
+  var ids = Array.prototype.slice.call(document.querySelectorAll('#copyto-list input:checked')).map(function (c) { return c.value; });
+  if (!ids.length) { cwToast('Tick at least one plan.'); return; }
+  var go = document.getElementById('copyto-go'); go.disabled = true;
+  var src = JSON.parse(JSON.stringify(getMicroPlan(currentMicroWeek)));          // the week as shown: saved, else the recommended one
+  var res;
+  try {
+    res = await HubPlanned.copyWeekToPlans(window.db, window.ADA_USER.orgId, { sourceWeekStart: cwSourceStart(), plan: src, targets: ids, uid: window.ADA_USER.uid,
+      confirm: function (i) { return window.confirm('Replace ' + i.name + ' week ' + i.weekNo + ' (' + cwFmt(i.from) + ' – ' + cwFmt(i.to) + ')?'); } });
+  } catch (e) { console.error('[ADA] copy week failed', e); showSaveError('Copy week failed: ' + (e.code || e.message || e)); go.disabled = false; return; }
+  go.disabled = false;
+  document.getElementById('copyto-overlay').style.display = 'none';
+  var lines = [];
+  if (res.copied.length) lines.push('Copied to ' + res.copied.map(function (c) { return c.name + ' W' + (c.w + 1); }).join(', '));
+  var why = { outside: 'week is outside its season', cancelled: 'not replaced', conflict: 'changed elsewhere, reload and retry', missing: 'plan not found', error: 'save failed' };
+  if (res.skipped.length) lines.push('Skipped: ' + res.skipped.map(function (s) { return s.name + ' (' + (why[s.reason] || s.reason) + ')'; }).join(', '));
+  cwToast(lines.join('\n') || 'Nothing copied.');
 }
 
 function closeCopyPlanModal(e) {
@@ -7579,6 +7659,7 @@ function showSaveError(msg) {
 <script src="/fencing-hub/assets/hub-planned.js?v=bac589a8"></script>
 <script src="/assets/plan-copy.js"></script>
 <div id="micro-conflict-banner" role="alert"><span id="micro-conflict-msg">This week was changed elsewhere. Reload to see the latest version.</span><button type="button" onclick="reloadMicroFromFirestore()">Reload</button></div>
+<div id="copyto-toast" role="status"></div>
 <div id="save-error-toast"><span id="save-error-msg"></span><button onclick="document.getElementById('save-error-toast').classList.remove('visible')">✕</button></div>
 <script src="/assets/pwa-register.js"></script>
 </body>
