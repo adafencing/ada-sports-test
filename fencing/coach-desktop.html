@@ -325,6 +325,20 @@ body.paint-mode .s-week-block:hover{filter:brightness(1.18) !important;outline:2
 .mc-sess-name{font-size:0.9rem;font-weight:800;letter-spacing:-0.01em;}
 .mc-sess-meta{font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-top:3px;font-weight:500;}
 .mc-reported-cell{background:rgba(74,222,128,0.06);border:1px solid rgba(74,222,128,0.18);border-radius:7px;padding:5px 6px;text-align:center;}
+.mc-rep-chip{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:10px;font-family:var(--mono);font-size:0.68rem;font-weight:700;cursor:pointer;border:1px solid rgba(34,197,94,0.4);background:rgba(34,197,94,0.12);color:#15803d;white-space:nowrap;}
+.mc-rep-chip.none{border-color:var(--border2);background:rgba(148,163,184,0.12);color:var(--muted);}
+.mc-rep-extra{display:block;width:100%;margin-top:4px;padding:3px 0;border:0;background:transparent;font-family:var(--mono);font-size:0.68rem;color:var(--muted);text-align:left;cursor:pointer;}
+.mc-rep-extra:hover{color:var(--kgreen);}
+#rep-pop{position:fixed;z-index:9000;min-width:300px;max-width:440px;max-height:70vh;overflow:auto;background:var(--surface,#fff);border:1px solid var(--border2);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.22);padding:10px 12px;font-size:0.8rem;}
+#rep-pop .rp-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;margin-bottom:4px;}
+#rep-pop .rp-x{border:0;background:transparent;font-size:1rem;cursor:pointer;color:var(--muted);}
+#rep-pop .rp-s{font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-bottom:8px;}
+#rep-pop table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:0.72rem;}
+#rep-pop th{text-align:left;color:var(--muted);font-weight:600;padding:2px 6px 4px 0;}
+#rep-pop td{padding:3px 6px 3px 0;border-top:1px solid var(--border2);}
+#rep-pop .rp-name{border:0;background:transparent;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer;}
+#rep-pop .rp-note td{color:var(--muted);font-family:inherit;white-space:pre-wrap;}
+#rep-pop .rp-nr{margin-top:8px;font-size:0.72rem;color:var(--muted);}
 .mc-add-btn{width:100%;padding:6px;border-radius:7px;border:1px dashed var(--border2);background:transparent;color:var(--muted);font-size:0.78rem;cursor:pointer;transition:all 0.12s;margin-top:4px;font-family:'Epilogue',sans-serif;}
 .mc-add-btn:hover{border-color:var(--kgreen);color:var(--kgreen);background:rgba(5,150,105,0.04);}
 .mc-day-tl{text-align:center;padding:4px 0;}
@@ -5020,6 +5034,7 @@ function renderMicro() {
             <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);">Rest Day</div>
           </div>`;
         const tl = sess.duration * sess.rpe;
+        const repK = sessions.slice(0, si).filter(x => x.type !== 'rest').length;   // ordinal among the day's non-rest sessions (the report chip's key)
         return `
           <div class="mc-sess-card" onclick="_deleteMode?toggleSessDelete(${w},'${day}',${si},this):openSessEditor(${w},'${day}',${si})"
             style="background:${st.color}12;border-color:${st.color}55;">
@@ -5028,36 +5043,11 @@ function renderMicro() {
             <div class="mc-sess-meta">${sess.duration} min · RPE ${sess.rpe} · TL ${tl}</div>
             <div class="mc-tl-bar-wrap"><div class="mc-tl-bar" style="width:${Math.min(100,tl/8)}%;background:${st.color};"></div></div>
             ${sess.recommended ? `<div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted2);margin-top:4px;">recommended for phase</div>` : ''}
+            <div class="mc-rep-chip-host" data-iso="${dateISO}" data-k="${repK}"></div>
           </div>`;
       }).join('')}
       <button class="mc-add-btn" onclick="openSessEditor(${w},'${day}',null)">+ Add</button>
-      ${(function(){
-        if(!timDataLoaded||!athRoster().length)return '';
-        var loggedRows=athRoster().map(function(ath){
-          var athUid=ath.uid||ath.id;
-          var ci=(timCheckinMap[athUid]||[]).find(function(c){return c.date===dateISO;});
-          if(!ci||!getTotalTL(ci))return '';
-          var sessArr=ci.sessions&&ci.sessions.length?ci.sessions:[{type:ci.type||'training',name:ci.name||'Training',rpe:ci.rpe||0,duration:ci.duration||0,tl:ci.tl||0}];
-          return sessArr.map(function(s){
-            var st=getSessionType(s.type);
-            var isPolar=s.source==='polar';
-            return '<div style="margin-top:4px;padding:5px 7px;background:'+st.color+'0e;border:1px solid '+st.color+'40;border-left:2px solid '+st.color+';border-radius:6px">'
-              +'<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px">'
-              +'<span style="font-size:0.72rem;font-weight:700;color:'+st.color+'">'+st.name+'</span>'
-              +(isPolar?'<span style="font-size:0.65rem;color:#4F46E5" title="Synced from Polar">&#x231A;</span>':'')
-              +'<span style="font-family:var(--mono);font-size:0.6rem;color:var(--muted2);margin-left:auto;white-space:nowrap">TL '+(s.tl||s.rpe*s.duration)+'</span>'
-              +'<div class="comp-del-btn" style="font-size:0.68rem;padding:2px;" onclick="event.stopPropagation();deleteAthleteCheckin(\''+athUid+'\',\''+dateISO+'\')" title="Delete this logged session">&#10005;</div>'
-              +'</div>'
-              +'<div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted)">'+s.duration+'m · '+(isPolar?'HR-based (Polar)':'RPE '+s.rpe)+'</div>'
-              +'<div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(ath.name||'Athlete')+'</div>'
-              +'</div>';
-          }).join('');
-        }).join('');
-        if(!loggedRows)return '';
-        return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border2)">'
-          +'<div style="font-family:var(--mono);font-size:0.58rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted2);margin-bottom:3px">&#x2713; Reported</div>'
-          +loggedRows+'</div>';
-      })()}
+      <div class="mc-rep-extra-host" data-iso="${dateISO}"></div>
     </div>`;
   }).join('');
 
@@ -5113,6 +5103,7 @@ function renderMicro() {
 
   // ── Reported TL (async, team avg from loaded checkins)
   renderReportedTL(w);
+  renderReportChips(w);
 
   // Contextual tooltip: show when every day in this week is rest/empty
   var ttWeeklyEl = document.getElementById('ctx-tip-weekly');
@@ -5120,24 +5111,6 @@ function renderMicro() {
     var allRest = DAYS.every(function(d){ return (plan[d]||[]).every(function(s){ return s.type==='rest'; }); });
     ttWeeklyEl.style.display = (allRest && !localStorage.getItem('ada:tt:weekly')) ? 'flex' : 'none';
   }
-}
-
-// Coach-side deletion of an athlete's self-logged check-in session.
-// Deletes the whole checkins/{athleteUid}/sessions/{iso} doc — same scope
-// as the athlete's own deletePlanLog (removes the full day's log, not a
-// single session within a multi-session day). Mirrors coach-mobile.html's
-// deleteAthleteCheckin.
-function deleteAthleteCheckin(athleteUid, iso){
-  if(!window.db || !athleteUid || !iso) return;
-  if(!confirm('Delete this athlete\'s logged session? This cannot be undone.')) return;
-  window.db.collection('checkins').doc(athleteUid).collection('sessions').doc(iso).delete()
-    .then(function(){
-      if(timCheckinMap[athleteUid]){
-        timCheckinMap[athleteUid] = timCheckinMap[athleteUid].filter(function(c){ return c.date !== iso; });
-      }
-      renderMicro();
-    })
-    .catch(function(e){ console.warn('deleteAthleteCheckin:', e.message); alert('Could not delete session — please try again.'); });
 }
 
 async function renderReportedTL(weekIdx) {
@@ -5176,6 +5149,138 @@ async function renderReportedTL(weekIdx) {
     </div>`;
   }).join('');
 }
+
+/* ═══ Weekly Plan: one report chip per planned session (replaces the stacked per-athlete "Reported" cards) ═══
+   Expected = athletes whose EFFECTIVE day contains the session. Effective day = HubPlanned.getAthleteRange (individual day document -> the athlete's own plan: templateId / team
+   -> org default), the same resolver the coach mobile uses. Athlete mode: the displayed (athlete's) week itself. A session card is matched to an athlete's entry by id, else by
+   same position + type among the day's non-rest sessions. Reported = that entry's report from HubPlanned.matchReports. Reports matching no card go to the "extra sessions" line.
+   Check-ins are loaded for the last 28 days only, so older days get no chip (unknown, not "0 reported"); future days get none either. */
+var RPE_COL = { green: '#1F9D55', amber: '#E0A100', red: '#D64545' };
+function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }   // THE colour rule (same as coach-mobile): 1-4 green, 5-7 amber, 8-10 red
+function repEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function repFmt(v) { return String(Math.round(+v * 10) / 10); }
+function repRpe(s) { var v = s ? +s.rpe : 0; return v > 0 ? Math.min(10, v) : null; }
+function repTL(s) { var t = s ? +s.tl : 0; if (t > 0) return t; var r = repRpe(s), d = s ? +s.duration : 0; return r && d > 0 ? r * d : 0; }
+function repDone(s) { return !!s && (repRpe(s) !== null || repTL(s) > 0); }
+function repReportsOf(doc) {      // the sessions of a check-in doc in the athlete app's order (sessions[], else the legacy top-level session)
+  if (!doc) return [];
+  if (Array.isArray(doc.sessions) && doc.sessions.length) return doc.sessions;
+  return doc.type ? [{ type: doc.type, name: doc.name, rpe: doc.rpe, duration: doc.duration, tl: doc.tl, note: doc.note }] : [];
+}
+function repDM(iso) { return iso.slice(8) + '/' + iso.slice(5, 7); }
+function repTypeName(t) { var st = getSessionType(t); return st ? st.name : String(t || ''); }
+var _repTok = 0, _repData = {}, _repMemo = { key: '', map: null };
+async function repPlannedMap(w, plan, dates, roster) {        // {uid: {iso: [planned entries, rest left out]}}
+  var out = {};
+  if (isAthleteMode()) {
+    var u0 = roster[0].uid || roster[0].id; out[u0] = {};
+    dates.forEach(function (iso, i) { out[u0][iso] = (plan[DAYS[i]] || []).filter(function (x) { return x && x.type !== 'rest'; }); });
+    return out;
+  }
+  var key = 'team|' + w + '|' + JSON.stringify(plan) + '|' + roster.map(function (a) { return a.id; }).join(',');
+  if (_repMemo.key === key && _repMemo.map) return _repMemo.map;
+  HubPlanned.clearCache();                                     // the displayed week may have been edited since the last read
+  await Promise.all(roster.map(async function (a) {
+    try { out[a.uid || a.id] = await HubPlanned.getAthleteRange(window.db, window.ADA_USER.orgId, a.id, a.team || null, dates[0], dates[6], a.templateId || null); }
+    catch (e) { console.warn('[ADA] report chips: plan of', a.id, e && e.message); out[a.uid || a.id] = {}; }
+  }));
+  _repMemo = { key: key, map: out };
+  return out;
+}
+async function renderReportChips(w) {
+  var tok = ++_repTok; closeRepPop();
+  var hosts = document.querySelectorAll('.mc-rep-chip-host, .mc-rep-extra-host');
+  _repData = {};
+  if (!hosts.length || !timDataLoaded || !window.db || !window.ADA_USER || typeof HubPlanned === 'undefined') return;
+  var roster = athRoster(); if (!roster.length) return;
+  var plan = getMicroPlan(w), athMode = isAthleteMode();
+  var dates = DAYS.map(function (_, i) { var d = new Date(getWeekStartDate(w)); d.setDate(d.getDate() + i); return toISO(d); });
+  var planned = await repPlannedMap(w, plan, dates, roster);
+  if (tok !== _repTok) return;
+  var todayISO = toISO(new Date()), s28 = new Date(); s28.setDate(s28.getDate() - 28); var since = toISO(s28);
+  dates.forEach(function (iso, di) {
+    if (iso > todayISO || iso < since) return;
+    var cards = (plan[DAYS[di]] || []).filter(function (x) { return x && x.type !== 'rest'; });
+    var per = cards.map(function () { return { exp: [], rep: [] }; }), extras = [];
+    roster.forEach(function (a) {
+      var uid = a.uid || a.id, ents = (planned[uid] && planned[uid][iso]) || [];
+      var ci = (timCheckinMap[uid] || []).find(function (c) { return c.date === iso; }), logged = repReportsOf(ci);
+      var mt = HubPlanned.matchReports(ents, logged), claimed = {};
+      cards.forEach(function (c, k) {
+        var j = -1, i;
+        if (c.id != null && c.id !== '') for (i = 0; i < ents.length; i++) if (!claimed[i] && ents[i] && ents[i].id === c.id) { j = i; break; }
+        if (j < 0 && ents[k] && !claimed[k] && ents[k].type === c.type) j = k;
+        if (j < 0) return;
+        claimed[j] = true; per[k].exp.push(a);
+        var li = mt.byPlanned[j];
+        if (li >= 0 && repDone(logged[li])) per[k].rep.push({ a: a, r: logged[li], planRpe: ents[j] && +ents[j].rpe > 0 ? +ents[j].rpe : (+c.rpe > 0 ? +c.rpe : null) });
+      });
+      var ex = mt.extras.slice(); mt.byPlanned.forEach(function (li, j) { if (li >= 0 && !claimed[j]) ex.push(li); });   // a report of an individual session no card shows
+      ex.forEach(function (li) { if (repDone(logged[li])) extras.push({ a: a, r: logged[li] }); });
+    });
+    cards.forEach(function (c, k) {
+      var host = document.querySelector('.mc-rep-chip-host[data-iso="' + iso + '"][data-k="' + k + '"]'); if (!host) return;
+      var p = per[k], m = p.exp.length, n = p.rep.length, rp = p.rep.map(function (x) { return repRpe(x.r); }).filter(function (v) { return v !== null; });
+      var avgR = rp.length ? rp.reduce(function (s, v) { return s + v; }, 0) / rp.length : null, avgT = n ? p.rep.reduce(function (s, x) { return s + repTL(x.r); }, 0) / n : null;
+      var txt, cls = 'mc-rep-chip';
+      if (athMode) {
+        if (n) txt = '\u2713 RPE ' + (avgR !== null ? repFmt(avgR) : '\u2013') + ' \u00b7 planned ' + (c.rpe || '\u2013'); else { txt = 'Not reported'; cls += ' none'; }
+      } else if (n) txt = '\u2713 ' + n + '/' + m + ' \u00b7 RPE ' + (avgR !== null ? avgR.toFixed(1) : '\u2013') + ' \u00b7 TL ' + Math.round(avgT);
+      else { txt = '0/' + m; cls += ' none'; }
+      _repData[iso + '|' + k] = { iso: iso, card: c, exp: p.exp, rep: p.rep, athMode: athMode };
+      host.innerHTML = '<span class="' + cls + '" data-iso="' + iso + '" data-k="' + k + '" onclick="openRepPop(event,\'' + iso + '\',' + k + ')">' + repEsc(txt) + '</span>';
+    });
+    var xh = document.querySelector('.mc-rep-extra-host[data-iso="' + iso + '"]');
+    if (xh && extras.length) {
+      _repData[iso + '|x'] = { iso: iso, extras: extras };
+      xh.innerHTML = '<button type="button" class="mc-rep-extra" onclick="openRepPop(event,\'' + iso + '\',\'x\')">+ ' + extras.length + ' extra session' + (extras.length === 1 ? '' : 's') + ' reported \u203a</button>';
+    }
+  });
+}
+function closeRepPop() { var p = document.getElementById('rep-pop'); if (p) p.remove(); }
+function repNoteToggle(btn) { var tr = btn.closest('tr').nextElementSibling; if (tr && tr.classList.contains('rp-note')) tr.style.display = tr.style.display === 'none' ? '' : 'none'; }
+function repRpeCell(v) { return v === null ? '\u2013' : '<b style="color:' + RPE_COL[rpeBand(v)] + '">' + repFmt(v) + '</b>'; }
+function repNameCell(name, note) { return '<button type="button" class="rp-name" onclick="repNoteToggle(this)">' + repEsc(name) + '</button>'; }
+function repNoteRow(r, cols) { return '<tr class="rp-note" style="display:none"><td colspan="' + cols + '">' + (r && r.note ? repEsc(r.note) : 'No note.') + '</td></tr>'; }
+function openRepPop(ev, iso, k) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault && ev.preventDefault(); }
+  var d = _repData[iso + '|' + k]; if (!d) return;
+  var html = '', title;
+  if (k === 'x') {
+    title = 'Extra sessions \u00b7 ' + repDM(iso);
+    html = '<table><tr><th>Athlete</th><th>Type</th><th>Min</th><th>RPE</th><th>TL</th></tr>' + d.extras.map(function (x) {
+      return '<tr><td>' + repNameCell(x.a.name || 'Athlete') + '</td><td>' + repEsc(repTypeName(x.r.type)) + '</td><td>' + (+x.r.duration || '\u2013') + '</td><td>' + repRpeCell(repRpe(x.r)) + '</td><td>' + (Math.round(repTL(x.r)) || '\u2013') + '</td></tr>' + repNoteRow(x.r, 5);
+    }).join('') + '</table>';
+  } else {
+    var c = d.card, st = getSessionType(c.type), tl = (c.duration || 0) * (c.rpe || 0);
+    title = (c.label || st.name) + ' \u00b7 ' + repDM(iso);
+    if (d.athMode) {
+      var x = d.rep[0];
+      html = '<div class="rp-s">Planned ' + (c.duration || 0) + ' min \u00b7 RPE ' + (c.rpe || 0) + ' \u00b7 TL ' + tl + '</div>';
+      html += x ? '<div style="font-family:var(--mono);font-size:0.74rem;line-height:1.7">Duration ' + (+x.r.duration || '\u2013') + ' min<br>RPE ' + repRpeCell(repRpe(x.r)) + '<br>TL ' + (Math.round(repTL(x.r)) || '\u2013') + '<br>Note: ' + (x.r.note ? repEsc(x.r.note) : '\u2013') + '</div>' : '<div class="rp-nr">Not reported</div>';
+    } else {
+      var rows = d.rep.slice().sort(function (a, b) { return (repRpe(b.r) || 0) - (repRpe(a.r) || 0); });
+      var nr = d.exp.filter(function (a) { return !d.rep.some(function (x) { return x.a === a; }); });
+      html = '<div class="rp-s">Planned ' + (c.duration || 0) + ' min \u00b7 RPE ' + (c.rpe || 0) + ' \u00b7 TL ' + tl + ' \u00b7 ' + d.rep.length + ' of ' + d.exp.length + ' reported</div>';
+      if (rows.length) html += '<table><tr><th>Athlete</th><th>Min</th><th>RPE</th><th>vs plan</th><th>TL</th></tr>' + rows.map(function (x) {
+        var v = repRpe(x.r), dv = v !== null && x.planRpe !== null ? Math.round((v - x.planRpe) * 10) / 10 : null;
+        var vs = dv === null ? '\u2013' : '<span class="rp-vs" style="' + (dv >= 2 ? 'color:' + RPE_COL.red + ';font-weight:700' : '') + '">' + (dv > 0 ? '+' + repFmt(dv) : dv < 0 ? '\u2212' + repFmt(-dv) : '0') + '</span>';
+        return '<tr class="rp-row"><td>' + repNameCell(x.a.name || 'Athlete') + '</td><td>' + (+x.r.duration || '\u2013') + '</td><td>' + repRpeCell(v) + '</td><td>' + vs + '</td><td>' + (Math.round(repTL(x.r)) || '\u2013') + '</td></tr>' + repNoteRow(x.r, 5);
+      }).join('') + '</table>';
+      if (nr.length) html += '<div class="rp-nr">Not reported: ' + nr.map(function (a) { return repEsc(a.name || 'Athlete'); }).join(', ') + '</div>';
+    }
+  }
+  closeRepPop();
+  var pop = document.createElement('div'); pop.id = 'rep-pop';
+  pop.innerHTML = '<div class="rp-h"><span>' + repEsc(title) + '</span><button type="button" class="rp-x" aria-label="Close" onclick="closeRepPop()">\u2715</button></div>' + html;
+  document.body.appendChild(pop);
+  var anchor = ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect ? ev.currentTarget.getBoundingClientRect() : { left: 80, bottom: 80, top: 80 };
+  var pw = pop.offsetWidth, ph = pop.offsetHeight, left = Math.max(8, Math.min(anchor.left, window.innerWidth - pw - 8)), top = anchor.bottom + 6;
+  if (top + ph > window.innerHeight - 8) top = Math.max(8, anchor.top - ph - 6);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeRepPop(); });
+document.addEventListener('mousedown', function (e) { var p = document.getElementById('rep-pop'); if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('.mc-rep-chip, .mc-rep-extra'))) closeRepPop(); });
 
 function navigateToMicro(weekIdx) {
   currentMicroWeek = weekIdx;
@@ -7472,6 +7577,7 @@ function showSaveError(msg) {
 <script src="../assets/firebase-config.test.js"></script>
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=bac589a8"></script>
 <script src="/assets/plan-copy.js"></script>
 <div id="micro-conflict-banner" role="alert"><span id="micro-conflict-msg">This week was changed elsewhere. Reload to see the latest version.</span><button type="button" onclick="reloadMicroFromFirestore()">Reload</button></div>
 <div id="save-error-toast"><span id="save-error-msg"></span><button onclick="document.getElementById('save-error-toast').classList.remove('visible')">✕</button></div>
