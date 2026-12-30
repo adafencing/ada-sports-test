@@ -34,7 +34,21 @@ A.setMark(w, 'x', 'I'); check('P -> I clears the lesson', !w.lessons.x && !A.les
 A.setMark(w, 'x', 'I'); check('same code again unmarks', !w.marks.x);
 const w2 = A.makeWork(null, { title: 'N' }); const list = [{ id: 'p' }, { id: 'q' }]; w2.marks.p = { s: 'A', note: '' };
 check('allPresent: marks only the unmarked', A.allPresent(w2, list) === 1 && w2.marks.p.s === 'A' && w2.marks.q.s === 'P' && A.unmarkedCount(w2, list) === 0);
-check('counts', j(A.counts(w2, list)) === '{"P":1,"I":0,"A":1,"other":0,"none":0,"lessons":0}', A.counts(w2, list));
+check('counts', j(A.counts(w2, list)) === '{"P":1,"I":0,"A":1,"T":0,"other":0,"none":0,"lessons":0}', A.counts(w2, list));
+
+/* T (Travel) + the ONE rate */
+check('selectable codes are P, I, A, T (L / E are legacy only)', j(A.CODES) === '["P","I","A","T"]' && j(A.LEGACY) === '["L","E"]');
+const tw = A.makeWork({ type: 'fencing', title: 'T', marks: { x: { s: 'P', note: '' }, y: { s: 'P', note: '' }, z: { s: 'L', note: '' } }, lessons: { x: true, z: true } });
+A.setMark(tw, 'y', 'T'); check('T is a normal mark and no lesson can be ticked on it', tw.marks.y.s === 'T' && !A.lessonEnabled(tw, 'y') && A.toggleLesson(tw, 'y') === false && !tw.lessons.y);
+A.setMark(tw, 'x', 'T');
+const tb = A.buildSave({ work: tw, user: { orgId: 'o', uid: 'u' }, date: 'd', programmeAthletes: [{ id: 'x' }, { id: 'y' }, { id: 'z' }] }, FV);
+check('P -> T: the mark is T, the lesson becomes a delete marker (record) in the same save; a legacy L lesson already stored is kept', tb.data.marks.x.s === 'T' && tb.data.lessons.x.__del === 1 && tb.data.lessons.z === true && tb.data.marks.z.s === 'L');
+const twr = [];
+const tdb = { batch: () => { const ops = []; return { set: (r, d) => ops.push(['set', r.path, d]), delete: (r) => ops.push(['del', r.path]), commit: () => { twr.push(ops); return Promise.resolve(); } }; }, collection: (c) => ({ doc: (d) => { const mk = (p) => ({ path: p, collection: (x) => ({ doc: (y) => mk(p + '/' + x + '/' + y) }) }); return mk(c + '/' + d); } }) };
+A.save(tdb, FV, { user: { orgId: 'o', uid: 'u' }, date: 'd', recordId: 'd_t1', programmeAthletes: [{ id: 'x' }, { id: 'y' }, { id: 'z' }], work: tw }).then(() => check('P -> T save: ONE batch = the record + the delete of lessonLog/o/entries/d_t1_x (the legacy L entry z is not touched)', twr.length === 1 && twr[0].length === 2 && twr[0][1][0] === 'del' && twr[0][1][1] === 'lessonLog/o/entries/d_t1_x', twr));
+check('counts: T has its own count', A.counts(tw, [{ id: 'x' }, { id: 'y' }]).T === 2);
+check('rate = P / (P + A); I, T and a legacy E are excluded; a legacy L counts as P; no P / A -> null', A.rate({ P: 3, A: 1, I: 4, T: 2, E: 1 }) === 0.75 && A.rate({ P: 1, L: 1, A: 2 }) === 0.5 && A.rate({ I: 3, T: 1 }) === null && A.rate({ E: 2 }) === null && A.rate({}) === null && A.rate({ A: 2 }) === 0 && A.rate({ P: 1, T: 5 }) === 1);
+check('newTally / addTally / attended / counted', (() => { const t = A.addTally(A.newTally(), { P: 2, L: 1, A: 1, T: 3 }); return t.T === 3 && A.attended(t) === 3 && A.counted(t) === 4; })());
 
 /* Fencing | S&C per session */
 check('makeWork: a new session defaults to Fencing; a record keeps its stored type (sc / fencing); an unknown or missing type reads as Fencing', A.makeWork(null).type === 'fencing' && A.makeWork({ type: 'sc' }).type === 'sc' && A.makeWork({ type: 'fencing' }).type === 'fencing' && A.makeWork({}).type === 'fencing' && A.makeWork({ type: 'x' }).type === 'fencing');

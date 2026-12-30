@@ -8,6 +8,7 @@
   --ts-border:#DDE6E0;
   --ts-tint:#E3F4EB;
   --ts-warn:#C2410C;
+  --ts-travel:#0369A1;   /* attendance T (Travel): blue, distinct from P green, I violet / amber and A red */
   --ts-card:#FFFFFF;
   --ts-radius:14px;
   --ts-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;

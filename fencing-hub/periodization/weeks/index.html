@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=20d20203">
+<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
 <style>
 .wk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .wk-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -300,6 +300,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
 <script>
@@ -503,11 +504,11 @@ function categoryDay(totalsList, date, N) {
   var logged = totalsList.filter(function (t) { return t && t[date] !== undefined; }), n = logged.length;
   return { au: n ? logged.reduce(function (s, t) { return s + t[date]; }, 0) / n : null, n: n, N: N };
 }
-/* attendance of one record for the athletes of the category: present = P + L, of the athletes marked */
+/* attendance of one record for the athletes of the category: p = present (P + legacy L), t = present + absent (A). I, T and a legacy E are left out (HubAtt: the one rate, P / (P + A)) */
 function attendanceOf(rec, rosterIds) {
-  var m = (rec && rec.marks) || {}, p = 0, t = 0;
-  Object.keys(m).forEach(function (id) { if (rosterIds && !rosterIds[id]) return; t++; var s = m[id] && m[id].s; if (s === 'P' || s === 'L') p++; });
-  return { p: p, t: t };
+  var m = (rec && rec.marks) || {}, tl = HubAtt.newTally();
+  Object.keys(m).forEach(function (id) { if (rosterIds && !rosterIds[id]) return; var s = m[id] && m[id].s; if (tl[s] !== undefined) tl[s]++; });
+  return { p: HubAtt.attended(tl), t: HubAtt.counted(tl) };
 }
 
 /* Guarded template update, copied from the Season page (an identical copy in the Season, Mesocycle and Weekly plan pages; scripts/test-mesocycle.js and test-weekly-rows.js compare them).
@@ -579,11 +580,12 @@ function clearDay(plan, day) { var p = ensureDays(plan); p[day] = restDay(); ret
 function clearWeek(plan) { var p = ensureDays(plan); DAY_KEYS.forEach(function (d) { p[d] = restDay(); }); return p; }
 function sessionCount(plan) { return DAY_KEYS.reduce(function (n, d) { return n + realSessions(plan && plan[d]).length; }, 0); }
 function dayLoads(plan) { return DAY_KEYS.map(function (d) { return dayLoad(plan && plan[d]); }); }
-/* attendance of the week: only records of days up to today count; present = P + L over the category's athletes; records with nobody of the category are ignored */
+/* attendance of the week: only records of days up to today count; HubAtt.rate over the category's athletes (P / (P + A)); records with nobody of the category are ignored */
 function attendanceWeek(records, rosterIds, todayISO) {
   var p = 0, t = 0;
   Object.keys(records || {}).forEach(function (id) { var r = records[id]; if (!r || !r.date || r.date > todayISO) return; var a = attendanceOf(r, rosterIds); p += a.p; t += a.t; });
-  return { p: p, t: t, pct: t ? Math.round(p / t * 100) : null };
+  var rt = HubAtt.rate({ P: p, A: t - p });
+  return { p: p, t: t, pct: rt == null ? null : Math.round(rt * 100) };
 }
 /* My week templates: seasonTemplates/{org}/weekTemplates/{id} = EXACTLY {name, plan, createdBy, updatedAt} (firestore.rules: head coach writes, name 1-60 chars, plan a map).
    The plan is the Sun..Sat map of a microcycle (no dates). createdBy of an existing template is kept when it is overwritten. */

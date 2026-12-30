@@ -119,7 +119,7 @@ const FAKE_GATE = (role) => `
     ok(lang + ' reports: session numbers "1" then "2" / old record by its time; the old record\'s full title is in the tooltip; Training 1 sorts before the old record of its day', hdrs.sess.some(s => s[0] === '1' && /Training 1|تدريب 1/.test(s[1])) && hdrs.sess.some(s => s[0] === '2' && /Training 2|تدريب 2/.test(s[1])) && hdrs.sess.some(s => /^\d\d:00$/.test(s[0]) && /Footwork|Evening bout/.test(s[1])), JSON.stringify(hdrs.sess.slice(0, 6)));
     ok(lang + ' reports: divider before each day except the first (11 day headers + 11 first-session cells, and the body cells line up); none between sessions of one day', hdrs.ds === 22 && hdrs.dsBody === 11, JSON.stringify([hdrs.ds, hdrs.dsBody]));
     const leg = await ev("Array.from(document.querySelectorAll('#rp-legend > span')).map(function(s){return s.textContent})");
-    ok(lang + ' reports: legend = P, (L, E only because this period has such marks), I, A, Unmarked', leg.length === 6 && leg.some(x => /Late|متأخر/.test(x)) && leg.some(x => /Excused|بعذر/.test(x)), JSON.stringify(leg));
+    ok(lang + ' reports: legend = P, I, A, T, (L, E only because this period has such marks), Unmarked', leg.length === 7 && leg.some(x => /Late|متأخر/.test(x)) && leg.some(x => /Excused|بعذر/.test(x)), JSON.stringify(leg));
     ok(lang + ' reports: dir stays ltr', await ev("document.documentElement.dir==='ltr'"));
     const sel = await ev("Array.from(document.querySelectorAll('#rp-sel-period option,#rp-sel-loc option,#rp-sel-prog option')).map(o=>o.textContent).join('|')");
     ok(lang + ' reports: dropdown labels', lang === 'ar' ? sel === 'آخر 30 يومًا|هذا الأسبوع|هذا الشهر|مخصصة|الكل|الدمام|الرياض|الكل|SOTC|الاحتياط' : /Last 30 days\|This week/.test(sel), sel);

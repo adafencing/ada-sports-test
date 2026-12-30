@@ -28,6 +28,7 @@ function pureFrom(html, marker, startMarker) {
   const js = scriptOf(html, marker), a = js.indexOf(startMarker), b = js.indexOf('/* ───────── state');
   if (a < 0 || b < 0) throw new Error('pure section not found for ' + marker);
   const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, parseInt, Promise });
+  vm.runInContext(read('fencing-hub/assets/hub-attendance.js') + ';this.HubAtt = HubAtt;', ctx);   // the pages load it: the ONE attendance rate
   vm.runInContext(js.slice(a, b), ctx); return ctx;
 }
 const rosterHtml = read('fencing-hub/athlete-profiles/index.html'), profileHtml = read('fencing-hub/athlete-profiles/athlete/index.html');
@@ -52,23 +53,23 @@ function grabFn(src, name) {
 const line = (src, re) => { const m = src.match(re); if (!m) throw new Error('line not found: ' + re); return m[0]; };
 function reportsCtx() {
   const c = { Number, Math, String, Array, Object, parseInt, __now: 0 };
+  vm.createContext(c); vm.runInContext(read('fencing-hub/assets/hub-attendance.js') + ';this.HubAtt = HubAtt;', c);
   c.Date = class extends Date { constructor(...a) { if (a.length === 0) super(c.__now); else super(...a); } static now() { return c.__now; } };
-  vm.createContext(c);
-  vm.runInContext([line(repSrc, /var CODES = [^\n]*/), line(repSrc, /var ATTENDED = [^\n]*/), line(repSrc, /var THRESHOLD = [^\n]*/),
+  vm.runInContext([line(repSrc, /var CODES = [^\n]*/), line(repSrc, /var THRESHOLD = [^\n]*/),
     "var GROUPS = [['Senior', 'Senior', null], ['U20', 'U20', null], ['U17 Dammam', 'U17', 'Dammam'], ['U17 Riyadh', 'U17', 'Riyadh'], ['U14 Dammam', 'U14', 'Dammam'], ['U14 Riyadh', 'U14', 'Riyadh']];",
-    line(repSrc, /function pad\(n\) \{[^\n]*\}/), line(repSrc, /function toISO\(d\) \{[^\n]*\}/), grabFn(repSrc, 'rateOf'), grabFn(repSrc, 'groupOf'), grabFn(repSrc, 'isSc'), grabFn(repSrc, 'sessRank'), grabFn(repSrc, 'computeReport'), grabFn(repSrc, 'periodRange')].join('\n'), c);
+    line(repSrc, /function pad\(n\) \{[^\n]*\}/), line(repSrc, /function toISO\(d\) \{[^\n]*\}/), grabFn(repSrc, 'groupOf'), grabFn(repSrc, 'isSc'), grabFn(repSrc, 'sessRank'), grabFn(repSrc, 'computeReport'), grabFn(repSrc, 'periodRange')].join('\n'), c);
   return c;
 }
 const REP = reportsCtx();
-check('the Attendance Reports functions were extracted', typeof REP.computeReport === 'function' && typeof REP.periodRange === 'function' && typeof REP.rateOf === 'function');
+check('the Attendance Reports functions were extracted', typeof REP.computeReport === 'function' && typeof REP.periodRange === 'function' && typeof REP.HubAtt.rate === 'function');
 
 /* sample records: old-style ({date}_am_fencing / sc, type fencing | sc) and new-style ({date}_t1 / _t2) records over 40 days, marks of 5 athletes, unmarked cases; EVERY record counts, whatever its type or id */
 function sampleRecords() {
-  const recs = [], codes = ['P', 'L', 'I', 'E', 'A'], ath = ['a1', 'a2', 'a3', 'a4', 'a5'];
+  const recs = [], codes = ['P', 'L', 'I', 'E', 'A', 'T'], ath = ['a1', 'a2', 'a3', 'a4', 'a5'];
   for (let d = 0; d < 40; d++) for (let s = 0; s < 2; s++) {
     const date = new Date(2026, 4, 1 + d), iso = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
     const marks = {};
-    ath.forEach((u, i) => { const k = (d * 3 + s * 5 + i * 7) % 7; if (k < 5) marks[u] = { s: codes[(d + s + i) % 5], note: k === 0 ? 'n' : '' }; else if (k === 5) marks[u] = { s: 'Z' }; });
+    ath.forEach((u, i) => { const k = (d * 3 + s * 5 + i * 7) % 7; if (k < 5) marks[u] = { s: codes[(d + s + i) % 6], note: k === 0 ? 'n' : '' }; else if (k === 5) marks[u] = { s: 'Z' }; });
     recs.push(d % 2 ? { id: iso + '_t' + (s + 1), date: iso, time: '', type: 'fencing', title: 'Training ' + (s + 1), marks } : { id: iso + (s ? '_pm_sc' : '_am_fencing'), date: iso, time: s ? '17:00' : '09:00', type: s ? 'sc' : 'fencing', title: 'T' + d + s, marks });
   }
   recs.push({ id: 'x1', date: '2026-05-10', type: 'other', marks: { a1: { s: 'P' } } });
@@ -77,7 +78,9 @@ function sampleRecords() {
 const RECS = sampleRecords(), ROSTER = ['a1', 'a2', 'a3', 'a4', 'a5'].map(id => ({ id, name: id }));
 
 /* ───────── attendance rules are the Reports' ───────── */
-check('rateOf is the Reports\' rateOf (attended / counted; excl. E option; null without counted)', [[3, 4, 1, false], [3, 4, 1, true], [0, 0, 0, false], [2, 2, 2, true], [5, 10, 0, true]].every(a => R.rateOf(a[0], a[1], a[2], a[3]) === REP.rateOf(a[0], a[1], a[2], a[3]) && P.rateOf(a[0], a[1], a[2], a[3]) === REP.rateOf(a[0], a[1], a[2], a[3])));
+check('HubAtt.rate = P / (P + A): I, T and a legacy E are left out, a legacy L counts as P, no P and no A -> null', [[{ P: 3, A: 1 }, 0.75], [{ P: 3, A: 1, I: 5, T: 4, E: 2 }, 0.75], [{ P: 1, L: 1, A: 2 }, 0.5], [{ I: 2, T: 3 }, null], [{ E: 1 }, null], [{}, null], [{ P: 2, T: 9 }, 1], [{ A: 2, I: 1 }, 0]].every(x => REP.HubAtt.rate(x[0]) === x[1]));
+const ITREC = [{ id: '2026-05-01_t1', date: '2026-05-01', type: 'fencing', marks: { a1: { s: 'I' }, a2: { s: 'T' }, a3: { s: 'P' } } }, { id: '2026-05-02_t1', date: '2026-05-02', type: 'sc', marks: { a1: { s: 'T' }, a2: { s: 'I' }, a3: { s: 'T' } } }];
+check('only I / T marks in the period -> a dash (null) on the roster and the profile, Reports; with a P it is 100%', R.attendanceRates(ITREC, ROSTER).a1 === null && R.attendanceRates(ITREC, ROSTER).a2 === null && R.attendanceRates(ITREC, ROSTER).a3 === 1 && P.athleteAttendance(ITREC, { id: 'a1' }).rateT === null && REP.computeReport(ITREC, ROSTER, {}).rows[0].rateT === null && REP.computeReport(ITREC, ROSTER, {}).overall === 1 && REP.computeReport(ITREC.slice(1), ROSTER.slice(0, 2), {}).overall === null);
 let eq = true;
 [false, true].forEach(fa => {
   const rr = REP.computeReport(RECS, ROSTER, { excl: false, filtersActive: fa }), pr = P.computeReport(RECS, ROSTER, { excl: false, filtersActive: fa }), rs = R.computeReport(RECS, ROSTER, { excl: false, filtersActive: fa });
@@ -86,15 +89,16 @@ let eq = true;
   rs.rows.forEach(row => { if ('f' in row || 's' in row) eq = false; });   // the roster only needs the Total rate
 });
 check('computeReport on the roster and profile pages gives exactly the Reports page\'s sessions and rows (all filters, old and new records)', eq);
-const allCount = ROSTER.map(a => RECS.filter(r => r.marks && r.marks[a.id] && ['P', 'L', 'I', 'E', 'A'].indexOf(r.marks[a.id].s) > -1).length);
-check('totals count ALL records, old ({date}_am_fencing / _pm_sc) and new ({date}_t1 / _t2) alike, counted = every marked record of the period (Fencing + S&C together)', j(REP.computeReport(RECS, ROSTER, { excl: false }).rows.map(r => r.t.cnt)) === j(allCount) && REP.computeReport(RECS, ROSTER, { excl: false }).rows.every(r => r.t.cnt === r.n.P + r.n.L + r.n.I + r.n.E + r.n.A) && RECS.some(r => /_t1$/.test(r.id)) && RECS.some(r => /_am_fencing$/.test(r.id)));
+const allCount = ROSTER.map(a => RECS.filter(r => r.marks && r.marks[a.id] && ['P', 'L', 'I', 'E', 'A', 'T'].indexOf(r.marks[a.id].s) > -1).length);
+const sumT = t => t.P + t.L + t.I + t.E + t.A + t.T;
+check('totals count ALL records, old ({date}_am_fencing / _pm_sc) and new ({date}_t1 / _t2) alike, every marked record of the period is tallied by code (Fencing + S&C together)', j(REP.computeReport(RECS, ROSTER, { excl: false }).rows.map(r => sumT(r.t))) === j(allCount) && REP.computeReport(RECS, ROSTER, { excl: false }).rows.every(r => r.rateT === REP.HubAtt.rate(r.n) && (r.n.I + r.n.T + r.n.E > 0)) && RECS.some(r => /_t1$/.test(r.id)) && RECS.some(r => /_am_fencing$/.test(r.id)));
 const rep = REP.computeReport(RECS, ROSTER, { excl: false });
 const rates = R.attendanceRates(RECS, ROSTER);
-check('roster: attendance % of every athlete = the Reports total rate (attended P/L/I divided by counted P/L/I/E/A; "Z" marks ignored)', rep.rows.every(r => rates[r.a.id] === r.rateT) && Object.keys(rates).length === 5 && rep.rows.some(r => r.rateT != null));
+check('roster: attendance % of every athlete = the Reports total rate (P / (P + A); "Z" marks ignored)', rep.rows.every(r => rates[r.a.id] === r.rateT) && Object.keys(rates).length === 5 && rep.rows.some(r => r.rateT != null));
 check('roster: an athlete with no counted marks gets null (shown as a dash)', R.attendanceRates([], ROSTER).a1 === null && R.attendanceRates([{ id: 'q', date: '2026-05-01', type: 'fencing', marks: { a1: { s: 'Z' } } }], ROSTER).a1 === null);
 const one = P.athleteAttendance(RECS, { id: 'a3' }), repA3 = REP.computeReport(RECS, [{ id: 'a3', name: 'a3' }], { excl: false, filtersActive: true });
-check('profile: Total % equals the Reports page with that athlete selected, and Fencing / S&C attended / counted are the Reports\' split', one.rateT === repA3.rows[0].rateT && j(one.counts) === j(repA3.rows[0].n) && j(one.fencing) === j(repA3.rows[0].f) && j(one.sc) === j(repA3.rows[0].s) && one.fencing.cnt + one.sc.cnt === repA3.rows[0].t.cnt);
-check('profile: the last 24 sessions where the athlete is marked, oldest to newest, each with the mark code (same list and order as the Reports register columns)', one.cells.length === 24 && j(one.cells.map(c => c.date + c.id)) === j(repA3.recs.slice(-24).map(r => r.date + r.id)) && one.cells.every(c => ['P', 'L', 'I', 'E', 'A'].indexOf(c.code) > -1) && one.sessions === repA3.recs.length);
+check('profile: Total % equals the Reports page with that athlete selected, and Fencing / S&C attended / counted are the Reports\' split', one.rateT === repA3.rows[0].rateT && j(one.counts) === j(repA3.rows[0].n) && j(one.fencing) === j({ att: REP.HubAtt.attended(repA3.rows[0].f), cnt: REP.HubAtt.counted(repA3.rows[0].f) }) && j(one.sc) === j({ att: REP.HubAtt.attended(repA3.rows[0].s), cnt: REP.HubAtt.counted(repA3.rows[0].s) }) && one.fencing.cnt + one.sc.cnt === REP.HubAtt.counted(repA3.rows[0].t));
+check('profile: the last 24 sessions where the athlete is marked, oldest to newest, each with the mark code (same list and order as the Reports register columns)', one.cells.length === 24 && j(one.cells.map(c => c.date + c.id)) === j(repA3.recs.slice(-24).map(r => r.date + r.id)) && one.cells.every(c => ['P', 'L', 'I', 'E', 'A', 'T'].indexOf(c.code) > -1) && one.sessions === repA3.recs.length);
 check('profile: fewer than 24 sessions -> all of them; none -> empty and null rates', P.athleteAttendance(RECS.slice(0, 6), { id: 'a1' }).cells.length <= 6 && P.athleteAttendance([], { id: 'a1' }).cells.length === 0 && P.athleteAttendance([], { id: 'a1' }).rateT === null);
 let rangeOk = true;
 for (let k = 0; k < 400; k++) { const t = new Date(2025, 0, 1 + k, k % 2 ? 0 : 23, 30); REP.__now = t.getTime(); const exp = REP.periodRange('30'), iso = R.toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate())); if (j(R.last30(iso)) !== j(exp) || j(P.last30(iso)) !== j(exp)) rangeOk = false; }

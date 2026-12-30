@@ -6,9 +6,17 @@
      { orgId, date, time, type:'fencing'|'sc' (chosen per session: Fencing | S&C switch; default fencing), title, location, teams:[categories], marks:{uid:{s,note}}, lessons?:{uid:true}, takenBy, sourceRef, updatedBy, updatedAt }
    + the lessonLog mirror lessonLog/{org}/entries/{recordId}_{uid} (one batch with the record). Both programmes share one record per session (marks are keyed by athlete), so a save only
    touches the marks AND lessons of the athletes it lists (the programme's athletes), never the other programme's, so saving one programme can't overwrite the other; the record has no `programme` field (nothing reads it: a record belongs to a programme through the athletes it marks); `teams` always keeps the categories of earlier saves.
-   Taking buttons are P (present), I (injured / ill), A (absent). Legacy L (late) and E (excused) marks in old records are kept as loaded, still shown, still counted by Reports. */
+   Taking buttons are P (present), I (injured / ill), A (absent), T (travel: travelling to / from, or at, a competition). Legacy L (late) and E (excused) marks in old records are kept as loaded and still shown.
+   ATTENDANCE % (the ONE definition, used by every screen): P / (P + A). I, T and legacy E are neither present nor absent: excluded from numerator and denominator. Legacy L counts as P.
+   No P and no A mark in the period -> null (screens show a dash, never 0%). A lesson only goes with P (a legacy L lesson already on a record stays readable and is kept when the record is saved). */
 var HubAtt = (function () {
-  var CODES = ['P', 'I', 'A'], LEGACY = ['L', 'E'];
+  var CODES = ['P', 'I', 'A', 'T'], LEGACY = ['L', 'E'], ALL = ['P', 'L', 'I', 'E', 'A', 'T'];
+  /* tallies: { P, L, I, E, A, T } mark counts */
+  function newTally() { return { P: 0, L: 0, I: 0, E: 0, A: 0, T: 0 }; }
+  function addTally(into, c) { ALL.forEach(function (k) { into[k] += c[k] || 0; }); return into; }
+  function attended(c) { return (c.P || 0) + (c.L || 0); }
+  function counted(c) { return (c.P || 0) + (c.L || 0) + (c.A || 0); }
+  function rate(c) { var d = counted(c); return d > 0 ? attended(c) / d : null; }
   function teamRank(t) { var i = HUB_TEAMS.indexOf(t); return i < 0 ? HUB_TEAMS.length : i; }
   /* the programme's athletes (roster rows {id,name,team,programme}), by category then name */
   function athletesIn(roster, programme) {
@@ -69,11 +77,11 @@ var HubAtt = (function () {
       marks: marks, origMarks: orig, lessons: lessons, origLessons: origLessons
     };
   }
-  /* tap a mark button: the same code again unmarks; a lesson only stays with P (or a legacy L mark) */
+  /* tap a mark button: the same code again unmarks; a lesson only stays with P (changing to I / A / T or unmarking removes it; the save deletes it and its lessonLog entry) */
   function setMark(work, uid, code) {
     var m = work.marks[uid];
     if (m && m.s === code) delete work.marks[uid]; else work.marks[uid] = { s: code, note: m ? m.note : '' };
-    if (!work.marks[uid] || (code !== 'P' && code !== 'L')) delete work.lessons[uid];
+    if (!work.marks[uid] || code !== 'P') delete work.lessons[uid];
     work.dirty = true;
   }
   /* Fencing | S&C per session (stored in the record's existing type field). An S&C session has no lessons: the lesson button is hidden / disabled.
@@ -101,8 +109,8 @@ var HubAtt = (function () {
   }
   function unmarkedCount(work, list) { return list.filter(function (a) { return !work.marks[a.id]; }).length; }
   function counts(work, list) {
-    var c = { P: 0, I: 0, A: 0, other: 0, none: 0, lessons: 0 };
-    list.forEach(function (a) { var m = work.marks[a.id]; if (!m) c.none++; else if (m.s === 'P' || m.s === 'I' || m.s === 'A') c[m.s]++; else c.other++; if (m && work.lessons[a.id] && (m.s === 'P' || m.s === 'L')) c.lessons++; });
+    var c = { P: 0, I: 0, A: 0, T: 0, other: 0, none: 0, lessons: 0 };
+    list.forEach(function (a) { var m = work.marks[a.id]; if (!m) c.none++; else if (CODES.indexOf(m.s) > -1) c[m.s]++; else c.other++; if (m && work.lessons[a.id] && (m.s === 'P' || m.s === 'L')) c.lessons++; });
     return c;
   }
 
@@ -113,7 +121,7 @@ var HubAtt = (function () {
     (a.programmeAthletes || []).forEach(function (x) { mine[x.id] = true; });   // only these athletes' marks / lessons are written (merge:true keeps everyone else's)
     Object.keys(work.marks).forEach(function (k) { if (mine[k]) marks[k] = { s: work.marks[k].s, note: work.marks[k].note || '' }; });
     Object.keys(work.origMarks).forEach(function (k) { if (mine[k] && !work.marks[k]) marks[k] = FV.delete(); });
-    Object.keys(work.lessons).forEach(function (k) { var m = work.marks[k]; if (mine[k] && work.lessons[k] && m && (m.s === 'P' || m.s === 'L')) { lessons[k] = true; anyLesson = true; } });
+    Object.keys(work.lessons).forEach(function (k) { var m = work.marks[k]; if (mine[k] && work.lessons[k] && m && (m.s === 'P' || (m.s === 'L' && work.origLessons[k]))) { lessons[k] = true; anyLesson = true; } });   // new lessons only on P; a legacy L lesson already stored is kept
     Object.keys(work.origLessons).forEach(function (k) { if (mine[k] && !lessons[k]) { lessons[k] = FV.delete(); anyLesson = true; } });
     categoriesOf(a.programmeAthletes).forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
     teams.sort(function (x, y) { return teamRank(x) - teamRank(y); });
@@ -138,6 +146,6 @@ var HubAtt = (function () {
     });
     return batch.commit();
   }
-  return { CODES: CODES, LEGACY: LEGACY, hasLessons: hasLessons, setType: setType, athletesIn: athletesIn, groupOf: groupOf, groups: groups, sorted: sorted, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
+  return { CODES: CODES, LEGACY: LEGACY, ALL: ALL, newTally: newTally, addTally: addTally, attended: attended, counted: counted, rate: rate, hasLessons: hasLessons, setType: setType, athletesIn: athletesIn, groupOf: groupOf, groups: groups, sorted: sorted, categoriesOf: categoriesOf, fixedId: fixedId, fixedTitle: fixedTitle, dayItems: dayItems, makeWork: makeWork, setMark: setMark, lessonEnabled: lessonEnabled,
            toggleLesson: toggleLesson, allPresent: allPresent, unmarkedCount: unmarkedCount, counts: counts, buildSave: buildSave, save: save, teamRank: teamRank };
 })();

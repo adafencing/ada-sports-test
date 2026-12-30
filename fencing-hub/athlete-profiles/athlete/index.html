@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=20d20203">
+<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -50,7 +50,7 @@
 .ap-pct b.low{color:#C2410C}
 .ap-cells{display:flex;flex-wrap:wrap;gap:4px}
 .ap-cell{display:inline-block;width:26px;height:26px;border-radius:6px;line-height:26px;text-align:center;font-size:.7rem;font-weight:700}
-.ap-cell.P{background:#204F35;color:#fff}.ap-cell.L{background:#67C29A;color:#14301F}.ap-cell.E{background:#B9C9BF;color:#14301F}.ap-cell.I{background:#f59e0b;color:#14301F}.ap-cell.A{background:#C2410C;color:#fff}.ap-cell.U{background:#EEF1EF;color:#9AA7A0}
+.ap-cell.P{background:#204F35;color:#fff}.ap-cell.L{background:#67C29A;color:#14301F}.ap-cell.E{background:#B9C9BF;color:#14301F}.ap-cell.I{background:#f59e0b;color:#14301F}.ap-cell.A{background:#C2410C;color:#fff}.ap-cell.T{background:var(--ts-travel);color:#fff}.ap-cell.U{background:#EEF1EF;color:#9AA7A0}
 .ap-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--ts-muted);margin-top:8px}
 .ap-chipst{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:.78rem;font-weight:700;white-space:nowrap}
 .ap-chipst.none{background:#EEF1EF;color:#5B6B63}.ap-chipst.draft{background:#FDEEE4;color:#C2410C}.ap-chipst.approved{background:#E4F5EA;color:#166534}
@@ -119,6 +119,7 @@
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
@@ -131,8 +132,7 @@
    Head coach and assistants may edit the information (the rules allow both); only the head coach gets "Create plan" and the Reports link.
    Team / programme / location are edited on the Groups page.
 ═══════════════════════════════════════ */
-var CODES = ['P', 'L', 'I', 'E', 'A'];          // same constants as Attendance Reports
-var ATTENDED = { P: true, L: true, I: true };
+var CODES = HubAtt.ALL;          // same constants as Attendance Reports (L / E are legacy, read only)
 var THRESHOLD = 0.8;
 var MAX_CELLS = 24;
 var PILLARS = ['physical', 'technical', 'tactical'];
@@ -146,7 +146,6 @@ function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
 function parseISO(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; }
 function last30(todayISO) { var t = parseISO(todayISO); return [toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 29)), todayISO]; }
-function rateOf(att, cnt, e, excl) { var den = cnt - (excl ? e : 0); return den > 0 ? att / den : null; }   // verbatim from Attendance Reports
 function isSc(r) { return r && r.type === 'sc'; }   // verbatim from Attendance Reports: the record's stored type; anything else counts as Fencing
 function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) {       // verbatim from Attendance Reports (rows + the session list)
@@ -164,17 +163,15 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, f: { att: 0, cnt: 0 }, s: { att: 0, cnt: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
+    var st = { a: a, t: HubAtt.newTally(), f: HubAtt.newTally(), s: HubAtt.newTally() };
+    st.n = st.t;
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      st.t.cnt++;
-      var ty = isSc(r) ? st.s : st.f; ty.cnt++;
-      if (ATTENDED[m.s]) { st.t.att++; ty.att++; }
-      if (m.s === 'E') st.t.e++;
-      st.n[m.s]++;
+      var ty = isSc(r) ? st.s : st.f;
+      st.t[m.s]++; ty[m.s]++;
     });
-    st.rateT = rateOf(st.t.att, st.t.cnt, st.t.e, opts.excl);
+    st.rateT = HubAtt.rate(st.t);
     return st;
   });
   return { recs: list, rows: rows };
@@ -182,9 +179,9 @@ function computeReport(recs, athletes, opts) {       // verbatim from Attendance
 /* One athlete's attendance, as the Reports page shows it with that athlete selected: the sessions where they are marked (last 24 as cells)
    and their Total rate (every record of the period counts, old and new). */
 function athleteAttendance(recs, athlete) {
-  var rep = computeReport(recs, [athlete], { excl: false, filtersActive: true }), row = rep.rows[0];
+  var rep = computeReport(recs, [athlete], { filtersActive: true }), row = rep.rows[0];
   var cells = rep.recs.slice(-MAX_CELLS).map(function (r) { var m = r.marks && r.marks[athlete.id]; return { date: r.date, id: r.id || '', title: r.title || '', code: m && CODES.indexOf(m.s) > -1 ? m.s : 'U', note: m && m.note ? m.note : '' }; });
-  return { rateT: row.rateT, fencing: row.f, sc: row.s, counts: row.n, cells: cells, sessions: rep.recs.length };
+  return { rateT: row.rateT, fencing: { att: HubAtt.attended(row.f), cnt: HubAtt.counted(row.f) }, sc: { att: HubAtt.attended(row.s), cnt: HubAtt.counted(row.s) }, counts: row.n, cells: cells, sessions: rep.recs.length };
 }
 function ageOf(dobISO, todayISO) {                    // completed years; null for a missing / impossible / future date
   if (!isISODate(dobISO) || !isISODate(todayISO) || dobISO > todayISO) return null;
@@ -433,7 +430,8 @@ function renderAttendance(root) {
   att.cells.forEach(function (x) { var s = el('span', 'ap-cell ' + x.code, x.code === 'U' ? '' : hubT('common.mark.' + x.code + '.cell')); s.title = fmtD(x.date) + ' · ' + (/_t([12])$/.test(x.id) ? hubT('att.training', { n: +/_t([12])$/.exec(x.id)[1] }) : x.title) + ' · ' + (x.code === 'U' ? hubT('common.unmarked') : hubT('common.mark.' + x.code + '.name')) + (x.note ? ' · ' + x.note : ''); cells.appendChild(s); });
   if (!att.cells.length) cells.appendChild(el('span', 'ap-sub', hubT('athl.profile.noSessions')));
   c.appendChild(cells);
-  var lg = el('div', 'ap-legend'); CODES.forEach(function (k) { var i = el('span'); var s = el('span', 'ap-cell ' + k, hubT('common.mark.' + k + '.cell')); s.style.width = '18px'; s.style.height = '18px'; s.style.lineHeight = '18px'; s.style.marginInlineEnd = '4px'; i.appendChild(s); i.appendChild(document.createTextNode(hubT('common.mark.' + k + '.name'))); lg.appendChild(i); }); c.appendChild(lg);
+  /* legend: P, I, A, T; a legacy L / E only when it is shown in the cells */
+  var lg = el('div', 'ap-legend'); CODES.filter(function (k) { return HubAtt.LEGACY.indexOf(k) < 0 || att.cells.some(function (x) { return x.code === k; }); }).forEach(function (k) { var i = el('span'); var s = el('span', 'ap-cell ' + k, hubT('common.mark.' + k + '.cell')); s.style.width = '18px'; s.style.height = '18px'; s.style.lineHeight = '18px'; s.style.marginInlineEnd = '4px'; i.appendChild(s); i.appendChild(document.createTextNode(hubT('common.mark.' + k + '.name'))); lg.appendChild(i); }); c.appendChild(lg);
   if (hubIsHead(user) || hubIsHpd(user)) { var act = el('div', 'ap-actions'), l = el('a', 'ap-btn', hubT('athl.profile.viewReports')); l.id = 'ap-reports'; l.href = '/fencing-hub/attendance/reports/'; act.appendChild(l); c.appendChild(act); }
   root.appendChild(c);
 }

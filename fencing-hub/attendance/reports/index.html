@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=20d20203">
+<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
 <style>
 .rp-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .rp-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -63,6 +63,7 @@ a.rp-btn{display:inline-flex;align-items:center}
 .rp-cell.E{background:#B9C9BF;color:#14301F}
 .rp-cell.I{background:#f59e0b;color:#14301F}
 .rp-cell.A{background:#C2410C;color:#fff}
+.rp-cell.T{background:var(--ts-travel);color:#fff}
 .rp-cell.U{background:#EEF1EF;color:#9AA7A0}
 .rp-ac{min-width:78px;padding:4px 8px !important}
 .rp-tag{display:block;font-size:.58rem;font-weight:700;line-height:1.1;color:#0E7490}
@@ -129,7 +130,6 @@ a.rp-btn{display:inline-flex;align-items:center}
       <label class="rp-fld"><span class="rp-lbl" data-i18n="att.fLocation">Location</span><select class="rp-in" id="rp-sel-loc"></select></label>
       <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.team">Team</span><select class="rp-in" id="rp-sel-team"></select></label>
       <label class="rp-fld"><span class="rp-lbl" data-i18n="rep.programme">Programme</span><select class="rp-in" id="rp-sel-prog"></select></label>
-      <label class="rp-toggle"><input type="checkbox" id="rp-excl"><span data-i18n="rep.exclE">Exclude excused (E)</span></label>
       <button class="rp-reset" id="rp-reset" type="button" data-i18n="rep.reset">Reset</button>
     </div>
     <div class="rp-sum"><span id="rp-range"></span> <span id="rp-filtered"></span></div>
@@ -188,12 +188,12 @@ a.rp-btn{display:inline-flex;align-items:center}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script>
 /* ═══════════════════════════════════════
    CONSTANTS + STATE   (read-only page: no writes anywhere)
 ═══════════════════════════════════════ */
-var CODES = ['P', 'L', 'I', 'E', 'A'];          // stored values never change; labels come from hubT('common.mark.*')
-var ATTENDED = { P: true, L: true, I: true };
+var CODES = HubAtt.ALL;          // P, L, I, E, A, T: stored values never change; labels come from hubT('common.mark.*'). L / E are legacy (read only). The rate is HubAtt.rate: P / (P + A).
 var THRESHOLD = 0.8;
 var MAX_COLS = 30;
 var GROUPS = [['Senior', 'Senior', null], ['U20', 'U20', null],
@@ -203,7 +203,7 @@ var GROUPS = [['Senior', 'Senior', null], ['U20', 'U20', null],
 var user = null;
 var roster = [];            // [{id, name, team, programme, location}]
 var records = [];           // [{id, ...data}] for the loaded range
-var F = { period: '30', from: '', to: '', loc: '', team: '', prog: '', excl: false };
+var F = { period: '30', from: '', to: '', loc: '', team: '', prog: '' };
 var loadTok = 0;
 var lastReport = null;
 
@@ -256,12 +256,8 @@ function periodRange(kind) {
 /* ═══════════════════════════════════════
    COMPUTATION — pure, no DOM, no Firestore
    athletes: already filtered by location/team/programme.
-   opts: { excl:bool, filtersActive:bool }   (EVERY record of the period counts: Training 1 / 2 and older ones alike)
+   opts: { filtersActive:bool }   (EVERY record of the period counts: Training 1 / 2 and older ones alike)
 ═══════════════════════════════════════ */
-function rateOf(att, cnt, e, excl) {
-  var den = cnt - (excl ? e : 0);
-  return den > 0 ? att / den : null;
-}
 function groupOf(a) {
   for (var i = 0; i < GROUPS.length; i++) {
     var g = GROUPS[i];
@@ -286,35 +282,33 @@ function computeReport(recs, athletes, opts) {
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, f: { att: 0, cnt: 0 }, s: { att: 0, cnt: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 }, lessons: 0 };
+    var st = { a: a, t: HubAtt.newTally(), f: HubAtt.newTally(), s: HubAtt.newTally(), lessons: 0 };
+    st.n = st.t;                                               // mark counts of the period (all records)
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      st.t.cnt++;
-      var ty = isSc(r) ? st.s : st.f; ty.cnt++;                 // Fencing / S&C split; Total stays over both
-      if (ATTENDED[m.s]) { st.t.att++; ty.att++; }
-      if (m.s === 'E') st.t.e++;
-      st.n[m.s]++;
+      var ty = isSc(r) ? st.s : st.f;                          // Fencing / S&C split; Total stays over both
+      st.t[m.s]++; ty[m.s]++;
       if (r.lessons && r.lessons[a.id] === true && (m.s === 'P' || m.s === 'L')) st.lessons++;   // one per record, only when the athlete was there (P / L)
     });
-    st.rateT = rateOf(st.t.att, st.t.cnt, st.t.e, opts.excl);
+    st.rateT = HubAtt.rate(st.t);                             // P / (P + A); null (a dash) with no P or A
     return st;
   });
-  var pa = 0, pc = 0, pe = 0, iCount = 0, below = 0;
+  var all = HubAtt.newTally(), below = 0;
   rows.forEach(function (r) {
-    pa += r.t.att; pc += r.t.cnt; pe += r.t.e; iCount += r.n.I;
+    HubAtt.addTally(all, r.t);
     if (r.rateT != null && r.rateT < THRESHOLD) below++;
   });
   var groups = GROUPS.map(function (g) {
-    var att = 0, cnt = 0, e = 0;
-    rows.forEach(function (r) { if (groupOf(r.a) === g[0]) { att += r.t.att; cnt += r.t.cnt; e += r.t.e; } });
-    return { name: g[0], rate: rateOf(att, cnt, e, opts.excl), cnt: cnt };
+    var tl = HubAtt.newTally();
+    rows.forEach(function (r) { if (groupOf(r.a) === g[0]) HubAtt.addTally(tl, r.t); });
+    return { name: g[0], rate: HubAtt.rate(tl), cnt: HubAtt.ALL.reduce(function (n, k) { return n + tl[k]; }, 0) };   // listed when it has any mark; the rate is a dash without P / A
   }).filter(function (g) { return g.cnt > 0; });
   return {
     recs: list, rows: rows, groups: groups,
-    overall: rateOf(pa, pc, pe, opts.excl),
+    overall: HubAtt.rate(all),
     held: list.length,
-    below: below, iCount: iCount
+    below: below, iCount: all.I, tCount: all.T
   };
 }
 
@@ -335,7 +329,7 @@ function summaryCsvRows(rep) {
              .concat(CODES.map(function (c) { return hubT('common.mark.' + c + '.btn'); })).concat([hubT('csv.lessons')])];
   rep.rows.forEach(function (r) {
     out.push([r.a.name, r.a.team || '', r.a.programme || '', r.a.location || '',
-              r.f.att, r.f.cnt, r.s.att, r.s.cnt, pctCsv(r.rateT), r.n.P, r.n.L, r.n.I, r.n.E, r.n.A, r.lessons]);
+              HubAtt.attended(r.f), HubAtt.counted(r.f), HubAtt.attended(r.s), HubAtt.counted(r.s), pctCsv(r.rateT)].concat(CODES.map(function (c) { return r.n[c]; })).concat([r.lessons]));
   });
   return out;
 }
@@ -437,13 +431,12 @@ function initControls() {
   document.getElementById('rp-reset').addEventListener('click', resetFilters);
 }
 function selLabel(id) { var sl = document.getElementById(id); return sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ''; }
-function filtersDiffer() { return F.period !== '30' || !!(F.loc || F.team || F.prog || F.excl); }
+function filtersDiffer() { return F.period !== '30' || !!(F.loc || F.team || F.prog); }
 function renderControls() {
   document.getElementById('rp-sel-period').value = F.period;
   document.getElementById('rp-sel-loc').value = F.loc;
   document.getElementById('rp-sel-team').value = F.team;
   document.getElementById('rp-sel-prog').value = F.prog;
-  document.getElementById('rp-excl').checked = F.excl;
   document.getElementById('rp-custom').style.display = F.period === 'custom' ? 'flex' : 'none';
   document.getElementById('rp-from').value = F.from;
   document.getElementById('rp-to').value = F.to;
@@ -453,7 +446,6 @@ function renderControls() {
   if (F.team) parts.push(selLabel('rp-sel-team'));
   if (F.loc) parts.push(selLabel('rp-sel-loc'));
   if (F.prog) parts.push(selLabel('rp-sel-prog'));
-  if (F.excl) parts.push(hubT('rep.exclSummary'));
   var fl = document.getElementById('rp-filtered');
   fl.textContent = '';
   if (parts.length) { fl.appendChild(document.createTextNode('· ' + hubT('rep.filtered') + ' ')); fl.appendChild(el('b', null, parts.join(' · '))); }
@@ -461,7 +453,7 @@ function renderControls() {
 }
 function resetFilters() {
   var periodChanged = F.period !== '30';
-  F.loc = ''; F.team = ''; F.prog = ''; F.excl = false;
+  F.loc = ''; F.team = ''; F.prog = '';
   if (periodChanged) { setPeriod('30'); return; }
   renderControls();
   render();
@@ -483,16 +475,17 @@ function card(v, l, s, hi) {
 function render() {
   if (!user) return;
   var ath = filteredAthletes();
-  var rep = computeReport(records, ath, { excl: F.excl, filtersActive: !!(F.loc || F.team || F.prog) });
+  var rep = computeReport(records, ath, { filtersActive: !!(F.loc || F.team || F.prog) });
   lastReport = rep;
 
   var cards = document.getElementById('rp-cards');
   cards.textContent = '';
-  cards.appendChild(card(pct(rep.overall), hubT('rep.cOverall'), F.excl ? hubT('rep.exclSummary') : hubT('rep.cAttCnt'), true));
+  cards.appendChild(card(pct(rep.overall), hubT('rep.cOverall'), hubT('rep.cAttCnt'), true));
   cards.appendChild(card(String(rep.held), hubT('rep.cHeld'), ''));
   cards.appendChild(card(String(ath.length), hubT('rep.cAthletes'), ''));
   cards.appendChild(card(String(rep.below), hubT('rep.cBelow'), ''));
   cards.appendChild(card(String(rep.iCount), hubT('common.mark.I.name'), hubT('rep.cInjuredSub')));
+  cards.appendChild(card(String(rep.tCount), hubT('common.mark.T.name'), ''));
 
   renderLegend(legacyUsed(rep));
   renderGrid(rep);
@@ -502,12 +495,12 @@ function render() {
   document.getElementById('rp-exp-log').disabled = !rep.recs.length;
 }
 
-/* Legend = what is in use now: P, I, A, Unmarked; legacy L / E only when the period actually contains such marks (used = {L:bool, E:bool}) */
+/* Legend = what is in use now: P, I, A, T, Unmarked; legacy L / E only when the period actually contains such marks (used = {L:bool, E:bool}) */
 function renderLegend(used) {
   var lg = document.getElementById('rp-legend');
   lg.textContent = '';
   used = used || {};
-  [['P', '#204F35'], ['I', '#f59e0b'], ['A', '#C2410C']].concat(used.L ? [['L', '#67C29A']] : []).concat(used.E ? [['E', '#B9C9BF']] : []).concat([['', '#EEF1EF']]).forEach(function (x) {
+  [['P', '#204F35'], ['I', '#f59e0b'], ['A', '#C2410C'], ['T', 'var(--ts-travel)']].concat(used.L ? [['L', '#67C29A']] : []).concat(used.E ? [['E', '#B9C9BF']] : []).concat([['', '#EEF1EF']]).forEach(function (x) {
     var s = el('span');
     var sw = el('span', 'rp-sw'); sw.style.background = x[1];
     var label = x[0] ? hubT('common.mark.' + x[0] + '.cell') + ' ' + hubT('common.mark.' + x[0] + '.name') : hubT('common.unmarked');
@@ -573,7 +566,7 @@ function renderGrid(rep) {
       c.title = hubFmtDate(r.date, 'short') + ' · ' + recTitle(r) + ' · ' + (code === 'U' ? hubT('common.unmarked') : markNameOf(code)) + (m && m.note ? ' · ' + m.note : '');
       td.appendChild(c); tr.appendChild(td);
     }); });
-    [row.f, row.s].forEach(function (x, k) { var ac = el('td', 'rp-ac ' + (k ? 'rp-sc-ac' : 'rp-f-ac')); ac.appendChild(numSpan(x.att + '/' + x.cnt)); tr.appendChild(ac); });   // attended / counted
+    [row.f, row.s].forEach(function (x, k) { var ac = el('td', 'rp-ac ' + (k ? 'rp-sc-ac' : 'rp-f-ac')); ac.appendChild(numSpan(HubAtt.attended(x) + '/' + HubAtt.counted(x))); tr.appendChild(ac); });   // attended / counted
     [row.rateT].forEach(function (v) {
       var pc = el('td', 'rp-pct' + (v != null && v < THRESHOLD ? ' low' : '')); pc.appendChild(numSpan(pct(v))); tr.appendChild(pc);
     });
@@ -619,7 +612,6 @@ function renderGroups(rep) {
    BOOT
 ═══════════════════════════════════════ */
 initControls();
-document.getElementById('rp-excl').addEventListener('change', function (ev) { F.excl = ev.target.checked; renderControls(); render(); });
 document.getElementById('rp-from').addEventListener('change', function (ev) { F.from = ev.target.value; renderControls(); loadRecords(); });
 document.getElementById('rp-to').addEventListener('change', function (ev) { F.to = ev.target.value; renderControls(); loadRecords(); });
 document.getElementById('rp-exp-sum').addEventListener('click', function () {

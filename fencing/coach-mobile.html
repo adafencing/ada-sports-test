@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=20d20203">
+<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -110,24 +110,26 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .at-seg button{min-height:44px;padding:0 16px;border:0;background:#fff;color:var(--ts-muted);font:600 .85rem var(--ts-body);cursor:pointer}
 .at-seg button.on{background:var(--ts-green);color:#fff}
 .at-seg button:disabled{cursor:default;opacity:.7}
-.at-ath{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.at-ath{background:#fff;border:1px solid var(--ts-border);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
 .at-ath-n{grid-column:1/3;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .grp-h{margin:14px 2px 8px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ts-green)}
 .grp-h:first-child{margin-top:2px}
 #ar-sum + .grp-h, .ar-sum + .grp-h{margin-top:8px}
 .at-ath-t{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green)}
-.at-sts{display:flex;gap:6px}
-.at-st{min-width:44px;min-height:44px;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:700 .95rem var(--ts-body);cursor:pointer}
+.at-sts{display:flex;gap:6px;min-width:0}
+.at-st{min-width:44px;min-height:44px;padding:0 4px;white-space:nowrap;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:700 .95rem var(--ts-body);cursor:pointer}
 .at-st.P.on{background:#1F9D55;border-color:#1F9D55;color:#fff}
 .at-st.I.on{background:#E0A100;border-color:#E0A100;color:#fff}
 .at-st.A.on{background:#D64545;border-color:#D64545;color:#fff}
+.at-st.T.on{background:var(--ts-travel);border-color:var(--ts-travel);color:#fff}
+:lang(ar) .at-st{font-size:.8rem}   /* Arabic labels are words: four of them + the lesson button must still fit a 360px screen */
 .at-ls{min-height:44px;padding:0 12px;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:600 .8rem var(--ts-body);cursor:pointer;justify-self:end}
 .at-ls.on{background:var(--ts-mint);border-color:var(--ts-mint)}
 .at-ls:disabled{opacity:.4;cursor:not-allowed}
 .at-ath.locked{grid-template-columns:1fr}
 .at-done{display:flex;align-items:center;gap:10px;min-height:34px}
 .at-mk{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border-radius:10px;font:700 .95rem var(--ts-body);color:#fff}
-.at-mk.P{background:#1F9D55}.at-mk.I{background:#E0A100}.at-mk.A{background:#D64545}
+.at-mk.P{background:#1F9D55}.at-mk.I{background:#E0A100}.at-mk.A{background:#D64545}.at-mk.T{background:var(--ts-travel)}
 .at-lesson{display:inline-flex;color:var(--ts-green)}
 .at-dash{color:var(--ts-muted)}
 .at-note-t{font-size:.8rem;color:var(--ts-muted)}
@@ -400,7 +402,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
-<script src="/fencing-hub/assets/hub-attendance.js?v=d3a83d4a"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <div class="shell" id="shell">
 
@@ -2881,7 +2883,7 @@ function attRenderAthletes() {
     HubAtt.CODES.forEach(function (code) {
       var b = el('button', 'at-st ' + code, hubT('common.mark.' + code + '.btn')); b.type = 'button'; b.title = markName(code); b.dataset.code = code;
       b.setAttribute('aria-label', hubT('att.markAria', { mark: markName(code), name: a.name }));
-      b.addEventListener('click', function () { HubAtt.setMark(w, a.id, code); attMsg(''); paint(); });   // tap again to unmark; the STORED value is always P / I / A (or a legacy L / E kept as loaded)
+      b.addEventListener('click', function () { HubAtt.setMark(w, a.id, code); attMsg(''); paint(); });   // tap again to unmark; the STORED value is always P / I / A / T (or a legacy L / E kept as loaded)
       btns.push({ code: code, el: b });
       sts.appendChild(b);
     });

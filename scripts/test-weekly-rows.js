@@ -35,6 +35,7 @@ function pure(html, marker) {
   if (a < 0 || b < 0) throw new Error('pure section not found for ' + marker);
   const ctx = vm.createContext({ Number, Math, Date, String, Array, Object, JSON, RegExp, parseInt, Promise });
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', 'fencing-hub/assets/hub-planned.js'), 'utf8') + ';this.HubPlanned = HubPlanned;', ctx);
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', 'fencing-hub/assets/hub-attendance.js'), 'utf8') + ';this.HubAtt = HubAtt;', ctx);   // the page loads it for the ONE attendance rate
   vm.runInContext(js.slice(a, b), ctx); return ctx;
 }
 const wpHtml = read('fencing-hub/periodization/weeks/index.html');
@@ -191,7 +192,8 @@ const cd = W.categoryDay([dA, dB, {}], '2026-09-07', 3), cn = W.categoryDay([dA,
 check('executed per day: category mean of the athletes who logged that day (400 and 200 -> 300), 2 of 3; nobody logged -> no number', cd.au === 300 && cd.n === 2 && cd.N === 3 && cn.au === null && cn.n === 0);
 check('the day totals add up to the week total of the existing model (athleteWeekTotals)', W.athleteWeekTotals([{ date: '2026-09-07', au: 300 }, { date: '2026-09-07', au: 100 }, { date: '2026-09-08', au: 50 }], '2026-09-06')[0] === 450);
 const rec = { marks: { a1: { s: 'P' }, a2: { s: 'L' }, a3: { s: 'A' }, a4: { s: 'E' }, x9: { s: 'P' } } };
-check('attendance: present = P + L of the athletes marked, only the category\'s athletes (a1-a4) are counted', j(W.attendanceOf(rec, { a1: true, a2: true, a3: true, a4: true })) === j({ p: 2, t: 4 }) && j(W.attendanceOf(rec, null)) === j({ p: 3, t: 5 }) && j(W.attendanceOf(null, {})) === j({ p: 0, t: 0 }));
+check('attendance: present = P + L, counted = P + L + A (E is left out), only the category\'s athletes (a1-a4) are counted', j(W.attendanceOf(rec, { a1: true, a2: true, a3: true, a4: true })) === j({ p: 2, t: 3 }) && j(W.attendanceOf(rec, null)) === j({ p: 3, t: 4 }) && j(W.attendanceOf(null, {})) === j({ p: 0, t: 0 }));
+check('attendance: I and T are neither present nor absent (left out of both numbers)', j(W.attendanceOf({ marks: { a1: { s: 'P' }, a2: { s: 'I' }, a3: { s: 'T' }, a4: { s: 'A' } } }, null)) === j({ p: 1, t: 2 }) && j(W.attendanceOf({ marks: { a2: { s: 'I' }, a3: { s: 'T' } } }, null)) === j({ p: 0, t: 0 }));
 
 /* ───────── the Season page's guarded save is copied here character for character ───────── */
 const seasonSrc = scriptOf(read('fencing-hub/periodization/season/index.html'), 'SEASON TIMELINE');
@@ -316,7 +318,7 @@ const WK = 'seasonTemplates/o1/templates/T1/microcycles/week_3';
     const recs = { '2026-09-27_am_fencing': { date: '2026-09-27', marks: { x1: { s: 'P' }, x2: { s: 'L' }, x3: { s: 'A' }, other: { s: 'P' } } }, '2026-09-28_pm_fencing': { date: '2026-09-28', marks: { x1: { s: 'P' }, x2: { s: 'P' }, x3: { s: 'P' } } },
       '2026-09-29_am_fencing': { date: '2026-09-29', marks: { x1: { s: 'P' } } }, '2026-09-30_am_fencing': { date: '2026-09-30', marks: { stranger: { s: 'P' } } } };
     const aw = W.attendanceWeek(recs, ros, '2026-09-28');
-    check('attendance of the week: only records dated up to today count, present = P + L over the category roster: (2 + 3) / (3 + 3) = 83%', aw.p === 5 && aw.t === 6 && aw.pct === 83, aw);
+    check('attendance of the week: only records dated up to today count, P / (P + A) over the category roster: (2 + 3) / (3 + 3) = 83%', aw.p === 5 && aw.t === 6 && aw.pct === 83, aw);
     const aw2 = W.attendanceWeek(recs, ros, '2026-09-26');
     check('attendance of the week: nothing dated up to today -> no percentage (null), 0/0', aw2.pct === null && aw2.p === 0 && aw2.t === 0);
     check('attendance of the week: a record with nobody of the category adds nothing (not 0/1)', W.attendanceWeek(recs, ros, '2026-09-30').t === 7 && W.attendanceWeek({ r: recs['2026-09-30_am_fencing'] }, ros, '2026-10-01').pct === null);

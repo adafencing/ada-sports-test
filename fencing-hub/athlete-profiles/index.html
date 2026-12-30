@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=f8d2aff9">
-<script src="/fencing-hub/assets/hub-i18n.js?v=4fd4d299"></script>
+<link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=20d20203">
+<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
 <style>
 .rs-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .rs-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -104,16 +104,16 @@ a.rs-open{display:inline-flex;align-items:center;justify-content:center;min-heig
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
+<script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script>
 /* ═══════════════════════════════════════
    ATHLETE ROSTER
    One card per athlete (users: orgId + role 'athlete', assignedAthletes re-read first). Read only - this page writes nothing.
-   Attendance % = the Attendance Reports rule over the last 30 days (attended P/L/I divided by counted P/L/I/E/A, fencing + S&C): ONE
+   Attendance % = HubAtt.rate over the last 30 days (P / (P + A); I, T and a legacy E are left out, a legacy L counts as P; fencing + S&C): ONE
    query of attendance/{org}/records for the 30 days. Plan status = athletePlans/{org}/athletes/{uid}/seasons/{seasonKey} for the
    athlete's CURRENT season (users/{uid}.templateId -> org default; fencing has no fork, key from the plan's start date).
 ═══════════════════════════════════════ */
-var CODES = ['P', 'L', 'I', 'E', 'A'];          // stored values never change (same constants as Attendance Reports)
-var ATTENDED = { P: true, L: true, I: true };
+var CODES = HubAtt.ALL;          // stored values never change (same constants as Attendance Reports)
 var THRESHOLD = 0.8;
 var CAT_KEY = 'ts:periodization:seasonCategory';   // the shared remembered category
 
@@ -125,10 +125,6 @@ function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.te
 function last30(todayISO) {                    // Attendance Reports' "last 30 days": [today - 29, today]
   var t = parseISO(todayISO);
   return [toISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 29)), todayISO];
-}
-function rateOf(att, cnt, e, excl) {           // verbatim from Attendance Reports
-  var den = cnt - (excl ? e : 0);
-  return den > 0 ? att / den : null;
 }
 function sessRank(r) { var m = /_t([12])$/.exec(r.id || ''); return m ? +m[1] - 1 : 2; }   // {date}_t1 = 0, {date}_t2 = 1, any older record = 2
 function computeReport(recs, athletes, opts) { // verbatim from Attendance Reports (rows only; groups are not needed here): every record of the period counts, old and new
@@ -146,22 +142,20 @@ function computeReport(recs, athletes, opts) { // verbatim from Attendance Repor
            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
   var rows = athletes.map(function (a) {
-    var st = { a: a, t: { att: 0, cnt: 0, e: 0 }, n: { P: 0, L: 0, I: 0, E: 0, A: 0 } };
+    var st = { a: a, t: HubAtt.newTally() };
+    st.n = st.t;
     list.forEach(function (r) {
       var m = r.marks && r.marks[a.id];
       if (!m || CODES.indexOf(m.s) < 0) return;
-      st.t.cnt++;
-      if (ATTENDED[m.s]) st.t.att++;
-      if (m.s === 'E') st.t.e++;
-      st.n[m.s]++;
+      st.t[m.s]++;
     });
-    st.rateT = rateOf(st.t.att, st.t.cnt, st.t.e, opts.excl);
+    st.rateT = HubAtt.rate(st.t);
     return st;
   });
   return { recs: list, rows: rows };
 }
 function attendanceRates(recs, roster) {       // uid -> total rate (null = nothing counted) for the whole roster, in one pass
-  var rep = computeReport(recs, roster, { excl: false }), out = {};
+  var rep = computeReport(recs, roster, {}), out = {};
   rep.rows.forEach(function (r) { out[r.a.id] = r.rateT; });
   return out;
 }
