@@ -15,12 +15,13 @@ check('hub sign-up links are <origin>/teamsaudi/signup.html?role=&code=', /windo
 check('hub password reset passes the /teamsaudi/ continue URL', /\{ url: window\.location\.origin \+ '\/teamsaudi\/' \};/.test(hubI) && /sendPasswordResetEmail\(u\.email, copt\)/.test(hubI));
 fencing.filter(f => /\.html$/.test(f) && !/^teamsaudi/.test(f)).forEach(f => {
   const s = read(f);
+  if (/rel="manifest"/.test(s)) check(f + ': installed name: application-name "Team Saudi Fencing", apple-mobile-web-app-title "TS Fencing"', /<meta name="application-name" content="Team Saudi Fencing">/.test(s) && /<meta name="apple-mobile-web-app-title" content="TS Fencing">/.test(s));
   if (/rel="manifest"/.test(s)) check(f + ': Team Saudi manifest + apple-touch-icon', /rel="manifest" href="\/teamsaudi\/manifest\.webmanifest"/.test(s) && (!/apple-touch-icon/.test(s) || /rel="apple-touch-icon" href="\/teamsaudi\/apple-touch-icon\.png"/.test(s)) && !/site\.webmanifest/.test(s));
 });
 const gate = read('assets/auth-gate.js');
 check('auth gate: a signed-out fencing page goes to /teamsaudi/?next=', /'\/teamsaudi\/\?next='/.test(gate));
 const man = JSON.parse(read('teamsaudi/manifest.webmanifest'));
-check('manifest: name Team Saudi, start_url /teamsaudi/, scope covers it', man.name === 'Team Saudi' && /^\/teamsaudi\//.test(man.start_url) && man.scope === '/' && man.display === 'standalone');
+check('manifest: name Team Saudi Fencing, short_name TS Fencing, start_url /teamsaudi/, scope covers it', man.name === 'Team Saudi Fencing' && man.short_name === 'TS Fencing' && /^\/teamsaudi\//.test(man.start_url) && man.scope === '/' && man.display === 'standalone');
 man.icons.forEach(i => {
   const f = path.join(ROOT, i.src), b = fs.existsSync(f) ? fs.readFileSync(f) : null, sz = i.sizes.split('x').map(Number);
   check('manifest icon ' + i.src + ' exists with the declared size (' + i.purpose + ')', !!b && b.readUInt32BE(16) === sz[0] && b.readUInt32BE(20) === sz[1]);

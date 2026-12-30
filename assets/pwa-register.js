@@ -73,11 +73,11 @@
     if (el) { el.classList.remove('ada-pwa-show'); setTimeout(function () { el.remove(); }, 300); }
   }
 
-  // Pages that link the Team Saudi manifest (the fencing apps, /teamsaudi/) offer "Install Team Saudi" with its icon; every other page stays ADA Sports.
+  // Pages that link the Team Saudi manifest (the fencing apps, /teamsaudi/) offer "Install Team Saudi Fencing" with its icon; every other page stays ADA Sports.
   function brand() {
     var m = document.querySelector('link[rel="manifest"]');
     return m && /\/teamsaudi\//.test(m.getAttribute('href') || '')
-      ? { name: 'Team Saudi', icon: '/teamsaudi/icon-192.png' }
+      ? { name: 'Team Saudi Fencing', icon: '/teamsaudi/icon-192.png' }
       : { name: 'ADA Sports', icon: '/android-chrome-192x192.png' };
   }
 
