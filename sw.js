@@ -18,7 +18,7 @@
  * cleaned up and clients pick up fresh HTML instead of a stale cached copy.
  */
 
-const CACHE_VERSION = 'ada-sports-v71';
+const CACHE_VERSION = 'ada-sports-v72';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGES_CACHE = CACHE_VERSION + '-pages';
 
@@ -94,7 +94,7 @@ const PRECACHE_URLS = [
   '/team-sport/coach-desktop.html',
   '/team-sport/coach-mobile.html',
   '/fencing-hub/index.html',
-  '/fencing-hub/assets/hub.css?v=20d20203',
+  '/fencing-hub/assets/hub.css?v=3fd8937e',
   '/fencing-hub/assets/hub-constants.js?v=a627f0ea',
   '/fencing-hub/assets/hub-planned.js?v=a1f651d0',
   '/fencing-hub/assets/hub-attendance.js?v=e1da142e',

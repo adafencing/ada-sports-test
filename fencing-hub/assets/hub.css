@@ -8,6 +8,11 @@
   --ts-border:#DDE6E0;
   --ts-tint:#E3F4EB;
   --ts-warn:#C2410C;
+  --ts-status-p:#204F35;   /* attendance status colours (Reports register + legend): P present, I injured, A absent, legacy L / E; T = --ts-travel */
+  --ts-status-i:#f59e0b;
+  --ts-status-a:#C2410C;
+  --ts-status-l:#67C29A;
+  --ts-status-e:#B9C9BF;
   --ts-travel:#0369A1;   /* attendance T (Travel): blue, distinct from P green, I violet / amber and A red */
   --ts-card:#FFFFFF;
   --ts-radius:14px;
