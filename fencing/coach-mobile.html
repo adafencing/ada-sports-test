@@ -119,9 +119,9 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .at-ath-t{display:inline-block;padding:1px 8px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--ts-tint);color:var(--ts-green)}
 .at-sts{display:flex;gap:6px;min-width:0}
 .at-st{min-width:44px;min-height:44px;padding:0 4px;white-space:nowrap;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:700 .95rem var(--ts-body);cursor:pointer}
-.at-st.P.on{background:#1F9D55;border-color:#1F9D55;color:#fff}
-.at-st.I.on{background:#E0A100;border-color:#E0A100;color:#fff}
-.at-st.A.on{background:#D64545;border-color:#D64545;color:#fff}
+.at-st.P.on{background:var(--ts-status-p);border-color:var(--ts-status-p);color:#fff}
+.at-st.I.on{background:var(--ts-status-i);border-color:var(--ts-status-i);color:#14301F}
+.at-st.A.on{background:var(--ts-status-a);border-color:var(--ts-status-a);color:#fff}
 .at-st.T.on{background:var(--ts-travel);border-color:var(--ts-travel);color:#fff}
 :lang(ar) .at-st{font-size:.8rem}   /* Arabic labels are words: four of them + the lesson button must still fit a 360px screen */
 .at-ls{min-height:44px;padding:0 12px;border:1.5px solid var(--bdr2);border-radius:10px;background:#fff;color:var(--ts-ink);font:600 .8rem var(--ts-body);cursor:pointer;justify-self:end}
@@ -130,7 +130,7 @@ body.m-ro #mob-rpe-grid,body.m-ro .mob-dur-row,body.m-ro #mob-sess-ex-card,body.
 .at-ath.locked{grid-template-columns:1fr}
 .at-done{display:flex;align-items:center;gap:10px;min-height:34px}
 .at-mk{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border-radius:10px;font:700 .95rem var(--ts-body);color:#fff}
-.at-mk.P{background:#1F9D55}.at-mk.I{background:#E0A100}.at-mk.A{background:#D64545}.at-mk.T{background:var(--ts-travel)}
+.at-mk.P{background:var(--ts-status-p)}.at-mk.I{background:var(--ts-status-i);color:#14301F}.at-mk.A{background:var(--ts-status-a)}.at-mk.T{background:var(--ts-travel)}
 .at-lesson{display:inline-flex;color:var(--ts-green)}
 .at-dash{color:var(--ts-muted)}
 .at-note-t{font-size:.8rem;color:var(--ts-muted)}
