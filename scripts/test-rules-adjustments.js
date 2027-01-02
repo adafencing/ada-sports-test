@@ -135,6 +135,12 @@ const comp = (o) => Object.assign({ athleteUid: 'ath1', addCompetitions: [{ id: 
   await t('competitionResults must be a map (string refused)', false, 'org1', db => setDoc(D(db, A), comp({ competitionResults: 'x' })));
   await t('assistant cannot write competitionResults', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1', competitionResults: { t1: { target: 'a' } } })));
   await t('HPD cannot write competitionResults', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1', competitionResults: { t1: { target: 'a' } } })));
+  const sotcRes = { target: '', result: '', notes: '', placement: 3, reachedDE: true, priority: 'A', compName: 'Cup', compDate: '2026-12-01', boutsComplete: true, boutsCompleteBy: 'hpd1' };
+  await t('SOTC: the assistant cannot write a placement or the All bouts analysed tick', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1', competitionResults: { t1: Object.assign({}, sotcRes, { boutsCompleteBy: 'asst1' }) } })));
+  await t('SOTC: the assistant cannot write a placement alone', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1', competitionResults: { t1: { target: '', result: '', notes: '', placement: 3, reachedDE: true } } })));
+  await t('SOTC: HPD cannot write a placement or the All bouts analysed tick', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1', competitionResults: { t1: sotcRes } })));
+  await t('SOTC: HPD cannot write the tick alone', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1', competitionResults: { t1: { target: '', result: '', notes: '', boutsComplete: true } } })));
+  await t('SOTC: the head coach CAN write both (control)', true, 'org1', db => setDoc(D(db, A), comp({ updatedBy: 'org1', competitionResults: { t1: Object.assign({}, sotcRes, { boutsCompleteBy: 'org1' }) } })));
   await t('the athlete cannot write competitionResults', false, 'ath1', db => setDoc(D(db, A), comp({ updatedBy: 'ath1', competitionResults: { t1: { target: 'a' } } })));
   await t('coach of another org cannot write competitionResults', false, 'orgB', db => setDoc(D(db, A), comp({ updatedBy: 'orgB', competitionResults: { t1: { target: 'a' } } })));
   await t('both new maps together are valid in one document', true, 'org1', db => setDoc(D(db, A), comp({ phaseOverrides: { '3': 'prep' }, competitionResults: { t1: { target: 'Top 8', result: '', notes: '' } } })));

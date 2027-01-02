@@ -287,6 +287,20 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     ok('OFFLINE (hub): back online, "Try again" saves the placement that stayed on screen', (await ev("window.__docs['" + AD + "'].competitionResults.c1.placement")) === 4 && /saved/i.test(await ev("document.getElementById('ip-adj-msg').textContent")));
   }
 
+  // ===================== a fencer's own COPY of a team competition stores the TEAM's priority; clearing the placement keeps "All bouts analysed" =====================
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a2', cell = (k, s) => "#ip-comps tr[data-key=\"" + k + "\"] " + s;
+    await openEditor('a2', KEY, 'en');
+    await ev("window.__docs['" + AD + "'] = { athleteUid: 'a2', addCompetitions: [{ id: 'ind_f1', name: 'Gulf Open (mine)', date: '" + wk(12, 4) + "', priority: 'C', fromTeamId: 'c1', fromTeamName: 'Gulf Open' }], skipCompetitionIds: ['c1'], competitionPriority: {}, competitionResults: {}, updatedBy: 'u1' }; refreshAdj(); true"); await sleep(500);
+    await setCtl('ind_f1', 'input.ip-place', '2');
+    let fd = await stored(AD), fe = fd.competitionResults.ind_f1;
+    ok('FORK COPY: the copy has its own priority C, the team competition (Gulf Open) has A: the saved result stores the TEAM\'s stored priority A (not the copy\'s C), with the copy\'s name / date', !!fe && fe.placement === 2 && fe.priority === 'A' && fe.compName === 'Gulf Open (mine)' && fe.compDate === wk(12, 4), JSON.stringify(fd.competitionResults));
+    await ev("window.__docs['" + AD + "'].competitionResults.ind_f1.boutsComplete = true; window.__docs['" + AD + "'].competitionResults.ind_f1.boutsCompleteBy = 'u1'; refreshAdj(); true"); await sleep(400);
+    await setCtl('ind_f1', 'input.ip-place', '');
+    fd = await stored(AD); fe = fd.competitionResults.ind_f1;
+    ok('CLEAR PLACEMENT keeps "All bouts analysed": the placement, Eliminated in pools and priority are cleared; boutsComplete / boutsCompleteBy stay, and so do the name and date (the entry is kept by the tick and is not dropped)', !!fe && fe.placement === undefined && fe.reachedDE === undefined && fe.priority === undefined && fe.compName === 'Gulf Open (mine)' && fe.compDate === '' + wk(12, 4) && fe.boutsComplete === true && fe.boutsCompleteBy === 'u1', JSON.stringify(fd.competitionResults));
+  }
+
   // ===================== Placement / Eliminated in pools / copied priority / Other saved results (Commit A) =====================
   {
     const AD = 'athleteAdjustments/o1/athletes/a2', cell = (k, s) => "#ip-comps tr[data-key=\"" + k + "\"] " + s;
@@ -495,6 +509,14 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await openEditor('a1', KEY, 'en', true);
   ok('assistant editor: the competitions table shows the same rows with NO enabled input / select / textarea, no Save, no Approve, no add / edit / delete / Remove buttons; the view-only note', (await ev("document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove').length")) === 0 && (await ev("document.querySelectorAll('#ip-comps tbody tr').length")) === 3  && (await ev("document.querySelectorAll('#ip-tl .ip-tlpri').length")) > 0 && (await ev("!document.getElementById('ip-days')")) && /Medal at the Gulf Open/.test(await txt('#ip-editor')) && /Leg power/.test(await txt('#ip-editor')) && /View only/.test(await txt('#ip-editor')), await ev("Array.from(document.querySelectorAll('#ip-editor textarea:not([disabled]), #ip-editor input:not([disabled]), #ip-editor select.ip-prio, #ip-editor [data-save], #ip-editor button.ip-btn, #ip-approve, #ip-own-add, #ip-remove')).map(function(e){return e.id||e.className}).join()"));
   ok('assistant: the season selector still works (read-only navigation) and nothing was written', (await ev("!!document.getElementById('ip-season')")) && (await nW()) === 0);
+
+  // ===================== assistant and HPD: no way to write a placement or the "All bouts analysed" tick =====================
+  for (const rl of ['assistantCoach', 'hpd']) {
+    role = rl; await openEditor('a2', KEY, 'en');
+    await ev("window.__docs['athleteAdjustments/o1/athletes/a2'] = { athleteUid: 'a2', addCompetitions: [], skipCompetitionIds: [], competitionPriority: {}, competitionResults: { c1: { target: '', result: '', notes: '', placement: 3, reachedDE: true, priority: 'A', compName: 'Gulf Open', compDate: '" + wk(12, 4) + "', boutsComplete: true, boutsCompleteBy: 'u1' } }, updatedBy: 'u1' }; refreshAdj(); true"); await sleep(500);
+    ok(rl + ' (hub): the placement, Eliminated in pools and All bouts analysed controls are not there (text only), the saved placement 3 is shown as text, and nothing is written (the database rules are the second barrier: test-rules-adjustments)', (await ev("document.querySelectorAll('#ip-editor input.ip-place, #ip-editor input.ip-elim, #ip-editor input.ip-bouts').length")) === 0 && /3/.test(await txt('#ip-comps tr[data-key="c1"] .ip-sotc') || '') && (await nW()) === 0, await txt('#ip-comps tr[data-key="c1"] .ip-sotc'));
+  }
+  role = 'coach';
 
   // ===================== Arabic parity =====================
   role = 'coach';
