@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=d1f0e08e"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=67df4efc"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -404,7 +404,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
-<script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
+<script src="/fencing-hub/assets/hub-perf.js?v=6ea272e8"></script>
 <div class="shell" id="shell">
 
 <div id="layer-loading">
@@ -3398,7 +3398,7 @@ function pfBoutRow(b, a, withActs, redraw) {
   r.appendChild(el('span', 'wl ' + b.result, b.result === 'W' ? hubT('perf.win').charAt(0) : hubT('perf.loss').charAt(0)));
   var body = el('div', 'bout-b');
   body.appendChild(el('b', null, (a ? a.name + ' · ' : '') + (b.opponent && b.opponent.trim() ? b.opponent : hubT('perf.kind.' + b.kind))));
-  body.appendChild(el('span', null, hubFmtDate(b.date, 'short') + ' · ' + b.scoreFor + '–' + b.scoreAgainst + ' · ' + hubT('perf.kind.' + b.kind) + ' · ' + hubT(b.verified === true ? 'perf.verified' : 'perf.unverified')));
+  body.appendChild(el('span', null, hubFmtDate(b.date, 'short') + ' · ' + b.scoreFor + '–' + b.scoreAgainst + ' · ' + hubT('perf.kind.' + b.kind) + (b.kind === 'training' ? ' (' + hubT('perf.format.' + HubPerf.boutFormat(b)) + ')' : '') + ' · ' + hubT(b.verified === true ? 'perf.verified' : 'perf.unverified')));
   r.appendChild(body);
   if (withActs && pfCan()) {
     var ac = el('div', 'bout-acts');
@@ -3486,10 +3486,10 @@ async function pfSave(old, bout) {
     pf.bouts.push(Object.assign({}, doc, { id: ref.id }));
   } else {
     var patch = { date: bout.date, seasonKey: bout.seasonKey, kind: bout.kind, priority: bout.priority, opponent: bout.opponent, result: bout.result, scoreFor: bout.scoreFor, scoreAgainst: bout.scoreAgainst,
-      actions: bout.actions, notes: bout.notes, updatedAt: FV.serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : FV.delete(), segments: bout.segments ? bout.segments : FV.delete(), stage: bout.stage ? bout.stage : FV.delete() };
+      actions: bout.actions, notes: bout.notes, updatedAt: FV.serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : FV.delete(), segments: bout.segments ? bout.segments : FV.delete(), stage: bout.stage ? bout.stage : FV.delete(), format: bout.format ? bout.format : FV.delete() };
     await pfCol().doc(old.id).update(patch);
     Object.keys(patch).forEach(function (k) { old[k] = patch[k]; });
-    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments; if (!bout.stage) delete old.stage;
+    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments; if (!bout.stage) delete old.stage; if (!bout.format) delete old.format;
   }
 }
 function pfFill(sel, opts, val) { sel.textContent = ''; opts.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; sel.appendChild(op); }); sel.value = val; }
@@ -3501,7 +3501,7 @@ async function pfForm(b, uid, after) {
     athleteUid: b ? b.athleteUid : (uid || ''), date: b ? b.date : today(), kind: b ? b.kind : 'training', competitionId: b && b.competitionId ? b.competitionId : '',
     opponent: b ? b.opponent || '' : '', result: b ? b.result : 'W', scoreFor: b ? b.scoreFor : 0, scoreAgainst: b ? b.scoreAgainst : 0,
     actions: b && b.actions ? JSON.parse(JSON.stringify(b.actions)) : HubPerf.emptyActions(),
-    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : '', stage: b && b.kind === 'competition' && b.stage === 'pool' ? 'pool' : 'de', seg: 'early'
+    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : '', stage: b && b.kind === 'competition' && b.stage === 'pool' ? 'pool' : 'de', seg: 'early', format: HubPerf.boutFormat(b) || 'to5'
   };
   var o = pfOverlay(hubT(edit ? 'perf.mEdit' : 'perf.mAdd')); o.ov.id = 'pf-form'; var m = o.body;
   // the individually added / skipped competitions of the athlete (a failed read = the team's competitions only)
@@ -3519,7 +3519,7 @@ async function pfForm(b, uid, after) {
   field(hubT('perf.fType'), kSeg);
   var cSel = el('select', 'pf-in'); cSel.id = 'pf-m-comp'; var cField = field(hubT('perf.fComp'), cSel); cField.id = 'pf-m-compf';
   var cChip = el('div', 'm-msg'); cChip.id = 'pf-m-prio'; cField.appendChild(cChip);
-  var panel = HubPerf.bf.panel(st, { t: hubT, onChange: read }); var stageField = field(hubT('perf.fStage'), panel.stageNode);   // Pool | DE (competition only); the action cards + the Early | Middle | Late tabs live in panel.body
+  var panel = HubPerf.bf.panel(st, { t: hubT, onChange: read }); var stageField = field(hubT('perf.fStage'), panel.stageNode), formatField = field(hubT('perf.fFormat'), panel.formatNode);   // Pool | DE (competition only); the action cards + the Early | Middle | Late tabs live in panel.body
   var oIn = el('input', 'pf-in'); oIn.type = 'text'; oIn.id = 'pf-m-opp'; oIn.maxLength = HubPerf.LIMITS.opponent; oIn.value = st.opponent; field(hubT('perf.fOpp'), oIn);
   var rc = HubPerf.bf.resultCard({ t: hubT, onChange: read, scoreFor: st.scoreFor, scoreAgainst: st.scoreAgainst, result: st.result, max: HubPerf.LIMITS.score }); m.appendChild(rc.node);
   field(hubT('perf.fActionsAS'), panel.body);
@@ -3546,7 +3546,7 @@ async function pfForm(b, uid, after) {
   }
   function paint() {
     Array.prototype.forEach.call(kSeg.children, function (x) { var on = x.dataset.v === st.kind; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; panel.render(); read();
+    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; formatField.style.display = st.kind === 'training' ? '' : 'none'; panel.render(); read();
   }
   function collect() {
     var a = pfAthlete(st.athleteUid), t = a ? pfTmpl(st.athleteUid) : null, pc = panel.collect(), actions = pc.actions, segments = pc.segments;
@@ -3557,6 +3557,7 @@ async function pfForm(b, uid, after) {
       opponent: st.opponent.trim(), result: rc.getResult(), scoreFor: rc.sf.get(), scoreAgainst: rc.sa.get(), actions: actions, notes: st.notes
     };
     if (st.kind === 'competition') { bout.stage = pc.stage; if (segments) bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
+    else bout.format = pc.format;
     var errors = [];
     if (!st.athleteUid || !a) errors.push('athlete'); else if (!t || !HubPerf.isISO(t.startDate)) errors.push('noTemplate');
     errors = errors.concat(HubPerf.validateBout(bout, { today: today() }).filter(function (c) { return !(c === 'season' && errors.length); }));

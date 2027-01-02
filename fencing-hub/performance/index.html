@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=d1f0e08e"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=67df4efc"></script>
 <style>
 @page{size:A4;margin:12mm}
 .pf-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
@@ -197,7 +197,7 @@ textarea.pf-in{padding:8px 10px;width:100%;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
-<script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
+<script src="/fencing-hub/assets/hub-perf.js?v=6ea272e8"></script>
 <script>
 /* ═══════════════════════════════════════
    PERFORMANCE ANALYSIS  (/fencing-hub/performance/ ,  ?uid=<athlete>&season=<YYYY-YY> opens one athlete)
@@ -552,6 +552,7 @@ function boutList(a, all) {
     var tr = el('tr'); tr.dataset.id = b.id;
     tr.appendChild(el('td', null, hubFmtDate(b.date, 'short')));
     var ct = el('td'); ct.appendChild(document.createTextNode(hubT('perf.kind.' + b.kind)));
+    if (b.kind === 'training') ct.appendChild(el('span', 'pf-sub pf-fmt', hubT('perf.format.' + HubPerf.boutFormat(b))));
     if (b.kind === 'competition') { var c = compOf(a.team, b.competitionId, a.id); if (c || b.priority) { var sb = el('span', 'pf-sub', (c ? c.title : '') + (b.priority ? ' (' + b.priority + ')' : '')); ct.appendChild(sb); } }
     tr.appendChild(ct);
     tr.appendChild(el('td', null, b.opponent || '–'));
@@ -602,7 +603,7 @@ function openModal(b, uid) {
     athleteUid: b ? b.athleteUid : (uid || ''), date: b ? b.date : today(), kind: b ? b.kind : 'training', competitionId: b && b.competitionId ? b.competitionId : '',
     opponent: b ? b.opponent || '' : '', result: b ? b.result : 'W', scoreFor: b ? b.scoreFor : 0, scoreAgainst: b ? b.scoreAgainst : 0,
     actions: b && b.actions ? JSON.parse(JSON.stringify(b.actions)) : HubPerf.emptyActions(),
-    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : '', stage: b && b.kind === 'competition' && b.stage === 'pool' ? 'pool' : 'de', seg: 'early'
+    segments: b && b.segments ? JSON.parse(JSON.stringify(b.segments)) : HubPerf.emptySegments(), notes: b ? b.notes || '' : '', stage: b && b.kind === 'competition' && b.stage === 'pool' ? 'pool' : 'de', seg: 'early', format: HubPerf.boutFormat(b) || 'to5'
   };
   var prevFocus = document.activeElement;
   var ov = el('div', 'pf-ov'); ov.id = 'pf-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', hubT(edit ? 'perf.mEdit' : 'perf.mAdd'));
@@ -625,7 +626,7 @@ function openModal(b, uid) {
   var cSel = el('select', 'pf-in pf-mfull'); cSel.id = 'pf-m-comp'; var cField = field(hubT('perf.fComp'), cSel); cField.id = 'pf-m-compf';
   var cChip = el('div', 'pf-sub'); cChip.id = 'pf-m-prio'; cField.appendChild(cChip);
   // Pool | DE (competition only) + the action cards and Early | Middle | Late tabs: the shared HubPerf.bf.panel
-  var panel = HubPerf.bf.panel(st, { t: hubT, onChange: read }); var stageField = field(hubT('perf.fStage'), panel.stageNode);
+  var panel = HubPerf.bf.panel(st, { t: hubT, onChange: read }); var stageField = field(hubT('perf.fStage'), panel.stageNode), formatField = field(hubT('perf.fFormat'), panel.formatNode);      // training only: 5 touches | DE 15
   // opponent
   var oIn = el('input', 'pf-in pf-mfull'); oIn.type = 'text'; oIn.id = 'pf-m-opp'; oIn.maxLength = HubPerf.LIMITS.opponent; oIn.value = st.opponent; field(hubT('perf.fOpp'), oIn);
   // result card: Me : Opponent score, Win / Loss badge from the score (a tie asks for Win | Loss)
@@ -658,7 +659,7 @@ function openModal(b, uid) {
   }
   function paint() {
     Array.prototype.forEach.call(kSeg.children, function (x) { var on = x.dataset.v === st.kind; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; panel.render(); read();
+    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; formatField.style.display = st.kind === 'training' ? '' : 'none'; panel.render(); read();
   }
   /* build the bout from the form; returns {bout, errors} */
   function collect() {
@@ -671,6 +672,7 @@ function openModal(b, uid) {
       opponent: st.opponent.trim(), result: rc.getResult(), scoreFor: rc.sf.get(), scoreAgainst: rc.sa.get(), actions: actions, notes: st.notes
     };
     if (st.kind === 'competition') { bout.stage = pc.stage; if (segments) bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
+    else bout.format = pc.format;
     var errors = [];
     if (!st.athleteUid) errors.push('athlete'); else if (!a) errors.push('athlete');
     else if (!t || !HubPerf.isISO(t.startDate)) errors.push('noTemplate');
@@ -731,10 +733,10 @@ async function saveBout(old, bout) {
     var local = Object.assign({}, doc, { id: ref.id }); bouts.push(local);   // every season of the loaded range stays in memory; the list filters by the picked season
   } else {
     var patch = { date: bout.date, seasonKey: bout.seasonKey, kind: bout.kind, priority: bout.priority, opponent: bout.opponent, result: bout.result, scoreFor: bout.scoreFor, scoreAgainst: bout.scoreAgainst,
-                  actions: bout.actions, notes: bout.notes, updatedAt: fv().serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : fv().delete(), segments: bout.segments ? bout.segments : fv().delete(), stage: bout.stage ? bout.stage : fv().delete() };
+                  actions: bout.actions, notes: bout.notes, updatedAt: fv().serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : fv().delete(), segments: bout.segments ? bout.segments : fv().delete(), stage: bout.stage ? bout.stage : fv().delete(), format: bout.format ? bout.format : fv().delete() };
     await col().doc(old.id).update(patch);
     Object.keys(patch).forEach(function (k) { old[k] = patch[k]; });
-    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments; if (!bout.stage) delete old.stage;
+    if (!bout.competitionId) delete old.competitionId; if (!bout.segments) delete old.segments; if (!bout.stage) delete old.stage; if (!bout.format) delete old.format;
   }
   render();
 }
@@ -762,7 +764,7 @@ function buildReport() {
   var bt = el('table'), bh = el('tr'); ['perf.colDate', 'perf.colType', 'perf.colOpp', 'perf.colResult', 'perf.colCes', 'perf.colStatus'].forEach(function (k) { bh.appendChild(el('th', null, hubT(k))); }); var bth = el('thead'); bth.appendChild(bh); bt.appendChild(bth);
   var bb = el('tbody'); list.slice().sort(byDateDesc).forEach(function (b) {
     var tr = el('tr'); tr.dataset.id = b.id; var c = b.kind === 'competition' ? compOf(a.team, b.competitionId, a.id) : null;
-    [hubFmtDate(b.date, 'short'), hubT('perf.kind.' + b.kind) + (c ? ' · ' + c.title : '') + (b.priority ? ' (' + b.priority + ')' : ''), b.opponent || '–', (b.result === 'W' ? hubT('perf.win') : hubT('perf.loss')) + ' ' + b.scoreFor + '–' + b.scoreAgainst, String(HubPerf.boutCes(b) == null ? '–' : HubPerf.boutCes(b)), hubT(b.verified === true ? 'perf.verified' : 'perf.unverified')].forEach(function (t) { tr.appendChild(el('td', null, t)); });
+    [hubFmtDate(b.date, 'short'), hubT('perf.kind.' + b.kind) + (b.kind === 'training' ? ' · ' + hubT('perf.format.' + HubPerf.boutFormat(b)) : '') + (c ? ' · ' + c.title : '') + (b.priority ? ' (' + b.priority + ')' : ''), b.opponent || '–', (b.result === 'W' ? hubT('perf.win') : hubT('perf.loss')) + ' ' + b.scoreFor + '–' + b.scoreAgainst, String(HubPerf.boutCes(b) == null ? '–' : HubPerf.boutCes(b)), hubT(b.verified === true ? 'perf.verified' : 'perf.unverified')].forEach(function (t) { tr.appendChild(el('td', null, t)); });
     bb.appendChild(tr);
   }); bt.appendChild(bb); host.appendChild(bt);
   host.appendChild(el('div', 'pf-rfoot', hubT('perf.rep.footer', { name: a.name, season: F.season, date: hubFmtDate(today(), 'short') })));

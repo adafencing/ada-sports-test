@@ -158,6 +158,15 @@ var HubPerf = (function () {
              share: actionShare(fams), byPriority: byPriority(bouts), competitionBouts: comp.length, unverified: (bouts || []).filter(function (b) { return b.verified !== true; }).length };
   }
 
+  /* The format of a TRAINING bout: '5 touches' (to5) or 'DE 15' (de15). Saved value first; an older bout without one: DE 15 when either score is above 5, else 5 touches.
+     A competition bout has no format (null). Separate from stage (Pool | DE) and from the Early / Middle / Late segments: a training bout never shows them. It changes no metric (CES, TSE, win rate, SE). */
+  var FORMATS = ['to5', 'de15'];
+  function boutFormat(b) {
+    if (!b || typeof b !== 'object') return 'to5';
+    if (b.kind === 'competition') return null;
+    if (FORMATS.indexOf(b.format) > -1) return b.format;
+    return (typeof b.scoreFor === 'number' && b.scoreFor > 5) || (typeof b.scoreAgainst === 'number' && b.scoreAgainst > 5) ? 'de15' : 'to5';
+  }
   /* ───────── bout validation ───────── */
   /* validateBout(b, {today: 'YYYY-MM-DD'}) -> list of error codes ([] = valid); the page shows hubT('perf.err.' + code). Mirrors the proposed Firestore rules. */
   function validateBout(b, opts) {
@@ -167,6 +176,7 @@ var HubPerf = (function () {
     if (!isSeasonKey(b.seasonKey)) e.push('season');
     if (KINDS.indexOf(b.kind) < 0) e.push('kind');
     if (b.stage != null && !(b.kind === 'competition' && (b.stage === 'pool' || b.stage === 'de'))) e.push('stage');   // optional, competition only; none = DE (an older competition bout)
+    if (b.format != null && !(b.kind === 'training' && FORMATS.indexOf(b.format) > -1)) e.push('format');      // optional, training only: 'to5' | 'de15' (separate from stage; changes no metric)
     if (b.kind !== 'competition' && b.competitionId) e.push('competitionOnly');
     if (b.competitionId != null && (typeof b.competitionId !== 'string' || b.competitionId.length < 1 || b.competitionId.length > 100)) e.push('competition');
     if (b.priority != null && PRIORITIES.indexOf(b.priority) < 0) e.push('priority');
@@ -300,9 +310,10 @@ var HubPerf = (function () {
   function bfNum(x) { return typeof x === 'number' && isFinite(x) ? x : 0; }
   function bfPanel(st, o) {
     var t = o.t, steppers = {}, conf = o.confirm || function (m) { return window.confirm(m); };
-    if (st.stage !== 'pool') st.stage = 'de'; if (SEGMENTS.indexOf(st.seg) < 0) st.seg = 'early';
+    if (st.stage !== 'pool') st.stage = 'de'; if (SEGMENTS.indexOf(st.seg) < 0) st.seg = 'early'; if (FORMATS.indexOf(st.format) < 0) st.format = 'to5';
     var body = bfEl('div'); body.id = 'pf-m-actions';
     var stagePick = bfPick('pf-m-stage', [['pool', t('perf.stage.pool')], ['de', t('perf.stage.de')]], setStage);
+    var formatPick = bfPick('pf-m-format', FORMATS.map(function (x) { return [x, t('perf.format.' + x)]; }), function (v) { st.format = v; formatPick.set(v); o.onChange(); });
     var segPick = bfPick('pf-m-seg', SEGMENTS.map(function (s) { return [s, t('perf.seg.' + s)]; }), function (s) { st.seg = s; render(); });
     SEGMENTS.forEach(function (s) { var c = bfEl('span', 'bf-segcount'); c.dataset.seg = s; segPick.btn[s].appendChild(c); });
     function isDe() { return st.kind === 'competition' && st.stage === 'de'; }
@@ -328,18 +339,18 @@ var HubPerf = (function () {
     function onStep() { sync(); counts(); o.onChange(); }
     function render() {
       body.textContent = ''; Object.keys(steppers).forEach(function (k) { delete steppers[k]; });
-      stagePick.set(st.stage); segPick.set(st.seg);
+      stagePick.set(st.stage); segPick.set(st.seg); formatPick.set(st.format);
       var c = cur(); if (isDe()) { body.appendChild(segPick.node); counts(); }
       bfActions(body, isDe() ? st.seg : '', c.dst, { t: t, onChange: onStep, steppers: steppers });
     }
     function collect() {
       sync();
       function copy(x) { return JSON.parse(JSON.stringify(x, function (k, v) { return typeof v === 'number' && !isFinite(v) ? 'NaN' : v; }), function (k, v) { return v === 'NaN' ? NaN : v; }); }
-      if (st.kind !== 'competition') return { stage: null, segments: null, actions: copy(st.actions) };
-      if (st.stage === 'pool') return { stage: 'pool', segments: null, actions: copy(st.actions) };
-      var segs = copy(st.segments); return { stage: 'de', segments: segs, actions: actionsFromSegments(segs) };
+      if (st.kind !== 'competition') return { stage: null, segments: null, format: st.format, actions: copy(st.actions) };      // training: the format; never a stage or segments
+      if (st.stage === 'pool') return { stage: 'pool', segments: null, format: null, actions: copy(st.actions) };
+      var segs = copy(st.segments); return { stage: 'de', segments: segs, format: null, actions: actionsFromSegments(segs) };
     }
-    return { stageNode: stagePick.node, body: body, steppers: steppers, render: render, collect: collect };
+    return { stageNode: stagePick.node, formatNode: formatPick.node, body: body, steppers: steppers, render: render, collect: collect };
   }
 
   return {
@@ -347,7 +358,7 @@ var HubPerf = (function () {
     isISO: isISO, toISO: toISO, parseISO: parseISO, seasonKeyFor: seasonKeyFor, seasonKey: seasonKey, isSeasonKey: isSeasonKey,
     sumFamilies: sumFamilies, ces: ces, boutCes: boutCes, record: record, winRate: winRate, touches: touches, workloadFactor: workloadFactor, se: se, seFrom: seFrom, rolling: rolling, seTrend: seTrend, seasonSaturdays: seasonSaturdays, windowFrom: windowFrom, inWindow: inWindow, lessonCount: lessonCount, addDaysISO: addDaysISO, WINDOW_DAYS: WINDOW_DAYS, tse: tse,
     familyEfficiency: familyEfficiency, segmentSeries: segmentSeries, lateDrop: lateDrop,
-    actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments,
+    actionShare: actionShare, byPriority: byPriority, trend: trend, summary: summary, validateBout: validateBout, actionsFromSegments: actionsFromSegments, FORMATS: FORMATS, boutFormat: boutFormat,
     prioLetter: prioLetter, emptyActions: emptyActions, emptySegments: emptySegments,
     bf: { resultCard: bfResultCard, panel: bfPanel }
   };

@@ -40,6 +40,7 @@ const aBout = o => bout(Object.assign({ enteredBy: 'ath1', enteredRole: 'athlete
     const base = { athleteUid: 'ath1', date: '2026-12-10', seasonKey: '2026-27', kind: 'training', priority: null, opponent: 'Opp', result: 'W', scoreFor: 5, scoreAgainst: 3, actions: acts(), notes: '', createdAt: now, updatedAt: now };
     await S(P + 'verified1', Object.assign({}, base, { enteredBy: 'coach1', enteredRole: 'coach', verified: true, verifiedBy: 'coach1' }));
     await S(P + 'unver1', Object.assign({}, base, { enteredBy: 'ath1', enteredRole: 'athlete', verified: false, verifiedBy: null }));
+    await S(P + 'unverF', Object.assign({}, base, { enteredBy: 'ath1', enteredRole: 'athlete', verified: false, verifiedBy: null }));      // for the format tests
     await S(P + 'unver2', Object.assign({}, base, { enteredBy: 'ath1', enteredRole: 'athlete', verified: false, verifiedBy: null }));
     await S(P + 'other1', Object.assign({}, base, { athleteUid: 'ath2', enteredBy: 'coach1', enteredRole: 'coach', verified: true, verifiedBy: 'coach1' })); });
   const ts = serverTimestamp();
@@ -82,6 +83,21 @@ const aBout = o => bout(Object.assign({ enteredBy: 'ath1', enteredRole: 'athlete
   await t('update: dropping segments while stage stays de is refused', false, 'ath1', db => updateDoc(D(db, P + 's10'), { segments: deleteField(), updatedAt: ts }));
   await t('update: de -> pool needs the segments removed in the same write', false, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', updatedAt: ts }));
   await t('update: de -> pool WITH segments removed', true, 'ath1', db => updateDoc(D(db, P + 's10'), { stage: 'pool', segments: deleteField(), updatedAt: ts }));
+  // ---- format: 'to5' | 'de15' (optional, TRAINING only; separate from stage)
+  await t('format to5 on a training bout (coach)', true, 'coach1', db => setDoc(D(db, P + 'f1'), bout({ format: 'to5' })));
+  await t('format de15 on a training bout (coach)', true, 'coach1', db => setDoc(D(db, P + 'f2'), bout({ format: 'de15', scoreFor: 15, scoreAgainst: 12 })));
+  await t('a training bout without a format is still valid (older bouts)', true, 'coach1', db => setDoc(D(db, P + 'f3'), bout()));
+  await t('any other format value is refused (de16)', false, 'coach1', db => setDoc(D(db, P + 'f4'), bout({ format: 'de16' })));
+  await t('format must be a string value from the list (number refused)', false, 'coach1', db => setDoc(D(db, P + 'f5'), bout({ format: 5 })));
+  await t('format on a COMPETITION bout is refused (pool)', false, 'coach1', db => setDoc(D(db, P + 'f6'), bout({ kind: 'competition', stage: 'pool', format: 'to5' })));
+  await t('format on a COMPETITION bout is refused (de)', false, 'coach1', db => setDoc(D(db, P + 'f7'), bout({ kind: 'competition', stage: 'de', segments: seg(), format: 'de15' })));
+  await t('athlete creates OWN training bout with format de15', true, 'ath1', db => setDoc(D(db, P + 'f8'), aBout({ format: 'de15', scoreFor: 15, scoreAgainst: 9 })));
+  await t('athlete sets the format on OWN unverified bout', true, 'ath1', db => updateDoc(D(db, P + 'unverF'), { format: 'to5', updatedAt: ts }));
+  await t('athlete changes the format of OWN unverified bout to an unknown value: refused', false, 'ath1', db => updateDoc(D(db, P + 'unverF'), { format: 'first-to-10', updatedAt: ts }));
+  await t('athlete cannot set the format on a VERIFIED bout', false, 'ath1', db => updateDoc(D(db, P + 'verified1'), { format: 'to5', updatedAt: ts }));
+  await t('athlete cannot set the format on ANOTHER athlete\'s bout', false, 'ath1', db => updateDoc(D(db, P + 'other1'), { format: 'to5', updatedAt: ts }));
+  await t('coach verifies an unverified bout that has a format: the format stays', true, 'coach1', db => updateDoc(D(db, P + 'unverF'), { verified: true, verifiedBy: 'coach1', updatedAt: ts }));
+  await t('update: removing the format with the delete marker is allowed', true, 'coach1', db => updateDoc(D(db, P + 'f1'), { format: deleteField(), updatedAt: ts }));
   // the hub desktop form's update patch shapes (every save carries stage / segments / competitionId, or the delete marker)
   await t('hub edit: a legacy competition bout (no stage) is saved as stage de with its segments', true, 'coach1', db => updateDoc(D(db, P + 's6'), { stage: 'de', segments: seg(), actions: acts(), competitionId: deleteField(), opponent: 'Edited', updatedAt: ts }));
   await t('hub edit: a pool bout is saved with stage pool and the segments delete marker', true, 'coach1', db => updateDoc(D(db, P + 's1'), { stage: 'pool', segments: deleteField(), opponent: 'Edited', updatedAt: ts }));

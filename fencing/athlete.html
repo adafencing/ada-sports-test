@@ -16,10 +16,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
 <script src="/assets/invite-code.js"></script>
-<script src="/fencing-hub/assets/hub-i18n.js?v=d1f0e08e"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=67df4efc"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
-<script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
+<script src="/fencing-hub/assets/hub-perf.js?v=6ea272e8"></script>
 <style>
 /* Fencing athlete app: the Team Saudi Fencing hub look (hub.css tokens). Phone first; a centred column of at most 480px on a wide screen. */
 :root{
@@ -1881,7 +1881,7 @@ function renderRecent() {
   host.innerHTML = list.map(function (b) {
     var ver = b.verified === true, ttl = (b.opponent && b.opponent.trim()) || t('perf.kind.' + b.kind);
     return '<div class="bout" data-bout="' + esc(b.id) + '" data-verified="' + (ver ? '1' : '0') + '"><span class="wl ' + b.result + '">' + esc(b.result === 'W' ? hubT('perf.win').charAt(0) : hubT('perf.loss').charAt(0)) + '</span>'
-      + '<div class="bout-b"><div class="bout-t">' + esc(ttl) + '</div><div class="bout-m">' + esc(hubFmtDate(b.date, 'short')) + ' · ' + b.scoreFor + '–' + b.scoreAgainst + ' · ' + esc(t('perf.kind.' + b.kind)) + '</div></div>'
+      + '<div class="bout-b"><div class="bout-t">' + esc(ttl) + '</div><div class="bout-m">' + esc(hubFmtDate(b.date, 'short')) + ' · ' + b.scoreFor + '–' + b.scoreAgainst + ' · ' + esc(t('perf.kind.' + b.kind)) + (b.kind === 'training' ? ' (' + esc(t('perf.format.' + HubPerf.boutFormat(b))) + ')' : '') + '</div></div>'
       + '<span class="st ' + (ver ? 'v' : 'p') + '">' + esc(t(ver ? 'ap.perf.verified' : 'ap.perf.pending')) + '</span>'
       + (ver ? '' : '<button type="button" class="pill" data-edit="' + esc(b.id) + '" onclick="openBout(\'' + esc(b.id) + '\')">' + esc(t('ap.perf.edit')) + '</button>') + '</div>';
   }).join('');
@@ -1894,7 +1894,7 @@ function openBout(id) {
   var old = id ? _bouts.filter(function (b) { return b.id === id; })[0] : null;
   if (id && (!old || old.verified === true)) return;               // a verified bout is locked
   var st = { date: old ? old.date : todayISO(), kind: old ? old.kind : 'training', competitionId: old && old.competitionId ? old.competitionId : '', opponent: old ? old.opponent || '' : '', result: old ? old.result : 'W',
-    actions: old && old.actions ? JSON.parse(JSON.stringify(old.actions)) : HubPerf.emptyActions(), segments: old && old.segments ? JSON.parse(JSON.stringify(old.segments)) : HubPerf.emptySegments(), notes: old ? old.notes || '' : '', stage: old && old.kind === 'competition' && old.stage === 'pool' ? 'pool' : 'de', seg: 'early' };
+    actions: old && old.actions ? JSON.parse(JSON.stringify(old.actions)) : HubPerf.emptyActions(), segments: old && old.segments ? JSON.parse(JSON.stringify(old.segments)) : HubPerf.emptySegments(), notes: old ? old.notes || '' : '', stage: old && old.kind === 'competition' && old.stage === 'pool' ? 'pool' : 'de', seg: 'early', format: HubPerf.boutFormat(old) || 'to5' };
   btCtx = { old: old, st: st, steppers: {}, sf: null, sa: null };
   $('bt-title').textContent = t(old ? 'perf.mEdit' : 'perf.mAdd');
   $('bt-del').style.display = old ? '' : 'none';
@@ -1911,7 +1911,7 @@ function buildBoutForm() {
   HubPerf.KINDS.forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.id = 'pf-m-kind-' + k; b.textContent = t('perf.kind.' + k); b.addEventListener('click', function () { st.kind = k; if (k === 'competition') autoComp(); else st.competitionId = ''; paint(); }); kSeg.appendChild(b); });
   field(t('perf.fType'), kSeg);
   var cSel = document.createElement('select'); cSel.id = 'pf-m-comp'; cSel.className = 'f-sel'; var cField = field(t('perf.fComp'), cSel);
-  var panel = HubPerf.bf.panel(st, { t: t, onChange: read }); c.steppers = panel.steppers; var stageField = field(t('perf.fStage'), panel.stageNode);   // Pool | DE (competition only); the action cards + the Early | Middle | Late tabs live in panel.body
+  var panel = HubPerf.bf.panel(st, { t: t, onChange: read }); c.steppers = panel.steppers; var stageField = field(t('perf.fStage'), panel.stageNode), formatField = field(t('perf.fFormat'), panel.formatNode);   // Pool | DE (competition only); the action cards + the Early | Middle | Late tabs live in panel.body
   var oIn = document.createElement('input'); oIn.type = 'text'; oIn.id = 'pf-m-opp'; oIn.className = 'f-in'; oIn.maxLength = HubPerf.LIMITS.opponent; oIn.value = st.opponent; field(t('perf.fOpp'), oIn);
   var rc = c.rc = HubPerf.bf.resultCard({ t: t, onChange: read, scoreFor: old0('scoreFor'), scoreAgainst: old0('scoreAgainst'), result: st.result, max: HubPerf.LIMITS.score }); body.appendChild(rc.node);
   function old0(k) { return c.old ? c.old[k] : 0; }
@@ -1929,7 +1929,7 @@ function buildBoutForm() {
   }
   function paint() {
     Array.prototype.forEach.call(kSeg.children, function (x) { var on = x.dataset.v === st.kind; x.className = on ? 'on' : ''; x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; panel.render(); read();
+    paintComp(); stageField.style.display = st.kind === 'competition' ? '' : 'none'; formatField.style.display = st.kind === 'training' ? '' : 'none'; panel.render(); read();
   }
   function collect() {
     var pc = panel.collect(), actions = pc.actions, segments = pc.segments;
@@ -1938,6 +1938,7 @@ function buildBoutForm() {
       priority: st.kind === 'competition' ? (comp ? HubPerf.prioLetter(comp) : (c.old && c.old.competitionId === st.competitionId && c.old.priority ? c.old.priority : null)) : null,
       opponent: st.opponent.trim(), result: c.rc.getResult(), scoreFor: c.rc.sf.get(), scoreAgainst: c.rc.sa.get(), actions: actions, notes: st.notes };
     if (st.kind === 'competition') { bout.stage = pc.stage; if (segments) bout.segments = segments; if (st.competitionId) bout.competitionId = st.competitionId; }
+    else bout.format = pc.format;
     var errors = [];
     if (!window._seasonStartISO || !HubPerf.isISO(window._seasonStartISO)) errors.push('noSeason');
     else errors = errors.concat(HubPerf.validateBout(bout, { today: todayISO() }));
@@ -1975,11 +1976,11 @@ async function saveBoutNow() {
       _bouts.push(Object.assign({}, doc, { id: ref.id, createdAt: null, updatedAt: null }));
     } else {
       var patch = { date: bout.date, seasonKey: bout.seasonKey, kind: bout.kind, priority: bout.priority, opponent: bout.opponent, result: bout.result, scoreFor: bout.scoreFor, scoreAgainst: bout.scoreAgainst,
-        actions: bout.actions, notes: bout.notes, updatedAt: FV.serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : FV.delete(), segments: bout.segments ? bout.segments : FV.delete(), stage: bout.stage ? bout.stage : FV.delete() };
+        actions: bout.actions, notes: bout.notes, updatedAt: FV.serverTimestamp(), competitionId: bout.competitionId ? bout.competitionId : FV.delete(), segments: bout.segments ? bout.segments : FV.delete(), stage: bout.stage ? bout.stage : FV.delete(), format: bout.format ? bout.format : FV.delete() };
       await perfCol().doc(old.id).update(patch);
       ['date', 'seasonKey', 'kind', 'priority', 'opponent', 'result', 'scoreFor', 'scoreAgainst', 'actions', 'notes'].forEach(function (k) { old[k] = bout[k]; });
       if (bout.competitionId) old.competitionId = bout.competitionId; else delete old.competitionId;
-      if (bout.segments) old.segments = bout.segments; else delete old.segments; if (bout.stage) old.stage = bout.stage; else delete old.stage;
+      if (bout.segments) old.segments = bout.segments; else delete old.segments; if (bout.stage) old.stage = bout.stage; else delete old.stage; if (bout.format) old.format = bout.format; else delete old.format;
     }
     closeBout(); showSuccess('ok', t('ap.perf.saved'), t('ap.perf.savedSub')); renderPerf();
   } catch (e) {

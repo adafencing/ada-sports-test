@@ -399,7 +399,7 @@ function startStatic(port, oldFile) {
   await click('#bt-save'); await sleep(500);
   const bw = (await writes()).filter(w => w.op === 'add' && /^performance\/u1\/bouts\//.test(w.path))[0];
   ok('a new bout is created with enteredRole "athlete", enteredBy a1, verified false, verifiedBy null, athleteUid a1', !!bw && bw.data.enteredRole === 'athlete' && bw.data.enteredBy === 'a1' && bw.data.verified === false && bw.data.verifiedBy === null && bw.data.athleteUid === 'a1', JSON.stringify(bw));
-  ok('saved bout data is the same as before the redesign for the same inputs: exactly the old key set, result W from 5:3, attack 4/2, other families 0/0, notes empty', !!bw && eq(Object.keys(bw.data).sort(), ['actions','athleteUid','createdAt','date','enteredBy','enteredRole','kind','notes','opponent','priority','result','scoreAgainst','scoreFor','seasonKey','updatedAt','verified','verifiedBy']) && eq(bw.data.actions, { attack: { att: 4, pts: 2 }, parry: { att: 0, pts: 0 }, counter: { att: 0, pts: 0 }, second: { att: 0, pts: 0 } }) && bw.data.result === 'W' && bw.data.priority === null && bw.data.notes === '', JSON.stringify(bw && bw.data));
+  ok('saved bout data is the same as before the redesign for the same inputs: exactly the old key set, result W from 5:3, attack 4/2, other families 0/0, notes empty', !!bw && eq(Object.keys(bw.data).sort(), ['actions','athleteUid','createdAt','date','enteredBy','enteredRole','format','kind','notes','opponent','priority','result','scoreAgainst','scoreFor','seasonKey','updatedAt','verified','verifiedBy']) && eq(bw.data.actions, { attack: { att: 4, pts: 2 }, parry: { att: 0, pts: 0 }, counter: { att: 0, pts: 0 }, second: { att: 0, pts: 0 } }) && bw.data.result === 'W' && bw.data.priority === null && bw.data.notes === '', JSON.stringify(bw && bw.data));
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(150);
   ok('the bout carries date, seasonKey, kind, result, scores and the action counts (attack 4 attempts, 2 points)', !!bw && bw.data.kind === 'training' && bw.data.result === 'W' && bw.data.scoreFor === 5 && bw.data.scoreAgainst === 3 && bw.data.opponent === 'Zed' && bw.data.actions.attack.att === 4 && bw.data.actions.attack.pts === 2 && bw.data.seasonKey === await ev('window.__fx.key'));
   ok('the new bout appears as "Pending check" with an edit button', (await count('#pf-recent .bout[data-verified="0"] [data-edit]')) >= 2);
@@ -407,8 +407,11 @@ function startStatic(port, oldFile) {
   const nid = bw.path.split('/').pop();
   await click('#pf-recent .bout[data-bout="' + nid + '"] [data-edit]'); await sleep(300);
   ok('editing an unverified bout opens the sheet on its values with a Delete button', (await vis('#sheet-bout')) && (await ev("document.getElementById('pf-m-opp').value")) === 'Zed' && (await vis('#bt-del')));
+  ok('bout form (athlete app): the Format picker "5 touches | DE 15" is shown for a training bout with the saved format selected; no stage picker / segment tabs', (await ev("document.getElementById('pf-m-format').offsetParent!==null && document.getElementById('pf-m-format-to5').getAttribute('aria-pressed')==='true' && document.getElementById('pf-m-stage').offsetParent===null && !document.getElementById('pf-m-seg')")) && bw.data.format === 'to5');
+  await click('#pf-m-format-de15'); await sleep(100);
   await click('#bt-save'); await sleep(400);
   const up = (await writes()).filter(w => w.op === 'update' && w.path === bw.path)[0];
+  ok('bout form (athlete app): the athlete sets the format DE 15 on their OWN unverified bout: the update carries format "de15"', !!up && up.data.format === 'de15', JSON.stringify(up));
   ok('the edit is an update that does not touch the verification fields', !!up && !('verified' in up.data) && !('verifiedBy' in up.data) && !('enteredRole' in up.data) && !('athleteUid' in up.data), JSON.stringify(up));
   await ev("window.__docs['" + bw.path + "'].verified=true; window.__docs['" + bw.path + "'].verifiedBy='u1'; _loadingBouts=false; loadBouts(); true"); await sleep(400);
   ok('once verified: "Verified" and no edit button; openBout refuses to open it', (await txt('#pf-recent .bout[data-bout="' + nid + '"] .st')) === 'Verified' && !(await count('#pf-recent .bout[data-bout="' + nid + '"] [data-edit]')) && await ev("(function(){openBout('" + nid + "');return !document.getElementById('sheet-bout').classList.contains('open')})()"));
@@ -470,7 +473,7 @@ function startStatic(port, oldFile) {
     // a training bout is unchanged: no stage, no segments (also covered by the redesign test above)
     await A.open(); await click('#pf-m-kind-training'); await sleep(100); await bump('pf-m-sf-p', 3); await bump('pf-m-att-attack-p', 2);
     const n2 = await A.adds(); await A.save(); const tr = await A.last();
-    ok('stage (athlete app): a Training bout is saved exactly as before: no stage, no segments', (await A.adds()) === n2 + 1 && !!tr && tr.kind === 'training' && !('stage' in tr) && !('segments' in tr) && eq(Object.keys(tr).sort(), BASE), JSON.stringify(tr));
+    ok('stage (athlete app): a Training bout is saved as before plus the format (to5): no stage, no segments', (await A.adds()) === n2 + 1 && !!tr && tr.kind === 'training' && tr.format === 'to5' && !('stage' in tr) && !('segments' in tr) && eq(Object.keys(tr).sort(), BASE.concat(['format']).sort()), JSON.stringify(tr));
     // editing: an OLD competition bout without stage opens as DE with its segments; a Pool bout opens as Pool
     const old = await A.seed('old1', { kind: 'competition', segments: sg, actions: fam({ attack: { att: 3, pts: 2 }, second: { att: 4, pts: 1 } }) });
     await A.edit('old1'); await sleep(250);
