@@ -72,7 +72,7 @@ const FAKE_GATE = (role) => `
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
   window.db = { collection: function (c) { return mkcol(c); },
-    runTransaction: function (fn) { var staged = []; var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { staged.push(['set', r, d, o]); return tx; }, delete: function (r) { staged.push(['delete', r]); return tx; } };
+    runTransaction: function (fn) { var staged = []; if (window.__offline) return Promise.reject({ code: 'unavailable', message: 'Failed to get document because the client is offline.' }); var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { staged.push(['set', r, d, o]); return tx; }, delete: function (r) { staged.push(['delete', r]); return tx; } };
       return Promise.resolve(fn(tx)).then(function (v) { var ps = staged.map(function (x) { return x[0] === 'set' ? x[1].set(x[2], x[3]) : x[1].delete(); }); return Promise.all(ps).then(function () { return v; }); }); },
     batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(['set', r, d, o]); }, update: function () { throw new Error('no update'); }, delete: function (r) { ops.push(['delete', r]); }, commit: function () { ops.forEach(function (x) { if (x[0] === 'set') x[1].set(x[2], x[3]); else x[1].delete(); }); window.__writes.push({ op: 'commit', n: ops.length }); persist(); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
@@ -274,6 +274,17 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     const nRm = await nW(); await ev("window.__ans=true; document.getElementById('ip-remove').click(); true"); await waitFor("location.pathname==='/fencing-hub/periodization/individual/' && !location.search", 8000); await sleep(400);
     const rw = (await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')")).slice(nRm), rs = rw.filter(x => x.op === 'set' && x.path === 'athleteAdjustments/o1/athletes/a1');
     ok('REMOVE PLAN: the day documents are deleted, the document is NOT deleted: ONE set() with resultsOnly:true, only the kept result (placement 5), no skip list / own competitions / labels', rs.length === 1 && rs[0].data.resultsOnly === true && rs[0].data.competitionResults.c1.placement === 5 && !rs[0].data.competitionResults.plain && (rs[0].data.addCompetitions || []).length === 0 && (rs[0].data.skipCompetitionIds || []).length === 0 && !rw.some(x => x.op === 'delete' && x.path === 'athleteAdjustments/o1/athletes/a1'), JSON.stringify(rw.map(x => x.op + ' ' + x.path)));
+  }
+
+  // ===================== OFFLINE (hub): the transaction fails -> "Not saved, no connection", the typed value stays, nothing shows as saved, nothing is written; Try again saves =====================
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a2', cell = (k, s) => "#ip-comps tr[data-key=\"" + k + "\"] " + s;
+    await openEditor('a2', KEY, 'en');
+    await ev("window.__offline = true; (function(){var e=document.querySelector('" + cell('c1', 'input.ip-place') + "');e.value='4';e.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await sleep(500);
+    const om = await ev("(document.getElementById('ip-adj-msg')||{}).textContent||''"), oc = await ev("document.getElementById('ip-adj-msg').className");
+    ok('OFFLINE (hub): the message says "Not saved, no connection" (error style, never "saved"), the typed placement 4 stays in the field, nothing was written', /Not saved, no connection/.test(om) && /err/.test(oc) && !/saved$/i.test(om.replace(/Not saved[^.]*\./, '')) && (await ev("document.querySelector('" + cell('c1', 'input.ip-place') + "').value")) === '4' && (await ev("document.querySelector('" + cell('c1', 'input.ip-place') + "').disabled")) === false && !(await ev("window.__docs['" + AD + "']")), om);
+    await ev("window.__offline = false; document.getElementById('ip-adj-retry').click(); true"); await waitFor("window.__docs['" + AD + "'] && window.__docs['" + AD + "'].competitionResults.c1.placement===4", 8000);
+    ok('OFFLINE (hub): back online, "Try again" saves the placement that stayed on screen', (await ev("window.__docs['" + AD + "'].competitionResults.c1.placement")) === 4 && /saved/i.test(await ev("document.getElementById('ip-adj-msg').textContent")));
   }
 
   // ===================== Placement / Eliminated in pools / copied priority / Other saved results (Commit A) =====================

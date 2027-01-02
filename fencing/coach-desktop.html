@@ -3927,7 +3927,8 @@ function setSeasonAutoSaveStatus(state) {
     pending: { text: 'Saving\u2026',   color: 'var(--muted)' },
     saving:  { text: 'Saving\u2026',   color: 'var(--muted)' },
     saved:   { text: 'Saved \u2713',   color: 'var(--kgreen)' },
-    error:   { text: 'Save failed',  color: 'var(--red)' }
+    error:   { text: 'Save failed',  color: 'var(--red)' },
+    offline: { text: 'Not saved, no connection', color: 'var(--red)' }
   };
   var s = map[state] || map.saved;
   el.textContent  = s.text;
@@ -4523,7 +4524,9 @@ function athRefresh(skipRender) {
 }
 function athSave(fn) {
   setSeasonAutoSaveStatus('saving');
-  return fn().then(function () { setSeasonAutoSaveStatus('saved'); }).catch(function (err) { console.error('[ADA] athlete save failed:', err); setSeasonAutoSaveStatus('error'); showSaveError('Individual plan save failed: ' + (err.code || err.message || err)); });
+  return fn().then(function () { setSeasonAutoSaveStatus('saved'); }).catch(function (err) { console.error('[ADA] athlete save failed:', err);
+    if (HubPlanned.isOfflineError(err)) { setSeasonAutoSaveStatus('offline'); showSaveError('Not saved, no connection. Your changes are still on screen: check the connection and save again.'); return; }      // the edits stay on screen, nothing shows as saved
+    setSeasonAutoSaveStatus('error'); showSaveError('Individual plan save failed: ' + (err.code || err.message || err)); });
 }
 /* season-level edits (phases, competitions, results) -> the athlete document, written whole (maps replace, never merge) */
 function saveAthleteSeason() {

@@ -497,6 +497,8 @@ Wording only; layout is not mirrored. Please review.
 | `per.adj.invalid` | {day} cannot be saved: a session is not valid. | لا يمكن حفظ {day}: إحدى الجلسات غير صالحة. |
 | `per.adj.saveFailed` | Could not save the individual days: {err} | تعذّر حفظ الأيام الفردية: {err} |
 | `per.adj.saved` | Individual days saved | تم حفظ الأيام الفردية |
+| `per.adj.offline` | Not saved, no connection. Your changes are still on screen: check the connection and try again. | لم يتم الحفظ، لا يوجد اتصال. تغييراتك ما زالت على الشاشة: تحقق من الاتصال وحاول مجدداً. |
+| `per.adj.retry` | Try again | حاول مجدداً |
 | `per.adj.day.rest` | Individual rest day | يوم راحة فردي |
 | `per.adj.otherSeason` | Adjustments are available for the season of the current plan only. | التعديلات متاحة لموسم الخطة الحالية فقط. |
 | `per.adj.readOnly` | Only the head coach can change individual days and competitions. | يمكن للمدرب الرئيسي فقط تغيير الأيام والمنافسات الفردية. |

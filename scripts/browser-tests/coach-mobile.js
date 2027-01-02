@@ -84,7 +84,7 @@ const FAKE_GATE = (role, extra) => `
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
   window.firebase = window.firebase || {}; window.firebase.firestore = window.firebase.firestore || {}; window.firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: true }; }, delete: function () { return { __del: true }; } };
-  window.db = { runTransaction: function (fn) { var staged = [];
+  window.db = { runTransaction: function (fn) { var staged = []; if (window.__offline) return Promise.reject({ code: 'unavailable', message: 'Failed to get document because the client is offline.' });
       return Promise.resolve(fn({ get: function (r) { return r.get(); }, update: function (r, d) { staged.push(['update', r, d]); }, set: function (r, d) { staged.push(['set', r, d]); } })).then(function () {
         return staged.reduce(function (pr, x) { return pr.then(function () { return x[0] === 'update' ? x[1].update(x[2]) : x[1].set(x[2]); }); }, Promise.resolve()); }); },
     collection: function (c) { return mkcol(c); },
@@ -625,6 +625,14 @@ const FX = buildFixture(), wk = FX.wk, D = FX.docs;
   await reset(); await ev("setWeekPhase(31, 'prep'); true"); await settle(250);
   const swSotc = athW(await wr()).slice(-1)[0].data;
   ok('athlete mode (mobile): a save keeps a result with a placement / boutsComplete written by another tab (read inside the transaction); a plain result of a competition that is not on this page is pruned as before', !!swSotc.competitionResults && !!swSotc.competitionResults.cX && swSotc.competitionResults.cX.placement === 4 && swSotc.competitionResults.cX.reachedDE === false && swSotc.competitionResults.cX.boutsComplete === true && swSotc.competitionResults.cX.compName === "Old Cup" && !swSotc.competitionResults.plain, JSON.stringify(swSotc.competitionResults));
+  // OFFLINE (mobile): the transaction fails -> a clear "Not saved, no connection" notice, the edit stays on screen, nothing is written, nothing is reported as saved
+  await ev("window.__alerts=[]; window.alert=function(m){window.__alerts.push(String(m))}; window.__offline = true; true");
+  await reset(); await ev("setWeekPhase(32, 'comp'); true"); await settle(350);
+  const offMsg = await ev('window.__alerts.join(" | ")');
+  ok('OFFLINE (mobile): the notice says "Not saved, no connection", the phase edit is still on screen (weekPhases), nothing was written', /Not saved, no connection/.test(offMsg) && !/saved\b(?!,)/i.test(offMsg.replace(/Not saved/g, '')) && (await ev("weekPhases[32]")) === 'comp' && athW(await wr()).length === 0, offMsg);
+  await ev("window.__offline = false; true");
+  await reset(); await ev("saveSeasonToFirestore(); true"); await settle(300);
+  ok('OFFLINE (mobile): back online, the next save writes the edit that stayed on screen', athW(await wr()).length === 1 && athW(await wr())[0].path === 'athleteAdjustments/u1/athletes/a1', JSON.stringify((await wr()).map(x => x.path)));
   ok('athlete mode (mobile): a phase change writes athleteAdjustments/u1/athletes/a1 (phaseOverrides) and NOTHING to the team season', athW(iw).length >= 1 && teamW(iw).length === 0 && athW(iw).every(x => x.path === 'athleteAdjustments/u1/athletes/a1') && JSON.stringify(athW(iw)[0].data).includes('phaseOverrides'), JSON.stringify(iw.map(x => x.path)));
   await reset(); await ev("sessions[" + JSON.stringify(wk(2, 3)) + "] = [{ type: 'technical', name: 'Own Wed', dur: 40, rpe: 5, note: '', exercises: [], weekIdx: 2, dayKey: 'Wed' }]; saveSessionToFirestore(" + JSON.stringify(wk(2, 3)) + "); true"); await settle(250);
   const dw = await wr();

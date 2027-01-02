@@ -703,8 +703,15 @@ var HubPlanned = (function () {
   // THE RPE colour rule (coach mobile + coach desktop): 1-4 green, 5-7 amber, 8-10 red
   function rpeBand(v) { v = Math.round(+v); return v >= 8 ? 'red' : v >= 5 ? 'amber' : 'green'; }
 
+  /* a failed save that only means "no connection" (transactions do not queue offline): the screens show "Not saved, no connection" and keep the edits on screen */
+  function isOfflineError(e) {
+    var c = e && e.code, m = String((e && e.message) || '');
+    if (c === 'unavailable' || c === 'deadline-exceeded' || c === 'firestore/unavailable') return true;
+    if (/offline|network|unavailable|failed to fetch/i.test(m)) return true;
+    return !c && typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
   return {
-    NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
+    isOfflineError: isOfflineError, NUM_WEEKS: NUM_WEEKS, DAY_KEYS: DAY_KEYS, FENCING_WEEK_PATTERNS: FENCING_WEEK_PATTERNS, ACTIVE_WEEK_PATTERN: ACTIVE_WEEK_PATTERN, COMP_OVERRIDE_SESSIONS: COMP_OVERRIDE_SESSIONS,
     seasonAnchor: seasonAnchor, weekIndexForDate: weekIndexForDate, dayKeyForDate: dayKeyForDate, buildWeekPlan: buildWeekPlan, pickTemplate: pickTemplate, tplFor: tplFor, templateForAthlete: templateForAthlete, seasonStartOf: seasonStartOf, defaultSeasonStart: defaultSeasonStart, effectiveWeek: effectiveWeek,
     followedPlanId: followedPlanId, attachToTeam: attachToTeam, sessionsOfDay: sessionsOfDay, legacyKey: legacyKey, recordIdFor: recordIdFor, recommendedPlan: recommendedPlan, resolveDay: resolveDay, getPlan: getPlan, getPlannedSessions: getPlannedSessions, getAthleteRange: getAthleteRange, matchReports: matchReports, rpeBand: rpeBand, copyWeekMap: copyWeekMap, cloneWeekPlan: cloneWeekPlan, copyWeekToPlans: copyWeekToPlans, loadTemplates: loadTemplates, loadAthleteDoc: loadAthleteDoc, loadAthleteDays: loadAthleteDays, getAthletePlan: getAthletePlan, clearAdjCache: clearAdjCache, clearCache: clearCache
   };

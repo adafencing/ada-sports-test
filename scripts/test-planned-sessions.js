@@ -213,6 +213,7 @@ const run = fn => fn();
     [['2026-12-31', '2026-06-01'], ['2027-01-01', '2026-06-01'], ['2027-05-31', '2026-06-01'], ['2027-06-01', '2027-06-01'], ['2027-06-02', '2027-06-01'], ['2026-01-02', '2025-06-01']].forEach(function (c) {
       check('default season start on ' + c[0] + ' is ' + c[1], HP.defaultSeasonStart(new Date(c[0].slice(0, 4), +c[0].slice(5, 7) - 1, +c[0].slice(8, 10), 12)) === c[1]);
     });
+    check('isOfflineError: unavailable / offline message = offline; permission-denied and validation errors are not', HP.isOfflineError({ code: 'unavailable' }) && HP.isOfflineError({ message: 'Failed to get document because the client is offline.' }) && !HP.isOfflineError({ code: 'permission-denied', message: 'denied' }) && !HP.isOfflineError(new Error('Too many saved results')));
     check('today is never before the default season start', HP.defaultSeasonStart() <= (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date()));
     const dbDenied = fakeDb({ [T + '/T1']: tpl() }, { denyAll: true });
     const den = await HP.getPlan(dbDenied, 'o1', 'Senior', '2026-09-07');

@@ -74,7 +74,7 @@ const FAKE_GATE = (role, extra) => `
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
   window.firebase = window.firebase || {}; window.firebase.firestore = window.firebase.firestore || {}; window.firebase.firestore.FieldValue = { serverTimestamp: function () { return { __sv: true }; } };
-  window.db = { runTransaction: function (fn) { var staged = [];
+  window.db = { runTransaction: function (fn) { var staged = []; if (window.__offline) return Promise.reject({ code: 'unavailable', message: 'Failed to get document because the client is offline.' });
       return Promise.resolve(fn({ get: function (r) { return r.get(); }, update: function (r, d) { staged.push(['update', r, d]); }, set: function (r, d) { staged.push(['set', r, d]); } })).then(function () {
         return staged.reduce(function (pr, x) { return pr.then(function () { return x[0] === 'update' ? x[1].update(x[2]) : x[1].set(x[2]); }); }, Promise.resolve()); }); },
     collection: function (c) { return mkcol(c); },
@@ -218,6 +218,16 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
     await reset(); await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Top 4'; document.getElementById('cr-notes').value='again'; saveCompResult(); true"); await settle(250);
     ad = await docAt(A1);
     ok('STALE TAB (desktop): a placement cleared in the hub is NOT restored by a later save of this page', ad.competitionResults.c1.placement === undefined && ad.competitionResults.c1.result === 'Top 4');
+    // --- OFFLINE (desktop): the transaction fails -> "Not saved, no connection", the edit stays on screen, nothing shows as saved, nothing is written
+    await ev("window.__offline = true; true");
+    await reset(); await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Final'; document.getElementById('cr-notes').value='offline note'; saveCompResult(); true"); await settle(350);
+    ad = await docAt(A1);
+    const offSt = await txt('#season-autosave-status'), offToast = await ev("(document.getElementById('save-error-msg')||{}).textContent || ''"), offVis = await ev("document.getElementById('save-error-toast').classList.contains('visible')");
+    ok('OFFLINE (desktop): the status says "Not saved, no connection" (never "Saved"), the toast explains it, nothing was written, the edit is still on screen / in memory', /Not saved, no connection/.test(offSt) && !/Saved/.test(offSt) && offVis && /Not saved, no connection/.test(offToast) && ad.competitionResults.c1.result === 'Top 4' && athWrites(await wr()).length === 0 && (await ev("competitions.filter(function(c){return c.id==='c1'})[0].result")) === 'Final', offSt + ' | ' + offToast + ' | ' + JSON.stringify(ad.competitionResults.c1));
+    await ev("window.__offline = false; true");
+    await reset(); await ev("saveAthleteSeason(); true"); await settle(300);
+    ad = await docAt(A1);
+    ok('OFFLINE (desktop): back online, the next save writes the edit that stayed on screen', ad.competitionResults.c1.result === 'Final' && /Saved/.test(await txt('#season-autosave-status')), JSON.stringify(ad.competitionResults.c1));
     await inj("d.competitionResults.c1=" + JSON.stringify(KEPT) + ";d.competitionResults.ghost=" + JSON.stringify(KEPT) + ";d.competitionResults.plain={target:'Final',result:'',notes:''};");
     await reset(); await ev("deleteCompetition('c2'); true"); await settle(250);
     ad = await docAt(A1);

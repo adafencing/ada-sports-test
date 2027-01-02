@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=515d4366"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=8bf34152"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -245,7 +245,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=35f61126"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=99d22aff"></script>
 <script>
 /* ═══════════════════════════════════════
    INDIVIDUAL PLANS
@@ -528,7 +528,7 @@ function placeBlock(rkey, ex, ctx, edit, label, prioKey, onClear) {
   function run(ctl, patch, back) {
     ctl.disabled = true;
     return saveCompResult(rkey, patch, ctx).then(function () { return refreshAdj(); }).then(function () { adjMsg('saved', hubT('per.adj.saved')); })
-      .catch(function (e) { ctl.disabled = false; back(); adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); });
+      .catch(function (e) { failSave(e, ctl, back, function () { run(ctl, patch, back); }); });
   }
   var l1 = el('label'); l1.appendChild(el('span', null, hubT('per.ip.placement')));
   var inp = el('input', 'ip-in ip-place'); inp.type = 'number'; inp.min = '1'; inp.max = '999'; inp.step = '1'; inp.value = pl === null ? '' : String(pl); inp.setAttribute('aria-label', hubT('per.ip.placement') + ' – ' + label);
@@ -550,8 +550,9 @@ function placeBlock(rkey, ex, ctx, edit, label, prioKey, onClear) {
   var l3 = el('label'), bc = el('input', 'ip-bouts'); bc.type = 'checkbox'; bc.checked = done; bc.disabled = !done && !(nB > 0); bc.setAttribute('aria-label', hubT('per.ip.boutsDone') + ' – ' + label);
   bc.addEventListener('change', function () {
     var on = bc.checked, c2 = Object.assign({}, ctx, { verifiedBouts: nB, uid: user.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
-    bc.disabled = true; saveCompResult(rkey, { boutsComplete: on }, c2).then(function () { return refreshAdj(); }).then(function () { adjMsg('saved', hubT('per.adj.saved')); })
-      .catch(function (e) { bc.disabled = false; bc.checked = !on; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); });
+    function go() { bc.disabled = true; saveCompResult(rkey, { boutsComplete: on }, c2).then(function () { return refreshAdj(); }).then(function () { adjMsg('saved', hubT('per.adj.saved')); })
+      .catch(function (e) { failSave(e, bc, function () { bc.checked = !on; }, go); }); }
+    go();
   });
   l3.appendChild(bc); l3.appendChild(el('span', null, hubT('per.ip.boutsDone'))); var bn = el('span', 'ip-boutsn', counts === null ? hubT('per.ip.boutsNa') : hubT('per.ip.boutsN', { n: nB })); bn.dataset.n = counts === null ? '' : String(nB); l3.appendChild(bn); box.appendChild(l3);
   if (onClear) { var cl = el('button', 'ip-btn', hubT('per.ip.clearResult')); cl.type = 'button'; cl.dataset.act = 'clearResult'; cl.addEventListener('click', function () { run(cl, onClear, function () {}); }); box.appendChild(cl); }
@@ -641,6 +642,19 @@ function buildNextDoc(uid, cur, existed, mutate, opts) {
   return data;
 }
 async function refreshAdj() { ed.adj = await loadAdjustments(ed.a, ed.plan, ed.key); renderEditor(); }
+/* a save failed: offline = "Not saved, no connection" with a Try again button, and the edit STAYS on screen (no revert); any other error reverts the control and shows the error */
+function failSave(e, ctl, revert, retry) {
+  if (HubPlanned.isOfflineError(e)) {
+    if (ctl) ctl.disabled = false;
+    var n = document.getElementById('ip-adj-msg'); if (!n) return;
+    n.className = 'ip-st err'; n.textContent = hubT('per.adj.offline');
+    if (retry) { var b = el('button', 'ip-btn', hubT('per.adj.retry')); b.type = 'button'; b.id = 'ip-adj-retry'; b.addEventListener('click', function () { n.textContent = ''; retry(); }); n.appendChild(document.createTextNode(' ')); n.appendChild(b); }
+    return;
+  }
+  if (ctl) ctl.disabled = false;
+  if (revert) revert();
+  adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) }));
+}
 function adjMsg(kind, text) { var n = document.getElementById('ip-adj-msg'); if (!n) return; n.className = 'ip-st ' + kind; n.textContent = text; }
 
 /* ───────── list view ───────── */
@@ -738,7 +752,7 @@ function renderList() {
         var uid = sel.value;
         await writeAthleteDoc(uid, function (s) { s.plan = true; return s; });      // creates the document, or removes the results-only marker from an existing one (its results stay)
         window.location.href = editUrl(uid, listKey);
-      } catch (e) { go.disabled = false; cm.className = 'ip-st err'; cm.textContent = hubT('per.adj.saveFailed', { err: errText(e) }); }
+      } catch (e) { go.disabled = false; cm.className = 'ip-st err'; cm.textContent = HubPlanned.isOfflineError(e) ? hubT('per.adj.offline') : hubT('per.adj.saveFailed', { err: errText(e) }); }
     });
     cp.appendChild(sel); cp.appendChild(go); cp.appendChild(cm);
   }
@@ -961,8 +975,12 @@ function renderCompetitions(root) {
         ['A', 'B', 'C'].forEach(function (x) { var o = el('option', null, x + ' · ' + hubT('per.season.legend.' + x)); o.value = x; sel.appendChild(o); }); sel.value = cur;
         sel.addEventListener('change', async function () {
           var v = sel.value; sel.disabled = true;
-          try { await writeAthleteDoc(ed.a.id, function (s) { if (v === tp) delete s.prio[r.key]; else s.prio[r.key] = v; return s; }); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); }
-          catch (e) { sel.disabled = false; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+          var go = async function () {
+            sel.disabled = true;
+            try { await writeAthleteDoc(ed.a.id, function (s) { if (v === tp) delete s.prio[r.key]; else s.prio[r.key] = v; return s; }); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); }
+            catch (e) { failSave(e, sel, null, go); }
+          };
+          go();
         });
         ac.appendChild(sel);
       } else ac.appendChild(prioSpan(cur));
@@ -978,7 +996,7 @@ function renderCompetitions(root) {
       if (cur && RANKS.indexOf(cur) < 0) { var ox = el('option', null, cur); ox.value = cur; s.appendChild(ox); }
       s.value = cur; return s;
     }
-    function bind(ctl, field, prev) { ctl.addEventListener('change', async function () { var v = ctl.value; ctl.disabled = true; try { var p = {}; p[field] = v; await saveCompResult(rkey, p); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { ctl.disabled = false; ctl.value = prev; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); } }); }
+    function bind(ctl, field, prev) { ctl.addEventListener('change', async function go() { var v = ctl.value; ctl.disabled = true; try { var p = {}; p[field] = v; await saveCompResult(rkey, p); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { failSave(e, ctl, function () { ctl.value = prev; }, go); } }); }
     var tgc = el('td', 'tg');
     if (isSk) tgc.textContent = '–';
     else if (edit) {
@@ -1005,8 +1023,9 @@ function renderCompetitions(root) {
       var cb = el('input'); cb.type = 'checkbox'; cb.className = 'ip-att'; cb.checked = !isSk; cb.disabled = !edit; cb.setAttribute('aria-label', hubT('per.ip.colAttends') + ' – ' + title);
       cb.addEventListener('change', async function () {
         var skipNow = !cb.checked; cb.disabled = true;
+        var again = function () { cb.dispatchEvent(new Event('change')); };
         try { await writeAthleteDoc(ed.a.id, function (s) { s.skip = skipNow ? s.skip.filter(function (k) { return String(k) !== r.key; }).concat([r.key]) : s.skip.filter(function (k) { return String(k) !== r.key; }); return s; }); await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); }
-        catch (e) { cb.checked = !skipNow; cb.disabled = false; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+        catch (e) { failSave(e, cb, function () { cb.checked = !skipNow; }, again); }
       });
       at.appendChild(cb);
     } else at.textContent = '✓';
@@ -1017,7 +1036,7 @@ function renderCompetitions(root) {
       var db = el('button', 'ip-btn danger', hubT('per.ip.deleteOwn')); db.type = 'button'; db.dataset.act = 'deleteOwn';
       db.addEventListener('click', async function () {
         if (!window.confirm(hubT('per.adj.confirmComp', { name: r.o.name }))) return;
-        try { await writeAthleteDoc(ed.a.id, function (s) { s.add = s.add.filter(function (y) { return y.id !== r.o.id; }); delete s.res[String(r.o.id)]; return s; }); ed.editOwn = null; await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+        try { await writeAthleteDoc(ed.a.id, function (s) { s.add = s.add.filter(function (y) { return y.id !== r.o.id; }); delete s.res[String(r.o.id)]; return s; }); ed.editOwn = null; await refreshAdj(); adjMsg('saved', hubT('per.adj.saved')); } catch (e) { failSave(e, null, null, null); }
       });
       act.appendChild(db);
     }
@@ -1070,7 +1089,7 @@ function renderCompetitions(root) {
         return st;
       });
       ed.editOwn = null; ed.showOwn = false; await refreshAdj(); adjMsg('saved', hubT('per.adj.saved'));
-    } catch (e) { save.disabled = false; errs.textContent = hubT('per.adj.saveFailed', { err: errText(e) }); }
+    } catch (e) { save.disabled = false; errs.textContent = HubPlanned.isOfflineError(e) ? hubT('per.adj.offline') : hubT('per.adj.saveFailed', { err: errText(e) }); }
   });
   var fa = el('div', 'ip-actions'); fa.appendChild(save); fa.appendChild(cancel); form.appendChild(fa); form.appendChild(errs); c.appendChild(form);
 }
@@ -1089,7 +1108,7 @@ async function removePlan() {
     });
     HubPlanned.clearAdjCache();
     window.location.href = listUrl();
-  } catch (e) { if (btn) btn.disabled = false; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); }
+  } catch (e) { failSave(e, btn, null, null); }
 }
 
 function formObjectives() {
