@@ -18,7 +18,8 @@
    The text between ADJ-CORE-BEGIN and ADJ-CORE-END is IDENTICAL in fencing-hub/assets/hub-planned.js, fencing/coach-desktop.html, fencing/coach-mobile.html and
    fencing/athlete.html; scripts/test-adjustments.js fails when one copy differs. Data: athleteAdjustments/{org}/athletes/{uid} (addCompetitions, skipCompetitionIds, competitionPriority)
    and .../days/{YYYY-MM-DD} (sessions = the day REPLACES the team day for that athlete; [] = an individual rest day), plus phaseOverrides {'<weekIdx>': phaseKey} (only the weeks whose phase differs from the team's)
-   and competitionResults {competitionKey: {target, result, notes}} (the athlete's own target / result / notes per competition; an entry replaces the team's trio for that athlete)). */
+   and competitionResults {competitionKey: {target, result, notes, + placement, reachedDE, priority, compName, compDate, boutsComplete, boutsCompleteBy, boutsCompleteAt}} (the athlete's own target / result / notes per competition; an entry replaces the team's trio for that athlete; the SOTC fields are edited in the hub only)
+   and resultsOnly: true (a document created by the first saved result of a fencer WITHOUT an individual plan; hasIndividualPlan(doc) = exists and not resultsOnly)). */
 var AdjCore = (function () {
   var SESSION_TYPES = ['technical', 'tactical', 'strength', 'conditioning', 'match', 'competition', 'recovery'];
   var MAX_SPAN_DAYS = 14;
@@ -47,12 +48,95 @@ var AdjCore = (function () {
   function prioMapOf(adj) { var m = adj && adj.competitionPriority; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
   /* the athlete's own target / result / notes per competition: adj.competitionResults = {competitionKey: {target, result, notes}}. The target falls back to the team's (teamTarget); result and notes are only ever the athlete's own. */
   function resultsMapOf(adj) { var m = adj && adj.competitionResults; return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  /* ── SOTC ranking data inside a result entry (fencing; edited in the hub only, ADA and the mobile app only PRESERVE it):
+        placement (integer 1-999), reachedDE (boolean: false = eliminated in pools), priority 'A'|'B'|'C' + compName + compDate (copied from the competition when the placement is first saved),
+        boutsComplete (true) + boutsCompleteBy + boutsCompleteAt ("All bouts analysed"). An entry with a placement or boutsComplete is a KEPT entry: never pruned, never dropped. ── */
+  var MAX_RESULTS = 90;                               // the rules' limit of entries in competitionResults
+  function isPlacement(n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n && n >= 1 && n <= 999; }
+  function isEntry(r) { return !!r && typeof r === 'object' && !Array.isArray(r); }
+  function keptEntry(r) { return isEntry(r) && (isPlacement(r.placement) || r.boutsComplete === true); }
+  function extrasOf(r) {                              // the valid SOTC fields of an entry (nothing when it is not a kept one)
+    var o = {}; if (!keptEntry(r)) return o;
+    if (isPlacement(r.placement)) { o.placement = r.placement; if (typeof r.reachedDE === 'boolean') o.reachedDE = r.reachedDE; if (isPrio(r.priority)) o.priority = r.priority; }
+    if (typeof r.compName === 'string' && r.compName) o.compName = r.compName.slice(0, 120);
+    if (isISO(r.compDate)) o.compDate = r.compDate;
+    if (r.boutsComplete === true) { o.boutsComplete = true; if (typeof r.boutsCompleteBy === 'string' && r.boutsCompleteBy) o.boutsCompleteBy = r.boutsCompleteBy.slice(0, 100); if (r.boutsCompleteAt != null && typeof r.boutsCompleteAt === 'object') o.boutsCompleteAt = r.boutsCompleteAt; }
+    return o;
+  }
+  /* a clean entry: the three texts (as before) + the SOTC fields. An entry without them has exactly the old shape {target, result, notes}. */
+  function cleanEntry(r) {
+    var o = { target: String(r && r.target != null ? r.target : ''), result: String(r && r.result != null ? r.result : ''), notes: String(r && r.notes != null ? r.notes : '') };
+    var x = extrasOf(r); Object.keys(x).forEach(function (k) { o[k] = x[k]; }); return o;
+  }
+  function hasText(r) { return isEntry(r) && !!(r.target || r.result || r.notes); }
+  /* "has an individual plan" = the athleteAdjustments document exists AND it is not a results-only one (created by the first saved result of a fencer without a plan) */
+  function hasIndividualPlan(doc) { return !!doc && typeof doc === 'object' && doc.resultsOnly !== true; }
+  /* the priority that is STORED on a competition (never derived from importance); null = none */
+  function strictPrio(c) { return c && isPrio(c.priority) ? c.priority : null; }
+  /* the priority a saved placement copies: a team competition -> the TEAM's stored priority (never the athlete's label); the athlete's own competition -> the priority given to it;
+     an own copy of a team competition (fromTeamId) -> the team competition's stored priority, or the copy's own when the team competition no longer exists. eff = the competition as listed for the athlete */
+  function resultPriority(eff, teamComps) {
+    var list = Array.isArray(teamComps) ? teamComps : [], key = eff && eff.individual && eff.fromTeamId ? String(eff.fromTeamId) : (eff && !eff.individual ? compKey(eff) : null), tc = null;
+    if (key) list.forEach(function (c) { if (c && c.startDate && compKey(c) === key) tc = c; });
+    if (tc) return strictPrio(tc);
+    return eff && eff.individual ? (isPrio(eff.priority) ? eff.priority : null) : null;
+  }
+  /* -> {ok:true, data: entry | null (nothing left: remove the key)} | {ok:false, reason}. prev = the current entry (from the CURRENT document), edit = any of {target, result, notes, placement (number | null), eliminated (bool), boutsComplete (bool)},
+     ctx = {title, startDate, priority (resultPriority(), null = none), uid, at (a server timestamp value), verifiedBouts (count)}. The copied competition fields are written once, when they are missing;
+     a later plan change never rewrites them. The one exception: a missing priority is filled by the next save once the competition has one. */
+  function applyResultEdit(prev, edit, ctx) {
+    var p = isEntry(prev) ? prev : {}, e = edit || {}, c = ctx || {}, has = function (k) { return Object.prototype.hasOwnProperty.call(e, k); };
+    var b = buildResult(has('target') ? e.target : p.target, has('result') ? e.result : p.result, has('notes') ? e.notes : p.notes);
+    if (!b.ok) return b;
+    var o = b.data, x = extrasOf(p);
+    if (has('placement')) {
+      if (e.placement == null || e.placement === '') { delete x.placement; delete x.reachedDE; delete x.priority; if (x.boutsComplete !== true) { delete x.compName; delete x.compDate; } }
+      else { if (!isPlacement(e.placement)) return { ok: false, reason: 'placement' }; x.placement = e.placement; if (!has('eliminated') && typeof x.reachedDE !== 'boolean') x.reachedDE = true; }
+    }
+    if (has('eliminated')) { if (!isPlacement(x.placement)) return { ok: false, reason: 'noPlacement' }; x.reachedDE = e.eliminated === true ? false : true; }
+    if (has('boutsComplete')) {
+      if (e.boutsComplete === true) { if (!(c.verifiedBouts > 0)) return { ok: false, reason: 'noBouts' }; if (x.boutsComplete !== true) { x.boutsComplete = true; x.boutsCompleteBy = String(c.uid || ''); if (c.at != null) x.boutsCompleteAt = c.at; } }
+      else { delete x.boutsComplete; delete x.boutsCompleteBy; delete x.boutsCompleteAt; }
+    }
+    if (isPlacement(x.placement) || x.boutsComplete === true) {
+      if (!x.compName && c.title) x.compName = String(c.title).slice(0, 120);
+      if (!x.compDate && isISO(c.startDate)) x.compDate = c.startDate;
+      if (isPlacement(x.placement) && !isPrio(x.priority) && isPrio(c.priority)) x.priority = c.priority;
+    }
+    Object.keys(x).forEach(function (k) { o[k] = x[k]; });
+    var out = cleanEntry(o);
+    return { ok: true, data: (out.target || out.result || out.notes || keptEntry(out)) ? out : null };
+  }
+  /* The results of a save made by a screen that does NOT edit the SOTC fields (ADA desktop, coach mobile): the texts come from the screen (mem = {key: {target, result, notes}}),
+     EVERYTHING ELSE from the CURRENT document (cur, read inside the save's transaction), so an old tab can neither erase nor restore a placement.
+     info = {present: {key: true} (the competitions the screen lists), forks: {ownCopyId: teamKey}}.
+     - a fork (own copy of a team competition) MOVES the complete entry of the team key to the copy's key, "Back to team version" moves it back; the old key is removed (one result, one key);
+     - a kept entry (placement / boutsComplete) whose competition is gone, not attended or of another template is carried over untouched; entries with neither are pruned as before.
+     -> {map, count, limit: count > 90} (the caller stops the save when limit is true: nothing is dropped silently) */
+  function mergeResults(cur, mem, info) {
+    var rm = resultsMapOf(cur), present = (info && info.present) || {}, forks = (info && info.forks) || {}, consumed = {}, out = {}, keys = {};
+    Object.keys(mem || {}).forEach(function (k) { keys[k] = true; }); Object.keys(present).forEach(function (k) { keys[k] = true; });
+    var copies = (cur && Array.isArray(cur.addCompetitions)) ? cur.addCompetitions : [];
+    Object.keys(keys).forEach(function (k) {
+      var old = rm[k];
+      if (!keptEntry(old) && forks[k] && keptEntry(rm[forks[k]])) { old = rm[forks[k]]; consumed[forks[k]] = true; }                          // fork: team key -> the copy
+      if (!keptEntry(old) && !forks[k]) copies.forEach(function (a) { if (a && a.fromTeamId === k && !present[String(a.id)] && keptEntry(rm[String(a.id)]) && !keptEntry(old)) { old = rm[String(a.id)]; consumed[String(a.id)] = true; } });   // back to the team version
+      var t = mem && isEntry(mem[k]) ? mem[k] : null, ex = extrasOf(old), o = { target: t ? String(t.target || '') : '', result: t ? String(t.result || '') : '', notes: t ? String(t.notes || '') : '' };
+      Object.keys(ex).forEach(function (q) { o[q] = ex[q]; });
+      if (o.target || o.result || o.notes || keptEntry(o)) out[k] = cleanEntry(o);
+    });
+    Object.keys(rm).forEach(function (k) { if (!keys[k] && !consumed[k] && keptEntry(rm[k])) out[k] = cleanEntry(rm[k]); });                    // a kept result never disappears with its competition
+    Object.keys(consumed).forEach(function (k) { if (!keys[k]) delete out[k]; });
+    var n = Object.keys(out).length; return { map: out, count: n, limit: n > MAX_RESULTS };
+  }
   function withResult(c, key, rm, own) {
     var r = rm[key]; if (!r || typeof r !== 'object' || Array.isArray(r)) r = null;
     var tt = own || typeof c.target !== 'string' ? '' : c.target;                 // the team's target (grey fallback)
     var ot = r && typeof r.target === 'string' ? r.target : '', rs = r && typeof r.result === 'string' ? r.result : '', nt = r && typeof r.notes === 'string' ? r.notes : '';
     // target = the athlete's own, else the team's; result and notes are ALWAYS the athlete's own (never inherited from the team)
-    return Object.assign({}, c, { teamTarget: tt, ownTarget: ot, target: ot || tt, result: rs, notes: nt, resultChanged: !own && !!(ot || rs || nt) });
+    var ex = extrasOf(r), o = Object.assign({}, c, { teamTarget: tt, ownTarget: ot, target: ot || tt, result: rs, notes: nt, resultChanged: !own && !!(ot || rs || nt) });
+    if (Object.keys(ex).length) o.resultExtra = ex;      // placement / reachedDE / priority / compName / compDate / boutsComplete*: read by the hub, preserved by every writer
+    return o;
   }
   /* -> a clean {target, result, notes} (trimmed strings) or {ok:false, reason} */
   function buildResult(target, result, notes) {
@@ -141,9 +225,10 @@ var AdjCore = (function () {
     var doc = { athleteUid: athleteUid, addCompetitions: add, skipCompetitionIds: (skipIds || []).map(String), competitionPriority: cp };
     // ext = {phaseOverrides, competitionResults} (or the athlete document it comes from): carried over, so a competition edit never wipes them. An empty map is left out.
     var po = phaseOverridesOf(ext), cr = {}, rm = resultsMapOf(ext);
-    Object.keys(rm).forEach(function (k) { var r = rm[k]; if (r && typeof r === 'object' && !Array.isArray(r) && k.length <= 100) cr[k] = { target: String(r.target == null ? '' : r.target), result: String(r.result == null ? '' : r.result), notes: String(r.notes == null ? '' : r.notes) }; });
+    Object.keys(rm).forEach(function (k) { var r = rm[k]; if (isEntry(r) && k.length <= 100) cr[k] = cleanEntry(r); });
     if (Object.keys(po).length) { var bs = phaseBaseStartOf(ext); if (bs) po._start = bs; doc.phaseOverrides = po; }
     if (Object.keys(cr).length) doc.competitionResults = cr;
+    if (ext && ext.resultsOnly === true) doc.resultsOnly = true;      // a results-only document (no individual plan yet) stays one until "Create individual plan" removes the marker
     var cp2 = buildCampParts(addCampsOf(ext), skipCampIdsOf(ext), campOverridesOf(ext)); Object.keys(cp2).forEach(function (k) { doc[k] = cp2[k]; });   // camp edits (addCamps / skipCampIds / campOverrides) are carried over too
     return doc;
   }
@@ -154,7 +239,7 @@ var AdjCore = (function () {
     var own = {}; ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).forEach(function (a) { if (a && a.date) own[String(a.id)] = true; });
     var skip = ((adj && Array.isArray(adj.skipCompetitionIds)) ? adj.skipCompetitionIds : []).map(String).filter(function (k) { return live[k]; });
     var prio = {}, pm = prioMapOf(adj); Object.keys(pm).forEach(function (k) { if (live[k]) prio[k] = pm[k]; });
-    var res = {}, rm = resultsMapOf(adj); Object.keys(rm).forEach(function (k) { if (live[k] || own[k]) res[k] = rm[k]; });
+    var res = {}, rm = resultsMapOf(adj); Object.keys(rm).forEach(function (k) { if (live[k] || own[k] || keptEntry(rm[k])) res[k] = rm[k]; });   // a placement / bouts-analysed entry is never pruned
     return { skip: skip, prio: prio, results: res, add: ((adj && Array.isArray(adj.addCompetitions)) ? adj.addCompetitions : []).slice() };   // add = the own competitions, untouched (fromTeamId / fromTeamName stay)
   }
   /* the athlete edits the name / place / dates of a TEAM competition -> their OWN copy (new id, fromTeamId = the team key, fromTeamName). eff = the competition as the list shows it,
@@ -216,6 +301,7 @@ var AdjCore = (function () {
     effectiveCamps: effectiveCamps, validateCamp: validateCamp, pruneCampOrphans: pruneCampOrphans, buildCampParts: buildCampParts, campFieldsOf: campFieldsOf, sameCampFields: sameCampFields, skipCampIdsOf: skipCampIdsOf, addCampsOf: addCampsOf, campOverridesOf: campOverridesOf,
     effectiveCompetitions: effectiveCompetitions, summary: summary, prioMapOf: prioMapOf, dayEntries: dayEntries, effectiveDay: effectiveDay,
     sessionSig: sessionSig, validateSession: validateSession, buildDay: buildDay, validateAdded: validateAdded, buildAthleteDoc: buildAthleteDoc, newId: newId,
+    MAX_RESULTS: MAX_RESULTS, isPlacement: isPlacement, keptEntry: keptEntry, extrasOf: extrasOf, cleanEntry: cleanEntry, hasText: hasText, hasIndividualPlan: hasIndividualPlan, strictPrio: strictPrio, resultPriority: resultPriority, applyResultEdit: applyResultEdit, mergeResults: mergeResults,
     PHASE_KEYS: PHASE_KEYS, resultsMapOf: resultsMapOf, buildResult: buildResult, normPhases: normPhases, phaseOverridesOf: phaseOverridesOf, phaseBaseStartOf: phaseBaseStartOf, effectivePhases: effectivePhases, phaseOverridesFor: phaseOverridesFor };
 })();
 /* ADJ-CORE-END */

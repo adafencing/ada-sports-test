@@ -198,6 +198,33 @@ const MON = wk(2, 1), TUE = wk(2, 2), SUN = wk(2, 0);
   await reset(); await click('#comp-edit-' + fk.id + ' [data-back-team]'); await settle(250);
   ad = await docAt(A1);
   ok('back to team version (desktop): the copy is gone, c1 is no longer skipped, the team name / dates are back, nothing but the athlete document written, the team target equal to the team\'s is not stored as an own one', !(ad.addCompetitions || []).some(c => c.name === 'Alpha Masters') && !(ad.skipCompetitionIds || []).includes('c1') && (ad.addCompetitions || []).some(c => c.id === 'ind1') && !(ad.competitionResults && ad.competitionResults[fk.id]) && !(ad.competitionResults && ad.competitionResults.c1 && ad.competitionResults.c1.target) && (await ev("competitions.some(function(c){return c.id==='c1' && c.title==='Alpha Open' && !c.fromTeamId})")) && teamWrites(await wr()).length === 0, JSON.stringify(ad));
+  // --- SOTC result fields (placement ...) are preserved by this writer: taken from the CURRENT document inside the transaction, fork / back to team version MOVE the whole entry
+  {
+    const KEPT = { target: '', result: '', notes: '', placement: 5, reachedDE: true, priority: 'A', compName: 'Alpha Open', compDate: wk(3, 1), boutsComplete: true, boutsCompleteBy: 'u1' };
+    const inj = js => ev("(function(){var d=window.__docs[" + JSON.stringify(A1) + "];" + js + "})(); true");
+    await ev("closeCompetitionsModalForce(); true");
+    await inj("d.competitionResults=d.competitionResults||{};d.competitionResults.c1=" + JSON.stringify(KEPT) + ";");   // written by the hub in another tab; this page never saw it
+    await reset(); await ev("editCompField('c1', 'title', 'Alpha Again'); true"); await settle(250);
+    ad = await docAt(A1); const fk3 = (ad.addCompetitions || []).filter(c => c.name === 'Alpha Again')[0] || {};
+    ok('fork keeps a placement written by another tab: the COMPLETE entry is MOVED to the copy id (placement 5, reachedDE, priority, compName, compDate, boutsComplete) and the team key is removed (one result, one key)', !!fk3.id && !!ad.competitionResults[fk3.id] && ad.competitionResults[fk3.id].placement === 5 && ad.competitionResults[fk3.id].boutsComplete === true && ad.competitionResults[fk3.id].compName === 'Alpha Open' && !('c1' in ad.competitionResults), JSON.stringify(ad.competitionResults));
+    await reset(); await click('#comp-edit-' + fk3.id + ' [data-back-team]'); await settle(250);
+    ad = await docAt(A1);
+    ok('back to team version MOVES the complete entry back to the team key and removes the copy key', !!ad.competitionResults.c1 && ad.competitionResults.c1.placement === 5 && ad.competitionResults.c1.boutsComplete === true && !(fk3.id in ad.competitionResults), JSON.stringify(ad.competitionResults));
+    await inj("d.competitionResults.c1.placement=7;");
+    await reset(); await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Top 8'; document.getElementById('cr-notes').value='tab note'; saveCompResult(); true"); await settle(250);
+    ad = await docAt(A1);
+    ok('STALE TAB (desktop): a text edit keeps the placement 7 written meanwhile by the hub, not the older 5 / nothing held in memory', ad.competitionResults.c1.placement === 7 && ad.competitionResults.c1.result === 'Top 8' && ad.competitionResults.c1.notes === 'tab note' && ad.competitionResults.c1.compName === 'Alpha Open', JSON.stringify(ad.competitionResults.c1));
+    await inj("d.competitionResults.c1={target:'',result:'Top 8',notes:'tab note'};");
+    await reset(); await ev("openCompResultModal('c1'); document.getElementById('cr-placement').value='Top 4'; document.getElementById('cr-notes').value='again'; saveCompResult(); true"); await settle(250);
+    ad = await docAt(A1);
+    ok('STALE TAB (desktop): a placement cleared in the hub is NOT restored by a later save of this page', ad.competitionResults.c1.placement === undefined && ad.competitionResults.c1.result === 'Top 4');
+    await inj("d.competitionResults.c1=" + JSON.stringify(KEPT) + ";d.competitionResults.ghost=" + JSON.stringify(KEPT) + ";d.competitionResults.plain={target:'Final',result:'',notes:''};");
+    await reset(); await ev("deleteCompetition('c2'); true"); await settle(250);
+    ad = await docAt(A1);
+    ok('a save keeps a kept result of a competition that is not in this page (ghost); a plain one is pruned; c1 keeps its placement', !!ad.competitionResults.ghost && ad.competitionResults.ghost.placement === 5 && !ad.competitionResults.plain && ad.competitionResults.c1.placement === 5, JSON.stringify(Object.keys(ad.competitionResults)));
+    await inj("delete d.competitionResults.ghost;delete d.competitionResults.plain;d.competitionResults.c1={target:'',result:'Top 4',notes:'again'};");
+    await ev("(async function(){ await Promise.resolve(); })(); true");
+  }
   await ev("closeCompetitionsModalForce(); true");
   await reset(); await ev("deleteCompetition('c2'); true"); await settle(250);
   ad = await docAt(A1);

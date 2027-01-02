@@ -72,7 +72,7 @@ async function run(db, args, log, fieldDelete, HP) {
     const t = await db.collection('seasonTemplates').doc(orgId).collection('templates').get();
     plansByOrg[orgId] = t.docs.map((d) => { const x = d.data() || {}; return { id: d.id, name: x.name || '(untitled)', isDefault: !!x.isDefault, team: x.team || null }; });
     const ad = await db.collection('athleteAdjustments').doc(orgId).collection('athletes').get();
-    indivByOrg[orgId] = {}; ad.docs.forEach((d) => { indivByOrg[orgId][d.id] = true; });
+    indivByOrg[orgId] = {}; ad.docs.forEach((d) => { if ((d.data() || {}).resultsOnly !== true) indivByOrg[orgId][d.id] = true; });      // a results-only document is not an individual plan
   }
   const p = plan(athletes, plansByOrg, indivByOrg, HP);
   p.writes.forEach((w) => log('  ~ ' + w.orgId + '  ' + w.name + ' [' + (w.team || 'no team') + ']  templateId ' + (w.from || '(none)') + ' -> ' + (w.to || '(deleted: ' + (w.team ? w.team + ' has no plan' : 'no team') + ', follows the org default)')));

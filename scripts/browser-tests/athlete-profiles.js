@@ -72,7 +72,10 @@ const FAKE_GATE = (role, uid) => `
         var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { var a = x[w[0]]; return w[1] === '==' ? a === w[2] : w[1] === '>=' ? a >= w[2] : w[1] === '<=' ? a <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function () {}, delete: function () {}, update: function (ref, d) { ops.push([ref.path, ser(d)]); }, commit: function () { ops.forEach(function (o) { window.__writes.push({ op: 'batchUpdate', path: o[0], data: o[1] }); window.__docs[o[0]] = merged(window.__docs[o[0]], o[1]); }); return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); },
+    runTransaction: function (fn) { var staged = []; var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { staged.push([r, d, o]); return tx; } };
+      return Promise.resolve(fn(tx)).then(function (v) { return Promise.all(staged.map(function (x) { return x[0].set(x[1], x[2]); })).then(function () { return v; }); }); },
+    batch: function () { var ops = []; return { set: function () {}, delete: function () {}, update: function (ref, d) { ops.push([ref.path, ser(d)]); }, commit: function () { ops.forEach(function (o) { window.__writes.push({ op: 'batchUpdate', path: o[0], data: o[1] }); window.__docs[o[0]] = merged(window.__docs[o[0]], o[1]); }); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: '${uid}', role: '${role}', orgId: 'o1', name: '${role === 'coach' ? 'Head Coach' : 'Assist Coach'}', email: 'c@x', discipline: 'fencing', assignedAthletes: null, coachId: ${role === 'coach' ? 'null' : "'u1'"} };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;

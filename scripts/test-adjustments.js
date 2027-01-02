@@ -329,6 +329,49 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   const all = {}; for (let i = 0; i < 52; i++) all[i] = 'prep'; all._start = '2026-11-29';
   check('52 overridden weeks + _start = 53 entries (the rules limit)', Object.keys(A.buildAthleteDoc('a1', [], [], {}, { phaseOverrides: all }).phaseOverrides).length === 53);
 }
+/* ───────── SOTC ranking data in a result entry: preserved by every writer (Commit 0) ───────── */
+{
+  const kept = { target: 'Top 8', result: 'Top 4', notes: 'n', placement: 5, reachedDE: true, priority: 'A', compName: 'Open', compDate: '2026-11-05', boutsComplete: true, boutsCompleteBy: 'u1', boutsCompleteAt: { _ts: 1 } };
+  const d = A.buildAthleteDoc('a1', [], [], {}, { competitionResults: { c1: kept, c2: { target: 'x', result: '', notes: '' } } });
+  check('buildAthleteDoc keeps placement / reachedDE / priority / compName / compDate / boutsComplete* of an entry; a plain entry keeps the old shape', eq(d.competitionResults.c1, kept) && eq(d.competitionResults.c2, { target: 'x', result: '', notes: '' }));
+  check('buildAthleteDoc carries resultsOnly only when true', d.resultsOnly === undefined && A.buildAthleteDoc('a1', [], [], {}, { resultsOnly: true }).resultsOnly === true && A.buildAthleteDoc('a1', [], [], {}, { resultsOnly: false }).resultsOnly === undefined);
+  check('hasIndividualPlan: no doc / resultsOnly = no; a doc = yes', !A.hasIndividualPlan(null) && !A.hasIndividualPlan({ resultsOnly: true }) && A.hasIndividualPlan({}) && A.hasIndividualPlan({ resultsOnly: false }));
+  const pr = A.pruneOrphans([], { competitionResults: { gone: kept, gone2: { target: 'a', result: '', notes: '' } } });
+  check('pruneOrphans never drops a kept entry (placement / boutsComplete); entries without drop as before', !!pr.results.gone && !pr.results.gone2);
+  // mergeResults: texts from memory, SOTC fields from the CURRENT document
+  const cur = { competitionResults: { c1: kept, old: kept }, addCompetitions: [] };
+  const m1 = A.mergeResults(cur, { c1: { target: 'New', result: '', notes: '' } }, { present: { c1: true }, forks: {} });
+  check('mergeResults: a screen that edits only texts keeps the placement / bouts fields from the CURRENT doc (memory has none)', m1.map.c1.target === 'New' && m1.map.c1.placement === 5 && m1.map.c1.boutsComplete === true && m1.map.c1.compName === 'Open');
+  check('mergeResults: a kept entry of an absent competition (deleted / not attending / other template) stays', !!m1.map.old && m1.map.old.placement === 5);
+  const m2 = A.mergeResults({ competitionResults: { c1: { target: 'a', result: '', notes: '' } } }, {}, { present: {}, forks: {} });
+  check('mergeResults: an entry with neither is pruned as before; an old tab cannot restore a placement that was cleared (current doc has none)', !m2.map.c1 && A.mergeResults({ competitionResults: {} }, { c1: { target: '', result: '', notes: '', placement: 9 } }, { present: { c1: true } }).map.c1 === undefined);
+  const m3 = A.mergeResults({ competitionResults: { t1: kept } }, { i9: { target: 'Top 8', result: '', notes: '' } }, { present: { i9: true }, forks: { i9: 't1' } });
+  check('fork MOVES the complete entry to the copy id and removes the team key', m3.map.i9.placement === 5 && m3.map.i9.target === 'Top 8' && !m3.map.t1);
+  const m4 = A.mergeResults({ competitionResults: { i9: kept }, addCompetitions: [{ id: 'i9', fromTeamId: 't1' }] }, { t1: { target: '', result: 'Final', notes: '' } }, { present: { t1: true }, forks: {} });
+  check('Back to team version MOVES the complete entry back to the team key and removes the copy key', m4.map.t1.placement === 5 && m4.map.t1.result === 'Final' && !m4.map.i9);
+  const big = {}; for (let i = 0; i < 91; i++) big['k' + i] = Object.assign({}, kept);
+  check('mergeResults reports the 90-entry limit instead of dropping', A.mergeResults({ competitionResults: big }, {}, { present: {} }).limit === true && A.mergeResults({ competitionResults: {} }, {}, { present: {} }).limit === false);
+  // applyResultEdit
+  const e1 = A.applyResultEdit({ target: '', result: 'Top 8', notes: '' }, { result: 'Top 4' }, {});
+  check('applyResultEdit: a text edit keeps an entry without SOTC fields in the old shape', eq(e1.data, { target: '', result: 'Top 4', notes: '' }));
+  const e2 = A.applyResultEdit(kept, { notes: 'z' }, {});
+  check('applyResultEdit: a text edit keeps every SOTC field of the entry', e2.ok && e2.data.placement === 5 && e2.data.boutsComplete === true && e2.data.notes === 'z' && e2.data.priority === 'A');
+  const e3 = A.applyResultEdit(null, { placement: 3 }, { title: 'Cup', startDate: '2026-12-01', priority: null });
+  check('applyResultEdit: a new placement copies name + date, saves reachedDE true, no priority when the competition has none', e3.ok && e3.data.placement === 3 && e3.data.reachedDE === true && e3.data.compName === 'Cup' && e3.data.compDate === '2026-12-01' && e3.data.priority === undefined);
+  const e4 = A.applyResultEdit(e3.data, { placement: 3 }, { title: 'Cup2', startDate: '2027-01-01', priority: 'B' });
+  check('applyResultEdit: saving again copies nothing new except a MISSING priority', e4.data.compName === 'Cup' && e4.data.compDate === '2026-12-01' && e4.data.priority === 'B');
+  const e5 = A.applyResultEdit(e4.data, { placement: 3 }, { title: 'X', startDate: '2027-02-02', priority: 'C' });
+  check('applyResultEdit: a saved priority never changes with a later plan change', e5.data.priority === 'B' && e5.data.compName === 'Cup');
+  const e6 = A.applyResultEdit(e4.data, { placement: null }, {});
+  check('applyResultEdit: clearing the placement clears reachedDE, priority, compName and compDate (entry without texts disappears)', e6.ok && e6.data === null);
+  check('applyResultEdit: placement must be an integer 1-999', !A.applyResultEdit(null, { placement: 0 }, {}).ok && !A.applyResultEdit(null, { placement: 1000 }, {}).ok && !A.applyResultEdit(null, { placement: 2.5 }, {}).ok && A.applyResultEdit(null, { placement: 999 }, {}).ok);
+  check('applyResultEdit: Eliminated in pools -> reachedDE false; only with a placement', A.applyResultEdit(e3.data, { eliminated: true }, {}).data.reachedDE === false && !A.applyResultEdit(null, { eliminated: true }, {}).ok);
+  check('applyResultEdit: All bouts analysed needs verified bouts; the tick stays until unticked', !A.applyResultEdit(null, { boutsComplete: true }, { verifiedBouts: 0 }).ok && A.applyResultEdit(null, { boutsComplete: true }, { verifiedBouts: 2, uid: 'u1', at: { _ts: 1 } }).data.boutsComplete === true);
+  // priority shown for a result
+  const tcs = [{ id: 't1', startDate: '2026-11-05', priority: 'A', importance: 3 }, { id: 't2', startDate: '2026-11-06', importance: 5 }];
+  check('resultPriority: stored priority only (never from importance); a fork uses the team competition\'s; if that is gone, the copy\'s', A.resultPriority({ id: 't1', startDate: '2026-11-05' }, tcs) === 'A' && A.resultPriority({ id: 't2', startDate: '2026-11-06' }, tcs) === null
+    && A.resultPriority({ id: 'i1', individual: true, fromTeamId: 't1', priority: 'C' }, tcs) === 'A' && A.resultPriority({ id: 'i1', individual: true, fromTeamId: 'zz', priority: 'C' }, tcs) === 'C');
+}
 /* ───────── camps for one athlete: effective camps, prune, validate, document ───────── */
 {
   const TC = [{ id: 'k1', title: 'Alpha', location: 'A', startDate: '2026-10-05', endDate: '2026-10-09', checkDate: true, extra: 'keep' }, { id: 'k2', title: 'Beta', location: 'B', startDate: '2026-11-02', endDate: '2026-11-04' }, { id: 'k3', title: 'Gamma', startDate: '2026-12-01', endDate: '2026-12-03' }];
@@ -359,12 +402,13 @@ const S1 = [{ id: 's1', type: 'tactical', label: 'PM Tactical (individual)', dur
   const between = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + a.length); return i < 0 || j < 0 ? '' : src.slice(i, j); };
   const dBlock = between(D, 'ATHLETE MODE — the Season grid', 'athInstallHooks();'), mBlock = between(Mo, 'ATHLETE MODE (mobile)', 'athInstallHooks();');
   check('the athlete-mode block exists in coach-desktop and coach-mobile', dBlock.length > 5000 && mBlock.length > 5000);
-  const writesTeam = b => /seasonDocRef\(|collection\('microcycles'\)\.doc|collection\('seasonTemplates'\)|collection\('seasons'\)|runTransaction/.test(b.replace(/ref\.get\(\)|ref\.collection\('microcycles'\)\.get\(\)|seasonDocRef\((window\.)?db, currentSeasonTarget\)/g, ''));
+  const writesTeam = b => /seasonDocRef\(|collection\('microcycles'\)\.doc|collection\('seasonTemplates'\)|collection\('seasons'\)/.test(b.replace(/ref\.get\(\)|ref\.collection\('microcycles'\)\.get\(\)|seasonDocRef\((window\.)?db, currentSeasonTarget\)/g, ''));
   check('desktop athlete mode: no team-doc / microcycle write call in the block (its only seasonDocRef is the READ of the team base)', !writesTeam(dBlock));
   check('mobile athlete mode: no team-doc / microcycle write call in the block', !writesTeam(mBlock));
+  check('athlete-mode transactions touch ONLY the athlete document (every tx.get / tx.set is on athRef)', [dBlock, mBlock].every(b => (b.match(/tx\.(get|set|update|delete)\(/g) || []).length > 0 && (b.match(/tx\.(get|set|update|delete)\((?!athRef\()/g) || []).length === 0));
   check('desktop: every save entry point branches to the athlete document in athlete mode (autoSaveSeason, autoSaveMicro, flushPendingSeasonSaves) and guardedMicroWrite refuses', /window\.autoSaveSeason = function[\s\S]*?isAthleteMode\(\)/.test(dBlock) && /window\.autoSaveMicro = function \(w, force\) \{ if \(isAthleteMode\(\)\) return saveAthleteWeek/.test(dBlock) && /window\.flushPendingSeasonSaves = function \(oldTarget\) \{ if \(isAthleteMode\(\)\) return athFlush\(\)/.test(dBlock) && /window\.guardedMicroWrite = function \(\) \{ if \(isAthleteMode\(\)\) return Promise\.reject/.test(dBlock));
   check('mobile: saveSeasonToFirestore and saveSessionToFirestore branch to the athlete document in athlete mode', /window\.saveSeasonToFirestore = function \(\) \{ if \(isAthleteMode\(\)\) return _trackSave\(saveAthleteSeason\(\)\)/.test(mBlock) && /window\.saveSessionToFirestore = function \(iso\) \{ if \(isAthleteMode\(\)\) return saveAthleteDay\(iso\)/.test(mBlock));
-  check('athlete writes are whole-document sets on athleteAdjustments (no merge: maps must be able to lose keys) and set updatedBy / updatedAt', /athRef\(m\.uid\)\.set\(doc\)|athRef\(m\.uid\)\.set\(doc\)/.test(dBlock) && /athRef\(m\.uid\)\.set\(doc\)/.test(mBlock) && /doc\.updatedBy = window\.ADA_USER\.uid; doc\.updatedAt = firebase\.firestore\.FieldValue\.serverTimestamp\(\)/.test(dBlock + mBlock));
+  check('athlete writes are whole-document sets on athleteAdjustments (no merge: maps must be able to lose keys) and set updatedBy / updatedAt', /tx\.set\(athRef\(m\.uid\), doc\)/.test(dBlock) && /tx\.set\(athRef\(m\.uid\), doc\)/.test(mBlock) && /tx\.get\(athRef\(m\.uid\)\)/.test(dBlock + mBlock) && /doc\.updatedBy = window\.ADA_USER\.uid; doc\.updatedAt = firebase\.firestore\.FieldValue\.serverTimestamp\(\)/.test(dBlock + mBlock));
   check('no inline Individual plan host is left on the Season screens (it lives in the Hub and the overlay only)', !/indiv-host|season-team-view|IndPlan\.open\(\{ athleteId: uid, host/.test(D) && !/indiv-host|season-team-view|IndPlan\.open\(\{ athleteId: uid, host/.test(Mo));
   const others = ['squash', 'handball', 'individual-general', 'team-sport', 'table-tennis'].filter(sp => ['coach-desktop', 'coach-mobile', 'athlete'].some(p => /seasonMode|AdjCore|athleteAdjustments/.test(read(sp + '/' + p + '.html'))));
   check('other sports are untouched (no seasonMode / AdjCore / athleteAdjustments in squash, handball, individual-general, team-sport, table-tennis)', others.length === 0, others);

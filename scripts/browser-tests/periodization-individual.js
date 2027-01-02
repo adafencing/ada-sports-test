@@ -67,7 +67,10 @@ const FAKE_GATE = (role) => `
       get: function () { var keys = direct(p).filter(function (k) { var x = window.__docs[k]; return wheres.every(function (w) { return w[1] === '==' ? x[w[0]] === w[2] : w[1] === '>=' ? x[w[0]] >= w[2] : w[1] === '<=' ? x[w[0]] <= w[2] : true; }); });
         var docs = keys.map(function (k) { return snap(k, window.__docs[k]); }); return Promise.resolve({ docs: docs, empty: !docs.length, size: docs.length, forEach: function (f) { docs.forEach(f); } }); } };
     return q; }
-  window.db = { collection: function (c) { return mkcol(c); }, batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(['set', r, d, o]); }, update: function () { throw new Error('no update'); }, delete: function (r) { ops.push(['delete', r]); }, commit: function () { ops.forEach(function (x) { if (x[0] === 'set') x[1].set(x[2], x[3]); else x[1].delete(); }); window.__writes.push({ op: 'commit', n: ops.length }); persist(); return Promise.resolve(); } }; } };
+  window.db = { collection: function (c) { return mkcol(c); },
+    runTransaction: function (fn) { var staged = []; var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { staged.push(['set', r, d, o]); return tx; }, delete: function (r) { staged.push(['delete', r]); return tx; } };
+      return Promise.resolve(fn(tx)).then(function (v) { var ps = staged.map(function (x) { return x[0] === 'set' ? x[1].set(x[2], x[3]) : x[1].delete(); }); return Promise.all(ps).then(function () { return v; }); }); },
+    batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(['set', r, d, o]); }, update: function () { throw new Error('no update'); }, delete: function (r) { ops.push(['delete', r]); }, commit: function () { ops.forEach(function (x) { if (x[0] === 'set') x[1].set(x[2], x[3]); else x[1].delete(); }); window.__writes.push({ op: 'commit', n: ops.length }); persist(); return Promise.resolve(); } }; } };
   window.ADA_USER = { uid: 'u1', role: '${role}', orgId: 'o1', name: 'Coach', email: 'c@x', discipline: 'fencing', assignedAthletes: null };
   setTimeout(function () { window.dispatchEvent(new CustomEvent('ada:ready', { detail: window.ADA_USER })); }, 60);
 })();`;
@@ -231,6 +234,43 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
   await sleep(300); const rw2 = (await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')")).slice(nR);
   ok('Remove: the two day documents are deleted in one batch, then the athlete document; the athletePlans (objectives) document is NOT touched; then back to the list', rw2.filter(x => x.op === 'delete').map(x => x.path).sort().join() === ['athleteAdjustments/o1/athletes/a1', 'athleteAdjustments/o1/athletes/a1/days/' + wk(4, 2), 'athleteAdjustments/o1/athletes/a1/days/' + wk(5, 1)].sort().join() && rw2.some(x => x.op === 'commit' && x.n === 2) && !rw2.some(x => /athletePlans/.test(x.path || '')) && (await ev("window.__docs['" + P1 + "']!==undefined")), JSON.stringify(rw2));
 
+
+  // ===================== results-only document + the new SOTC result fields survive every writer (Commit 0) =====================
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a2', KEPT = { target: '', result: '', notes: '', placement: 5, reachedDE: true, priority: 'A', compName: 'Gulf Open', compDate: wk(3, 1) };
+    const inject = (path, js) => ev("(function(){var d=window.__docs['" + path + "'];" + js + "})(); true");
+    await openEditor('a2', KEY, 'en');
+    await setCtl('c1', 'select.ip-res', 'Top 4');
+    let rd = await stored(AD);
+    ok('a fencer WITHOUT a plan: the first saved result creates the document with resultsOnly:true; only that result in it (no plan data)', rd && rd.resultsOnly === true && rd.competitionResults.c1.result === 'Top 4' && (rd.addCompetitions || []).length === 0 && (rd.skipCompetitionIds || []).length === 0, JSON.stringify(rd));
+    ok('a results-only document is NOT an individual plan: no Remove button in the editor', await ev("!document.getElementById('ip-remove')"));
+    await inject(AD, "d.competitionResults.c1=Object.assign({},d.competitionResults.c1," + JSON.stringify(KEPT) + ");d.competitionResults.c2=" + JSON.stringify(Object.assign({}, KEPT, { compName: 'Riyadh Cup' })) + ";");
+    await setCtl('c1', 'input.ip-resnote', 'stale tab note');
+    rd = await stored(AD);
+    ok('STALE TAB: a text edit keeps the placement / reachedDE / priority / compName / compDate of c1 and the kept result of c2 written by another tab (read inside the transaction, never from memory); the marker stays', rd.resultsOnly === true && rd.competitionResults.c1.notes === 'stale tab note' && rd.competitionResults.c1.placement === 5 && rd.competitionResults.c1.priority === 'A' && rd.competitionResults.c1.compName === 'Gulf Open' && !!rd.competitionResults.c2 && rd.competitionResults.c2.placement === 5, JSON.stringify(rd.competitionResults));
+    await inject(AD, "d.competitionResults.c1={target:'',result:'Top 4',notes:'stale tab note'};");
+    await setCtl('c1', 'input.ip-resnote', 'second note');
+    rd = await stored(AD);
+    ok('STALE TAB: a placement cleared in another tab is NOT restored by this tab\'s text edit', rd.competitionResults.c1.placement === undefined && rd.competitionResults.c1.notes === 'second note');
+    await inject(AD, "d.competitionResults.c1=Object.assign({},d.competitionResults.c1," + JSON.stringify(KEPT) + ");d.competitionResults.ghost=" + JSON.stringify(Object.assign({}, KEPT, { compName: 'Deleted Cup' })) + ";d.competitionResults.plain={target:'Final',result:'',notes:''};");
+    await ev("(function(){var c=document.querySelector('#ip-comps tr[data-key=\"c1\"] input.ip-att');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor("(window.__docs['" + AD + "'].skipCompetitionIds||[]).indexOf('c1')>-1", 8000); await sleep(300);
+    rd = await stored(AD);
+    ok('NOT ATTENDING: the kept result (placement 5) of c1 stays after c1 is skipped; a plan edit removes the results-only marker (the fencer now has an individual plan)', rd.skipCompetitionIds.indexOf('c1') > -1 && rd.competitionResults.c1 && rd.competitionResults.c1.placement === 5 && rd.competitionResults.c1.compName === 'Gulf Open' && rd.resultsOnly === undefined, JSON.stringify(rd));
+    ok('DELETED COMPETITION: a kept result of a competition that no longer exists stays; a plain result of a missing competition is pruned as before', !!rd.competitionResults.ghost && rd.competitionResults.ghost.placement === 5 && !rd.competitionResults.plain, JSON.stringify(Object.keys(rd.competitionResults)));
+    // Create individual plan on a results-only document (list page; another tab created the document meanwhile)
+    await openList('en', 'Senior');
+    ok('list: a fencer without a plan is offered by "Create individual plan" and is not listed as having one', await ev("Array.from(document.querySelectorAll('#ip-create-sel option')).some(function(o){return o.value==='a3'}) && !document.querySelector('#ip-rows .ip-lrow[data-uid=\"a3\"]')"));
+    await ev("window.__docs['athleteAdjustments/o1/athletes/a3']={athleteUid:'a3',resultsOnly:true,addCompetitions:[],skipCompetitionIds:[],competitionResults:{c1:" + JSON.stringify(KEPT) + "},updatedBy:'u1'}; document.getElementById('ip-create-sel').value='a3'; true");
+    const nC = await nW(); await ev("document.getElementById('ip-create-go').click(); true"); await waitFor("location.search.indexOf('uid=a3')>-1", 8000); await sleep(300);
+    const cw = (await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')")).slice(nC).filter(x => x.op === 'set' && x.path === 'athleteAdjustments/o1/athletes/a3');
+    ok('CREATE PLAN on a results-only document: ONE set(); resultsOnly is gone, the result with its placement stays', cw.length === 1 && cw[0].data.resultsOnly === undefined && cw[0].data.competitionResults.c1.placement === 5 && cw[0].data.competitionResults.c1.compName === 'Gulf Open', JSON.stringify(cw));
+    // Remove individual plan: kept results stay in a results-only document
+    await openEditor('a1', KEY, 'en');
+    await inject('athleteAdjustments/o1/athletes/a1', "d.competitionResults=d.competitionResults||{};d.competitionResults.c1=" + JSON.stringify(KEPT) + ";d.competitionResults.plain={target:'Final',result:'',notes:''};");
+    const nRm = await nW(); await ev("window.__ans=true; document.getElementById('ip-remove').click(); true"); await waitFor("location.pathname==='/fencing-hub/periodization/individual/' && !location.search", 8000); await sleep(400);
+    const rw = (await ev("JSON.parse(sessionStorage.getItem('__lastWrites')||'[]')")).slice(nRm), rs = rw.filter(x => x.op === 'set' && x.path === 'athleteAdjustments/o1/athletes/a1');
+    ok('REMOVE PLAN: the day documents are deleted, the document is NOT deleted: ONE set() with resultsOnly:true, only the kept result (placement 5), no skip list / own competitions / labels', rs.length === 1 && rs[0].data.resultsOnly === true && rs[0].data.competitionResults.c1.placement === 5 && !rs[0].data.competitionResults.plain && (rs[0].data.addCompetitions || []).length === 0 && (rs[0].data.skipCompetitionIds || []).length === 0 && !rw.some(x => x.op === 'delete' && x.path === 'athleteAdjustments/o1/athletes/a1'), JSON.stringify(rw.map(x => x.op + ' ' + x.path)));
+  }
 
   // ===================== editor: an approved plan =====================
   await openEditor('a1', KEY, 'en');

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=e24fc23d"></script>
 <style>
 /* Coach mobile: five tabs (Attendance | Training | Season | Athletes | Performance) in the Fencing Hub style (green header, mint accents, Inter / IBM Plex Sans Arabic).
    hub.css supplies the palette (--ts-*), the header and the profile menu; the legacy variable names below point at the same palette so the kept editors keep working. */
@@ -402,7 +402,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <div class="shell" id="shell">
@@ -784,7 +784,7 @@ async function loadInjuryOf(a) {
 async function indivList(tplId) {
   if (!window.db || !coach.orgId || !tplId) return [];
   var snap = await window.db.collection('athleteAdjustments').doc(coach.orgId).collection('athletes').get();
-  var have = {}; snap.docs.forEach(function (d) { have[d.id] = true; });
+  var have = {}; snap.docs.forEach(function (d) { if (AdjCore.hasIndividualPlan(d.data())) have[d.id] = true; });   // a results-only document is not an individual plan
   var def = seasonTemplatesList.filter(function (t) { return t.isDefault; })[0] || null;
   function srcId(tid) { var hit = tid && seasonTemplatesList.filter(function (t) { return t.id === tid; })[0]; if (hit) return hit.id; return !tid && def ? def.id : null; }
   return athletes.filter(function (a) { return have[a.id] && srcId(a.templateId) === tplId; }).map(function (a) { return { id: a.id, name: a.name }; });
@@ -2132,9 +2132,15 @@ function saveAthleteSeason() {
   Object.keys(keys).forEach(function (k) { if (!present[k]) skip.push(k); });
   var ov = AdjCore.phaseOverridesFor(t.phases, weekPhases); if (Object.keys(ov).length) ov._start = t.startDate;
   var cp = AdjCore.pruneCampOrphans(t.camps, m.adj);      // camps are edited on the desktop only: this athlete's camp changes are carried over unchanged
-  var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: results, addCamps: cp.add, skipCampIds: cp.skip, campOverrides: cp.overrides });
-  doc.updatedBy = window.ADA_USER.uid; doc.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-  return athRef(m.uid).set(doc).then(function () { if (seasonMode === m) { m.adj = Object.assign({}, doc, { updatedAt: new Date().toISOString() }); athRenderBanner(); renderSeason(); } })
+  /* ONE transaction: the current document is read inside it; the SOTC result fields (placement, reachedDE, priority, compName, compDate, boutsComplete*) come from it, never from memory (AdjCore.mergeResults) */
+  var pk = {}, fk = {}, written = null; competitions.forEach(function (c) { pk[AdjCore.compKey(c)] = true; if (c.fromTeamId) fk[String(c.id)] = String(c.fromTeamId); });
+  return window.db.runTransaction(async function (tx) {
+    var snap = await tx.get(athRef(m.uid)), cur = snap.exists ? (snap.data() || {}) : {}, mr = AdjCore.mergeResults(cur, results, { present: pk, forks: fk });
+    if (mr.limit) throw new Error('Too many saved results (the limit is 90). Nothing was saved: clear old results in the hub (Individual plans) first.');
+    var doc = AdjCore.buildAthleteDoc(m.uid, add, skip, prio, { phaseOverrides: ov, competitionResults: mr.map, resultsOnly: cur.resultsOnly, addCamps: cp.add, skipCampIds: cp.skip, campOverrides: cp.overrides });
+    doc.updatedBy = window.ADA_USER.uid; doc.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    tx.set(athRef(m.uid), doc); written = doc;
+  }).then(function () { if (seasonMode === m && written) { m.adj = Object.assign({}, written, { updatedAt: new Date().toISOString() }); athRenderBanner(); renderSeason(); } })
     .catch(function (err) { console.error('[ADA] athlete save failed:', err); athNotice(hubT('mob.am.saveFailed', { err: err.code || err.message || err })); });
 }
 /* one day's sessions (read AFTER the caller has updated sessions[iso]) -> days/{iso}: differs from the team's day = written, back to the team's = deleted */

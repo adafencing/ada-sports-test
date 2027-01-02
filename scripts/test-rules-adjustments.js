@@ -164,6 +164,13 @@ const comp = (o) => Object.assign({ athleteUid: 'ath1', addCompetitions: [{ id: 
   await t('camps: a coach of another org cannot write camp fields', false, 'orgB', db => setDoc(D(db, A), comp({ updatedBy: 'orgB', addCamps: [cmp(1)] })));
   await t('camps: camp fields need updatedBy == caller (wrong updatedBy refused)', false, 'org1', db => setDoc(D(db, A), comp({ updatedBy: 'someone', addCamps: [cmp(1)] })));
   await t('an unknown field next to the new maps is still refused', false, 'org1', db => setDoc(D(db, A), comp({ phaseOverrides: { '3': 'prep' }, competitionResult: {} })));
+  // ---- resultsOnly (a document created by the first saved result of a fencer without an individual plan) and the SOTC fields inside competitionResults entries
+  await t('resultsOnly: true is valid with a result entry carrying placement / reachedDE / priority / compName / compDate / boutsComplete*', true, 'org1', db => setDoc(D(db, A), comp({ resultsOnly: true, competitionResults: { t1: { target: '', result: '', notes: '', placement: 5, reachedDE: true, priority: 'A', compName: 'Open', compDate: '2026-11-05', boutsComplete: true, boutsCompleteBy: 'org1' } } })));
+  await t('resultsOnly: false is valid', true, 'org1', db => setDoc(D(db, A), comp({ resultsOnly: false })));
+  await t('resultsOnly must be a boolean (string refused)', false, 'org1', db => setDoc(D(db, A), comp({ resultsOnly: 'yes' })));
+  await t('resultsOnly: the athlete cannot write it (nor placement / boutsComplete inside a result)', false, 'ath1', db => setDoc(D(db, A), comp({ updatedBy: 'ath1', resultsOnly: true, competitionResults: { t1: { target: '', result: '', notes: '', placement: 1, boutsComplete: true } } })));
+  await t('resultsOnly: the assistant cannot write it', false, 'asst1', db => setDoc(D(db, A), comp({ updatedBy: 'asst1', resultsOnly: true })));
+  await t('resultsOnly: HPD cannot write it', false, 'hpd1', db => setDoc(D(db, A), comp({ updatedBy: 'hpd1', resultsOnly: true })));
   await t('head coach deletes the competitions doc', true, 'org1', db => deleteDoc(D(db, A)));
   await t('assistant cannot delete it', false, 'asst1', db => deleteDoc(D(db, 'athleteAdjustments/org1/athletes/ath2')));
   await t('a collection-level path that is not covered stays closed (athleteAdjustments/{org} itself)', false, 'org1', db => setDoc(D(db, 'athleteAdjustments/org1'), { x: 1 }));

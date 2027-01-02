@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=0f6653e2"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=e24fc23d"></script>
 <style>
 .ap-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ap-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -121,7 +121,7 @@
 <script src="/assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=a1f651d0"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6b7faca0"></script>
 <script src="/fencing-hub/assets/hub-comments.js?v=07fb562e"></script>
 <script>
@@ -467,7 +467,7 @@ function renderPlan(root) {
   if (st !== 'none') { var iso = tsToISO(st === 'approved' ? planDoc.approvedAt : planDoc.updatedAt); if (iso) chip.appendChild(el('small', null, fmtD(iso))); }
   c.appendChild(chip);
   // the athlete HAS an individual plan when the athleteAdjustments document exists (the rule of the Individual plans list) OR an athletePlans document exists for this season
-  if (!adjDoc && !planDoc) {
+  if (!AdjCore.hasIndividualPlan(adjDoc) && !planDoc) {      // a results-only document (resultsOnly) is not an individual plan
     c.appendChild(el('div', 'ap-sub', hubT('athl.profile.noIndPlan'))); c.lastChild.style.margin = '10px 0 0';
     if (canCreate()) {
       var act0 = el('div', 'ap-actions'), cr = el('button', 'ap-btn primary', hubT('athl.profile.createPlan')); cr.type = 'button'; cr.id = 'ap-create';
@@ -475,8 +475,12 @@ function renderPlan(root) {
       cr.addEventListener('click', async function () {      // the same write as the Individual plans page: an empty athleteAdjustments document (the doc existing = the athlete has an individual plan)
         cr.disabled = true;
         try {
-          var data = AdjCore.buildAthleteDoc(a.id, [], [], {}); data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-          await window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(a.id).set(data);
+          var aref = window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(a.id);
+          await window.db.runTransaction(async function (tx) {      // read the current document: a results-only one keeps its results, only the marker goes
+            var sn = await tx.get(aref), cur = sn.exists ? (sn.data() || {}) : {};
+            var data = AdjCore.buildAthleteDoc(a.id, (cur.addCompetitions || []), cur.skipCompetitionIds || [], AdjCore.prioMapOf(cur), Object.assign({}, cur, { resultsOnly: false }));
+            data.updatedBy = user.uid; data.updatedAt = firebase.firestore.FieldValue.serverTimestamp(); tx.set(aref, data);
+          });
           window.location.href = planLink('');
         } catch (e) { cr.disabled = false; cm.textContent = hubT('per.adj.saveFailed', { err: errText(e) }); }
       });
