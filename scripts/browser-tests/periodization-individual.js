@@ -21,6 +21,10 @@ function buildFixture() {
   docs['users/a1'] = { name: 'Ali Senior', role: 'athlete', orgId: 'o1', team: 'Senior', location: 'Riyadh', templateId: 'T1' };
   docs['users/a2'] = { name: 'Bader Senior', role: 'athlete', orgId: 'o1', team: 'Senior', location: 'Dammam', templateId: 'T1' };
   docs['users/a3'] = { name: 'Cesar Forked', role: 'athlete', orgId: 'o1', team: 'Senior', location: 'Riyadh', templateId: 'T1' };
+  // bouts of Bader (a2) in Gulf Open (c1): one verified, one not verified; a verified TRAINING bout never counts
+  docs['performance/o1/bouts/pb1'] = { athleteUid: 'a2', kind: 'competition', competitionId: 'c1', verified: true, result: 'W' };
+  docs['performance/o1/bouts/pb2'] = { athleteUid: 'a2', kind: 'competition', competitionId: 'c1', verified: false, result: 'L' };
+  docs['performance/o1/bouts/pb3'] = { athleteUid: 'a2', kind: 'training', verified: true, result: 'W' };
   docs['users/a4'] = { name: 'Dina Junior', role: 'athlete', orgId: 'o1', team: 'U20', location: 'Dammam', templateId: null };
   docs['seasonTemplates/o1/templates/T1'] = { name: 'Senior Plan', team: 'Senior', isDefault: false, startDate: wk(0), endDate: wk(52), weekPhases: phases, weekEvents: {}, updatedAt: '2026-01-01T00:00:00.000Z',
     competitions: [{ id: 'c1', title: 'Gulf Open', startDate: wk(12, 4), endDate: wk(12, 6), importance: 5, priority: 'A', target: 'Top 8', result: 'Top 4' }, { id: 'c2', title: 'Riyadh Cup', startDate: wk(20, 2), endDate: wk(20, 3), importance: 3 }],
@@ -51,7 +55,7 @@ const FAKE_GATE = (role) => `
   function persist() { try { sessionStorage.setItem('__lastWrites', JSON.stringify(window.__writes)); } catch (e) {} }
   function snap(p, data) { return { id: p.split('/').pop(), exists: !!data, ref: mkdoc(p), data: function () { return JSON.parse(JSON.stringify(data)); } }; }
   function direct(prefix) { return Object.keys(window.__docs).filter(function (k) { return k.indexOf(prefix + '/') === 0 && k.slice(prefix.length + 1).indexOf('/') < 0; }); }
-  function isSentinel(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 2 && /serverTimestamp/i.test(JSON.stringify(v)); }
+  function isSentinel(v) { return v && typeof v === 'object' && !Array.isArray(v) && typeof v.isEqual === 'function' && Object.keys(v).length <= 2 && /serverTimestamp/i.test(JSON.stringify(v)); }      // a real FieldValue only (a plain map that CONTAINS one, e.g. competitionResults, is not a sentinel)
   function plain(v) { if (isSentinel(v)) return { seconds: Math.floor(Date.now() / 1000) }; if (Array.isArray(v)) return v.map(plain); if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[k] = plain(v[k]); }); return o; } return v; }
   function merge(a, b) { var o = Object.assign({}, a); Object.keys(b).forEach(function (k) { o[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? merge(o[k], b[k]) : b[k]; }); return o; }
   function mkdoc(p) { return { path: p, collection: function (c) { return mkcol(p + '/' + c); },
@@ -309,6 +313,26 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     ok('list: "Enter results for" lists every Senior fencer with a plan (also those without an individual plan) and opens the editor', await ev("(function(){var s=document.getElementById('ip-rp-sel');return !!s && s.options.length>=2 && Array.from(s.options).some(function(o){return o.value==='a2'})})()"));
     await ev("document.getElementById('ip-rp-sel').value='a2'; document.getElementById('ip-rp-go').click(); true"); await waitFor("location.search.indexOf('uid=a2')>-1", 8000);
     ok('"Enter results for" opens that fencer\'s page', /uid=a2/.test(await ev('location.search')));
+  }
+
+  // ===================== All bouts analysed (Commit C) =====================
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a2', cell = (k, s) => "#ip-comps tr[data-key=\"" + k + "\"] " + s;
+    await openEditor('a2', KEY, 'en');
+    ok('All bouts analysed: a checkbox beside the placement shows the number of VERIFIED bouts of this fencer in this competition (c1: 1 - the unverified bout and the training bout do not count; c2: 0)', (await ev("document.querySelector('" + cell('c1', '.ip-boutsn') + "').dataset.n")) === '1' && /Verified bouts: 1/.test(await ev("document.querySelector('" + cell('c1', '.ip-boutsn') + "').textContent")) && (await ev("document.querySelector('" + cell('c2', '.ip-boutsn') + "').dataset.n")) === '0');
+    ok('it cannot be ticked when there are 0 verified bouts (c2) and can be ticked when there is at least one (c1)', (await ev("document.querySelector('" + cell('c2', 'input.ip-bouts') + "').disabled")) === true && (await ev("document.querySelector('" + cell('c1', 'input.ip-bouts') + "').disabled")) === false);
+    await ev("(function(){var c=document.querySelector('" + cell('c1', 'input.ip-bouts') + "');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor("window.__docs['" + AD + "'] && window.__docs['" + AD + "'].competitionResults && window.__docs['" + AD + "'].competitionResults.c1 && window.__docs['" + AD + "'].competitionResults.c1.boutsComplete===true", 8000);
+    let rd = await stored(AD), e1 = (rd.competitionResults || {}).c1 || {};
+    ok('ticking saves boutsComplete true + boutsCompleteBy (the coach) + boutsCompleteAt (server time) and copies compName / compDate; no placement is invented', e1.boutsComplete === true && e1.boutsCompleteBy === 'u1' && !!e1.boutsCompleteAt && e1.compName === 'Gulf Open' && e1.compDate === wk(12, 4) && e1.placement === undefined, JSON.stringify(e1));
+    // bouts change later (deleted here): the tick is NOT reset, by a later text edit either
+    await ev("delete window.__docs['performance/o1/bouts/pb1']; true");
+    await setCtl('c1', 'input.ip-resnote', 'later note');
+    rd = await stored(AD);
+    ok('the tick is kept when the bouts change later (no automatic reset): still ticked after the verified bout is gone and a text edit', rd.competitionResults.c1.boutsComplete === true && rd.competitionResults.c1.notes === 'later note' && rd.competitionResults.c1.boutsCompleteBy === 'u1');
+    ok('the ticked box is shown ticked and stays usable (so it can be removed) although the count is now 0', (await ev("(function(){var c=document.querySelector('" + cell('c1', 'input.ip-bouts') + "');return c.checked===true && c.disabled===false})()")));
+    await ev("(function(){var c=document.querySelector('" + cell('c1', 'input.ip-bouts') + "');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor("!window.__docs['" + AD + "'].competitionResults.c1.boutsComplete", 8000);
+    rd = await stored(AD);
+    ok('unticking removes boutsComplete / By / At (the note stays)', rd.competitionResults.c1.boutsComplete === undefined && rd.competitionResults.c1.boutsCompleteBy === undefined && rd.competitionResults.c1.boutsCompleteAt === undefined && rd.competitionResults.c1.notes === 'later note');
   }
 
   // ===================== editor: an approved plan =====================

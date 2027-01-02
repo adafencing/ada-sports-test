@@ -539,6 +539,9 @@ The individual plan = team plan + the athlete's competition list (own priority l
 | `per.ip.clearResult` | Clear | مسح |
 | `per.ip.pickResults` | Enter results for | إدخال نتائج لـ |
 | `per.ip.pickGo` | Open | فتح |
+| `per.ip.boutsDone` | All bouts analysed | تم تحليل جميع النزالات |
+| `per.ip.boutsN` | Verified bouts: {n} | النزالات الموثّقة: {n} |
+| `per.ip.boutsNa` | Verified bouts: not available | النزالات الموثّقة: غير متاحة |
 | `per.ip.others` | {n} other {cat} athletes follow the team plan | {n} من لاعبي فئة {cat} الآخرين يتبعون خطة الفريق |
 | `per.ip.create` | Create individual plan | إنشاء خطة فردية |
 | `per.ip.createPick` | Choose an athlete | اختر لاعباً |

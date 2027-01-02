@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=67df4efc"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=515d4366"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -120,6 +120,8 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-sotc label{display:inline-flex;align-items:center;gap:6px}
 .ip-sotc input.ip-place{width:76px;min-width:0}
 .ip-sotcprio{font-weight:600}
+.ip-boutsn{color:var(--ts-muted,#5b6b73)}
+.ip-boutsdone{font-weight:600}
 .ip-sotc a.ip-setprio{color:var(--ts-brand,#0f766e);font-weight:600}
 .ip-orow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;border-top:1px solid var(--ts-border)}
 .ip-orow .nm{flex:1 1 200px;font-weight:600}
@@ -516,9 +518,11 @@ async function saveCompResult(key, patch, ctx) {
 /* the SOTC ranking data of one result (placement 1-999, "Eliminated in pools", the copied priority); editable by the head coach only, read-only text for everyone else.
    ex = the saved entry (or null), ctx = what a first save copies {title, startDate, priority}, prioKey = the TEAM competition key the "Set A/B/C priority" link points to (null = no link) */
 function placeBlock(rkey, ex, ctx, edit, label, prioKey, onClear) {
+  var counts = ed && ed.adj ? ed.adj.bouts : null, nB = counts && counts[rkey] ? counts[rkey] : 0, done = !!(ex && ex.boutsComplete === true);
   var box = el('div', 'ip-sotc'), pl = ex && AdjCore.isPlacement(ex.placement) ? ex.placement : null;
   if (!edit) {
     if (pl !== null) box.appendChild(el('span', null, hubT('per.ip.placeRo', { n: pl }) + (ex.reachedDE === false ? ' · ' + hubT('per.ip.elim') : '') + (ex.priority ? ' · ' + hubT('per.ip.prioShown', { p: ex.priority }) : '')));
+    if (done) box.appendChild(el('span', 'ip-boutsdone', hubT('per.ip.boutsDone')));
     return box;
   }
   function run(ctl, patch, back) {
@@ -542,6 +546,14 @@ function placeBlock(rkey, ex, ctx, edit, label, prioKey, onClear) {
     else if (prioKey) { var a = el('a', 'ip-setprio', hubT('per.ip.setPrio')); a.href = '/fencing-hub/periodization/season/?cat=' + encodeURIComponent(ed.a.team) + '&comp=' + encodeURIComponent(prioKey); box.appendChild(a); }
     else box.appendChild(el('span', 'ip-sotcprio', hubT('per.ip.setPrio')));
   }
+  // All bouts analysed: the number of verified bouts of this fencer in this competition; cannot be ticked while it is 0; a tick is kept when bouts change later (never reset automatically)
+  var l3 = el('label'), bc = el('input', 'ip-bouts'); bc.type = 'checkbox'; bc.checked = done; bc.disabled = !done && !(nB > 0); bc.setAttribute('aria-label', hubT('per.ip.boutsDone') + ' – ' + label);
+  bc.addEventListener('change', function () {
+    var on = bc.checked, c2 = Object.assign({}, ctx, { verifiedBouts: nB, uid: user.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+    bc.disabled = true; saveCompResult(rkey, { boutsComplete: on }, c2).then(function () { return refreshAdj(); }).then(function () { adjMsg('saved', hubT('per.adj.saved')); })
+      .catch(function (e) { bc.disabled = false; bc.checked = !on; adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); });
+  });
+  l3.appendChild(bc); l3.appendChild(el('span', null, hubT('per.ip.boutsDone'))); var bn = el('span', 'ip-boutsn', counts === null ? hubT('per.ip.boutsNa') : hubT('per.ip.boutsN', { n: nB })); bn.dataset.n = counts === null ? '' : String(nB); l3.appendChild(bn); box.appendChild(l3);
   if (onClear) { var cl = el('button', 'ip-btn', hubT('per.ip.clearResult')); cl.type = 'button'; cl.dataset.act = 'clearResult'; cl.addEventListener('click', function () { run(cl, onClear, function () {}); }); box.appendChild(cl); }
   return box;
 }
@@ -594,6 +606,13 @@ async function loadAdjustments(a, plan, key) {
     var r = await Promise.all([HubPlanned.loadAthleteDoc(window.db, user.orgId, a.id), HubPlanned.loadAthleteDays(window.db, user.orgId, a.id, plan.start, planEnd(plan))]);
     out.doc = r[0]; out.days = Object.keys(r[1]).sort().map(function (d) { return r[1][d]; });
   } catch (e) { console.warn('[hub] individual plan data failed', errText(e)); out.failed = true; }
+  // the number of VERIFIED competition bouts of this fencer per competition id (for "All bouts analysed"); null = not available (then the tick cannot be set, an existing one can still be removed)
+  out.bouts = null;
+  try {
+    var bs = await window.db.collection('performance').doc(user.orgId).collection('bouts').where('athleteUid', '==', a.id).where('kind', '==', 'competition').get(), cnt = {};
+    bs.docs.forEach(function (d) { var x = d.data() || {}; if (x.verified === true && typeof x.competitionId === 'string' && x.competitionId) cnt[x.competitionId] = (cnt[x.competitionId] || 0) + 1; });
+    out.bouts = cnt;
+  } catch (e) { console.warn('[hub] bout counts not available', errText(e)); }
   return out;
 }
 function adjRef(uid) { return window.db.collection('athleteAdjustments').doc(user.orgId).collection('athletes').doc(uid); }
