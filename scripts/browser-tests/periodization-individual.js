@@ -272,6 +272,45 @@ const P1 = 'athletePlans/o1/athletes/a1/seasons/' + KEY;
     ok('REMOVE PLAN: the day documents are deleted, the document is NOT deleted: ONE set() with resultsOnly:true, only the kept result (placement 5), no skip list / own competitions / labels', rs.length === 1 && rs[0].data.resultsOnly === true && rs[0].data.competitionResults.c1.placement === 5 && !rs[0].data.competitionResults.plain && (rs[0].data.addCompetitions || []).length === 0 && (rs[0].data.skipCompetitionIds || []).length === 0 && !rw.some(x => x.op === 'delete' && x.path === 'athleteAdjustments/o1/athletes/a1'), JSON.stringify(rw.map(x => x.op + ' ' + x.path)));
   }
 
+  // ===================== Placement / Eliminated in pools / copied priority / Other saved results (Commit A) =====================
+  {
+    const AD = 'athleteAdjustments/o1/athletes/a2', cell = (k, s) => "#ip-comps tr[data-key=\"" + k + "\"] " + s;
+    await openEditor('a2', KEY, 'en');
+    ok('Placement: a number field, the "Eliminated in pools" checkbox (default off, disabled until there is a placement) beside the Result in each row', await ev("!!document.querySelector('" + cell('c1', 'input.ip-place') + "') && document.querySelector('" + cell('c1', 'input.ip-elim') + "').disabled===true && document.querySelector('" + cell('c1', 'input.ip-elim') + "').checked===false && !document.querySelector('" + cell('c1', 'a.ip-setprio') + "')"));
+    await setCtl('c1', 'input.ip-place', '3');
+    let rd = await stored(AD), e1 = rd.competitionResults.c1;
+    ok('placement 3 on Gulf Open (team priority A): ONE write; the entry holds placement 3, reachedDE true, priority A, compName + compDate COPIED; the document is a results-only one', e1.placement === 3 && e1.reachedDE === true && e1.priority === 'A' && e1.compName === 'Gulf Open' && e1.compDate === wk(12, 4) && rd.resultsOnly === true && e1.target === '' && e1.result === '' && e1.notes === '', JSON.stringify(rd));
+    ok('after a placement: the Eliminated checkbox is enabled and the row shows "Priority A"', await ev("document.querySelector('" + cell('c1', 'input.ip-elim') + "').disabled===false && /Priority A/.test(document.querySelector('" + cell('c1', '.ip-sotc') + "').textContent)"));
+    await ev("(function(){var c=document.querySelector('" + cell('c1', 'input.ip-elim') + "');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await waitFor("window.__docs['" + AD + "'].competitionResults.c1.reachedDE===false", 8000);
+    rd = await stored(AD);
+    ok('Eliminated in pools ticked: reachedDE false, placement / priority / copied fields untouched', rd.competitionResults.c1.reachedDE === false && rd.competitionResults.c1.placement === 3 && rd.competitionResults.c1.priority === 'A');
+    await setCtl('c2', 'input.ip-place', '9');
+    rd = await stored(AD);
+    ok('competition WITHOUT a stored priority (only importance): the placement saves WITHOUT a priority and the row shows "Set A/B/C priority" with a link to that competition in the hub season page', rd.competitionResults.c2.placement === 9 && rd.competitionResults.c2.priority === undefined && rd.competitionResults.c2.compName === 'Riyadh Cup' && (await ev("document.querySelector('" + cell('c2', 'a.ip-setprio') + "').getAttribute('href')")) === '/fencing-hub/periodization/season/?cat=Senior&comp=c2');
+    // the team plan gets a priority later (this page: the in-memory plan stands in for a reload); c1's team priority changes and its name too
+    await ev("(function(){var cs=ed.plan.data.competitions;cs[1].priority='B';cs[0].priority='C';cs[0].title='Renamed Open';renderEditor();})(); true");
+    await setCtl('c2', 'input.ip-place', '9'); await setCtl('c1', 'input.ip-place', '3');
+    rd = await stored(AD);
+    ok('saving again: a MISSING priority is filled once the competition has one (c2 -> B); a saved priority / name never change with the plan (c1 stays A / Gulf Open)', rd.competitionResults.c2.priority === 'B' && rd.competitionResults.c1.priority === 'A' && rd.competitionResults.c1.compName === 'Gulf Open' && rd.competitionResults.c1.reachedDE === false, JSON.stringify(rd.competitionResults));
+    const n0 = await nW();
+    await ev("(function(){var e=document.querySelector('" + cell('c1', 'input.ip-place') + "');e.value='1000';e.dispatchEvent(new Event('change',{bubbles:true}))})(); true"); await sleep(400);
+    ok('placement 1000 (or 0 / 2.5) is refused on the client: nothing written, a message shown, the field goes back', (await nW()) === n0 && /1 to 999/.test(await ev("document.getElementById('ip-adj-msg').textContent")) && (await ev("document.querySelector('" + cell('c1', 'input.ip-place') + "').value")) === '3');
+    // a kept result whose competition is gone is listed under Other saved results, and can be cleared
+    await ev("(function(){var d=window.__docs['" + AD + "'];d.competitionResults.ghost={target:'',result:'',notes:'',placement:12,reachedDE:true,priority:'B',compName:'Deleted Cup',compDate:'2026-03-01'};})(); true");
+    await setCtl('c1', 'input.ip-place', '3'); await sleep(300);
+    ok('OTHER SAVED RESULTS: the kept result of a competition that is no longer in the plan is listed with its saved name, date and placement (editable)', await ev("(function(){var s=document.getElementById('ip-other-results');return !!s && /Other saved results/.test(s.textContent) && /Deleted Cup/.test(s.textContent) && s.querySelector('input.ip-place').value==='12'})()"));
+    await ev("document.querySelector('#ip-other-results button[data-act=clearResult]').click(); true"); await waitFor("!window.__docs['" + AD + "'].competitionResults.ghost", 8000);
+    ok('OTHER SAVED RESULTS: Clear removes the entry (placement, reachedDE, priority, compName, compDate)', !(await stored(AD)).competitionResults.ghost);
+    await setCtl('c1', 'input.ip-place', '');
+    rd = await stored(AD);
+    ok('clearing the placement clears reachedDE, priority, compName and compDate (an entry with nothing left is removed); c2 is untouched', !('c1' in rd.competitionResults) && rd.competitionResults.c2.placement === 9);
+    // every fencer of the category can be picked for results
+    await openList('en', 'Senior');
+    ok('list: "Enter results for" lists every Senior fencer with a plan (also those without an individual plan) and opens the editor', await ev("(function(){var s=document.getElementById('ip-rp-sel');return !!s && s.options.length>=2 && Array.from(s.options).some(function(o){return o.value==='a2'})})()"));
+    await ev("document.getElementById('ip-rp-sel').value='a2'; document.getElementById('ip-rp-go').click(); true"); await waitFor("location.search.indexOf('uid=a2')>-1", 8000);
+    ok('"Enter results for" opens that fencer\'s page', /uid=a2/.test(await ev('location.search')));
+  }
+
   // ===================== editor: an approved plan =====================
   await openEditor('a1', KEY, 'en');
   ok('header: athlete, team, location, "based on the Senior team plan: Senior Plan", season selector, the PDF button, "Remove individual plan" (head coach)', /Ali Senior/.test(await txt('#ip-editor .ip-head h2')) && /Team: Senior/.test(await txt('#ip-editor .ip-meta')) && /Location: Riyadh/.test(await txt('#ip-editor .ip-meta')) && (await txt('#ip-based')) === 'Based on the Senior team plan: Senior Plan' && (await ev("document.getElementById('ip-season').value")) === KEY && /Print/.test(await txt('#ip-print-one')) && (await ev("!!document.getElementById('ip-remove')")));

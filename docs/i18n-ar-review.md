@@ -523,6 +523,18 @@ The individual plan = team plan + the athlete's competition list (own priority l
 |---|---|---|
 | `per.ip.summary` | Athletes with an individual plan: {n} | اللاعبون الذين لديهم خطة فردية: {n} |
 | `per.ip.none` | No {cat} athlete has an individual plan yet. | لا يوجد لاعب في فئة {cat} لديه خطة فردية بعد. |
+| `per.ip.resLimit` | Too many saved results (the limit is 90). Nothing was saved: clear old results first. | عدد النتائج المحفوظة كبير جداً (الحد 90). لم يتم حفظ أي شيء: امسح النتائج القديمة أولاً. |
+| `per.ip.placement` | Placement | المركز |
+| `per.ip.placeRo` | Placement {n} | المركز {n} |
+| `per.ip.elim` | Eliminated in pools | خرج من الأدوار التمهيدية |
+| `per.ip.prioShown` | Priority {p} | الأولوية {p} |
+| `per.ip.setPrio` | Set A/B/C priority | حدّد أولوية A/B/C |
+| `per.ip.placementBad` | Placement must be a whole number from 1 to 999. | يجب أن يكون المركز عددًا صحيحًا من 1 إلى 999. |
+| `per.ip.otherResults` | Other saved results | نتائج محفوظة أخرى |
+| `per.ip.otherResultsSub` | Results of competitions that are no longer in this plan. They are kept until you clear them. | نتائج مسابقات لم تعد ضمن هذه الخطة. تبقى محفوظة حتى تقوم بمسحها. |
+| `per.ip.clearResult` | Clear | مسح |
+| `per.ip.pickResults` | Enter results for | إدخال نتائج لـ |
+| `per.ip.pickGo` | Open | فتح |
 | `per.ip.others` | {n} other {cat} athletes follow the team plan | {n} من لاعبي فئة {cat} الآخرين يتبعون خطة الفريق |
 | `per.ip.create` | Create individual plan | إنشاء خطة فردية |
 | `per.ip.createPick` | Choose an athlete | اختر لاعباً |

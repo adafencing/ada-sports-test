@@ -12,12 +12,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e24fc23d"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=d1f0e08e"></script>
 <style>
 .sx-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .sx-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
 .sx-crumb a:hover,.sx-crumb a:focus-visible{text-decoration:underline;outline:none}
 .sx-crumb .cur{font-weight:600;color:#fff}
+.sx-hl{outline:2px solid var(--ts-brand,#0f766e);outline-offset:-2px;background:#f0fdfa}
 .sx-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--ts-border);border-radius:10px;background:#fff;color:var(--ts-green);font:600 .85rem var(--ts-body);cursor:pointer;text-align:center}
 .sx-btn:hover{border-color:var(--ts-mint)}
 .sx-btn:focus-visible,.sx-chip:focus-visible,a.sx-wk:focus-visible{outline:2px solid var(--ts-mint);outline-offset:1px}
@@ -870,8 +871,9 @@ function renderComps() {
   if (ed) hr.appendChild(el('th', null, hubT('per.season.colActions')));
   thead.appendChild(hr); t.appendChild(thead);
   var tb = el('tbody');
+  var hlKey = new URLSearchParams(window.location.search).get('comp');      // ?comp=<competition id>: the "Set A/B/C priority" link of an Individual plans result opens the list with that row marked
   model.competitions.forEach(function (c) {
-    var tr = el('tr');
+    var tr = el('tr'); tr.dataset.compKey = c.id || (c.title + '|' + c.startDate); if (hlKey && hlKey === tr.dataset.compKey) { tr.className = 'sx-hl'; window.setTimeout(function () { if (tr.scrollIntoView) tr.scrollIntoView({ block: 'center' }); }, 0); }
     tr.appendChild(el('td', null, rangeLabel(c.startDate, c.endDate || c.startDate)));
     var tt = el('td'); tt.appendChild(el('div', null, c.title)); if (c.location) tt.appendChild(el('div', 'sx-card-s', c.location)); tr.appendChild(tt);
     var ep = effPrio(c), tpri = el('td'); tpri.appendChild(el('span', 'sx-pri ' + ep.p, ep.p));

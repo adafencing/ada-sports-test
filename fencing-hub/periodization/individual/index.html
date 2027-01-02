@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/fencing-hub/assets/hub.css?v=3fd8937e">
-<script src="/fencing-hub/assets/hub-i18n.js?v=e24fc23d"></script>
+<script src="/fencing-hub/assets/hub-i18n.js?v=d1f0e08e"></script>
 <style>
 .ip-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.85rem;color:var(--ts-tint)}
 .ip-crumb a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff}
@@ -116,6 +116,14 @@ textarea.ip-in{line-height:20px;resize:vertical}
 .ip-teamtgt{color:#8A978F;font-style:italic}
 .ip-t select.ip-tgt,.ip-t select.ip-res{min-width:110px;width:auto}
 .ip-t input.ip-resnote{min-width:140px;margin-top:4px}
+.ip-sotc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:12px}
+.ip-sotc label{display:inline-flex;align-items:center;gap:6px}
+.ip-sotc input.ip-place{width:76px;min-width:0}
+.ip-sotcprio{font-weight:600}
+.ip-sotc a.ip-setprio{color:var(--ts-brand,#0f766e);font-weight:600}
+.ip-orow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;border-top:1px solid var(--ts-border)}
+.ip-orow .nm{flex:1 1 200px;font-weight:600}
+.ip-rpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
 .ip-changed{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:10px;background:#F5F3FF;border:1px solid #DDD6FE;color:#6D28D9;font-size:.72rem;font-weight:700}
 .ip-owntag{display:inline-block;padding:1px 8px;border-radius:10px;background:#E4F5EA;color:#166534;font-size:.72rem;font-weight:700}
 .ip-fold{background:#fff;border:1px solid var(--ts-border);border-radius:var(--ts-radius);margin-bottom:14px}
@@ -217,6 +225,7 @@ textarea.ip-in{line-height:20px;resize:vertical}
     <div class="ip-chips" id="ip-cats" role="group" aria-label="Category" data-i18n-aria="att.category"></div>
     <div class="ip-summary" id="ip-summary"></div>
     <div class="ip-printbar" id="ip-printbar"></div>
+    <div class="ip-rpick" id="ip-results-pick"></div>
     <div class="ip-create" id="ip-create-panel" style="display:none"></div>
     <div class="ip-panel" id="ip-rows"></div>
     <div class="ip-others" id="ip-others"></div>
@@ -495,14 +504,46 @@ function phaseName(p) { return hubT('per.season.phase.' + (PHASES[p] !== undefin
 var RANKS = ['Final', 'Top 4', 'Top 8', 'Round 16', 'Round 32', 'Round 64', 'Round 96', 'Round 128', 'Round 256'];   // ADA's result vocabulary
 function rankLabel(v) { return RANKS.indexOf(v) > -1 ? hubT('per.season.rank.' + v) : v; }
 /* one competition's target / result / notes of THIS athlete (competitionResults[key]) - the team's target is only a fallback for display, never copied here */
-async function saveCompResult(key, patch) {
+async function saveCompResult(key, patch, ctx) {
   await writeAthleteDoc(ed.a.id, function (s) {
     // the entry comes from the CURRENT document (read inside the transaction); applyResultEdit keeps every SOTC field (placement, reachedDE, priority, compName, compDate, boutsComplete*)
-    var r = AdjCore.applyResultEdit(s.res[key], patch, {});
-    if (!r.ok) throw new Error(hubT(r.reason === 'notesLong' ? 'per.ip.notesLong' : 'per.ip.resLong'));
+    var r = AdjCore.applyResultEdit(s.res[key], patch, ctx || {});
+    if (!r.ok) throw new Error(hubT(r.reason === 'notesLong' ? 'per.ip.notesLong' : (r.reason === 'placement' || r.reason === 'noPlacement') ? 'per.ip.placementBad' : 'per.ip.resLong'));
     if (r.data) s.res[key] = r.data; else delete s.res[key];
     return s;
   }, { resultsOnly: true });      // a fencer without an individual plan gets a results-only document (it is not an individual plan)
+}
+/* the SOTC ranking data of one result (placement 1-999, "Eliminated in pools", the copied priority); editable by the head coach only, read-only text for everyone else.
+   ex = the saved entry (or null), ctx = what a first save copies {title, startDate, priority}, prioKey = the TEAM competition key the "Set A/B/C priority" link points to (null = no link) */
+function placeBlock(rkey, ex, ctx, edit, label, prioKey, onClear) {
+  var box = el('div', 'ip-sotc'), pl = ex && AdjCore.isPlacement(ex.placement) ? ex.placement : null;
+  if (!edit) {
+    if (pl !== null) box.appendChild(el('span', null, hubT('per.ip.placeRo', { n: pl }) + (ex.reachedDE === false ? ' · ' + hubT('per.ip.elim') : '') + (ex.priority ? ' · ' + hubT('per.ip.prioShown', { p: ex.priority }) : '')));
+    return box;
+  }
+  function run(ctl, patch, back) {
+    ctl.disabled = true;
+    return saveCompResult(rkey, patch, ctx).then(function () { return refreshAdj(); }).then(function () { adjMsg('saved', hubT('per.adj.saved')); })
+      .catch(function (e) { ctl.disabled = false; back(); adjMsg('err', hubT('per.adj.saveFailed', { err: errText(e) })); });
+  }
+  var l1 = el('label'); l1.appendChild(el('span', null, hubT('per.ip.placement')));
+  var inp = el('input', 'ip-in ip-place'); inp.type = 'number'; inp.min = '1'; inp.max = '999'; inp.step = '1'; inp.value = pl === null ? '' : String(pl); inp.setAttribute('aria-label', hubT('per.ip.placement') + ' – ' + label);
+  inp.addEventListener('change', function () {
+    var raw = inp.value.trim(), n = raw === '' ? null : Number(raw);
+    if (n !== null && !AdjCore.isPlacement(n)) { adjMsg('err', hubT('per.ip.placementBad')); inp.value = pl === null ? '' : String(pl); return; }
+    run(inp, { placement: n }, function () { inp.value = pl === null ? '' : String(pl); });
+  });
+  l1.appendChild(inp); box.appendChild(l1);
+  var l2 = el('label'), cb = el('input', 'ip-elim'); cb.type = 'checkbox'; cb.checked = pl !== null && ex.reachedDE === false; cb.disabled = pl === null; cb.setAttribute('aria-label', hubT('per.ip.elim') + ' – ' + label);
+  cb.addEventListener('change', function () { run(cb, { eliminated: cb.checked }, function () { cb.checked = !cb.checked; }); });
+  l2.appendChild(cb); l2.appendChild(el('span', null, hubT('per.ip.elim'))); box.appendChild(l2);
+  if (pl !== null) {
+    if (ex.priority) box.appendChild(el('span', 'ip-sotcprio', hubT('per.ip.prioShown', { p: ex.priority })));
+    else if (prioKey) { var a = el('a', 'ip-setprio', hubT('per.ip.setPrio')); a.href = '/fencing-hub/periodization/season/?cat=' + encodeURIComponent(ed.a.team) + '&comp=' + encodeURIComponent(prioKey); box.appendChild(a); }
+    else box.appendChild(el('span', 'ip-sotcprio', hubT('per.ip.setPrio')));
+  }
+  if (onClear) { var cl = el('button', 'ip-btn', hubT('per.ip.clearResult')); cl.type = 'button'; cl.dataset.act = 'clearResult'; cl.addEventListener('click', function () { run(cl, onClear, function () {}); }); box.appendChild(cl); }
+  return box;
 }
 function rangeLabel(a, b) { return a === b ? hubFmtDate(a, 'short') : hubFmtDate(a, 'short') + ' – ' + hubFmtDate(b, 'short'); }
 function showMsg(text) { var m = document.getElementById('ip-msg'); m.className = 'ip-msg' + (text ? ' err' : ''); m.textContent = text || ''; }
@@ -658,6 +699,14 @@ function renderList() {
     bar.appendChild(cb);
   }
   renderPrintBar(infos);
+  var rp = document.getElementById('ip-results-pick'); rp.textContent = '';
+  if (canEdit()) {      // any fencer of the category can get results entered, with or without an individual plan (a fencer without one gets a results-only document)
+    var rsel = el('select', 'ip-sel'); rsel.id = 'ip-rp-sel'; rsel.setAttribute('aria-label', hubT('per.ip.pickResults'));
+    infos.filter(function (i) { return !!i.plan; }).forEach(function (i) { var o = el('option', null, i.a.name); o.value = i.a.id; rsel.appendChild(o); });
+    var rgo = el('button', 'ip-btn', hubT('per.ip.pickGo')); rgo.type = 'button'; rgo.id = 'ip-rp-go'; rgo.disabled = !rsel.options.length;
+    rgo.addEventListener('click', function () { if (rsel.value) window.location.href = editUrl(rsel.value, listKey); });
+    rp.appendChild(el('span', 'ip-st', hubT('per.ip.pickResults'))); rp.appendChild(rsel); rp.appendChild(rgo);
+  }
   var cp = document.getElementById('ip-create-panel'); cp.textContent = ''; cp.style.display = 'none';
   if (canEdit()) {
     var sel = el('select', 'ip-sel'); sel.id = 'ip-create-sel'; sel.setAttribute('aria-label', hubT('per.ip.createPick'));
@@ -929,6 +978,8 @@ function renderCompetitions(root) {
       var ni = el('input', 'ip-in ip-resnote'); ni.type = 'text'; ni.maxLength = 1000; ni.value = ownN; ni.placeholder = hubT('per.season.f.notes'); ni.setAttribute('aria-label', hubT('per.season.f.notes') + ' – ' + title);
       bind(ni, 'notes', ownN); rsc.appendChild(ni);
     } else { rsc.appendChild(document.createTextNode(ownR ? rankLabel(ownR) : '–')); if (ownN) rsc.appendChild(el('div', 'sub', ownN)); }
+    var exr = AdjCore.extrasOf(rr), effc = r.kind === 'team' ? r.c : Object.assign({ individual: true }, r.o);
+    rsc.appendChild(placeBlock(rkey, exr, { title: title, startDate: r.date, priority: AdjCore.resultPriority(effc, teamCompsOf(ed.plan)) }, edit, title, r.kind === 'team' ? r.key : (r.o.fromTeamId ? String(r.o.fromTeamId) : null)));
     tr.appendChild(rsc);
     var at = el('td', 'at');
     if (r.kind === 'team') {
@@ -955,6 +1006,20 @@ function renderCompetitions(root) {
   });
   t.appendChild(tb); wrap.appendChild(t); c.appendChild(wrap);
   if (!rows.length) c.appendChild(el('div', 'ip-sub', hubT('per.ip.compsNone')));
+  // kept results (a placement) whose competition is no longer in this plan: never dropped, editable / clearable here
+  (function () {
+    var shown = {}; rows.forEach(function (r) { shown[r.kind === 'team' ? r.key : String(r.o.id)] = true; });
+    var rm2 = AdjCore.resultsMapOf(doc), ks = Object.keys(rm2).filter(function (k) { return !shown[k] && AdjCore.keptEntry(rm2[k]); });
+    if (!ks.length) return;
+    var sec = el('div', 'ip-others-res'); sec.id = 'ip-other-results'; sec.appendChild(el('h3', null, hubT('per.ip.otherResults'))); sec.appendChild(el('div', 'ip-sub', hubT('per.ip.otherResultsSub')));
+    ks.sort(function (a, b) { return String(rm2[a].compDate || '').localeCompare(String(rm2[b].compDate || '')) || a.localeCompare(b); }).forEach(function (k) {
+      var ex = AdjCore.extrasOf(rm2[k]), row = el('div', 'ip-orow'); row.dataset.key = k;
+      var nm = el('div', 'nm', ex.compName || k); if (ex.compDate) nm.appendChild(el('div', 'sub', hubFmtDate(ex.compDate, 'short'))); row.appendChild(nm);
+      row.appendChild(placeBlock(k, ex, {}, edit, ex.compName || k, null, { placement: null, boutsComplete: false }));
+      sec.appendChild(row);
+    });
+    c.appendChild(sec);
+  })();
   if (!edit) return;
   var addb = el('button', 'ip-btn', hubT('per.ip.addOwn')); addb.type = 'button'; addb.id = 'ip-own-add';
   addb.addEventListener('click', function () { ed.editOwn = null; ed.showOwn = !ed.showOwn; renderEditor(); });
