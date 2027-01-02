@@ -376,8 +376,8 @@ var HubPlanned = (function () {
   function daysBetween(a, b) {
     return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
   }
-  /* THE season start, one rule for every reader (desktop Weekly Plan, coach mobile Training, Attendance): the template's startDate, else 1 June of this year (the desktop's own default). */
-  function defaultSeasonStart() { return toISO(new Date(new Date().getFullYear(), 5, 1)); }
+  /* THE season start, one rule for every reader (desktop Weekly Plan, coach mobile Training, Attendance): the template's startDate, else the latest 1 June on or before today (1 Jan 2027 -> 1 June 2026; 1 June 2027 -> 1 June 2027). `now` is for tests only. */
+  function defaultSeasonStart(now) { var n = now || new Date(), y = n.getFullYear(); if (n.getMonth() < 5) y--; return toISO(new Date(y, 5, 1)); }
   function seasonStartOf(startISO) { return isISO(startISO) ? startISO : defaultSeasonStart(); }
   function seasonAnchor(startISO) {            // the Sunday (WEEK_START) on or before the season start
     var d = parseISO(startISO);

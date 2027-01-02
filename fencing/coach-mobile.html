@@ -402,7 +402,7 @@ textarea.pf-in{padding:8px 10px;min-height:70px}
 <script>firebase.initializeApp(FIREBASE_CONFIG);</script>
 <script src="../assets/auth-gate.js"></script>
 <script src="/fencing-hub/assets/hub-constants.js?v=a627f0ea"></script>
-<script src="/fencing-hub/assets/hub-planned.js?v=cd39ae27"></script>
+<script src="/fencing-hub/assets/hub-planned.js?v=35f61126"></script>
 <script src="/fencing-hub/assets/hub-attendance.js?v=e1da142e"></script>
 <script src="/fencing-hub/assets/hub-perf.js?v=6ea272e8"></script>
 <div class="shell" id="shell">
@@ -1835,8 +1835,10 @@ function deleteSession(){
 
 
 var NUM_WEEKS    = 52;
-var seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
-var seasonEndDate   = new Date(new Date(new Date().getFullYear(), 5, 1).getTime() + 52*7*24*3600*1000);
+// default season start = the latest 1 June on or before today (same rule as HubPlanned.defaultSeasonStart)
+function defaultSeasonStartDate(now) { now = now || new Date(); return new Date(now.getFullYear() - (now.getMonth() < 5 ? 1 : 0), 5, 1); }
+var seasonStartDate = defaultSeasonStartDate();
+var seasonEndDate   = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);
 var weekPhases   = Array(NUM_WEEKS).fill('none'); // index → 'off'|'prep'|'phys'|'precomp'|'comp'|'trans'|'none'
 var weekEvents   = {};   // weekIdx → { type, label, competitionId? | campId? }
 
@@ -2377,7 +2379,7 @@ function resetSeasonState() {
   competitions = [];
   camps = [];
   sessions = {};
-  seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
+  seasonStartDate = defaultSeasonStartDate();
   seasonEndDate   = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);
   coach.seasonStart = null;
   weekOffset = 0;

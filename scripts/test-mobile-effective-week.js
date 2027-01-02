@@ -48,7 +48,7 @@ function build(tplDoc, saved, days) {
 
   // ── desktop: the real builder + the real microcycle load rule (microPlans[idx] = plan when the doc has one) ──
   const D = vm.createContext(Object.assign({}, base));
-  const dsrc = ['const WEEK_START = 0; const NUM_WEEKS = 52; var seasonStartDate = new Date(new Date().getFullYear(), 5, 1); var _seasonWeekAnchor = null;',
+  const dsrc = [grab(desk, 'defaultSeasonStartDate'), 'const WEEK_START = 0; const NUM_WEEKS = 52; var seasonStartDate = defaultSeasonStartDate(); var _seasonWeekAnchor = null;',
     'var weekPhases = Array(52).fill("none"); var competitions = []; var microPlans = {}; var microPlansLoaded = true;',
     grabBlock(desk, 'const COMP_PRIORITY', 'function compPrioInfo'), grab(desk, 'compPrioInfo'),
     'const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];',
@@ -73,8 +73,8 @@ function build(tplDoc, saved, days) {
   // ── mobile: the real functions, nothing re-implemented ──
   const M = vm.createContext(Object.assign({}, base, { HubPlanned: H.HP, AdjCore: H.AC, hubT: k => k, window: { db, ADA_USER: { uid: O, role: 'coach', orgId: O }, localStorage: { getItem: () => null, setItem() {} } },
     coach: { orgId: O }, microStamps: {}, syncCompetitionEvents() {}, syncCampEvents() {}, computeCurrentSeasonWeek() {}, showMicroConflict() {}, hideMicroConflict() {}, _trackSave: p => p, alert() {} }));
-  const msrc = ['var WEEK_START = 0; var WEEK_DAY_KEYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; var NUM_WEEKS = 52;',
-    'var seasonStartDate = new Date(new Date().getFullYear(), 5, 1); var seasonEndDate = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);',
+  const msrc = [grab(mob, 'defaultSeasonStartDate'), 'var WEEK_START = 0; var WEEK_DAY_KEYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; var NUM_WEEKS = 52;',
+    'var seasonStartDate = defaultSeasonStartDate(); var seasonEndDate = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);',
     'var weekPhases = Array(52).fill("none"), weekEvents = {}, competitions = [], camps = [], sessions = {}; var seasonMode = { kind: "team" }; var _microQueue = {}, microConflict = false;',
     'var COMP_PRIORITY = {A:{imp:5},B:{imp:3},C:{imp:1}}; function resetMicroGuard() { microStamps = {}; microConflict = false; _microQueue = {}; }',
     grabBlock(mob, 'function weekAnchorOf', 'function dayKeyOf'), grab(mob, 'dayKeyOf'), grab(mob, 'toISO'), grab(mob, 'parseLocalDate'), grab(mob, 'p2'), grab(mob, 'daysBetweenLocalDates'), grab(mob, 'getWeekIdxForDate'),
@@ -101,7 +101,7 @@ async function scenario(label, startDate, withStart) {
   await S.run('loadSeasonIntoState')(S.db);
   // with a startDate: the real week of 20-26 Dec 2026 (index 15) and 27 Dec - 2 Jan (16); with none, the desktop's default season (1 June of this year): ITS weeks 15 and 16
   let wk15 = '2026-12-20';
-  if (!withStart) { const y = new Date().getFullYear(), a = new Date(y, 5, 1); a.setDate(a.getDate() - a.getDay() + 105); wk15 = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0'); }
+  if (!withStart) { const n0 = new Date(), y = n0.getFullYear() - (n0.getMonth() < 5 ? 1 : 0), a = new Date(y, 5, 1); a.setDate(a.getDate() - a.getDay() + 105); wk15 = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0'); }
   for (const [wk, first, kind] of [[15, wk15, 'unsaved (recommended)'], [16, addD(wk15, 7), 'saved']]) {
     const dp = S.deskWeek(wk), de = entries(dp);
     for (let i = 0; i < 7; i++) {

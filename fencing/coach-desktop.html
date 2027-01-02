@@ -1552,8 +1552,10 @@ const NUM_WEEKS = 52;
 // unchanged — only their order and the dates they map to follow the week start. Fri + Sat are the weekend.
 const WEEK_START = 0;
 const WEEKEND_DAYS = { Fri: true, Sat: true };
-let seasonStartDate = new Date(new Date().getFullYear(), 5, 1);
-let seasonEndDate   = new Date(new Date(new Date().getFullYear(), 5, 1).getTime() + 52*7*24*3600*1000);
+// default season start = the latest 1 June on or before today (same rule as HubPlanned.defaultSeasonStart)
+function defaultSeasonStartDate(now) { now = now || new Date(); return new Date(now.getFullYear() - (now.getMonth() < 5 ? 1 : 0), 5, 1); }
+let seasonStartDate = defaultSeasonStartDate();
+let seasonEndDate   = new Date(seasonStartDate.getTime() + 52*7*24*3600*1000);
 let weekPhases   = Array(NUM_WEEKS).fill('none');
 let weekEvents   = {};   // weekIdx → { type, label, competitionId? }
 /* ADJ-CORE-BEGIN  (individual adjustments on top of the team plan: pure functions, NO Firestore, NO DOM.

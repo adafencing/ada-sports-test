@@ -207,8 +207,13 @@ const run = fn => fn();
     check('getPlannedSessions for a team with no template is []', eq(await HP.getPlannedSessions(db, 'o1', 'U14', '2026-09-07'), []));
     check('a bad date is not a crash', (await r('Senior', 'nope')).sessions.length === 0);
     const dbNoStart = fakeDb({ [T + '/T1']: tpl({ startDate: null }) });
-    const ns = await HP.getPlan(dbNoStart, 'o1', 'Senior', '2026-06-03');
-    check('a template without a start date uses the desktop default season start (1 June of this year), the same as ADA and coach mobile Training', ns.status === 'ok' && ns.week === HP.weekIndexForDate(HP.defaultSeasonStart(), '2026-06-03') && HP.seasonStartOf(null) === new Date().getFullYear() + '-06-01', ns);
+    const ns = await HP.getPlan(dbNoStart, 'o1', 'Senior', (function (s) { var d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + 2); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(HP.defaultSeasonStart()));
+    check('a template without a start date uses the desktop default season start (1 June of this year), the same as ADA and coach mobile Training', ns.status === 'ok' && ns.week === 0 && HP.seasonStartOf(null) === HP.defaultSeasonStart(), ns);
+    /* the fallback is the latest 1 June on or before the date (it used to be 1 June of the calendar year, which is in the future from January to May) */
+    [['2026-12-31', '2026-06-01'], ['2027-01-01', '2026-06-01'], ['2027-05-31', '2026-06-01'], ['2027-06-01', '2027-06-01'], ['2027-06-02', '2027-06-01'], ['2026-01-02', '2025-06-01']].forEach(function (c) {
+      check('default season start on ' + c[0] + ' is ' + c[1], HP.defaultSeasonStart(new Date(c[0].slice(0, 4), +c[0].slice(5, 7) - 1, +c[0].slice(8, 10), 12)) === c[1]);
+    });
+    check('today is never before the default season start', HP.defaultSeasonStart() <= (function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date()));
     const dbDenied = fakeDb({ [T + '/T1']: tpl() }, { denyAll: true });
     const den = await HP.getPlan(dbDenied, 'o1', 'Senior', '2026-09-07');
     check('a read error (e.g. permission denied) gives status error, no throw, no sessions', den.status === 'error' && den.sessions.length === 0 && !!den.err);
